@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>So funktioniert der Angebots-Scraper</title>
+<meta name="description" content="Aktuelle Supermarkt- und Metzgerei-Angebote rund um 84030 Ergolding / Landshut.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#168039">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Angebote">
+<style>
+  :root {
+    color-scheme: light dark;
+    --green: #16a34a;
+    --green-dark: #15803d;
+    --green-deep: #14532d;
+    --bg: #eef4ef;
+    --card: rgba(255,255,255,.92);
+    --text: #14201a;
+    --muted: #5c6f63;
+    --line: #e3ece5;
+    --chip: #e8f5ec;
+    --shadow: 0 10px 30px rgba(20,60,35,.10);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0c120e;
+      --card: rgba(26,35,29,.92);
+      --text: #eef6f0;
+      --muted: #a3b8aa;
+      --line: #2a3830;
+      --chip: #1e3327;
+      --shadow: 0 10px 30px rgba(0,0,0,.45);
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    margin: 0; padding: 1.1rem .9rem 2.8rem; line-height: 1.5; color: var(--text);
+    background:
+      radial-gradient(600px 300px at 15% -5%, rgba(34,197,94,.22), transparent 60%),
+      radial-gradient(500px 260px at 95% 0%, rgba(22,163,74,.16), transparent 60%),
+      var(--bg);
+    min-height: 100vh;
+  }
+  main { max-width: 720px; margin: 0 auto; }
+  header {
+    position: relative; overflow: hidden;
+    background: linear-gradient(135deg, #22c55e 0%, var(--green-dark) 55%, var(--green-deep) 100%);
+    color: #fff; border-radius: 26px; padding: 1.6rem 1.4rem;
+    box-shadow: 0 16px 36px rgba(21,128,61,.35);
+  }
+  header::after {
+    content: ""; position: absolute; right: -60px; top: -60px;
+    width: 190px; height: 190px; border-radius: 50%;
+    background: rgba(255,255,255,.16);
+  }
+  header::before {
+    content: ""; position: absolute; right: 40px; bottom: -90px;
+    width: 150px; height: 150px; border-radius: 50%;
+    background: rgba(255,255,255,.10);
+  }
+  h1 { font-size: 1.85rem; letter-spacing: -.02em; margin: 0 0 .35rem; position: relative; z-index: 1; }
+  header .meta { color: rgba(255,255,255,.9); margin: 0; position: relative; z-index: 1; }
+  .meta { color: var(--muted); font-size: .92rem; }
+  #install {
+    display: none; margin-top: 1rem; padding: .7rem 1.25rem; border: 0; position: relative; z-index: 1;
+    border-radius: 999px; background: #fff; color: var(--green-deep);
+    font: inherit; font-weight: 800; cursor: pointer;
+    box-shadow: 0 6px 16px rgba(0,0,0,.18);
+  }
+  nav.tabs {
+    position: sticky; top: .7rem; z-index: 10;
+    display: flex; gap: .35rem; margin-top: 1rem; padding: .35rem;
+    background: var(--card); border: 1px solid var(--line); border-radius: 999px;
+    box-shadow: var(--shadow); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  }
+  nav.tabs a {
+    flex: 1; text-align: center; text-decoration: none; font-weight: 700;
+    padding: .7rem .4rem; border-radius: 999px; color: var(--text);
+    transition: background .2s ease, color .2s ease;
+  }
+  nav.tabs a.active {
+    background: linear-gradient(135deg, #22c55e, var(--green-dark));
+    color: #fff; box-shadow: 0 6px 16px rgba(21,128,61,.35);
+  }
+  section.card {
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: 24px; padding: 1.2rem 1.25rem; margin-top: 1rem;
+    box-shadow: var(--shadow); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    transition: transform .2s ease, box-shadow .2s ease;
+  }
+  @media (hover: hover) {
+    section.card:hover { transform: translateY(-2px); box-shadow: 0 16px 36px rgba(20,60,35,.14); }
+  }
+  h2 { font-size: 1.22rem; letter-spacing: -.01em; margin: 0 0 .2rem; }
+  section.card h2 {
+    position: sticky; top: 4.55rem; z-index: 5;
+    background: var(--card); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    margin: -1.2rem -1.25rem .2rem; padding: 1rem 1.25rem .55rem;
+    border-radius: 24px 24px 0 0;
+  }
+  h3.week {
+    display: inline-block; font-size: .85rem; font-weight: 800;
+    background: linear-gradient(135deg, var(--chip), var(--chip));
+    color: var(--green-dark); border: 1px solid var(--line);
+    border-radius: 999px; padding: .28rem .8rem; margin: 1.05rem 0 .4rem;
+  }
+  @media (prefers-color-scheme: dark) { h3.week { color: #86efac; } }
+  .chips { display: flex; flex-wrap: wrap; gap: .45rem; margin: .75rem 0 .2rem; padding: 0; list-style: none; }
+  .chips li {
+    background: var(--chip); border: 1px solid var(--line); border-radius: 999px;
+    padding: .34rem .8rem; font-size: .92rem; font-weight: 650;
+  }
+  ul.offers { list-style: none; margin: .2rem 0 0; padding: 0; }
+  ul.offers li {
+    display: flex; align-items: center; gap: .7rem;
+    padding: .55rem .35rem; border-bottom: 1px dashed var(--line); border-radius: 10px;
+  }
+  ul.offers li:last-child { border-bottom: 0; }
+  .product { flex: 1 1 auto; font-weight: 550; }
+  .product small { display: block; color: var(--muted); font-size: .86rem; font-weight: 400; }
+  .price {
+    flex: 0 0 auto; font-weight: 800; white-space: nowrap; color: #fff;
+    background: linear-gradient(135deg, #22c55e, var(--green-dark));
+    border-radius: 999px; padding: .28rem .75rem;
+    box-shadow: 0 4px 12px rgba(21,128,61,.30);
+  }
+  .note {
+    margin-top: 1rem; border: 1px solid var(--line); border-radius: 18px;
+    padding: .95rem 1.15rem; color: var(--muted); font-size: .9rem;
+    background: var(--card); box-shadow: var(--shadow);
+  }
+  a { color: var(--green-dark); }
+  @media (prefers-color-scheme: dark) { a { color: #86efac; } }
+  .source { margin: .95rem 0 0; font-size: .92rem; }
+  .source a { font-weight: 750; text-decoration: none; }
+  .source a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>ℹ️ So funktioniert der Angebots-Scraper</h1>
+    <p class="meta">PLZ 84030 (Ergolding / Landshut) · Stand: 13.12.2026, 18:29 Uhr</p>
+    <button id="install" type="button">📲 App installieren</button>
+  </header>
+
+  <nav class="tabs">
+    <a href="index.html">🥩 Metzgereien</a>
+    <a href="supermarkt.html">🛒 Discounter &amp; Supermärkte</a>
+  </nav>
+
+
+    <section class="card">
+    <h2>Was macht der Scraper?</h2>
+    <p>Montags und donnerstags morgens prüft ein automatischer Assistent die Angebote rund um PLZ 84030: Discounter und Supermärkte (Aldi Süd, Lidl, Netto Marken-Discount, Penny, Norma, Edeka Südbayern, Rewe, Kaufland) sowie die Metzgereien Tristlhof, Brandl, Brunner, Wasner, Rümenapf, EG Südbayern Frischemarkt, Hahn und Lang.</p>
+    <p>Gesucht wird nach einer festen Produktliste: Berchtesgadener Butter, Berchtesgadener Milch (keine H-Milch), Rinderfilet, Emmentaler Käse, Frischfisch und Adelholzener Schorle. Bei jedem Produkt steht immer der Status dabei, auch „diese Woche nicht im Angebot". Neue Treffer werden im Chat gemeldet, dieselbe Aktion nie doppelt.</p>
+  </section>
+
+  <section class="card">
+    <h2>Wie kommen die Daten hierher?</h2>
+    <ul class="offers">
+      <li><span class="product">Offizielle Angebotsseiten<small>Websites der Läden und Metzgereien, z. B. Angebots-PDFs, Plakatbilder und Monatsflyer</small></span><span class="price">Quelle 1</span></li>
+      <li><span class="product">Prospektübersichten<small>kaufda, marktguru, meinprospekt, ProspektGuru und mydealz als Ergänzung</small></span><span class="price">Quelle 2</span></li>
+      <li><span class="product">Facebook<small>Wochenempfehlungen der Metzgerei vom Tristlhof als Foto</small></span><span class="price">Quelle 3</span></li>
+      <li><span class="product">Prüfung<small>Produkt, Größe, Preis, App-Preis getrennt, Zeitraum und regionale Gültigkeit für 84030 / Südbayern werden verifiziert. Unsichere Treffer werden gekennzeichnet oder weggelassen.</small></span><span class="price">✓</span></li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2>Technologien &amp; Tools</h2>
+    <ul class="offers">
+      <li><span class="product">Muse (Meta)<small>Persönlicher KI-Assistent, der die Prüfung als geplante Aufgabe (Cron) montags und donnerstags ausführt</small></span><span class="price">🤖</span></li>
+      <li><span class="product">Websuche &amp; Browser<small>Finden und Lesen der Angebotsseiten, PDFs und Flyer-Bilder</small></span><span class="price">🔎</span></li>
+      <li><span class="product">HTML, CSS &amp; JavaScript<small>Diese Seiten sind handgebautes, responsives HTML mit modernem Design und Dark Mode</small></span><span class="price">&lt;/&gt;</span></li>
+      <li><span class="product">PWA<small>Installierbar wie eine App, mit Manifest und Service Worker für Offline-Betrieb</small></span><span class="price">📲</span></li>
+      <li><span class="product">GitHub Pages<small>Hosting der Seiten, Updates werden per GitHub-Connector als Commit veröffentlicht</small></span><span class="price">🐙</span></li>
+      <li><span class="product">Spiele<small>Die Kinder-Spiele unter „Games" sind eigenständige HTML-Spiele mit Canvas und Touch-Steuerung</small></span><span class="price">🎮</span></li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2>Gut zu wissen</h2>
+    <p>Preise stammen aus offiziellen Angebotsseiten und Prospektübersichten. App-Preise sind als solche gekennzeichnet. Regionale Abweichungen sind möglich, bitte im Laden bzw. im offiziellen Prospekt prüfen. Es wird nichts gekauft und nichts in einen Warenkorb gelegt.</p>
+    <p class="source"><a href="index.html">← Zurück zu den Metzgereien</a> · <a href="supermarkt.html">Discounter &amp; Supermärkte →</a></p>
+  </section>
+
+  <p class="note">Diese Seite erklärt den Angebots-Scraper. Stand der Angebote siehe Kopfzeile.</p>
+</main>
+<script>
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("sw.js").catch(() => {});
+    });
+  }
+  let installPrompt = null;
+  const installButton = document.getElementById("install");
+  window.addEventListener("beforeinstallprompt", (event) => {
+    event.preventDefault();
+    installPrompt = event;
+    installButton.style.display = "inline-block";
+  });
+  installButton.addEventListener("click", async () => {
+    if (!installPrompt) return;
+    installPrompt.prompt();
+    await installPrompt.userChoice;
+    installPrompt = null;
+    installButton.style.display = "none";
+  });
+  window.addEventListener("appinstalled", () => {
+    installButton.style.display = "none";
+  });
+</script>
+</body>
+</html>

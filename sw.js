@@ -1,8 +1,8 @@
-const CACHE = "angebote-v20";
+const CACHE = "angebote-v21";
 const ASSETS = [
   "./",
   "./index.html",
-  "./supermarkt.html",
+  "./supermarkt.html", "./info.html",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
