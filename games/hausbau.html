@@ -1,0 +1,1107 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Hausbau-Spiel für Kinder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    font-family: "Fredoka", "Comic Sans MS", system-ui, sans-serif;
+    background: linear-gradient(180deg, #7ed0ff 0%, #b8ecff 45%, #d9f7c4 100%);
+    color: #334155;
+    overflow: hidden;
+    height: 100dvh;
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+    transition: background .6s;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+  }
+  body.night { background: linear-gradient(180deg, #1b2a5e 0%, #2c3e7a 55%, #274435 100%); }
+  @media (prefers-color-scheme: dark) {
+    body:not(.night) { background: linear-gradient(180deg, #2b5d8a 0%, #3d7ca8 50%, #3f6b4a 100%); }
+  }
+  button { font-family: inherit; cursor: pointer; border: none; min-height: 2rem; }
+  button:focus-visible { outline: 4px solid #ff8a00; outline-offset: 2px; }
+
+  .app {
+    height: 100%;
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 10px 12px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  /* ---------- Kopfzeile: Sterne + Knöpfe ---------- */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex: 0 0 auto;
+  }
+  .stars { display: flex; gap: 2px; font-size: clamp(20px, 5.5vw, 32px); line-height: 1; }
+  .stars span { filter: grayscale(1); opacity: .35; transform: scale(.85); transition: all .3s; display: inline-block; }
+  .stars span.on { filter: none; opacity: 1; transform: scale(1); animation: starPop .55s cubic-bezier(.34,1.8,.64,1); }
+  @keyframes starPop { 0% { transform: scale(.4) rotate(-40deg); } 100% { transform: scale(1) rotate(0); } }
+  .head-btns { display: flex; gap: 8px; }
+  .icon-btn {
+    width: 50px; height: 50px; border-radius: 50%;
+    background: #fff; font-size: 24px;
+    box-shadow: 0 4px 0 rgba(0,0,0,.18);
+    display: grid; place-items: center;
+    transition: transform .1s, background .2s;
+  }
+  .icon-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,.18); }
+  .icon-btn.warn { background: #ff6b6b; }
+
+  main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+
+  /* ---------- Spielfläche ---------- */
+  .scene-wrap {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    border-radius: 26px;
+    overflow: hidden;
+    border: 5px solid #fff;
+    box-shadow: 0 10px 30px rgba(30, 80, 120, .35);
+    background: #8ed8ff;
+    container-type: size;
+  }
+  .scene-wrap svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; display: block; }
+
+  /* Himmel / Umgebung, Tag & Nacht */
+  .sky-stop-1 { stop-color: #5ec8ff; transition: stop-color .8s; }
+  .sky-stop-2 { stop-color: #b8ecff; transition: stop-color .8s; }
+  .grass-stop-1 { stop-color: #8fe35f; transition: stop-color .8s; }
+  .grass-stop-2 { stop-color: #57b83e; transition: stop-color .8s; }
+  .scene-wrap.night .sky-stop-1 { stop-color: #16245c; }
+  .scene-wrap.night .sky-stop-2 { stop-color: #3a4a8f; }
+  .scene-wrap.night .grass-stop-1 { stop-color: #2f6b46; }
+  .scene-wrap.night .grass-stop-2 { stop-color: #1f4d30; }
+  .hill { fill: #a5e884; transition: fill .8s; }
+  .scene-wrap.night .hill { fill: #2a5c3e; }
+  .stars-sky { opacity: 0; transition: opacity .8s; }
+  .scene-wrap.night .stars-sky { opacity: 1; }
+  .stars-sky circle { fill: #fff8c9; animation: twinkle 1.8s ease-in-out infinite alternate; }
+  @keyframes twinkle { from { opacity: .35; } to { opacity: 1; } }
+  #sun { transition: opacity .6s, transform .6s; transform-box: fill-box; transform-origin: center; cursor: pointer; }
+  .scene-wrap.night #sun { opacity: 0; transform: translateY(30px); pointer-events: none; }
+  #moon { opacity: 0; transform: translateY(30px); transition: opacity .6s, transform .6s; cursor: pointer; }
+  .scene-wrap.night #moon { opacity: 1; transform: translateY(0); }
+  .sun-rays { transform-box: fill-box; transform-origin: center; animation: spin 26s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .cloud { fill: #fff; opacity: .95; cursor: pointer; transition: fill .8s; }
+  .scene-wrap.night .cloud { fill: #8d9bc9; }
+  .cloud-a { animation: drift 9s ease-in-out infinite alternate; }
+  .cloud-b { animation: drift 12s ease-in-out infinite alternate-reverse; }
+  .cloud-c { animation: drift 15s ease-in-out infinite alternate; }
+  @keyframes drift { from { transform: translateX(-16px); } to { transform: translateX(20px); } }
+
+  /* Baustelle: Kran & Material verschwinden am Ende */
+  #crane, #props { transition: opacity .9s, transform .9s; }
+  .scene-wrap.done #crane { opacity: 0; transform: translateX(-130px); }
+  .scene-wrap.done #props { opacity: 0; transform: translateY(26px); }
+  .hook-sway { transform-box: fill-box; transform-origin: top center; animation: sway 3.4s ease-in-out infinite alternate; }
+  @keyframes sway { from { transform: rotate(-2.4deg); } to { transform: rotate(2.4deg); } }
+
+  /* Hausteile */
+  .part { display: none; }
+  .part.ghost, .part.built { display: block; }
+  .part.ghost { opacity: .5; animation: ghostPulse 1.15s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+  @keyframes ghostPulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.022); } }
+  .part .outline { display: none; }
+  .part.ghost .outline {
+    display: block; fill: none; stroke: #ff8a00; stroke-width: 6;
+    stroke-dasharray: 14 11; stroke-linecap: round;
+    animation: dashMove 1s linear infinite;
+    filter: drop-shadow(0 0 3px #fff);
+  }
+  @keyframes dashMove { to { stroke-dashoffset: -25; } }
+  .part.built { animation: popIn .65s cubic-bezier(.34,1.56,.64,1); transform-box: fill-box; transform-origin: bottom center; }
+  @keyframes popIn { 0% { transform: translateY(-46px) scale(.92); } 60% { transform: translateY(4px) scale(1.02); } 100% { transform: none; } }
+  .part.shake { animation: shakeIt .32s ease-in-out; }
+  @keyframes shakeIt { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-5px) rotate(-.6deg); } 75% { transform: translateX(5px) rotate(.6deg); } }
+  .part.repaint { animation: repaintPop .45s cubic-bezier(.34,1.56,.64,1); }
+  @keyframes repaintPop { 0% { transform: scale(1); } 45% { transform: scale(1.045); } 100% { transform: scale(1); } }
+  .built-only { opacity: 0; }
+  .part.built .built-only { opacity: 1; transition: opacity .4s .25s; }
+  .scene-wrap.done .part.built { cursor: pointer; }
+
+  .wall-fill { fill: var(--wall, #ffd93d); transition: fill .35s; }
+  .roof-fill { fill: var(--roof, #ff6b6b); transition: fill .35s; }
+  .door-fill { fill: var(--door, #4d96ff); transition: fill .35s; }
+  .window-glass { fill: #bdeaff; transition: fill .5s; }
+  .scene-wrap.night .window-glass, .window-glass.lit { fill: #ffe082; }
+  .smoke circle { fill: #fff; opacity: 0; animation: smokeUp 3.2s ease-out infinite; }
+  .smoke circle:nth-child(2) { animation-delay: 1.05s; }
+  .smoke circle:nth-child(3) { animation-delay: 2.1s; }
+  @keyframes smokeUp {
+    0% { transform: translate(0,0) scale(.55); opacity: 0; }
+    22% { opacity: .85; }
+    100% { transform: translate(26px,-72px) scale(1.5); opacity: 0; }
+  }
+  #doorLeaf { transform-box: fill-box; transform-origin: left center; transition: transform .55s cubic-bezier(.34,1.3,.64,1); }
+  #doorLeaf.open { transform: scaleX(.32) skewY(-3deg); }
+  #doorCat { opacity: 0; transition: opacity .3s .15s; }
+  #doorCat.show { opacity: 1; }
+  .garden-item { transform-box: fill-box; transform-origin: bottom center; }
+  .part.built .garden-item { animation: popIn .6s cubic-bezier(.34,1.56,.64,1) both; }
+  .part.built .garden-item:nth-child(2) { animation-delay: .12s; }
+  .part.built .garden-item:nth-child(3) { animation-delay: .24s; }
+  .part.built .garden-item:nth-child(4) { animation-delay: .36s; }
+  .part.built .garden-item:nth-child(5) { animation-delay: .48s; }
+
+  /* Deko-Elemente (ziehen zum Verschieben) */
+  #decoLayer { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+  .deco {
+    position: absolute;
+    font-size: min(62px, 12cqw);
+    line-height: 1;
+    pointer-events: auto;
+    cursor: grab;
+    touch-action: none;
+    filter: drop-shadow(0 4px 4px rgba(0,0,0,.22));
+    animation: decoIn .5s cubic-bezier(.34,1.8,.64,1);
+    transform: translate(-50%, -50%);
+  }
+  .deco.big { font-size: min(104px, 21cqw); }
+  .deco.small { font-size: min(44px, 9cqw); }
+  .deco:active { cursor: grabbing; }
+  .deco.bounce { animation: decoBounce .55s cubic-bezier(.34,1.8,.64,1); }
+  @keyframes decoIn { 0% { transform: translate(-50%,-130%) scale(.4); } 100% { transform: translate(-50%,-50%) scale(1); } }
+  @keyframes decoBounce {
+    0% { transform: translate(-50%,-50%) scale(1); }
+    35% { transform: translate(-50%,-95%) scale(1.18) rotate(-7deg); }
+    65% { transform: translate(-50%,-50%) scale(.92); }
+    100% { transform: translate(-50%,-50%) scale(1); }
+  }
+
+  /* Effekte */
+  .fx { position: absolute; z-index: 5; pointer-events: none; }
+  .fx-hammer { font-size: 52px; transform: translate(-30%,-85%); animation: hammerHit .38s ease-in-out forwards; filter: drop-shadow(0 3px 3px rgba(0,0,0,.3)); }
+  @keyframes hammerHit {
+    0% { transform: translate(-30%,-85%) rotate(-52deg); opacity: 0; }
+    18% { opacity: 1; }
+    45% { transform: translate(-30%,-85%) rotate(14deg); }
+    70% { transform: translate(-30%,-85%) rotate(-16deg); }
+    100% { transform: translate(-30%,-85%) rotate(0deg); opacity: 0; }
+  }
+  .fx-dust { width: 16px; height: 16px; border-radius: 50%; background: rgba(255,255,255,.9); animation: dustPuff .55s ease-out forwards; }
+  @keyframes dustPuff { 0% { transform: translate(-50%,-50%) scale(.4); opacity: .95; } 100% { transform: translate(-50%,-140%) scale(2.1); opacity: 0; } }
+  .fx-drop { font-size: 26px; animation: dropFall .95s ease-in forwards; }
+  @keyframes dropFall { 0% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(150px); opacity: 0; } }
+  .confetti { position: absolute; top: -24px; z-index: 6; pointer-events: none; border-radius: 3px; animation: confettiFall linear forwards; }
+  @keyframes confettiFall {
+    0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+    88% { opacity: 1; }
+    100% { transform: translateY(105cqh) rotate(720deg); opacity: 0; }
+  }
+
+  .banner {
+    position: absolute; z-index: 7; left: 50%; top: 9%;
+    transform: translate(-50%, -50%) scale(0);
+    background: #fff; color: #e65100;
+    font-size: clamp(24px, 6.5vw, 44px); font-weight: 700;
+    padding: 14px 28px; border-radius: 999px;
+    border: 5px solid #ffb300;
+    box-shadow: 0 12px 32px rgba(0,0,0,.28);
+    white-space: nowrap; pointer-events: none;
+    transition: transform .55s cubic-bezier(.34,1.8,.64,1), top .55s, font-size .55s, padding .55s;
+  }
+  .banner.show { transform: translate(-50%, -50%) scale(1); }
+  .banner.small { top: 7%; font-size: clamp(16px, 4vw, 22px); padding: 7px 18px; border-width: 3px; }
+
+  /* ---------- Steuerung unten / rechts ---------- */
+  .controls {
+    flex: 0 0 auto;
+    background: rgba(255,255,255,.94);
+    border-radius: 26px;
+    padding: 12px 14px 14px;
+    box-shadow: 0 10px 26px rgba(30,80,120,.28);
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  @media (prefers-color-scheme: dark) { .controls { background: rgba(30,41,59,.95); color: #e2e8f0; } }
+  .prompt-row { display: flex; align-items: center; gap: 10px; }
+  .mascot {
+    flex: 0 0 auto; width: 58px; height: 58px; border-radius: 50%;
+    background: #ffe082; border: 3px solid #ffb300;
+    display: grid; place-items: center; font-size: 36px;
+    animation: mascotBob 2.2s ease-in-out infinite;
+  }
+  @keyframes mascotBob { 0%,100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-4px) rotate(2deg); } }
+  .bubble {
+    flex: 1 1 auto; position: relative;
+    background: #fff8e1; border: 3px solid #ffca28; border-radius: 18px;
+    padding: 9px 12px;
+    font-size: clamp(17px, 4.6vw, 23px); font-weight: 600; line-height: 1.25; color: #37474f;
+  }
+  .bubble::before {
+    content: ""; position: absolute; left: -13px; top: 50%; transform: translateY(-50%);
+    border: 7px solid transparent; border-right-color: #ffca28; border-left: 0;
+  }
+  .speak-btn {
+    flex: 0 0 auto; width: 52px; height: 52px; border-radius: 50%;
+    background: #4d96ff; color: #fff; font-size: 25px;
+    box-shadow: 0 4px 0 #2b6cb0; display: grid; place-items: center;
+  }
+  .speak-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #2b6cb0; }
+  .step-label { text-align: center; font-size: 15px; font-weight: 600; letter-spacing: .04em; opacity: .75; margin-top: -2px; }
+
+  .dots { display: flex; justify-content: center; gap: 10px; }
+  .dots span {
+    width: 22px; height: 22px; border-radius: 50%;
+    border: 3px solid #ffb300; background: #fff;
+    transition: all .2s;
+  }
+  .dots span.on { background: #ff8a00; transform: scale(1.25); }
+
+  .color-label { text-align: center; font-size: 17px; font-weight: 600; }
+  .color-row { display: flex; justify-content: center; gap: 8px; flex-wrap: nowrap; }
+  .color-btn {
+    width: clamp(42px, 12.5vw, 54px); aspect-ratio: 1; height: auto; border-radius: 50%;
+    padding: 0; flex: 0 1 auto; min-width: 0;
+    border: 4px solid #fff;
+    box-shadow: 0 4px 10px rgba(0,0,0,.25), inset 0 -6px 10px rgba(0,0,0,.15);
+    transition: transform .15s;
+    font-size: 24px; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.45);
+    display: grid; place-items: center;
+  }
+  .color-btn.selected { transform: scale(1.22); border-color: #37474f; }
+  .tool-row { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 54px; }
+  .tool-emoji { font-size: 46px; animation: mascotBob 1.6s ease-in-out infinite; display: inline-block; }
+  .tool-text { font-size: 19px; font-weight: 600; }
+
+  .hammer-btn {
+    height: 74px; border-radius: 22px;
+    background: linear-gradient(180deg, #ffb300, #ff8a00);
+    color: #fff; font-size: clamp(26px, 7vw, 34px); font-weight: 700;
+    box-shadow: 0 7px 0 #c25e00, 0 14px 24px rgba(255,138,0,.4);
+    text-shadow: 0 2px 3px rgba(0,0,0,.25);
+    transition: transform .08s, box-shadow .08s;
+    letter-spacing: .02em;
+  }
+  .hammer-btn:active { transform: translateY(6px); box-shadow: 0 1px 0 #c25e00; }
+  .hammer-btn .h-emoji { display: inline-block; }
+  .hammer-btn.hit .h-emoji { animation: hammerSwing .35s ease-in-out; }
+  @keyframes hammerSwing { 0% { transform: rotate(0); } 40% { transform: rotate(-38deg); } 100% { transform: rotate(0); } }
+
+  .palette { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+  .pal-btn {
+    height: 62px; border-radius: 18px; font-size: 36px;
+    min-width: 0; width: 100%; padding: 0;
+    background: #e3f2fd; border: 3px solid #bbdefb;
+    display: grid; place-items: center;
+    transition: transform .1s, background .15s;
+  }
+  .pal-btn:active { transform: scale(.9); background: #bbdefb; }
+  .hint { text-align: center; font-size: 16px; font-weight: 500; opacity: .85; line-height: 1.35; }
+  .action-row { display: flex; gap: 10px; }
+  .action-btn {
+    flex: 1; height: 58px; border-radius: 18px;
+    font-size: clamp(16px, 4.4vw, 20px); font-weight: 700; color: #fff;
+    box-shadow: 0 5px 0 rgba(0,0,0,.22);
+    transition: transform .08s, box-shadow .08s, background .2s;
+  }
+  .action-btn:active { transform: translateY(4px); box-shadow: 0 1px 0 rgba(0,0,0,.22); }
+  .btn-clean { background: linear-gradient(180deg, #4db6e2, #2196c9); }
+  .btn-new { background: linear-gradient(180deg, #7ed957, #43a832); }
+  .action-btn.warn { background: linear-gradient(180deg, #ff8a80, #e53935); }
+
+  /* Tablet / Querformat: Steuerung rechts */
+  @media (min-width: 860px), (orientation: landscape) and (max-height: 620px) {
+    main { flex-direction: row; }
+    .controls { width: 330px; flex: 0 0 330px; justify-content: center; overflow-y: auto; }
+    .palette { grid-template-columns: repeat(4, 1fr); }
+    .bubble { font-size: 20px; }
+    .color-btn { width: 42px; }
+  }
+  @media (orientation: landscape) and (max-height: 620px) {
+    .controls { width: 292px; flex-basis: 292px; padding: 9px 11px 11px; gap: 7px; }
+    .mascot { width: 46px; height: 46px; font-size: 29px; }
+    .speak-btn { width: 44px; height: 44px; font-size: 21px; }
+    .bubble { font-size: 16px; padding: 7px 10px; }
+    .hammer-btn { height: 58px; font-size: 25px; }
+    .color-btn { width: 44px; height: 44px; }
+    .pal-btn { height: 50px; font-size: 30px; }
+    .action-btn { height: 50px; }
+    .icon-btn { width: 44px; height: 44px; font-size: 21px; }
+    .tool-row { min-height: 42px; }
+    .tool-emoji { font-size: 36px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cloud-a, .cloud-b, .cloud-c, .sun-rays, .mascot, .tool-emoji, .hook-sway { animation: none; }
+    .part.ghost { animation: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="stars" id="stars" aria-label="Fortschritt"></div>
+    <div class="head-btns">
+      <button class="icon-btn" id="soundBtn" aria-label="Ton an oder aus">🎵</button>
+      <button class="icon-btn" id="dayBtn" aria-label="Tag oder Nacht">🌙</button>
+      <button class="icon-btn" id="resetBtn" aria-label="Von vorne anfangen">↺</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="scene-wrap" id="scene" aria-label="Baustelle">
+      <svg viewBox="0 0 800 560" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+        <defs>
+          <linearGradient id="skyGrad" gradientUnits="userSpaceOnUse" x1="0" y1="-260" x2="0" y2="560">
+            <stop class="sky-stop-1" offset="0" />
+            <stop class="sky-stop-2" offset="1" />
+          </linearGradient>
+          <linearGradient id="grassGrad" gradientUnits="userSpaceOnUse" x1="0" y1="445" x2="0" y2="860">
+            <stop class="grass-stop-1" offset="0" />
+            <stop class="grass-stop-2" offset="1" />
+          </linearGradient>
+        </defs>
+
+        <!-- Himmel & Landschaft (ragen über die Bühne hinaus, füllen jeden Bildschirm) -->
+        <rect x="-700" y="-560" width="2200" height="1120" fill="url(#skyGrad)" />
+        <g class="stars-sky">
+          <circle cx="-160" cy="-120" r="4"/><circle cx="60" cy="-60" r="3"/><circle cx="180" cy="40" r="4"/>
+          <circle cx="300" cy="-140" r="3"/><circle cx="430" cy="-40" r="4"/><circle cx="540" cy="60" r="3"/>
+          <circle cx="640" cy="-160" r="4"/><circle cx="760" cy="-30" r="3"/><circle cx="900" cy="-110" r="4"/>
+          <circle cx="120" cy="150" r="3"/><circle cx="700" cy="170" r="3"/><circle cx="-60" cy="90" r="3"/>
+          <circle cx="960" cy="60" r="3"/><circle cx="380" cy="110" r="2.5"/><circle cx="230" cy="-200" r="3"/>
+        </g>
+
+        <g id="sun">
+          <g class="sun-rays" stroke="#ffb300" stroke-width="7" stroke-linecap="round">
+            <line x1="692" y1="18" x2="692" y2="34"/><line x1="692" y1="140" x2="692" y2="156"/>
+            <line x1="623" y1="87" x2="639" y2="87"/><line x1="745" y1="87" x2="761" y2="87"/>
+            <line x1="643" y1="38" x2="654" y2="49"/><line x1="730" y1="125" x2="741" y2="136"/>
+            <line x1="741" y1="38" x2="730" y2="49"/><line x1="654" y1="125" x2="643" y2="136"/>
+          </g>
+          <circle cx="692" cy="87" r="40" fill="#ffd93d" stroke="#ffb300" stroke-width="5"/>
+          <circle cx="678" cy="80" r="4.5" fill="#8d6e00"/><circle cx="706" cy="80" r="4.5" fill="#8d6e00"/>
+          <path d="M676 96 Q692 110 708 96" fill="none" stroke="#8d6e00" stroke-width="4.5" stroke-linecap="round"/>
+          <circle cx="664" cy="94" r="6" fill="#ffb3ba" opacity=".8"/><circle cx="720" cy="94" r="6" fill="#ffb3ba" opacity=".8"/>
+        </g>
+        <g id="moon">
+          <path d="M722 48 A44 44 0 1 0 722 130 A35 35 0 1 1 722 48 Z" fill="#fff3b0" stroke="#f2d16b" stroke-width="4"/>
+          <circle cx="682" cy="80" r="4" fill="#8d6e00"/>
+          <path d="M668 98 Q680 106 692 98" fill="none" stroke="#8d6e00" stroke-width="4" stroke-linecap="round"/>
+        </g>
+
+        <g class="cloud cloud-a" data-cloud>
+          <ellipse cx="150" cy="92" rx="58" ry="30"/><ellipse cx="112" cy="106" rx="40" ry="24"/><ellipse cx="190" cy="106" rx="42" ry="25"/>
+        </g>
+        <g class="cloud cloud-b" data-cloud>
+          <ellipse cx="470" cy="66" rx="48" ry="25"/><ellipse cx="438" cy="78" rx="33" ry="20"/><ellipse cx="504" cy="78" rx="34" ry="21"/>
+        </g>
+        <g class="cloud cloud-c" data-cloud>
+          <ellipse cx="880" cy="150" rx="54" ry="28"/><ellipse cx="842" cy="163" rx="38" ry="22"/><ellipse cx="918" cy="163" rx="40" ry="23"/>
+        </g>
+
+        <ellipse class="hill" cx="-40" cy="500" rx="380" ry="110"/>
+        <ellipse class="hill" cx="850" cy="510" rx="400" ry="120"/>
+        <rect x="-700" y="445" width="2200" height="560" fill="url(#grassGrad)" />
+        <ellipse cx="400" cy="466" rx="225" ry="27" fill="#ecc9a3"/>
+        <g fill="#4da637" opacity=".55">
+          <path d="M60 520 l6-20 6 20z"/><path d="M96 545 l6-20 6 20z"/><path d="M660 530 l6-20 6 20z"/>
+          <path d="M716 505 l6-20 6 20z"/><path d="M-120 500 l6-20 6 20z"/><path d="M920 540 l6-20 6 20z"/>
+        </g>
+
+        <!-- Kran -->
+        <g id="crane">
+          <rect x="66" y="128" width="16" height="330" fill="#ffb300"/>
+          <g stroke="#e08e00" stroke-width="5">
+            <line x1="66" y1="170" x2="82" y2="205"/><line x1="82" y1="170" x2="66" y2="205"/>
+            <line x1="66" y1="240" x2="82" y2="275"/><line x1="82" y1="240" x2="66" y2="275"/>
+            <line x1="66" y1="310" x2="82" y2="345"/><line x1="82" y1="310" x2="66" y2="345"/>
+            <line x1="66" y1="380" x2="82" y2="415"/><line x1="82" y1="380" x2="66" y2="415"/>
+          </g>
+          <rect x="38" y="112" width="412" height="15" rx="6" fill="#ffb300"/>
+          <rect x="20" y="112" width="34" height="42" rx="6" fill="#90a4ae"/>
+          <line x1="74" y1="66" x2="74" y2="114" stroke="#e08e00" stroke-width="8"/>
+          <line x1="74" y1="68" x2="428" y2="114" stroke="#78909c" stroke-width="4"/>
+          <line x1="74" y1="68" x2="30" y2="112" stroke="#78909c" stroke-width="4"/>
+          <rect x="58" y="446" width="34" height="16" rx="4" fill="#78909c"/>
+          <g class="hook-sway">
+            <line x1="392" y1="126" x2="392" y2="196" stroke="#546e7a" stroke-width="4"/>
+            <rect x="378" y="196" width="28" height="20" rx="5" fill="#ff7043"/>
+            <path d="M392 216 q-2 16 -14 14" fill="none" stroke="#546e7a" stroke-width="6" stroke-linecap="round"/>
+          </g>
+        </g>
+
+        <!-- Baumaterial -->
+        <g id="props">
+          <g>
+            <polygon points="612,462 638,398 664,462" fill="#ff7043"/>
+            <polygon points="622,434 654,434 659,448 617,448" fill="#fff"/>
+            <rect x="604" y="458" width="72" height="12" rx="5" fill="#e64a19"/>
+          </g>
+          <g stroke="#a1887f" stroke-width="3">
+            <rect x="118" y="438" width="64" height="24" rx="4" fill="#e57373"/>
+            <rect x="130" y="414" width="64" height="24" rx="4" fill="#ef9a9a"/>
+            <rect x="118" y="390" width="64" height="24" rx="4" fill="#e57373"/>
+          </g>
+          <g transform="rotate(-14 706 440)">
+            <rect x="676" y="430" width="88" height="17" rx="5" fill="#c98d54"/>
+            <rect x="676" y="449" width="88" height="17" rx="5" fill="#b57a42"/>
+          </g>
+        </g>
+
+        <!-- 1: Fundament -->
+        <g class="part" id="part-fundament">
+          <rect x="232" y="430" width="336" height="34" rx="10" fill="#b8c4ce" stroke="#8a9ba8" stroke-width="4"/>
+          <g stroke="#8a9ba8" stroke-width="4"><line x1="316" y1="434" x2="316" y2="460"/><line x1="400" y1="434" x2="400" y2="460"/><line x1="484" y1="434" x2="484" y2="460"/></g>
+          <rect class="outline" x="224" y="422" width="352" height="50" rx="14"/>
+        </g>
+
+        <!-- 6: Schornstein (hinterm Dach) -->
+        <g class="part" id="part-chimney">
+          <rect x="476" y="150" width="42" height="92" fill="#c96f5a" stroke="#a8503c" stroke-width="4"/>
+          <g stroke="#a8503c" stroke-width="3" opacity=".7">
+            <line x1="476" y1="172" x2="518" y2="172"/><line x1="476" y1="194" x2="518" y2="194"/><line x1="476" y1="216" x2="518" y2="216"/>
+          </g>
+          <rect x="466" y="138" width="62" height="17" rx="6" fill="#78909c"/>
+          <g class="smoke built-only">
+            <circle cx="497" cy="122" r="13"/><circle cx="497" cy="122" r="16"/><circle cx="497" cy="122" r="11"/>
+          </g>
+          <rect class="outline" x="462" y="132" width="70" height="116" rx="12"/>
+        </g>
+
+        <!-- 2: Wände -->
+        <g class="part" id="part-walls">
+          <polygon class="wall-fill" points="272,284 400,190 528,284"/>
+          <polygon points="272,284 400,190 528,284" fill="#fff" opacity=".16"/>
+          <rect class="wall-fill" x="272" y="282" width="256" height="152"/>
+          <g stroke="#000" stroke-width="3" opacity=".09">
+            <line x1="272" y1="312" x2="528" y2="312"/><line x1="272" y1="342" x2="528" y2="342"/>
+            <line x1="272" y1="372" x2="528" y2="372"/><line x1="272" y1="402" x2="528" y2="402"/>
+          </g>
+          <rect x="272" y="420" width="256" height="14" fill="#000" opacity=".12"/>
+          <path class="outline" d="M262 440 L262 282 L400 178 L538 282 L538 440 Z"/>
+        </g>
+
+        <!-- 3: Dach -->
+        <g class="part" id="part-roof">
+          <path class="roof-fill" d="M228 296 L400 154 L572 296 L530 296 L400 192 L270 296 Z"/>
+          <g fill="none" stroke="#000" stroke-width="4" opacity=".14" stroke-linecap="round">
+            <path d="M292 262 q14 12 28 0 q14 12 28 0"/><path d="M452 262 q14 12 28 0 q14 12 28 0"/>
+            <path d="M352 214 q13 11 26 0 q13 11 26 0"/>
+          </g>
+          <circle cx="400" cy="156" r="13" class="roof-fill" stroke="#000" stroke-opacity=".15" stroke-width="3"/>
+          <path class="outline" d="M220 302 L400 146 L580 302"/>
+        </g>
+
+        <!-- 4: Tür -->
+        <g class="part" id="part-door">
+          <path class="built-only" d="M374 434 L374 370 Q374 342 400 342 Q426 342 426 370 L426 434 Z" fill="#37474f"/>
+          <text id="doorCat" x="400" y="428" font-size="42" text-anchor="middle">🐱</text>
+          <g id="doorLeaf">
+            <path class="door-fill" d="M374 434 L374 370 Q374 342 400 342 Q426 342 426 370 L426 434 Z" stroke="#000" stroke-opacity=".2" stroke-width="4"/>
+            <path d="M385 426 L385 374 Q385 354 400 354 Q415 354 415 374 L415 426 Z" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="4"/>
+            <circle cx="400" cy="372" r="9" fill="#bdeaff" stroke="#fff" stroke-width="3"/>
+            <circle cx="416" cy="400" r="5.5" fill="#ffd93d" stroke="#c79a00" stroke-width="2"/>
+          </g>
+          <rect x="360" y="434" width="80" height="11" rx="5" fill="#90a4ae"/>
+          <path class="outline" d="M366 440 L366 368 Q366 334 400 334 Q434 334 434 368 L434 440"/>
+        </g>
+
+        <!-- 5: Fenster -->
+        <g class="part" id="part-windows">
+          <g>
+            <rect class="window-glass" x="296" y="316" width="58" height="58" rx="10" stroke="#fff" stroke-width="7"/>
+            <line x1="325" y1="316" x2="325" y2="374" stroke="#fff" stroke-width="6"/>
+            <line x1="296" y1="345" x2="354" y2="345" stroke="#fff" stroke-width="6"/>
+            <rect x="290" y="376" width="70" height="13" rx="6" fill="#a9713f"/>
+            <circle cx="304" cy="374" r="7" fill="#ff6b9d"/><circle cx="325" cy="370" r="7" fill="#ffd93d"/><circle cx="346" cy="374" r="7" fill="#ff6b9d"/>
+          </g>
+          <g>
+            <rect class="window-glass" x="446" y="316" width="58" height="58" rx="10" stroke="#fff" stroke-width="7"/>
+            <line x1="475" y1="316" x2="475" y2="374" stroke="#fff" stroke-width="6"/>
+            <line x1="446" y1="345" x2="504" y2="345" stroke="#fff" stroke-width="6"/>
+            <rect x="440" y="376" width="70" height="13" rx="6" fill="#a9713f"/>
+            <circle cx="454" cy="374" r="7" fill="#c39bff"/><circle cx="475" cy="370" r="7" fill="#ff8a65"/><circle cx="496" cy="374" r="7" fill="#c39bff"/>
+          </g>
+          <circle class="window-glass" cx="400" cy="250" r="22" stroke="#fff" stroke-width="7"/>
+          <line x1="400" y1="228" x2="400" y2="272" stroke="#fff" stroke-width="5"/>
+          <line x1="378" y1="250" x2="422" y2="250" stroke="#fff" stroke-width="5"/>
+          <rect class="outline" x="288" y="308" width="74" height="74" rx="14"/>
+          <rect class="outline" x="438" y="308" width="74" height="74" rx="14"/>
+          <circle class="outline" cx="400" cy="250" r="30"/>
+        </g>
+
+        <!-- 7: Garten -->
+        <g class="part" id="part-garden">
+          <g class="garden-item">
+            <rect x="136" y="356" width="20" height="88" rx="8" fill="#8d5a2b"/>
+            <circle cx="146" cy="314" r="54" fill="#43a832"/>
+            <circle cx="106" cy="344" r="37" fill="#57b83e"/>
+            <circle cx="188" cy="344" r="37" fill="#57b83e"/>
+            <circle cx="128" cy="300" r="8" fill="#ff5252"/><circle cx="168" cy="326" r="8" fill="#ff5252"/>
+            <circle cx="146" cy="350" r="8" fill="#ff5252"/><circle cx="104" cy="332" r="7" fill="#ff5252"/>
+          </g>
+          <g class="garden-item">
+            <ellipse cx="252" cy="436" rx="36" ry="24" fill="#43a832"/>
+            <ellipse cx="552" cy="436" rx="36" ry="24" fill="#43a832"/>
+            <circle cx="240" cy="428" r="6" fill="#ff6b9d"/><circle cx="264" cy="434" r="6" fill="#ffd93d"/>
+            <circle cx="540" cy="428" r="6" fill="#ffd93d"/><circle cx="564" cy="434" r="6" fill="#ff6b9d"/>
+          </g>
+          <g class="garden-item" fill="#e7d8c3" stroke="#cbb694" stroke-width="3">
+            <ellipse cx="400" cy="466" rx="30" ry="10"/>
+            <ellipse cx="396" cy="492" rx="40" ry="12"/>
+            <ellipse cx="404" cy="522" rx="52" ry="14"/>
+          </g>
+          <g class="garden-item">
+            <g fill="#fff" stroke="#d7ccc8" stroke-width="3">
+              <rect x="26" y="452" width="14" height="52" rx="5"/><rect x="76" y="452" width="14" height="52" rx="5"/>
+              <rect x="126" y="452" width="14" height="52" rx="5"/><rect x="176" y="452" width="14" height="52" rx="5"/>
+              <rect x="610" y="452" width="14" height="52" rx="5"/><rect x="660" y="452" width="14" height="52" rx="5"/>
+              <rect x="710" y="452" width="14" height="52" rx="5"/><rect x="760" y="452" width="14" height="52" rx="5"/>
+            </g>
+            <rect x="16" y="466" width="190" height="10" rx="5" fill="#fff" stroke="#d7ccc8" stroke-width="3"/>
+            <rect x="600" y="466" width="190" height="10" rx="5" fill="#fff" stroke="#d7ccc8" stroke-width="3"/>
+          </g>
+          <g class="garden-item">
+            <g stroke="#2e7d32" stroke-width="4" stroke-linecap="round">
+              <line x1="70" y1="540" x2="70" y2="516"/><line x1="150" y1="548" x2="150" y2="524"/>
+              <line x1="250" y1="540" x2="250" y2="516"/><line x1="560" y1="542" x2="560" y2="518"/>
+              <line x1="650" y1="548" x2="650" y2="524"/><line x1="735" y1="540" x2="735" y2="516"/>
+            </g>
+            <circle cx="70" cy="510" r="11" fill="#ff6b9d"/><circle cx="150" cy="518" r="11" fill="#ffd93d"/>
+            <circle cx="250" cy="510" r="11" fill="#c39bff"/><circle cx="560" cy="512" r="11" fill="#ff8a65"/>
+            <circle cx="650" cy="518" r="11" fill="#ff6b9d"/><circle cx="735" cy="510" r="11" fill="#ffd93d"/>
+          </g>
+          <ellipse class="outline" cx="400" cy="462" rx="330" ry="86"/>
+        </g>
+      </svg>
+
+      <div id="decoLayer"></div>
+      <div class="banner" id="banner">🎉 Fertig! 🎉</div>
+    </section>
+
+    <aside class="controls">
+      <div class="prompt-row">
+        <div class="mascot" aria-hidden="true">👷</div>
+        <div class="bubble" id="prompt" aria-live="polite">Los geht’s!</div>
+        <button class="speak-btn" id="speakBtn" aria-label="Vorlesen">🔊</button>
+      </div>
+      <div class="step-label" id="stepLabel"></div>
+
+      <!-- Bauen -->
+      <div id="buildControls">
+        <div id="colorWrap" hidden>
+          <div class="color-label" id="colorLabel">Welche Farbe?</div>
+          <div class="color-row" id="colorRow" style="margin-top:8px"></div>
+        </div>
+        <div class="tool-row" id="toolWrap">
+          <span class="tool-emoji" id="toolEmoji">🏗️</span>
+          <span class="tool-text" id="toolText"></span>
+        </div>
+        <div class="dots" id="dots" style="margin:12px 0"><span></span><span></span><span></span></div>
+        <button class="hammer-btn" id="hammerBtn" style="width:100%"><span class="h-emoji">🔨</span> Klopfen!</button>
+      </div>
+
+      <!-- Dekorieren -->
+      <div id="decoControls" hidden>
+        <div class="palette" id="palette"></div>
+        <p class="hint" style="margin:10px 0">Tippe ein Bild an und ziehe es an den richtigen Platz.<br/>Tippe auf Wand oder Dach zum Anmalen! 🎨</p>
+        <div class="action-row">
+          <button class="action-btn btn-clean" id="cleanBtn">🧹 Aufräumen</button>
+          <button class="action-btn btn-new" id="newBtn">🏠 Neues Haus</button>
+        </div>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var WALL_COLORS  = ["#ffd93d", "#ff9ec6", "#7ed0ff", "#8fe3b0", "#ffb26b", "#c3a6ff"];
+  var ROOF_COLORS  = ["#ff6b6b", "#b07d4f", "#4d96ff", "#6bcb77", "#9b5de5", "#8d99ae"];
+  var DOOR_COLORS  = ["#4d96ff", "#ff6b6b", "#43a832", "#9b5de5", "#ff8a00", "#00b8b8"];
+
+  var STEPS = [
+    { id: "fundament", name: "Fundament",   tool: "🏗️", toolText: "Der Kran hilft dir!",
+      prompt: "Bau das Fundament! Tippe 3-mal drauf! 🔨" },
+    { id: "walls", name: "Wände", tool: "🧱", toolText: "Stein auf Stein!",
+      prompt: "Jetzt die Wände! Welche Farbe? 🎨",
+      colorVar: "--wall", colors: WALL_COLORS, colorLabel: "Farbe für die Wände:" },
+    { id: "roof", name: "Dach", tool: "🏠", toolText: "Hoch hinaus!",
+      prompt: "Das Dach kommt drauf! Welche Farbe? 🎨",
+      colorVar: "--roof", colors: ROOF_COLORS, colorLabel: "Farbe für das Dach:" },
+    { id: "door", name: "Tür", tool: "🚪", toolText: "Klopf, klopf!",
+      prompt: "Eine Tür muss her! Welche Farbe? 🎨",
+      colorVar: "--door", colors: DOOR_COLORS, colorLabel: "Farbe für die Tür:" },
+    { id: "windows", name: "Fenster", tool: "🪟", toolText: "Damit die Sonne reinkommt!",
+      prompt: "Jetzt die Fenster! Tippe 3-mal! 🔨" },
+    { id: "chimney", name: "Schornstein", tool: "🧱", toolText: "Für den warmen Ofen!",
+      prompt: "Ein Schornstein obendrauf! 🔨" },
+    { id: "garden", name: "Garten", tool: "🌳", toolText: "Blumen und ein Baum!",
+      prompt: "Zum Schluss der Garten! 🌸" }
+  ];
+
+  var DECOS = [
+    { e: "🌳", label: "Baum",        zone: "ground", size: "big" },
+    { e: "🌸", label: "Blume",       zone: "ground", size: "small" },
+    { e: "🌻", label: "Sonnenblume", zone: "ground", size: "" },
+    { e: "🐶", label: "Hund",        zone: "ground", size: "", sound: "bark" },
+    { e: "🐱", label: "Katze",       zone: "ground", size: "", sound: "meow" },
+    { e: "🐰", label: "Hase",        zone: "ground", size: "", sound: "boing" },
+    { e: "🚗", label: "Auto",        zone: "ground", size: "big", sound: "horn" },
+    { e: "🦋", label: "Schmetterling", zone: "sky",  size: "small", sound: "chirp" },
+    { e: "🐦", label: "Vogel",       zone: "sky",    size: "", sound: "chirp" },
+    { e: "☁️", label: "Wolke",       zone: "sky",    size: "big" },
+    { e: "🌈", label: "Regenbogen",  zone: "sky",    size: "big", sound: "sparkle" },
+    { e: "🎈", label: "Luftballon",  zone: "sky",    size: "", sound: "boing" }
+  ];
+
+  var scene = document.getElementById("scene");
+  var promptEl = document.getElementById("prompt");
+  var stepLabel = document.getElementById("stepLabel");
+  var starsEl = document.getElementById("stars");
+  var dotsEl = document.getElementById("dots");
+  var colorWrap = document.getElementById("colorWrap");
+  var colorRow = document.getElementById("colorRow");
+  var colorLabel = document.getElementById("colorLabel");
+  var toolWrap = document.getElementById("toolWrap");
+  var toolEmoji = document.getElementById("toolEmoji");
+  var toolText = document.getElementById("toolText");
+  var hammerBtn = document.getElementById("hammerBtn");
+  var buildControls = document.getElementById("buildControls");
+  var decoControls = document.getElementById("decoControls");
+  var palette = document.getElementById("palette");
+  var decoLayer = document.getElementById("decoLayer");
+  var banner = document.getElementById("banner");
+  var soundBtn = document.getElementById("soundBtn");
+  var dayBtn = document.getElementById("dayBtn");
+
+  var step = 0, taps = 0, done = false, night = false, soundOn = true;
+  var colorIndex = { "--wall": 0, "--roof": 0, "--door": 0 };
+  var zTop = 10, decoCount = 0;
+  var bannerTimer = null;
+
+  /* ---------- Sterne ---------- */
+  STEPS.forEach(function () {
+    var s = document.createElement("span");
+    s.textContent = "⭐";
+    starsEl.appendChild(s);
+  });
+  function updateStars() {
+    Array.prototype.forEach.call(starsEl.children, function (s, i) {
+      s.classList.toggle("on", i < step || done);
+    });
+  }
+
+  /* ---------- Ton (selbst gemacht, keine Dateien) ---------- */
+  var audioCtx = null;
+  function ensureAudio() {
+    if (!audioCtx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+  }
+  function tone(freq, dur, type, vol, delay, slideTo) {
+    if (!soundOn || !audioCtx) return;
+    var t = audioCtx.currentTime + (delay || 0);
+    var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type || "sine";
+    o.frequency.setValueAtTime(freq, t);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol || 0.16, t + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(t); o.stop(t + dur + 0.05);
+  }
+  var SFX = {
+    knock:   function () { tone(210, 0.13, "triangle", 0.28, 0, 75); tone(95, 0.16, "sine", 0.3, 0, 55); },
+    pop:     function () { tone(520, 0.14, "sine", 0.2, 0, 880); },
+    success: function () { [523, 659, 784].forEach(function (f, i) { tone(f, 0.22, "triangle", 0.2, i * 0.09); }); },
+    fanfare: function () { [523, 659, 784, 1047, 784, 1047, 1319].forEach(function (f, i) { tone(f, 0.3, "triangle", 0.22, i * 0.13); }); },
+    boing:   function () { tone(280, 0.28, "sine", 0.2, 0, 640); },
+    chirp:   function () { tone(1400, 0.1, "sine", 0.13, 0, 1900); tone(1600, 0.12, "sine", 0.13, 0.12, 2100); },
+    bark:    function () { tone(240, 0.09, "square", 0.1, 0, 160); tone(240, 0.09, "square", 0.1, 0.14, 160); },
+    meow:    function () { tone(620, 0.32, "sawtooth", 0.055, 0, 950); tone(950, 0.2, "sawtooth", 0.045, 0.2, 560); },
+    horn:    function () { tone(392, 0.22, "square", 0.09); tone(494, 0.22, "square", 0.09); },
+    sparkle: function () { [1047, 1319, 1568, 2093].forEach(function (f, i) { tone(f, 0.2, "sine", 0.12, i * 0.07); }); },
+    creak:   function () { tone(180, 0.3, "sawtooth", 0.04, 0, 320); },
+    splash:  function () { tone(900, 0.16, "sine", 0.1, 0, 420); tone(1100, 0.14, "sine", 0.08, 0.1, 520); }
+  };
+  function play(name) { ensureAudio(); if (SFX[name]) SFX[name](); }
+
+  /* ---------- Effekte ---------- */
+  var CONFETTI_COLORS = ["#ff6b6b", "#ffd93d", "#6bcb77", "#4d96ff", "#ff9ec6", "#9b5de5", "#ff8a00"];
+  var reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function confetti(n) {
+    if (reducedMotion) return;
+    for (var i = 0; i < n; i++) {
+      var c = document.createElement("div");
+      c.className = "confetti";
+      var size = 7 + Math.random() * 8;
+      c.style.width = size + "px";
+      c.style.height = size * 1.5 + "px";
+      c.style.left = Math.random() * 98 + "%";
+      c.style.background = CONFETTI_COLORS[i % CONFETTI_COLORS.length];
+      c.style.animationDuration = 2 + Math.random() * 1.8 + "s";
+      c.style.animationDelay = Math.random() * 0.5 + "s";
+      scene.appendChild(c);
+      (function (el) { setTimeout(function () { el.remove(); }, 4600); })(c);
+    }
+  }
+  function fxAt(xPct, yPct) {
+    var h = document.createElement("div");
+    h.className = "fx fx-hammer";
+    h.textContent = "🔨";
+    h.style.left = xPct + "%"; h.style.top = yPct + "%";
+    scene.appendChild(h);
+    setTimeout(function () { h.remove(); }, 420);
+    for (var i = 0; i < 5; i++) {
+      var d = document.createElement("div");
+      d.className = "fx fx-dust";
+      d.style.left = (xPct + (Math.random() * 9 - 4.5)) + "%";
+      d.style.top = (yPct + (Math.random() * 5 - 2)) + "%";
+      scene.appendChild(d);
+      (function (el) { setTimeout(function () { el.remove(); }, 600); })(d);
+    }
+  }
+
+  /* ---------- Bauen ---------- */
+  function partEl(id) { return document.getElementById("part-" + id); }
+
+  function showStep() {
+    var s = STEPS[step];
+    taps = 0;
+    updateDots();
+    promptEl.textContent = s.prompt;
+    stepLabel.textContent = "Schritt " + (step + 1) + " von " + STEPS.length + ": " + s.name;
+    partEl(s.id).classList.add("ghost");
+    if (s.colors) {
+      colorWrap.hidden = false;
+      toolWrap.hidden = true;
+      colorLabel.textContent = s.colorLabel;
+      colorRow.innerHTML = "";
+      s.colors.forEach(function (col, i) {
+        var b = document.createElement("button");
+        b.className = "color-btn" + (i === colorIndex[s.colorVar] ? " selected" : "");
+        b.style.background = col;
+        b.textContent = i === colorIndex[s.colorVar] ? "✓" : "";
+        b.setAttribute("aria-label", "Farbe wählen");
+        b.addEventListener("click", function () {
+          ensureAudio();
+          colorIndex[s.colorVar] = i;
+          scene.style.setProperty(s.colorVar, col);
+          Array.prototype.forEach.call(colorRow.children, function (c, j) {
+            c.classList.toggle("selected", j === i);
+            c.textContent = j === i ? "✓" : "";
+          });
+          play("pop");
+        });
+        colorRow.appendChild(b);
+      });
+    } else {
+      colorWrap.hidden = true;
+      toolWrap.hidden = false;
+      toolEmoji.textContent = s.tool;
+      toolText.textContent = s.toolText;
+    }
+    updateStars();
+  }
+
+  function updateDots() {
+    Array.prototype.forEach.call(dotsEl.children, function (d, i) {
+      d.classList.toggle("on", i < taps);
+    });
+  }
+
+  function knock(xPct, yPct) {
+    if (done) return;
+    ensureAudio();
+    var s = STEPS[step];
+    var el = partEl(s.id);
+    play("knock");
+    if (xPct != null) fxAt(xPct, yPct);
+    hammerBtn.classList.remove("hit");
+    void hammerBtn.offsetWidth;
+    hammerBtn.classList.add("hit");
+    el.classList.remove("shake");
+    void el.getBBox;
+    el.classList.add("shake");
+    setTimeout(function () { el.classList.remove("shake"); }, 340);
+    taps++;
+    updateDots();
+    if (taps >= 3) {
+      el.classList.remove("ghost", "shake");
+      el.classList.add("built");
+      step++;
+      updateStars();
+      if (step >= STEPS.length) {
+        finishHouse();
+      } else {
+        play("success");
+        confetti(14);
+        showStep();
+      }
+    }
+  }
+
+  function finishHouse() {
+    done = true;
+    scene.classList.add("done");
+    buildControls.hidden = true;
+    decoControls.hidden = false;
+    stepLabel.textContent = "⭐ Geschafft! Alle 7 Sterne! ⭐";
+    promptEl.textContent = "Fertig! Dein Haus ist wunderschön! Jetzt dekorieren! 🎨";
+    updateStars();
+    play("fanfare");
+    confetti(90);
+    banner.textContent = "🎉 Fertig! 🎉";
+    banner.classList.remove("small");
+    banner.classList.add("show");
+    clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(function () { banner.classList.add("small"); }, 3400);
+  }
+
+  hammerBtn.addEventListener("click", function () {
+    var r = scene.getBoundingClientRect();
+    knock(50, 46);
+    void r;
+  });
+
+  scene.addEventListener("pointerdown", function (ev) {
+    if (done) return;
+    var r = scene.getBoundingClientRect();
+    knock((ev.clientX - r.left) / r.width * 100, (ev.clientY - r.top) / r.height * 100);
+  });
+
+  /* ---------- Nach dem Bauen: Haus antippen ---------- */
+  function repaint(varName, colors, el) {
+    colorIndex[varName] = (colorIndex[varName] + 1) % colors.length;
+    scene.style.setProperty(varName, colors[colorIndex[varName]]);
+    el.classList.remove("repaint");
+    void el.getBBox;
+    el.classList.add("repaint");
+    setTimeout(function () { el.classList.remove("repaint"); }, 480);
+    play("pop");
+    promptEl.textContent = "Tolle Farbe! 🎨";
+  }
+  partEl("walls").addEventListener("click", function () { if (done) repaint("--wall", WALL_COLORS, this); });
+  partEl("roof").addEventListener("click", function () { if (done) repaint("--roof", ROOF_COLORS, this); });
+  partEl("door").addEventListener("click", function () {
+    if (!done) return;
+    var leaf = document.getElementById("doorLeaf");
+    var cat = document.getElementById("doorCat");
+    var open = leaf.classList.toggle("open");
+    cat.classList.toggle("show", open);
+    play(open ? "creak" : "pop");
+    if (open) { promptEl.textContent = "Guck mal, eine Katze wohnt hier! 🐱"; setTimeout(function () { play("meow"); }, 350); }
+  });
+  partEl("windows").addEventListener("click", function () {
+    if (!done) return;
+    var glasses = this.querySelectorAll(".window-glass");
+    var lit = !glasses[0].classList.contains("lit");
+    glasses.forEach(function (g) { g.classList.toggle("lit", lit); });
+    play("sparkle");
+    promptEl.textContent = lit ? "Licht an! 💡" : "Licht aus! 🌙";
+  });
+
+  /* Sonne / Mond / Wolken */
+  document.getElementById("sun").addEventListener("click", function () { if (done) setNight(true); });
+  document.getElementById("moon").addEventListener("click", function () { if (done) setNight(false); });
+  document.querySelectorAll("[data-cloud]").forEach(function (cloud) {
+    cloud.addEventListener("click", function () {
+      if (!done) return;
+      play("splash");
+      var r = scene.getBoundingClientRect();
+      var box = cloud.getBoundingClientRect();
+      for (var i = 0; i < 7; i++) {
+        var d = document.createElement("div");
+        d.className = "fx fx-drop";
+        d.textContent = "💧";
+        d.style.left = ((box.left - r.left + Math.random() * box.width) / r.width * 100) + "%";
+        d.style.top = ((box.bottom - r.top) / r.height * 100) + "%";
+        d.style.animationDelay = Math.random() * 0.35 + "s";
+        scene.appendChild(d);
+        (function (el) { setTimeout(function () { el.remove(); }, 1500); })(d);
+      }
+    });
+  });
+
+  /* ---------- Dekorieren ---------- */
+  DECOS.forEach(function (d) {
+    var b = document.createElement("button");
+    b.className = "pal-btn";
+    b.textContent = d.e;
+    b.setAttribute("aria-label", d.label + " hinzufügen");
+    b.title = d.label;
+    b.addEventListener("click", function () { addDeco(d); });
+    palette.appendChild(b);
+  });
+
+  function addDeco(d) {
+    ensureAudio();
+    if (decoCount >= 30) {
+      promptEl.textContent = "Oh, der Garten ist ganz voll! 🧹";
+      play("boing");
+      return;
+    }
+    decoCount++;
+    var el = document.createElement("div");
+    el.className = "deco" + (d.size ? " " + d.size : "");
+    el.textContent = d.e;
+    el.setAttribute("role", "button");
+    el.setAttribute("aria-label", d.label);
+    var x, y;
+    if (d.zone === "sky") { x = 12 + Math.random() * 76; y = 13 + Math.random() * 20; }
+    else { x = 9 + Math.random() * 82; y = 74 + Math.random() * 13; }
+    el.style.left = x + "%";
+    el.style.top = y + "%";
+    el.style.zIndex = ++zTop;
+    decoLayer.appendChild(el);
+    play(d.sound || "pop");
+    promptEl.textContent = d.e + " " + d.label + "! Zieh es an den richtigen Platz!";
+    makeDraggable(el, d);
+  }
+
+  function makeDraggable(el, d) {
+    var dragging = false, moved = false, startX = 0, startY = 0;
+    el.addEventListener("pointerdown", function (ev) {
+      ev.stopPropagation();
+      ensureAudio();
+      dragging = true; moved = false;
+      startX = ev.clientX; startY = ev.clientY;
+      el.setPointerCapture(ev.pointerId);
+      el.style.zIndex = ++zTop;
+      el.style.animation = "none";
+    });
+    el.addEventListener("pointermove", function (ev) {
+      if (!dragging) return;
+      if (Math.abs(ev.clientX - startX) + Math.abs(ev.clientY - startY) > 7) moved = true;
+      if (!moved) return;
+      var r = scene.getBoundingClientRect();
+      var x = (ev.clientX - r.left) / r.width * 100;
+      var y = (ev.clientY - r.top) / r.height * 100;
+      el.style.left = Math.max(3, Math.min(97, x)) + "%";
+      el.style.top = Math.max(4, Math.min(96, y)) + "%";
+    });
+    function end() {
+      if (!dragging) return;
+      dragging = false;
+      if (!moved) {
+        el.classList.remove("bounce");
+        void el.offsetWidth;
+        el.classList.add("bounce");
+        play(d.sound || "boing");
+      } else {
+        play("pop");
+      }
+    }
+    el.addEventListener("pointerup", end);
+    el.addEventListener("pointercancel", end);
+  }
+
+  document.getElementById("cleanBtn").addEventListener("click", function () {
+    decoLayer.innerHTML = "";
+    decoCount = 0;
+    play("splash");
+    promptEl.textContent = "Alles aufgeräumt! 🧹";
+  });
+
+  /* ---------- Tag / Nacht, Ton, Neustart ---------- */
+  function setNight(on) {
+    night = on;
+    scene.classList.toggle("night", on);
+    document.body.classList.toggle("night", on);
+    dayBtn.textContent = on ? "☀️" : "🌙";
+    play(on ? "sparkle" : "chirp");
+    if (done) promptEl.textContent = on ? "Gute Nacht! Die Fenster leuchten. 🌙" : "Guten Morgen, Sonne! ☀️";
+  }
+  dayBtn.addEventListener("click", function () { ensureAudio(); setNight(!night); });
+
+  soundBtn.addEventListener("click", function () {
+    soundOn = !soundOn;
+    soundBtn.textContent = soundOn ? "🎵" : "🔇";
+    if (soundOn) play("pop");
+  });
+
+  function resetGame() {
+    step = 0; taps = 0; done = false; decoCount = 0;
+    decoLayer.innerHTML = "";
+    scene.classList.remove("done");
+    banner.classList.remove("show", "small");
+    STEPS.forEach(function (s) { partEl(s.id).classList.remove("ghost", "built", "shake", "repaint"); });
+    document.getElementById("doorLeaf").classList.remove("open");
+    document.getElementById("doorCat").classList.remove("show");
+    document.querySelectorAll(".window-glass.lit").forEach(function (g) { g.classList.remove("lit"); });
+    colorIndex = { "--wall": 0, "--roof": 0, "--door": 0 };
+    scene.style.setProperty("--wall", WALL_COLORS[0]);
+    scene.style.setProperty("--roof", ROOF_COLORS[0]);
+    scene.style.setProperty("--door", DOOR_COLORS[0]);
+    buildControls.hidden = false;
+    decoControls.hidden = true;
+    if (night) setNight(false);
+    showStep();
+  }
+
+  function twoTap(btn, label, action) {
+    var armed = false, timer = null, original = btn.innerHTML;
+    btn.addEventListener("click", function () {
+      ensureAudio();
+      if (!armed) {
+        armed = true;
+        btn.classList.add("warn");
+        btn.innerHTML = label;
+        play("boing");
+        timer = setTimeout(function () {
+          armed = false; btn.classList.remove("warn"); btn.innerHTML = original;
+        }, 3000);
+      } else {
+        clearTimeout(timer);
+        armed = false;
+        btn.classList.remove("warn");
+        btn.innerHTML = original;
+        action();
+      }
+    });
+  }
+  twoTap(document.getElementById("resetBtn"), "❓", resetGame);
+  twoTap(document.getElementById("newBtn"), "❓ Wirklich neu?", resetGame);
+
+  /* ---------- Vorlesen ---------- */
+  document.getElementById("speakBtn").addEventListener("click", function () {
+    ensureAudio();
+    if (!("speechSynthesis" in window)) { play("pop"); return; }
+    window.speechSynthesis.cancel();
+    var u = new SpeechSynthesisUtterance(promptEl.textContent.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, ""));
+    u.lang = "de-DE";
+    u.rate = 0.95;
+    u.pitch = 1.1;
+    window.speechSynthesis.speak(u);
+  });
+
+  /* Doppeltippen-Zoom auf der Spielfläche verhindern */
+  scene.addEventListener("touchstart", function (ev) {
+    if (ev.touches.length > 1) ev.preventDefault();
+  }, { passive: false });
+
+  scene.style.setProperty("--wall", WALL_COLORS[0]);
+  scene.style.setProperty("--roof", ROOF_COLORS[0]);
+  scene.style.setProperty("--door", DOOR_COLORS[0]);
+  showStep();
+})();
+</script>
+</body>
+</html>
