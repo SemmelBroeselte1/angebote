@@ -75,16 +75,21 @@
     position:absolute;top:10px;left:10px;max-width:min(78%,430px);line-height:1.3;
     background:rgba(20,42,66,.72);color:#fff;font-weight:800;font-size:13.5px;
     padding:8px 13px;border-radius:999px;pointer-events:none;backdrop-filter:blur(3px);
+    transition:opacity .15s ease;
   }
+  /* Beim Ziehen verschwindet der Hinweis, damit er kein Teil verdeckt */
+  .hint.dragging-hide{opacity:0}
+  /* Die Auswahl-Leiste liegt unter dem Bild, nie darüber –
+     so verdeckt sie das ausgewählte Teil nicht. */
   .selbar{
-    position:absolute;left:50%;transform:translateX(-50%);bottom:10px;line-height:1.2;
-    display:flex;flex-wrap:wrap;justify-content:center;gap:6px;max-width:96%;
-    background:rgba(20,42,66,.78);padding:7px;border-radius:18px;backdrop-filter:blur(4px);
+    margin-top:10px;line-height:1.2;
+    display:flex;flex-wrap:wrap;justify-content:center;gap:6px;
+    background:rgba(20,42,66,.92);padding:8px;border-radius:18px;box-shadow:var(--shadow);
   }
   .selbar[hidden]{display:none}
   .selbar button{
     border:0;border-radius:12px;background:rgba(255,255,255,.14);color:#fff;
-    font-weight:900;font-size:13px;padding:8px 11px;min-height:40px;
+    font-weight:900;font-size:14px;padding:9px 12px;min-height:44px;
   }
   .selbar button:hover{background:rgba(255,255,255,.26)}
   .selbar button.danger{background:rgba(231,76,60,.85)}
@@ -201,15 +206,6 @@
       <canvas id="scene" width="1600" height="1067" tabindex="0"
         aria-label="Bau- und Malfläche. Tippe auf Teile, um sie zu verschieben. Mit den Pfeiltasten bewegst du das ausgewählte Teil."></canvas>
       <div class="hint" id="hint">Wähle ein Haus oder baue dein eigenes!</div>
-      <div class="selbar" id="selbar" hidden>
-        <button type="button" data-sel="bigger">＋ Größer</button>
-        <button type="button" data-sel="smaller">－ Kleiner</button>
-        <button type="button" data-sel="rotate">⟳ Drehen</button>
-        <button type="button" data-sel="copy">⧉ Kopieren</button>
-        <button type="button" data-sel="front">⬆ Nach vorne</button>
-        <button type="button" data-sel="back">⬇ Nach hinten</button>
-        <button type="button" data-sel="delete" class="danger">🗑 Löschen</button>
-      </div>
       <div class="banner" id="banner" hidden>
         <div class="banner-card" role="dialog" aria-labelledby="banner-title">
           <div class="stars" aria-hidden="true">⭐⭐⭐</div>
@@ -232,6 +228,16 @@
           </div>
         </div>
       </div>
+    </div>
+
+    <div class="selbar" id="selbar" hidden>
+      <button type="button" data-sel="bigger">＋ Größer</button>
+      <button type="button" data-sel="smaller">－ Kleiner</button>
+      <button type="button" data-sel="rotate">⟳ Drehen</button>
+      <button type="button" data-sel="copy">⧉ Kopieren</button>
+      <button type="button" data-sel="front">⬆ Nach vorne</button>
+      <button type="button" data-sel="back">⬇ Nach hinten</button>
+      <button type="button" data-sel="delete" class="danger">🗑 Löschen</button>
     </div>
   </section>
 
@@ -281,7 +287,7 @@
       <div class="grid cols3" id="shapes-grid"></div>
       <h2>Farbe</h2>
       <div class="palette" data-palette="build" aria-label="Farbe für Bauteile und Formen"></div>
-      <p class="note">Tippe auf ein Teil, dann ziehe es im Bild an die richtige Stelle. Mit den Knöpfen unten im Bild kannst du es größer machen, drehen oder kopieren. Zwei Finger auf dem Teil machen es größer oder kleiner.</p>
+      <p class="note">Tippe auf ein Teil, dann ziehe es im Bild an die richtige Stelle. Mit den Knöpfen unter dem Bild kannst du es größer machen, drehen oder kopieren. Zwei Finger auf dem Teil machen es größer oder kleiner.</p>
     </section>
 
     <section class="panel" id="panel-malen" hidden>
@@ -1123,12 +1129,29 @@ function render(){
   ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);
   drawScene(ctx,state.scene);
   drawHouse(ctx,state,600,652,1);
-  state.objects.forEach(function(o){ drawObject(ctx,o); });
+  var sel=selectedObj();
+  /* Das Teil, das gerade gezogen wird, kommt ganz nach vorne und wird
+     leicht angehoben gezeichnet – so verschwindet es beim Verschieben
+     nicht hinter anderen Teilen oder der Malerei. */
+  var liftId=(drag && drag.moved) ? drag.id : (pinch && sel ? sel.id : null);
+  hintEl.classList.toggle("dragging-hide", !!(drag || pinch));
+  state.objects.forEach(function(o){ if(o.id!==liftId) drawObject(ctx,o); });
   drawSign(ctx,state);
   ctx.drawImage(paintCanvas,0,0);
-  var sel=selectedObj();
+  if(liftId!=null){
+    var lift=null;
+    state.objects.forEach(function(o){ if(o.id===liftId) lift=o; });
+    if(lift){
+      ctx.save();
+      ctx.translate(lift.x,lift.y); ctx.scale(1.05,1.05); ctx.translate(-lift.x,-lift.y);
+      ctx.shadowColor="rgba(20,42,66,.35)"; ctx.shadowBlur=18; ctx.shadowOffsetY=10;
+      drawObject(ctx,lift);
+      ctx.restore();
+    }
+  }
   if(sel && ui.tab!=="malen"){
     ctx.save(); ctx.translate(sel.x,sel.y); ctx.rotate(sel.rot);
+    if(sel.id===liftId) ctx.scale(1.05,1.05);
     ctx.setLineDash([12,9]); ctx.strokeStyle="#ff7a45"; ctx.lineWidth=4;
     rr(ctx,-sel.w/2-10,-sel.h/2-10,sel.w+20,sel.h+20,16); ctx.stroke();
     ctx.setLineDash([]); ctx.fillStyle="#ff7a45";
@@ -1460,6 +1483,10 @@ canvas.addEventListener("pointerdown",function(e){
     var sel=selectedObj();
     pinch={dist:Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y),w:sel.w,h:sel.h,pre:snapshot(),pushed:false};
     drag=null;
+    /* Nach vorne holen, damit das Teil beim Vergrößern sichtbar bleibt */
+    state.objects=state.objects.filter(function(o){return o.id!==sel.id;});
+    state.objects.push(sel);
+    render();
     return;
   }
   if(pointers.size>1) return;
@@ -1513,6 +1540,10 @@ canvas.addEventListener("pointermove",function(e){
     if(!o) return;
     if(!drag.moved && Math.hypot(p.x-(o.x+drag.dx),p.y-(o.y+drag.dy))>4){
       pushSnapshot(drag.pre); drag.moved=true;
+      /* Beim Losziehen nach vorne holen, damit das Teil nicht
+         hinter anderen Teilen verdeckt weiterwandert */
+      state.objects=state.objects.filter(function(x){return x.id!==o.id;});
+      state.objects.push(o);
     }
     if(drag.moved){
       o.x=Math.max(24,Math.min(W-24,p.x-drag.dx));
@@ -1528,6 +1559,7 @@ function endPointer(e){
     if(drag && drag.moved) popSound();
     drag=null; painting=null;
     canvas.classList.remove("dragging");
+    render();
   }
 }
 canvas.addEventListener("pointerup",endPointer);
