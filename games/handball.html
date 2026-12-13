@@ -1,0 +1,1225 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light" />
+    <link rel="icon" href="data:," />
+    <title>Handball-Spiel</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+    <style>
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body { height: 100%; }
+      body {
+        margin: 0;
+        font-family: "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
+        background: #0d3b5c;
+        color: #123;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        height: 100dvh;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+        user-select: none;
+        -webkit-user-select: none;
+        touch-action: manipulation;
+      }
+      button { font-family: inherit; cursor: pointer; min-height: 44px; }
+      button:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
+
+      /* ---------- HUD ---------- */
+      header {
+        display: flex; align-items: center; gap: 8px;
+        padding: 8px 10px;
+        background: linear-gradient(180deg, #0d3b5c, #0a2f49);
+        color: #fff;
+        flex: 0 0 auto;
+        z-index: 5;
+      }
+      .chip {
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        background: rgba(255,255,255,.12);
+        border: 2px solid rgba(255,255,255,.18);
+        border-radius: 14px;
+        padding: 3px 12px 5px;
+        min-width: 68px;
+        line-height: 1.05;
+      }
+      .chip .lab { font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #a8d8f0; }
+      .chip .val { font-family: "Baloo 2", "Nunito", sans-serif; font-size: 21px; font-weight: 800; }
+      .chip.goals .val { color: #ffd23f; }
+      .chip.streak { min-width: 56px; }
+      .chip.streak .val { color: #ff9f43; }
+      header .spacer { flex: 1; }
+      .icon-btn {
+        width: 46px; height: 46px; border-radius: 14px;
+        border: 2px solid rgba(255,255,255,.18);
+        background: rgba(255,255,255,.12);
+        color: #fff; font-size: 20px;
+        display: flex; align-items: center; justify-content: center;
+        flex: 0 0 auto;
+      }
+      .icon-btn:active { transform: scale(.94); }
+      @media (max-width: 560px) {
+        .chip { min-width: 54px; padding: 3px 8px 5px; }
+        .chip .val { font-size: 18px; }
+        .chip.streak { display: none; }
+        .chip.streak.on { display: flex; }
+      }
+
+      /* ---------- Spielfeld ---------- */
+      main { position: relative; flex: 1 1 auto; min-height: 0; }
+      canvas#game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+      .hint {
+        position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+        background: rgba(10, 47, 73, .88); color: #fff;
+        font-weight: 800; font-size: clamp(13px, 2.6vw, 17px);
+        padding: 8px 16px; border-radius: 999px;
+        border: 2px solid rgba(255,255,255,.25);
+        white-space: nowrap; pointer-events: none;
+        max-width: 96vw; text-overflow: ellipsis; overflow: hidden;
+        z-index: 3;
+      }
+      .hint.golden { background: linear-gradient(90deg, #b8860b, #e6a817); border-color: #ffd23f; color: #fffbe6; }
+      .hint.hidden { display: none; }
+
+      /* Ergebnis-Banner */
+      .result {
+        position: absolute; left: 50%; top: 34%;
+        transform: translate(-50%, -50%) scale(.6);
+        text-align: center; pointer-events: none; z-index: 4;
+        opacity: 0; transition: opacity .18s ease, transform .18s cubic-bezier(.2,1.6,.4,1);
+        width: max-content; max-width: 94vw;
+      }
+      .result.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+      .result .big {
+        font-family: "Baloo 2", "Nunito", sans-serif;
+        font-size: clamp(44px, 11vw, 84px); font-weight: 800; line-height: 1;
+        color: #fff;
+        text-shadow: 0 3px 0 rgba(0,0,0,.25), 0 6px 22px rgba(0,0,0,.45);
+        letter-spacing: .01em;
+      }
+      .result.goal .big { color: #ffd23f; }
+      .result .sub {
+        margin-top: 6px; display: inline-block;
+        background: rgba(10,47,73,.88); color: #fff; font-weight: 800;
+        font-size: clamp(14px, 3vw, 19px);
+        padding: 6px 16px; border-radius: 999px;
+      }
+
+      /* ---------- Overlays (Menü / Ende) ---------- */
+      .overlay {
+        position: absolute; inset: 0; z-index: 6;
+        display: flex; align-items: center; justify-content: center;
+        background: rgba(6, 32, 52, .55);
+        padding: 14px;
+        overflow-y: auto;
+      }
+      .overlay.hidden { display: none; }
+      .card {
+        background: #fffdf5;
+        border-radius: 26px;
+        border: 4px solid #ffd23f;
+        box-shadow: 0 18px 50px rgba(0,0,0,.45);
+        padding: clamp(16px, 3.5vw, 30px);
+        width: min(560px, 100%);
+        text-align: center;
+        margin: auto;
+      }
+      .card h1 {
+        font-family: "Baloo 2", "Nunito", sans-serif;
+        font-size: clamp(32px, 7.5vw, 50px); font-weight: 800;
+        margin: 0; line-height: 1.05; color: #0d3b5c;
+      }
+      .card h1 .accent { color: #e4572e; }
+      .card .tagline { margin: 6px 0 0; font-weight: 800; color: #5a6b78; font-size: clamp(14px, 3vw, 17px); }
+
+      .steps {
+        display: flex; gap: 8px; margin: 18px 0 4px;
+      }
+      .step {
+        flex: 1; background: #eaf5fc; border-radius: 16px; padding: 10px 6px;
+        font-weight: 800; font-size: clamp(12px, 2.8vw, 15px); color: #0d3b5c; line-height: 1.25;
+      }
+      .step .num {
+        display: flex; align-items: center; justify-content: center;
+        width: 30px; height: 30px; margin: 0 auto 6px;
+        background: #e4572e; color: #fff; border-radius: 50%;
+        font-family: "Baloo 2", sans-serif; font-size: 17px;
+      }
+      .step .emoji { font-size: 22px; display: block; margin-bottom: 2px; }
+
+      .diff-label { margin: 18px 0 8px; font-weight: 900; color: #0d3b5c; font-size: 15px; letter-spacing: .04em; text-transform: uppercase; }
+      .diffs { display: flex; gap: 8px; }
+      .diff {
+        flex: 1; border: 3px solid #d7e6ef; background: #fff;
+        border-radius: 18px; padding: 10px 4px 12px;
+        font-weight: 900; color: #0d3b5c; font-size: clamp(15px, 3.4vw, 19px);
+        line-height: 1.2;
+      }
+      .diff small { display: block; font-size: 12px; font-weight: 800; color: #7b8b97; margin-top: 2px; }
+      .diff .emoji { font-size: 26px; display: block; margin-bottom: 4px; }
+      .diff.sel { border-color: #e4572e; background: #fff1e8; box-shadow: 0 4px 0 #e4572e; }
+      .diff:active { transform: translateY(2px); }
+
+      .big-btn {
+        margin-top: 20px; width: 100%;
+        font-family: "Baloo 2", "Nunito", sans-serif;
+        font-size: clamp(22px, 5vw, 28px); font-weight: 800;
+        color: #fff; background: linear-gradient(180deg, #f2762e, #e4572e);
+        border: none; border-radius: 999px; padding: 14px 20px;
+        box-shadow: 0 6px 0 #b23e1c, 0 12px 24px rgba(228,87,46,.35);
+      }
+      .big-btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #b23e1c; }
+      .ghost-btn {
+        margin-top: 12px; width: 100%;
+        font-size: 17px; font-weight: 900; color: #0d3b5c;
+        background: #eaf5fc; border: 3px solid #cfe6f4; border-radius: 999px; padding: 11px 20px;
+      }
+      .ghost-btn:active { transform: translateY(2px); }
+
+      .trophy { font-size: clamp(54px, 13vw, 80px); line-height: 1; }
+      .stars { font-size: clamp(34px, 8vw, 48px); letter-spacing: 6px; line-height: 1.2; }
+      .stars .off { opacity: .22; filter: grayscale(1); }
+      .stats { display: flex; gap: 8px; margin-top: 14px; }
+      .stat { flex: 1; background: #eaf5fc; border-radius: 16px; padding: 10px 4px; }
+      .stat .v { font-family: "Baloo 2", sans-serif; font-size: clamp(22px, 5.5vw, 30px); font-weight: 800; color: #0d3b5c; line-height: 1.1; }
+      .stat .l { font-size: 12px; font-weight: 900; text-transform: uppercase; letter-spacing: .06em; color: #7b8b97; }
+
+      /* ---------- Steuerung unten ---------- */
+      footer {
+        flex: 0 0 auto; z-index: 5;
+        background: linear-gradient(0deg, #0d3b5c, #0a2f49);
+        padding: 10px 12px calc(12px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) * 0);
+        display: flex; align-items: center; gap: 14px;
+      }
+      footer.hidden { display: none; }
+      .power-wrap { flex: 1; min-width: 0; }
+      .power-label {
+        display: flex; justify-content: space-between; align-items: baseline;
+        color: #a8d8f0; font-weight: 900; font-size: 12px;
+        letter-spacing: .08em; text-transform: uppercase; margin-bottom: 5px;
+      }
+      .power-label .zone-name { color: #ffd23f; font-size: 14px; letter-spacing: 0; text-transform: none; }
+      .power-bar {
+        position: relative; height: 26px; border-radius: 999px;
+        background: linear-gradient(90deg,
+          #7fb3d5 0%, #7fb3d5 38%,
+          #ffd23f 38%, #ffd23f 56%,
+          #37c978 56%, #37c978 84%,
+          #ffd23f 84%, #ffd23f 92%,
+          #e4572e 92%, #e4572e 100%);
+        border: 3px solid rgba(255,255,255,.35);
+        overflow: hidden;
+      }
+      .power-needle {
+        position: absolute; top: -2px; bottom: -2px; width: 8px;
+        background: #fff; border-radius: 4px;
+        box-shadow: 0 0 0 2px rgba(13,59,92,.8), 0 2px 6px rgba(0,0,0,.4);
+        left: 0%; transform: translateX(-50%);
+      }
+      .power-fill {
+        position: absolute; top: 0; bottom: 0; left: 0; width: 0%;
+        background: rgba(255,255,255,.35);
+        border-right: 3px solid #fff;
+      }
+      #throwBtn {
+        flex: 0 0 auto;
+        font-family: "Baloo 2", "Nunito", sans-serif;
+        font-size: clamp(20px, 4.6vw, 26px); font-weight: 800;
+        color: #fff; background: linear-gradient(180deg, #f2762e, #e4572e);
+        border: none; border-radius: 999px;
+        padding: 14px clamp(16px, 4vw, 38px);
+        box-shadow: 0 6px 0 #b23e1c;
+        min-height: 58px;
+      }
+      #throwBtn:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 2px 0 #b23e1c; }
+      #throwBtn:disabled { background: #5a7d94; box-shadow: 0 6px 0 #3d5a6e; opacity: .75; }
+      #throwBtn.next { background: linear-gradient(180deg, #37c978, #1f9d55); box-shadow: 0 6px 0 #157347; }
+      #throwBtn.next:active { box-shadow: 0 2px 0 #157347; }
+
+      @media (prefers-reduced-motion: reduce) {
+        .result { transition: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <header aria-label="Spielstand">
+      <div class="chip goals"><span class="lab">Tore</span><span class="val" id="hudGoals">0</span></div>
+      <div class="chip"><span class="lab">Wurf</span><span class="val" id="hudThrow">–/10</span></div>
+      <div class="chip"><span class="lab">Punkte</span><span class="val" id="hudScore">0</span></div>
+      <div class="chip streak" id="streakChip"><span class="lab">Serie</span><span class="val" id="hudStreak">🔥 0</span></div>
+      <div class="spacer"></div>
+      <button class="icon-btn" id="soundBtn" aria-label="Ton an oder aus">🔊</button>
+      <button class="icon-btn" id="menuBtn" aria-label="Zum Menü">☰</button>
+    </header>
+
+    <main id="stage">
+      <canvas id="game" aria-label="Handball-Spielfeld. Tippe ins Tor, um zu zielen."></canvas>
+      <div class="hint hidden" id="hint"></div>
+      <div class="result" id="result" aria-live="polite">
+        <div class="big" id="resultBig"></div>
+        <div><span class="sub" id="resultSub"></span></div>
+      </div>
+
+      <!-- Startmenü -->
+      <div class="overlay" id="menuOverlay">
+        <div class="card">
+          <h1>Handball-<span class="accent">Torwurf</span> 🤾</h1>
+          <p class="tagline">10 Würfe gegen den Torwart – wie viele Tore schaffst du?</p>
+
+          <div class="steps">
+            <div class="step"><span class="num">1</span><span class="emoji">🎯</span>Tippe ins Tor und ziele in die Ecken</div>
+            <div class="step"><span class="num">2</span><span class="emoji">💪</span>Wirf, wenn die Kraft im Grünen ist</div>
+            <div class="step"><span class="num">3</span><span class="emoji">🏆</span>Ecken geben Extrapunkte!</div>
+          </div>
+
+          <p class="diff-label">Wie stark ist der Torwart?</p>
+          <div class="diffs" role="group" aria-label="Schwierigkeit">
+            <button class="diff" data-diff="leicht"><span class="emoji">🐢</span>Leicht<small>6–8 Jahre</small></button>
+            <button class="diff sel" data-diff="mittel"><span class="emoji">🦊</span>Mittel<small>9–10 Jahre</small></button>
+            <button class="diff" data-diff="profi"><span class="emoji">🦁</span>Profi<small>11–12 Jahre</small></button>
+          </div>
+
+          <button class="big-btn" id="startBtn">▶ Los geht's!</button>
+        </div>
+      </div>
+
+      <!-- Spielende -->
+      <div class="overlay hidden" id="endOverlay">
+        <div class="card">
+          <div class="trophy" id="endTrophy">🏆</div>
+          <h1 id="endTitle">Stark gespielt!</h1>
+          <div class="stars" id="endStars"></div>
+          <p class="tagline" id="endText"></p>
+          <div class="stats">
+            <div class="stat"><div class="v" id="endGoals">0/10</div><div class="l">Tore</div></div>
+            <div class="stat"><div class="v" id="endScore">0</div><div class="l">Punkte</div></div>
+            <div class="stat"><div class="v" id="endBest">0</div><div class="l">Rekord</div></div>
+          </div>
+          <button class="big-btn" id="againBtn">↻ Nochmal spielen</button>
+          <button class="ghost-btn" id="levelBtn">⬆ Nächstes Level – Torwart wird schneller!</button>
+          <button class="ghost-btn" id="changeDiffBtn">Schwierigkeit ändern</button>
+        </div>
+      </div>
+    </main>
+
+    <footer id="controls" class="hidden">
+      <div class="power-wrap">
+        <div class="power-label"><span>Kraft</span><span class="zone-name" id="zoneName">Bereit …</span></div>
+        <div class="power-bar" aria-hidden="true">
+          <div class="power-fill" id="powerFill"></div>
+          <div class="power-needle" id="powerNeedle"></div>
+        </div>
+      </div>
+      <button id="throwBtn">WERFEN! 🤾</button>
+    </footer>
+
+    <script>
+      "use strict";
+      /* ================= Grundgerüst ================= */
+      var canvas = document.getElementById("game");
+      var ctx = canvas.getContext("2d");
+      var stage = document.getElementById("stage");
+      var W = 0, H = 0, DPR = 1;
+
+      function resize() {
+        var r = stage.getBoundingClientRect();
+        DPR = Math.min(window.devicePixelRatio || 1, 2);
+        W = Math.max(280, r.width); H = Math.max(280, r.height);
+        canvas.width = Math.round(W * DPR);
+        canvas.height = Math.round(H * DPR);
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+        layout();
+      }
+      window.addEventListener("resize", resize);
+
+      /* Tor-Geometrie (wird in layout() gesetzt) */
+      var goal = { x: 0, y: 0, w: 0, h: 0, depth: 0 };
+      var floorY = 0;           // Unterkante Tor / Bodenbeginn
+      var ballHome = { x: 0, y: 0, r: 40 };
+
+      function layout() {
+        var landscape = W > H;
+        var gw = Math.min(W * (landscape ? 0.62 : 0.88), H * 1.55);
+        var gh = gw * 0.66;
+        if (gh > H * 0.58) { gh = H * 0.58; gw = gh / 0.66; }
+        goal.w = gw; goal.h = gh;
+        goal.x = (W - gw) / 2;
+        goal.y = Math.max(H * 0.10, 54);
+        goal.depth = gw * 0.055;
+        floorY = goal.y + gh;
+        ballHome.x = W / 2;
+        ballHome.r = Math.max(26, Math.min(48, W * 0.062, H * 0.085));
+        ballHome.y = H - ballHome.r - Math.max(14, H * 0.03);
+        if (ballHome.y < floorY + ballHome.r + 30) ballHome.y = floorY + ballHome.r + 30;
+      }
+
+      /* Zielpunkt in Tor-Koordinaten: 0..1 = innerhalb, leicht außerhalb erlaubt */
+      function goalToPx(gx, gy) {
+        return { x: goal.x + gx * goal.w, y: goal.y + gy * goal.h };
+      }
+
+      /* ================= Spielzustand ================= */
+      var DIFFS = {
+        leicht: { read: 0.22, saveR: 0.155, powerSpeed: 85,  keeperSpeed: 0.9,  react: 200, diveErr: 0.20 },
+        mittel: { read: 0.45, saveR: 0.195, powerSpeed: 125, keeperSpeed: 1.25, react: 130, diveErr: 0.13 },
+        profi:  { read: 0.66, saveR: 0.235, powerSpeed: 165, keeperSpeed: 1.6,  react: 70,  diveErr: 0.08 }
+      };
+      var TOTAL_THROWS = 10;
+
+      var state = "menu";           // menu | aim | throwing | result | over
+      var difficulty = "mittel";
+      var level = 1;
+      var throwNo = 0, goals = 0, score = 0, streak = 0, bestStreak = 0, bestScore = 0;
+      var aim = { x: 0.85, y: 0.22 };
+      var aimTouched = false;
+      var power = 0, powerDir = 1;
+      var shot = null;              // laufender Wurf
+      var confetti = [];
+      var floaters = [];            // schwebende Punkte-Texte
+      var netRipple = 0;
+      var crowdJump = 0;
+      var keeper = { x: 0.5, diveX: 0.5, diveY: 0.55, diveT: 0, tilt: 0, gloveSpread: 1 };
+      var timeMs = 0;
+
+      function cfg() {
+        var base = DIFFS[difficulty];
+        var lv = level - 1;
+        return {
+          read: Math.min(0.85, base.read + lv * 0.05),
+          saveR: base.saveR + lv * 0.012,
+          powerSpeed: base.powerSpeed + lv * 14,
+          keeperSpeed: base.keeperSpeed + lv * 0.18,
+          react: Math.max(30, base.react - lv * 22),
+          diveErr: Math.max(0.04, base.diveErr - lv * 0.02)
+        };
+      }
+      function isGolden() { return throwNo === 5 || throwNo === 10; }
+
+      /* ================= Ton (WebAudio, synthetisch) ================= */
+      var audioCtx = null, soundOn = true;
+      function ensureAudio() {
+        if (!audioCtx) {
+          try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { audioCtx = null; }
+        }
+        if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+      }
+      function tone(freq, dur, type, vol, slideTo, delay) {
+        if (!soundOn || !audioCtx) return;
+        var t = audioCtx.currentTime + (delay || 0);
+        var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = type || "sine"; o.frequency.setValueAtTime(freq, t);
+        if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+        g.gain.setValueAtTime(vol || 0.18, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(t); o.stop(t + dur + 0.02);
+      }
+      function noiseBurst(dur, vol, filterFreq, delay) {
+        if (!soundOn || !audioCtx) return;
+        var t = audioCtx.currentTime + (delay || 0);
+        var len = Math.floor(audioCtx.sampleRate * dur);
+        var buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+        var d = buf.getChannelData(0);
+        for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+        var src = audioCtx.createBufferSource(); src.buffer = buf;
+        var f = audioCtx.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = filterFreq || 900;
+        var g = audioCtx.createGain(); g.gain.setValueAtTime(vol || 0.2, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        src.connect(f); f.connect(g); g.connect(audioCtx.destination);
+        src.start(t);
+      }
+      var sfx = {
+        whistle: function () { tone(2200, 0.16, "square", 0.05); tone(2200, 0.22, "square", 0.05, null, 0.2); },
+        throwBall: function () { noiseBurst(0.28, 0.16, 1400); },
+        goal: function () {
+          noiseBurst(0.9, 0.22, 1100);
+          [523, 659, 784, 1047].forEach(function (f, i) { tone(f, 0.32, "triangle", 0.2, null, i * 0.11); });
+        },
+        save: function () { tone(140, 0.22, "sine", 0.3, 70); noiseBurst(0.15, 0.14, 500); },
+        post: function () { tone(1560, 0.5, "triangle", 0.16, 1180); tone(2340, 0.35, "sine", 0.08); },
+        miss: function () { tone(330, 0.3, "sine", 0.12, 196); },
+        click: function () { tone(700, 0.07, "triangle", 0.12); }
+      };
+
+      /* ================= DOM-Helfer ================= */
+      function $(id) { return document.getElementById(id); }
+      var hintEl = $("hint"), resultEl = $("result"), throwBtn = $("throwBtn");
+
+      function updateHUD() {
+        $("hudGoals").textContent = goals;
+        $("hudThrow").textContent = (state === "menu" ? "–" : Math.min(throwNo, TOTAL_THROWS)) + "/" + TOTAL_THROWS;
+        $("hudScore").textContent = score;
+        $("hudStreak").textContent = "🔥 " + streak;
+        $("streakChip").classList.toggle("on", streak >= 2);
+      }
+      function showHint(text, golden) {
+        hintEl.textContent = text;
+        hintEl.classList.toggle("golden", !!golden);
+        hintEl.classList.remove("hidden");
+      }
+      function hideHint() { hintEl.classList.add("hidden"); }
+      function showResult(big, sub, isGoal) {
+        $("resultBig").textContent = big;
+        $("resultSub").textContent = sub;
+        resultEl.className = "result show" + (isGoal ? " goal" : "");
+      }
+      function hideResult() { resultEl.className = "result"; }
+
+      /* ================= Spiellogik ================= */
+      function startMatch(newLevel) {
+        level = newLevel || 1;
+        throwNo = 0; goals = 0; score = 0; streak = 0; bestStreak = 0;
+        $("menuOverlay").classList.add("hidden");
+        $("endOverlay").classList.add("hidden");
+        $("controls").classList.remove("hidden");
+        ensureAudio(); sfx.whistle();
+        nextThrow();
+      }
+
+      function nextThrow() {
+        throwNo++;
+        shot = null;
+        confetti = [];
+        keeper.diveT = 0; keeper.tilt = 0;
+        aim = { x: throwNo % 2 ? 0.85 : 0.15, y: 0.22 };
+        aimTouched = false;
+        power = 0; powerDir = 1;
+        state = "aim";
+        hideResult();
+        throwBtn.disabled = false;
+        throwBtn.classList.remove("next");
+        throwBtn.textContent = "WERFEN! 🤾";
+        if (isGolden()) {
+          showHint("⭐ Goldener Ball – doppelte Punkte! ⭐", true);
+        } else if (level > 1 && throwNo === 1) {
+          showHint("Level " + level + " – der Torwart ist schneller! ⚡");
+        } else {
+          showHint("🎯 Ins Tor tippen, im Grünen werfen!");
+        }
+        updateHUD();
+      }
+
+      function randGauss() { return (Math.random() + Math.random() + Math.random() - 1.5) / 1.5; }
+
+      function throwBall() {
+        if (state !== "aim") return;
+        ensureAudio();
+        var c = cfg();
+        var p = power;
+        var zone = p < 38 ? "weak" : p < 56 ? "ok" : p <= 84 ? "perfect" : p <= 92 ? "strong" : "over";
+
+        /* Streuung je nach Kraft */
+        var sigma = { weak: 0.045, ok: 0.035, perfect: 0.014, strong: 0.05, over: 0.095 }[zone];
+        var ax = aim.x + randGauss() * sigma;
+        var ay = aim.y + randGauss() * sigma;
+        if (zone === "weak") ay += 0.07 + Math.random() * 0.05;      // Ball sackt ab
+        if (zone === "over") ay -= 0.06 + Math.random() * 0.07;      // Ball fliegt hoch
+        if (zone === "strong") ay -= 0.02;
+
+        var inside = ax > 0.012 && ax < 0.988 && ay > 0.02 && ay < 0.99;
+        var nearPost = !inside &&
+          ax > -0.055 && ax < 1.055 && ay > -0.07 && ay < 1.02 &&
+          (Math.abs(ax) < 0.055 || Math.abs(ax - 1) < 0.055 || Math.abs(ay) < 0.07);
+
+        /* Torwart-Entscheidung */
+        var reads = Math.random() < c.read;
+        var diveX, diveY;
+        if (reads) {
+          diveX = ax + randGauss() * c.diveErr;
+          diveY = ay + randGauss() * c.diveErr;
+        } else {
+          var zones = [[0.16,0.22],[0.5,0.2],[0.84,0.22],[0.16,0.75],[0.5,0.72],[0.84,0.75]];
+          var z = zones[Math.floor(Math.random() * zones.length)];
+          diveX = z[0] + randGauss() * 0.05;
+          diveY = z[1] + randGauss() * 0.05;
+        }
+        diveX = Math.max(-0.06, Math.min(1.06, diveX));
+        diveY = Math.max(0.04, Math.min(0.98, diveY));
+
+        /* Gehalten? Abstand Handschuhe <-> Ball, in Torbreiten gemessen */
+        var dx = diveX - ax, dy = (diveY - ay) * (goal.h / goal.w);
+        var dist = Math.sqrt(dx * dx + dy * dy);
+        var saveR = c.saveR;
+        if (zone === "weak") saveR += 0.07;
+        if (zone === "ok") saveR += 0.02;
+        if (zone === "perfect") saveR -= 0.035;
+        var cornerDist = Math.min(
+          Math.hypot(ax, ay), Math.hypot(ax - 1, ay),
+          Math.hypot(ax, (ay - 1) * 0.66), Math.hypot(ax - 1, (ay - 1) * 0.66));
+        var isCorner = inside && cornerDist < 0.24;
+        var isTopCorner = inside && ay < 0.3 && (ax < 0.24 || ax > 0.76);
+        if (isCorner) saveR -= 0.045;
+        if (isTopCorner) saveR -= 0.02;
+
+        var outcome;
+        if (!inside) outcome = nearPost ? "post" : "miss";
+        else if (dist < saveR) outcome = "save";
+        else outcome = "goal";
+
+        var flightMs = zone === "weak" ? 820 : zone === "perfect" ? 520 : zone === "over" ? 400 : 560;
+
+        shot = {
+          ax: ax, ay: ay, outcome: outcome, zone: zone, power: p,
+          isCorner: isCorner, isTopCorner: isTopCorner, golden: isGolden(),
+          t0: timeMs, flightMs: flightMs,
+          diveX: diveX, diveY: diveY, react: c.react,
+          keeperStartX: keeper.x,
+          resolved: false, deflectDir: ax < 0.5 ? -1 : 1
+        };
+        state = "throwing";
+        hideHint();
+        throwBtn.disabled = true;
+        throwBtn.textContent = "…";
+        sfx.throwBall();
+        updateHUD();
+      }
+
+      var GOAL_PHRASES = ["TOOOR! 🎉", "TOOOR! 🤾", "Drin ist er! 🎉", "Was für ein Wurf! 🔥"];
+      var CORNER_PHRASES = ["In den Winkel! 🎯", "Unhaltbar! 🚀", "Traumtor! 🌟"];
+      var SAVE_PHRASES = ["Gehalten! 🧤", "Der Torwart hat ihn! 🧤", "Starke Parade! 🧤"];
+      var POST_PHRASES = ["Pfosten! 😱", "An den Pfosten! 😱", "Knapp daneben – Pfosten!"];
+      var MISS_PHRASES = ["Daneben! 🙈", "Vorbei! 🙈", "Zu hoch! 🙈"];
+      function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+
+      function resolveShot() {
+        var s = shot;
+        s.resolved = true;
+        state = "result";
+        var sub = "";
+
+        if (s.outcome === "goal") {
+          goals++; streak++; bestStreak = Math.max(bestStreak, streak);
+          var pts = 100;
+          if (s.isTopCorner) pts += 100; else if (s.isCorner) pts += 50;
+          if (s.zone === "perfect") pts += 25;
+          pts += Math.max(0, streak - 1) * 10;
+          if (s.golden) pts *= 2;
+          score += pts;
+          netRipple = 1; crowdJump = 1;
+          spawnConfetti();
+          sfx.goal();
+          if (navigator.vibrate) navigator.vibrate([40, 40, 80]);
+          var big = s.isTopCorner || s.isCorner ? pick(CORNER_PHRASES) : pick(GOAL_PHRASES);
+          sub = "+" + pts + " Punkte" + (s.golden ? " (Goldener Ball ×2)" : "") +
+                (streak >= 3 ? " · 🔥 Serie ×" + streak : "");
+          showResult(big, sub, true);
+          var tp = goalToPx(s.ax, s.ay);
+          floaters.push({ x: tp.x, y: tp.y - 20, text: "+" + pts, t0: timeMs, color: "#ffd23f" });
+        } else {
+          streak = 0;
+          if (s.outcome === "save") {
+            sfx.save();
+            sub = s.zone === "weak" ? "Zu schwach geworfen – mehr Kraft!" :
+                  "Tipp: Ziele weiter in die Ecke!";
+            showResult(pick(SAVE_PHRASES), sub, false);
+          } else if (s.outcome === "post") {
+            sfx.post();
+            if (navigator.vibrate) navigator.vibrate(60);
+            showResult(pick(POST_PHRASES), "Sooo knapp! Weiter geht's!", false);
+          } else {
+            sfx.miss();
+            sub = s.zone === "over" ? "Zu viel Kraft! Wirf im grünen Bereich." :
+                  s.zone === "weak" ? "Zu schwach – der Ball sackt ab." :
+                  "Nicht so weit in die Ecke zielen!";
+            showResult(pick(MISS_PHRASES), sub, false);
+          }
+        }
+        updateHUD();
+
+        throwBtn.disabled = false;
+        throwBtn.classList.add("next");
+        throwBtn.textContent = throwNo >= TOTAL_THROWS ? "Ergebnis 🏆" : "Nächster Wurf ▶";
+      }
+
+      function endMatch() {
+        state = "over";
+        hideHint(); hideResult();
+        bestScore = Math.max(bestScore, score);
+        var stars = goals >= 8 ? 3 : goals >= 6 ? 2 : goals >= 4 ? 1 : 0;
+        $("endTrophy").textContent = goals >= 8 ? "🏆" : goals >= 5 ? "🥇" : goals >= 3 ? "🥈" : "💪";
+        $("endTitle").textContent =
+          goals >= 9 ? "Handball-Star! 🌟" :
+          goals >= 7 ? "Stark gespielt!" :
+          goals >= 5 ? "Gut gemacht!" :
+          goals >= 3 ? "Weiter üben!" : "Nicht aufgeben!";
+        $("endStars").innerHTML =
+          '<span class="' + (stars >= 1 ? "" : "off") + '">⭐</span>' +
+          '<span class="' + (stars >= 2 ? "" : "off") + '">⭐</span>' +
+          '<span class="' + (stars >= 3 ? "" : "off") + '">⭐</span>';
+        $("endText").textContent =
+          goals + " von " + TOTAL_THROWS + " Würfen waren drin" +
+          (bestStreak >= 3 ? " – beste Serie: 🔥 ×" + bestStreak : "") +
+          (level > 1 ? " (Level " + level + ")" : "") + ".";
+        $("endGoals").textContent = goals + "/" + TOTAL_THROWS;
+        $("endScore").textContent = score;
+        $("endBest").textContent = bestScore;
+        $("levelBtn").textContent = "⬆ Level " + (level + 1) + " – Torwart wird schneller!";
+        $("endOverlay").classList.remove("hidden");
+        sfx.whistle();
+        if (goals >= 5) { spawnConfetti(); spawnConfetti(); }
+        updateHUD();
+      }
+
+      function spawnConfetti() {
+        var colors = ["#ffd23f", "#e4572e", "#37c978", "#3fa7d6", "#ef476f", "#ffffff"];
+        for (var i = 0; i < 90; i++) {
+          confetti.push({
+            x: Math.random() * W, y: -20 - Math.random() * H * 0.25,
+            vx: (Math.random() - 0.5) * 90, vy: 130 + Math.random() * 190,
+            w: 6 + Math.random() * 7, h: 4 + Math.random() * 6,
+            rot: Math.random() * Math.PI, vr: (Math.random() - 0.5) * 9,
+            color: colors[i % colors.length]
+          });
+        }
+      }
+
+      /* ================= Eingabe ================= */
+      function setAimFromEvent(e) {
+        var r = canvas.getBoundingClientRect();
+        var px = e.clientX - r.left, py = e.clientY - r.top;
+        var gx = (px - goal.x) / goal.w;
+        var gy = (py - goal.y) / goal.h;
+        if (gx < -0.22 || gx > 1.22 || gy < -0.3 || gy > 1.25) return false;
+        aim.x = Math.max(-0.09, Math.min(1.09, gx));
+        aim.y = Math.max(-0.09, Math.min(1.05, gy));
+        aimTouched = true;
+        return true;
+      }
+      var aimingPointer = null;
+      canvas.addEventListener("pointerdown", function (e) {
+        ensureAudio();
+        if (state !== "aim") return;
+        if (setAimFromEvent(e)) { aimingPointer = e.pointerId; canvas.setPointerCapture(e.pointerId); }
+      });
+      canvas.addEventListener("pointermove", function (e) {
+        if (state !== "aim" || aimingPointer !== e.pointerId) return;
+        setAimFromEvent(e);
+      });
+      canvas.addEventListener("pointerup", function () { aimingPointer = null; });
+      canvas.addEventListener("pointercancel", function () { aimingPointer = null; });
+
+      throwBtn.addEventListener("click", function () {
+        ensureAudio();
+        if (state === "aim") throwBall();
+        else if (state === "result") {
+          sfx.click();
+          if (throwNo >= TOTAL_THROWS) endMatch(); else nextThrow();
+        }
+      });
+
+      document.querySelectorAll(".diff").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          ensureAudio(); sfx.click();
+          difficulty = btn.getAttribute("data-diff");
+          document.querySelectorAll(".diff").forEach(function (b) { b.classList.toggle("sel", b === btn); });
+        });
+      });
+      $("startBtn").addEventListener("click", function () { startMatch(1); });
+      $("againBtn").addEventListener("click", function () { startMatch(level); });
+      $("levelBtn").addEventListener("click", function () { startMatch(level + 1); });
+      $("changeDiffBtn").addEventListener("click", function () { showMenu(); });
+      $("menuBtn").addEventListener("click", function () { ensureAudio(); sfx.click(); showMenu(); });
+      $("soundBtn").addEventListener("click", function () {
+        soundOn = !soundOn;
+        $("soundBtn").textContent = soundOn ? "🔊" : "🔇";
+        if (soundOn) { ensureAudio(); sfx.click(); }
+      });
+
+      function showMenu() {
+        state = "menu"; shot = null;
+        $("endOverlay").classList.add("hidden");
+        $("menuOverlay").classList.remove("hidden");
+        $("controls").classList.add("hidden");
+        hideHint(); hideResult();
+        updateHUD();
+      }
+
+      document.addEventListener("keydown", function (e) {
+        if (state === "aim") {
+          var step = 0.05;
+          if (e.key === "ArrowLeft") aim.x = Math.max(-0.09, aim.x - step);
+          else if (e.key === "ArrowRight") aim.x = Math.min(1.09, aim.x + step);
+          else if (e.key === "ArrowUp") aim.y = Math.max(-0.09, aim.y - step);
+          else if (e.key === "ArrowDown") aim.y = Math.min(1.05, aim.y + step);
+          else if (e.key === " " || e.key === "Enter") { e.preventDefault(); throwBall(); return; }
+          else return;
+          aimTouched = true; e.preventDefault();
+        } else if (state === "result" && (e.key === " " || e.key === "Enter")) {
+          e.preventDefault(); throwBtn.click();
+        }
+      });
+
+      /* ================= Zeichnen ================= */
+      function rr(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+      }
+
+      var crowd = [];
+      (function makeCrowd() {
+        var cols = ["#f4a261", "#e9c46a", "#90be6d", "#f28482", "#84a9c0", "#f6bd60", "#b8b8ff", "#ffc8dd"];
+        for (var i = 0; i < 260; i++) {
+          crowd.push({ u: Math.random(), v: Math.random(), c: cols[i % cols.length], ph: Math.random() * 6.28 });
+        }
+      })();
+
+      function drawHall(t) {
+        /* Wand */
+        var wallGrad = ctx.createLinearGradient(0, 0, 0, floorY);
+        wallGrad.addColorStop(0, "#155e8a");
+        wallGrad.addColorStop(1, "#1d7fb8");
+        ctx.fillStyle = wallGrad;
+        ctx.fillRect(0, 0, W, floorY);
+
+        /* Zuschauer-Ränge links/rechts und oben */
+        var jump = crowdJump * Math.abs(Math.sin(t / 130)) * 7;
+        crowd.forEach(function (p) {
+          var x, y;
+          if (p.v < 0.45) {           // oben über dem Tor
+            x = p.u * W; y = 8 + (p.v / 0.45) * Math.max(10, goal.y - 46);
+          } else if (p.u < 0.5) {     // links
+            x = p.u * 2 * Math.max(8, goal.x - 26); y = goal.y + ((p.v - 0.45) / 0.55) * goal.h * 0.92;
+          } else {                    // rechts
+            x = W - (1 - p.u) * 2 * Math.max(8, goal.x - 26); y = goal.y + ((p.v - 0.45) / 0.55) * goal.h * 0.92;
+          }
+          var bob = Math.sin(t / 420 + p.ph) * 1.6 - jump * (0.4 + 0.6 * Math.abs(Math.sin(p.ph)));
+          ctx.fillStyle = p.c;
+          ctx.beginPath(); ctx.arc(x, y + bob, 4.6, 0, 6.29); ctx.fill();
+          ctx.fillStyle = "rgba(255,220,190,.95)";
+          ctx.beginPath(); ctx.arc(x, y + bob - 5.4, 3.1, 0, 6.29); ctx.fill();
+        });
+
+        /* Wimpelkette */
+        var flagCols = ["#ffd23f", "#e4572e", "#37c978", "#ef476f", "#3fa7d6"];
+        var fy = Math.max(6, goal.y - 34);
+        ctx.strokeStyle = "rgba(255,255,255,.55)"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(0, fy);
+        ctx.quadraticCurveTo(W / 2, fy + 26, W, fy); ctx.stroke();
+        for (var i = 0; i < 15; i++) {
+          var u = (i + 0.5) / 15;
+          var fx = u * W;
+          var fyy = fy + 26 * 2 * u * (1 - u) * 2 * 0.5 + Math.sin(t / 300 + i) * 1.5;
+          ctx.fillStyle = flagCols[i % flagCols.length];
+          ctx.beginPath();
+          ctx.moveTo(fx - 11, fyy); ctx.lineTo(fx + 11, fyy); ctx.lineTo(fx, fyy + 20);
+          ctx.closePath(); ctx.fill();
+        }
+
+        /* Boden (Hallenboden, Perspektive) */
+        var floorGrad = ctx.createLinearGradient(0, floorY, 0, H);
+        floorGrad.addColorStop(0, "#e8b06a");
+        floorGrad.addColorStop(1, "#d18a3e");
+        ctx.fillStyle = floorGrad;
+        ctx.fillRect(0, floorY, W, H - floorY);
+        ctx.strokeStyle = "rgba(146,90,32,.35)"; ctx.lineWidth = 2;
+        for (var k = -8; k <= 8; k++) {
+          ctx.beginPath();
+          ctx.moveTo(W / 2 + k * goal.w * 0.09, floorY);
+          ctx.lineTo(W / 2 + k * W * 0.16, H);
+          ctx.stroke();
+        }
+        for (var j = 1; j <= 4; j++) {
+          var yy = floorY + (H - floorY) * (j * j) / 20;
+          ctx.beginPath(); ctx.moveTo(0, yy); ctx.lineTo(W, yy); ctx.stroke();
+        }
+
+        /* Torraum (6-m-Raum) */
+        var torRy = Math.min((H - floorY) * 0.42, goal.h * 0.62);
+        ctx.beginPath();
+        ctx.ellipse(W / 2, floorY + 4, goal.w * 0.78, torRy, 0, 0, Math.PI);
+        ctx.closePath();
+        ctx.fillStyle = "rgba(18,105,168,.55)";
+        ctx.fill();
+        ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.ellipse(W / 2, floorY + 4, goal.w * 0.78, torRy, 0, 0, Math.PI);
+        ctx.stroke();
+
+        /* 7-Meter-Linie */
+        var ly = Math.min(H - 8, ballHome.y + ballHome.r + 16);
+        ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(W / 2 - goal.w * 0.16, ly);
+        ctx.lineTo(W / 2 + goal.w * 0.16, ly);
+        ctx.stroke();
+        ctx.fillStyle = "rgba(255,255,255,.95)";
+        ctx.font = "800 " + Math.max(11, goal.w * 0.028) + "px Nunito, sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText("7 m", W / 2 + goal.w * 0.16 + 10, ly + 5);
+      }
+
+      function drawGoal(t) {
+        var d = goal.depth;
+        /* Netz-Rückwand mit Tiefe */
+        var ripple = netRipple * Math.sin(t / 45) * 5;
+        ctx.fillStyle = "rgba(235,245,252,.92)";
+        ctx.beginPath();
+        ctx.moveTo(goal.x, goal.y);
+        ctx.lineTo(goal.x + d, goal.y + d * 0.8);
+        ctx.lineTo(goal.x + goal.w - d, goal.y + d * 0.8);
+        ctx.lineTo(goal.x + goal.w, goal.y);
+        ctx.lineTo(goal.x + goal.w, floorY);
+        ctx.lineTo(goal.x + goal.w - d, floorY - d * 0.5);
+        ctx.lineTo(goal.x + d, floorY - d * 0.5);
+        ctx.lineTo(goal.x, floorY);
+        ctx.closePath(); ctx.fill();
+
+        /* Netzmaschen */
+        ctx.strokeStyle = "rgba(90,130,160,.4)"; ctx.lineWidth = 1.4;
+        var cols = 16, rows = 10;
+        for (var i = 0; i <= cols; i++) {
+          var u = i / cols;
+          var topX = goal.x + d + u * (goal.w - 2 * d);
+          var botX = goal.x + d + u * (goal.w - 2 * d);
+          var wob = ripple * Math.sin(u * Math.PI);
+          ctx.beginPath();
+          ctx.moveTo(topX, goal.y + d * 0.8);
+          ctx.quadraticCurveTo((topX + botX) / 2 + wob, (goal.y + floorY) / 2, botX, floorY - d * 0.5);
+          ctx.stroke();
+        }
+        for (var j = 0; j <= rows; j++) {
+          var v = j / rows;
+          var yy = goal.y + d * 0.8 + v * (goal.h - d * 1.3);
+          ctx.beginPath();
+          ctx.moveTo(goal.x + d, yy);
+          ctx.quadraticCurveTo(W / 2, yy + ripple * Math.sin(v * Math.PI), goal.x + goal.w - d, yy);
+          ctx.stroke();
+        }
+        /* Seitennetze */
+        ctx.strokeStyle = "rgba(90,130,160,.3)";
+        for (var s2 = 1; s2 < 4; s2++) {
+          var f = s2 / 4;
+          ctx.beginPath();
+          ctx.moveTo(goal.x + d * f, goal.y + d * 0.8 * f);
+          ctx.lineTo(goal.x + d * f, floorY - d * 0.5 * f);
+          ctx.moveTo(goal.x + goal.w - d * f, goal.y + d * 0.8 * f);
+          ctx.lineTo(goal.x + goal.w - d * f, floorY - d * 0.5 * f);
+          ctx.stroke();
+        }
+
+        /* Pfosten rot-weiß gestreift */
+        var postW = Math.max(9, goal.w * 0.022);
+        function post(x, y, w, h, horizontal) {
+          var seg = horizontal ? w / 9 : h / 7;
+          for (var i2 = 0; i2 < (horizontal ? 9 : 7); i2++) {
+            ctx.fillStyle = i2 % 2 ? "#ffffff" : "#d62828";
+            if (horizontal) ctx.fillRect(x + i2 * seg, y, seg + 1, h);
+            else ctx.fillRect(x, y + i2 * seg, w, seg + 1);
+          }
+          ctx.strokeStyle = "rgba(0,0,0,.25)"; ctx.lineWidth = 1.5;
+          ctx.strokeRect(x, y, w, h);
+        }
+        post(goal.x - postW, goal.y - postW, postW, goal.h + postW, false);
+        post(goal.x + goal.w, goal.y - postW, postW, goal.h + postW, false);
+        post(goal.x - postW, goal.y - postW, goal.w + postW * 2, postW, true);
+      }
+
+      function drawKeeper(t) {
+        var kh = goal.h * 0.8;                    // Torwart-Höhe
+        var kw = kh * 0.42;
+        var cx, feetY, tilt = 0, gloveL, gloveR, crouch = 0;
+
+        if (shot && (state === "throwing" || state === "result")) {
+          var el = timeMs - shot.t0 - shot.react;
+          var dt = Math.max(0, Math.min(1, el / 360));
+          var ease = 1 - Math.pow(1 - dt, 3);
+          var start = goalToPx(shot.keeperStartX, 1);
+          var target = goalToPx(shot.diveX, shot.diveY);
+          /* Körper folgt den Handschuhen, bleibt aber bodennäher */
+          cx = start.x + (target.x - start.x) * ease * 0.74;
+          feetY = floorY - Math.max(0, (floorY - target.y) - kh * 0.55) * ease * 0.68;
+          tilt = (shot.diveX - 0.5) * 1.15 * ease;
+          if (shot.diveY > 0.72) crouch = ease;   // tiefe Ecke: Beine grätschen
+          var spread = kw * 0.16;
+          gloveL = { x: target.x - spread, y: target.y };
+          gloveR = { x: target.x + spread, y: target.y };
+          var idleL = { x: cx - kw * 0.95, y: feetY - kh * 0.78 };
+          var idleR = { x: cx + kw * 0.95, y: feetY - kh * 0.78 };
+          gloveL.x = idleL.x + (gloveL.x - idleL.x) * ease;
+          gloveL.y = idleL.y + (gloveL.y - idleL.y) * ease;
+          gloveR.x = idleR.x + (gloveR.x - idleR.x) * ease;
+          gloveR.y = idleR.y + (gloveR.y - idleR.y) * ease;
+        } else {
+          var c = cfg();
+          keeper.x = 0.5 + Math.sin(t / 1000 * c.keeperSpeed * 1.9) * 0.17;
+          cx = goal.x + keeper.x * goal.w;
+          var bounce = Math.abs(Math.sin(t / 240)) * kh * 0.035;
+          feetY = floorY - bounce;
+          var wave = Math.sin(t / 190) * kh * 0.05;
+          gloveL = { x: cx - kw * 0.92, y: feetY - kh * 0.82 + wave };
+          gloveR = { x: cx + kw * 0.92, y: feetY - kh * 0.82 - wave };
+        }
+
+        /* Schatten */
+        ctx.fillStyle = "rgba(0,0,0,.22)";
+        ctx.beginPath();
+        ctx.ellipse(cx, floorY + 6, kw * 0.95, 8, 0, 0, 6.29);
+        ctx.fill();
+
+        ctx.save();
+        ctx.translate(cx, feetY);
+        ctx.rotate(tilt);
+        var hipY = -kh * 0.46, shoulderY = -kh * 0.78, headR = kh * 0.115;
+        var headY = shoulderY - headR * 1.25;
+
+        /* Beine */
+        ctx.strokeStyle = "#f2c49b"; ctx.lineCap = "round";
+        ctx.lineWidth = kw * 0.3;
+        var legSpread = kw * (0.34 + crouch * 0.75);
+        ctx.beginPath(); ctx.moveTo(-kw * 0.2, hipY); ctx.lineTo(-legSpread, -kh * 0.04); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(kw * 0.2, hipY); ctx.lineTo(legSpread, -kh * 0.04); ctx.stroke();
+        /* Schuhe */
+        ctx.fillStyle = "#123c5c";
+        [[-legSpread], [legSpread]].forEach(function (p) {
+          ctx.beginPath(); ctx.ellipse(p[0], -kh * 0.03, kw * 0.24, kh * 0.035, 0, 0, 6.29); ctx.fill();
+        });
+        /* Hose */
+        ctx.fillStyle = "#123c5c";
+        rr(-kw * 0.52, hipY - kh * 0.05, kw * 1.04, kh * 0.17, kw * 0.16); ctx.fill();
+        /* Trikot */
+        var jersey = ctx.createLinearGradient(0, shoulderY, 0, hipY);
+        jersey.addColorStop(0, "#37c978"); jersey.addColorStop(1, "#1f9d55");
+        ctx.fillStyle = jersey;
+        rr(-kw * 0.56, shoulderY - kh * 0.02, kw * 1.12, kh * 0.36, kw * 0.3); ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "800 " + kh * 0.17 + "px 'Baloo 2', sans-serif";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText("1", 0, shoulderY + kh * 0.16);
+        ctx.textBaseline = "alphabetic";
+
+        /* Arme zu den Handschuhen (Weltkoordinaten -> lokal) */
+        ctx.restore();
+        var cos = Math.cos(-tilt), sin = Math.sin(-tilt);
+        function toLocal(p) {
+          var dx = p.x - cx, dy = p.y - feetY;
+          return { x: dx * cos - dy * sin, y: dx * sin + dy * cos };
+        }
+        ctx.save();
+        ctx.translate(cx, feetY); ctx.rotate(tilt);
+        var gl = toLocal(gloveL), gr = toLocal(gloveR);
+        ctx.strokeStyle = "#2aa864"; ctx.lineWidth = kw * 0.3; ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(-kw * 0.5, shoulderY + kh * 0.04); ctx.lineTo(gl.x, gl.y); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(kw * 0.5, shoulderY + kh * 0.04); ctx.lineTo(gr.x, gr.y); ctx.stroke();
+        /* Kopf */
+        ctx.fillStyle = "#f2c49b";
+        ctx.beginPath(); ctx.arc(0, headY, headR, 0, 6.29); ctx.fill();
+        ctx.fillStyle = "#5b3a1e";
+        ctx.beginPath(); ctx.arc(0, headY - headR * 0.28, headR, Math.PI * 1.02, Math.PI * 1.98); ctx.fill();
+        /* Gesicht: entschlossen */
+        ctx.fillStyle = "#263238";
+        ctx.beginPath(); ctx.arc(-headR * 0.36, headY + headR * 0.05, headR * 0.11, 0, 6.29); ctx.fill();
+        ctx.beginPath(); ctx.arc(headR * 0.36, headY + headR * 0.05, headR * 0.11, 0, 6.29); ctx.fill();
+        ctx.strokeStyle = "#263238"; ctx.lineWidth = Math.max(2, headR * 0.13); ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(-headR * 0.55, headY - headR * 0.32); ctx.lineTo(-headR * 0.18, headY - headR * 0.18); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(headR * 0.55, headY - headR * 0.32); ctx.lineTo(headR * 0.18, headY - headR * 0.18); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, headY + headR * 0.62, headR * 0.3, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+        /* Handschuhe */
+        [gl, gr].forEach(function (g) {
+          ctx.fillStyle = "#ffd23f";
+          ctx.beginPath(); ctx.arc(g.x, g.y, kw * 0.23, 0, 6.29); ctx.fill();
+          ctx.strokeStyle = "#e6a817"; ctx.lineWidth = 2.5; ctx.stroke();
+        });
+        ctx.restore();
+      }
+
+      function drawBall(x, y, r, spin, golden) {
+        ctx.save();
+        ctx.translate(x, y);
+        /* Schatten auf dem Boden bei großem Ball */
+        ctx.rotate(spin);
+        var grad = ctx.createRadialGradient(-r * 0.35, -r * 0.35, r * 0.15, 0, 0, r);
+        if (golden) { grad.addColorStop(0, "#ffe98a"); grad.addColorStop(0.6, "#f5b921"); grad.addColorStop(1, "#c47f02"); }
+        else { grad.addColorStop(0, "#ffb37a"); grad.addColorStop(0.55, "#f2762e"); grad.addColorStop(1, "#c94f16"); }
+        ctx.fillStyle = grad;
+        ctx.beginPath(); ctx.arc(0, 0, r, 0, 6.29); ctx.fill();
+        /* Ballfelder */
+        ctx.strokeStyle = golden ? "rgba(146,90,0,.65)" : "rgba(255,255,255,.85)";
+        ctx.lineWidth = Math.max(1.6, r * 0.07);
+        ctx.beginPath(); ctx.arc(0, 0, r * 0.62, 0, 6.29); ctx.stroke();
+        for (var i = 0; i < 5; i++) {
+          var a = i / 5 * Math.PI * 2;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * r * 0.62, Math.sin(a) * r * 0.62);
+          ctx.quadraticCurveTo(Math.cos(a + 0.5) * r * 0.95, Math.sin(a + 0.5) * r * 0.95,
+                               Math.cos(a + 1.05) * r * 0.98, Math.sin(a + 1.05) * r * 0.98);
+          ctx.stroke();
+        }
+        ctx.fillStyle = "rgba(255,255,255,.5)";
+        ctx.beginPath(); ctx.ellipse(-r * 0.38, -r * 0.42, r * 0.2, r * 0.12, -0.6, 0, 6.29); ctx.fill();
+        ctx.restore();
+      }
+
+      function drawAim(t) {
+        if (state !== "aim") return;
+        var p = goalToPx(aim.x, aim.y);
+        var pulse = 1 + Math.sin(t / 180) * 0.13;
+        var r = Math.max(17, goal.w * 0.04) * pulse;
+        /* gepunktete Fluglinie */
+        ctx.save();
+        ctx.strokeStyle = "rgba(255,255,255,.55)";
+        ctx.lineWidth = 3; ctx.setLineDash([2, 11]); ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(ballHome.x, ballHome.y - ballHome.r * 0.6);
+        ctx.quadraticCurveTo((ballHome.x + p.x) / 2, Math.min(ballHome.y, p.y) - goal.h * 0.12, p.x, p.y);
+        ctx.stroke();
+        ctx.restore();
+        /* Fadenkreuz */
+        ctx.strokeStyle = "#e4572e"; ctx.lineWidth = 4; ctx.lineCap = "round";
+        ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 6.29); ctx.stroke();
+        ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 6.29); ctx.stroke();
+        ctx.strokeStyle = "#e4572e"; ctx.lineWidth = 4;
+        [[0, -1], [0, 1], [-1, 0], [1, 0]].forEach(function (d) {
+          ctx.beginPath();
+          ctx.moveTo(p.x + d[0] * (r + 3), p.y + d[1] * (r + 3));
+          ctx.lineTo(p.x + d[0] * (r + 13), p.y + d[1] * (r + 13));
+          ctx.stroke();
+        });
+        ctx.fillStyle = "#e4572e";
+        ctx.beginPath(); ctx.arc(p.x, p.y, 4.5, 0, 6.29); ctx.fill();
+        if (!aimTouched) {
+          ctx.fillStyle = "rgba(10,47,73,.9)";
+          ctx.font = "900 " + Math.max(13, goal.w * 0.032) + "px Nunito, sans-serif";
+          ctx.textAlign = "center";
+          var label = "👆 Tippe ins Tor!";
+          var tw = ctx.measureText(label).width + 26;
+          var lx = Math.max(tw / 2 + 6, Math.min(W - tw / 2 - 6, p.x));
+          var ly = p.y + r + 40;
+          rr(lx - tw / 2, ly - 24, tw, 34, 17); ctx.fill();
+          ctx.fillStyle = "#fff";
+          ctx.fillText(label, lx, ly);
+        }
+      }
+
+      function drawShooterHint(t) {
+        /* Wurfarm-Andeutung unter dem Ball */
+        if (state !== "aim" && state !== "menu") return;
+        var bob = Math.sin(t / 320) * 3;
+        ctx.fillStyle = "rgba(0,0,0,.2)";
+        ctx.beginPath();
+        ctx.ellipse(ballHome.x, ballHome.y + ballHome.r + 8, ballHome.r * 0.95, 8, 0, 0, 6.29);
+        ctx.fill();
+        drawBall(ballHome.x, ballHome.y + bob, ballHome.r, Math.sin(t / 900) * 0.25, state === "aim" && isGolden());
+      }
+
+      function drawShotBall(t) {
+        if (!shot) return;
+        var s = shot;
+        var target = goalToPx(s.ax, s.ay);
+        var el = timeMs - s.t0;
+        var ft = Math.min(1, el / s.flightMs);
+        var ease = ft; /* fast linear, leichte Beschleunigung */
+        ease = ft * ft * 0.25 + ft * 0.75;
+        var x = ballHome.x + (target.x - ballHome.x) * ease;
+        var y = ballHome.y + (target.y - ballHome.y) * ease - Math.sin(ft * Math.PI) * goal.h * 0.1;
+        var r = ballHome.r + (Math.max(11, goal.w * 0.026) - ballHome.r) * ease;
+        var spin = el / 90;
+
+        if (ft >= 1) {
+          var after = (el - s.flightMs) / 1000;   // Sekunden nach Ankunft
+          if (!s.resolved) resolveShot();
+          if (s.outcome === "goal") {
+            /* ins Netz, fällt runter */
+            x = target.x; y = target.y + Math.min(goal.h * 0.32, after * after * goal.h * 1.4);
+            if (y > floorY - r) y = floorY - r;
+          } else if (s.outcome === "save") {
+            x = target.x + s.deflectDir * Math.min(after, 0.5) * goal.w * 0.7;
+            y = target.y + after * after * goal.h * 1.6 - after * goal.h * 0.25;
+            if (y > floorY - r) { y = floorY - r - Math.abs(Math.sin(after * 9)) * goal.h * 0.05; }
+            spin = el / 60;
+          } else if (s.outcome === "post") {
+            x = target.x - s.deflectDir * Math.min(after, 0.6) * goal.w * 0.5;
+            y = target.y + after * after * goal.h * 1.7;
+            if (y > floorY - r) { y = floorY - r - Math.abs(Math.sin(after * 10)) * goal.h * 0.06; }
+            spin = el / 45;
+          } else { /* miss: fliegt weiter an die Wand, fällt */
+            x = target.x + (target.x - ballHome.x) * after * 0.35;
+            y = target.y + after * after * goal.h * 1.5;
+            if (y > floorY - r) y = floorY - r;
+          }
+        }
+        drawBall(x, y, r, spin, s.golden);
+      }
+
+      function drawConfetti(dt) {
+        confetti = confetti.filter(function (c) { return c.y < H + 30; });
+        confetti.forEach(function (c) {
+          c.x += c.vx * dt + Math.sin(timeMs / 200 + c.rot) * 30 * dt;
+          c.y += c.vy * dt;
+          c.rot += c.vr * dt;
+          ctx.save();
+          ctx.translate(c.x, c.y); ctx.rotate(c.rot);
+          ctx.fillStyle = c.color;
+          ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h);
+          ctx.restore();
+        });
+      }
+
+      function drawFloaters() {
+        floaters = floaters.filter(function (f) { return timeMs - f.t0 < 1500; });
+        floaters.forEach(function (f) {
+          var age = (timeMs - f.t0) / 1500;
+          ctx.save();
+          ctx.globalAlpha = 1 - age;
+          ctx.font = "800 " + Math.max(26, goal.w * 0.07) + "px 'Baloo 2', sans-serif";
+          ctx.textAlign = "center";
+          ctx.lineWidth = 5; ctx.strokeStyle = "rgba(10,47,73,.85)";
+          var y = f.y - age * 70;
+          ctx.strokeText(f.text, f.x, y);
+          ctx.fillStyle = f.color;
+          ctx.fillText(f.text, f.x, y);
+          ctx.restore();
+        });
+      }
+
+      /* ================= Haupt-Loop ================= */
+      var lastT = 0;
+      function frame(t) {
+        timeMs = t;
+        var dt = Math.min(0.05, (t - lastT) / 1000 || 0.016);
+        lastT = t;
+
+        /* Kraftanzeige schwingt */
+        if (state === "aim") {
+          power += powerDir * cfg().powerSpeed * dt;
+          if (power >= 100) { power = 100; powerDir = -1; }
+          if (power <= 0) { power = 0; powerDir = 1; }
+          $("powerNeedle").style.left = power + "%";
+          $("powerFill").style.width = power + "%";
+          var zn = power < 38 ? "zu schwach 🐢" : power < 56 ? "okay 🙂" :
+                   power <= 84 ? "PERFEKT! 🔥" : power <= 92 ? "stark 💪" : "ZU STARK! 😱";
+          var znEl = $("zoneName");
+          if (znEl.textContent !== zn) znEl.textContent = zn;
+        }
+        netRipple = Math.max(0, netRipple - dt * 1.4);
+        crowdJump = Math.max(0, crowdJump - dt * 0.55);
+
+        ctx.clearRect(0, 0, W, H);
+        drawHall(t);
+        drawGoal(t);
+        drawKeeper(t);
+        drawAim(t);
+        if (state === "throwing" || state === "result") drawShotBall(t);
+        else drawShooterHint(t);
+        drawConfetti(dt);
+        drawFloaters();
+
+        requestAnimationFrame(frame);
+      }
+
+      resize();
+      updateHUD();
+      requestAnimationFrame(frame);
+    </script>
+  </body>
+</html>
