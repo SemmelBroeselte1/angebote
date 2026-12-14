@@ -1,0 +1,934 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>3D-Bilder entdecken</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
+    <style>
+      * { box-sizing: border-box; }
+      :root {
+        --bg: #12102b;
+        --panel: #1d1a42;
+        --panel-2: #262157;
+        --line: #3a3577;
+        --ink: #f4f2ff;
+        --muted: #b9b4e6;
+        --coral: #ff6b6b;
+        --yellow: #ffd23f;
+        --teal: #2ec4b6;
+        --radius: 20px;
+      }
+      html { scroll-behavior: smooth; }
+      body {
+        margin: 0;
+        font-family: "Nunito", system-ui, sans-serif;
+        background-color: var(--bg);
+        background-image: radial-gradient(rgba(255,255,255,.055) 1.5px, transparent 1.6px);
+        background-size: 26px 26px;
+        color: var(--ink);
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      .wrap { max-width: 1240px; margin: 0 auto; padding: 20px 16px 48px; }
+      h1, h2, h3 { font-family: "Baloo 2", "Nunito", sans-serif; line-height: 1.12; margin: 0; }
+      p { margin: 0; }
+      button { font-family: inherit; cursor: pointer; min-height: 44px; }
+      button:focus-visible, input:focus-visible, summary:focus-visible {
+        outline: 3px solid var(--yellow); outline-offset: 2px;
+      }
+
+      header { max-width: 760px; padding: 8px 2px 20px; }
+      header h1 { font-size: clamp(2rem, 5.5vw, 3.4rem); font-weight: 800; }
+      header h1 .hl { color: var(--yellow); }
+      header p { color: var(--muted); font-size: 1.06rem; line-height: 1.55; margin-top: 10px; font-weight: 600; }
+
+      .layout { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 18px; align-items: start; }
+      .panel {
+        background: var(--panel); border: 1.5px solid var(--line);
+        border-radius: var(--radius); padding: 18px;
+      }
+
+      /* ---------- Stage ---------- */
+      .dots-row { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 2px 0 12px; }
+      .dots { display: flex; justify-content: space-between; width: 74px; }
+      .dots span {
+        width: 15px; height: 15px; border-radius: 50%;
+        background: var(--yellow); box-shadow: 0 0 0 3px rgba(255,210,63,.25);
+      }
+      .dots-row small { color: var(--muted); font-weight: 700; font-size: .85rem; text-align: center; }
+      .canvas-wrap { position: relative; border-radius: 16px; overflow: hidden; background: #000; line-height: 0; }
+      .canvas-wrap canvas { width: 100%; height: auto; display: block; }
+      #solution {
+        position: absolute; inset: 0; opacity: 0; pointer-events: none;
+        transition: opacity .45s ease;
+      }
+      #solution.show { opacity: 1; }
+      .status {
+        display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center;
+        padding-top: 14px; font-weight: 800; font-size: 1rem;
+      }
+      .status .sub { color: var(--muted); font-weight: 700; font-size: .9rem; }
+
+      /* ---------- Controls ---------- */
+      .controls { display: flex; flex-direction: column; gap: 20px; }
+      .controls h2 { font-size: 1.12rem; margin-bottom: 10px; }
+      .chip-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+      .chip {
+        display: flex; align-items: center; gap: 9px; text-align: left;
+        background: var(--panel-2); color: var(--ink);
+        border: 2px solid var(--line); border-radius: 14px;
+        padding: 9px 11px; font-weight: 800; font-size: .95rem;
+        transition: border-color .15s, background .15s, transform .1s;
+      }
+      .chip svg { width: 24px; height: 24px; flex: none; color: var(--teal); }
+      .chip small { display: block; color: var(--muted); font-weight: 700; font-size: .74rem; }
+      .chip:hover { border-color: var(--teal); }
+      .chip:active { transform: scale(.98); }
+      .chip[aria-pressed="true"] { border-color: var(--yellow); background: #332a63; }
+      .chip[aria-pressed="true"] svg { color: var(--yellow); }
+      .chip.wide { grid-column: 1 / -1; justify-content: center; }
+      .theme-row { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+      .theme-chip { justify-content: flex-start; }
+      .swatch { width: 22px; height: 22px; border-radius: 7px; flex: none; border: 2px solid rgba(255,255,255,.35); }
+      .slider-label { display: flex; justify-content: space-between; font-weight: 800; margin-bottom: 6px; }
+      .slider-label output { color: var(--yellow); }
+      input[type="range"] { width: 100%; min-height: 36px; accent-color: var(--coral); margin: 0; }
+      .hint { color: var(--muted); font-size: .86rem; font-weight: 600; line-height: 1.45; margin-top: 4px; }
+      .btn-col { display: flex; flex-direction: column; gap: 9px; }
+      .btn {
+        border-radius: 14px; border: 2px solid var(--line);
+        background: var(--panel-2); color: var(--ink);
+        font-weight: 800; font-size: 1rem; padding: 11px 14px;
+        transition: transform .1s, border-color .15s, background .15s;
+      }
+      .btn:hover { border-color: var(--teal); }
+      .btn:active { transform: scale(.98); }
+      .btn.primary { background: var(--coral); border-color: var(--coral); color: #2b0d12; }
+      .btn.primary:hover { background: #ff8585; }
+      .btn[aria-pressed="true"] { border-color: var(--yellow); color: var(--yellow); }
+
+      /* ---------- Anleitung ---------- */
+      .section { margin-top: 18px; }
+      .section > h2 { font-size: clamp(1.5rem, 3.5vw, 2rem); margin-bottom: 6px; }
+      .section > .lead { color: var(--muted); font-weight: 600; line-height: 1.55; max-width: 720px; margin-bottom: 16px; }
+      .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+      .step { background: var(--panel); border: 1.5px solid var(--line); border-radius: var(--radius); padding: 18px; }
+      .step .num {
+        width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
+        font-family: "Baloo 2", sans-serif; font-weight: 800; font-size: 1.25rem; color: #1c1838;
+        margin-bottom: 12px;
+      }
+      .step:nth-child(1) .num { background: var(--yellow); }
+      .step:nth-child(2) .num { background: var(--teal); }
+      .step:nth-child(3) .num { background: var(--coral); }
+      .step h3 { font-size: 1.15rem; margin-bottom: 7px; }
+      .step p { color: var(--muted); font-weight: 600; line-height: 1.55; font-size: .96rem; }
+      .tip {
+        margin-top: 14px; border: 1.5px dashed var(--yellow); border-radius: var(--radius);
+        padding: 16px 18px; background: rgba(255,210,63,.07);
+        font-weight: 700; line-height: 1.6;
+      }
+      .tip strong { color: var(--yellow); }
+
+      /* ---------- Selber malen ---------- */
+      .draw-grid { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 18px; align-items: start; }
+      #drawCanvas {
+        width: 100%; height: auto; display: block; border-radius: 16px;
+        background: #fff8ec; touch-action: none; cursor: crosshair;
+        border: 1.5px solid var(--line);
+      }
+      .draw-tools { display: flex; flex-direction: column; gap: 12px; }
+      .draw-tools .btn-col { gap: 9px; }
+      #drawHint { min-height: 1.4em; color: var(--yellow); font-weight: 800; font-size: .92rem; }
+
+      /* ---------- FAQ ---------- */
+      details {
+        background: var(--panel); border: 1.5px solid var(--line);
+        border-radius: 16px; padding: 4px 18px; margin-bottom: 10px;
+      }
+      summary { font-weight: 800; padding: 14px 0; cursor: pointer; min-height: 44px; }
+      details p { color: var(--muted); font-weight: 600; line-height: 1.6; padding-bottom: 16px; }
+
+      footer { color: var(--muted); font-weight: 600; font-size: .9rem; text-align: center; padding-top: 26px; line-height: 1.6; }
+
+      @media (max-width: 920px) {
+        .layout { grid-template-columns: 1fr; }
+        .draw-grid { grid-template-columns: 1fr; }
+        .steps { grid-template-columns: 1fr; }
+      }
+      @media (max-width: 560px) {
+        .wrap { padding: 14px 12px 40px; }
+        .panel { padding: 14px; }
+        .chip-grid { grid-template-columns: repeat(3, 1fr); }
+        .chip { flex-direction: column; align-items: center; text-align: center; gap: 4px; padding: 10px 6px; font-size: .88rem; }
+        .chip.wide { flex-direction: row; }
+        .theme-row { grid-template-columns: 1fr 1fr; }
+        .theme-chip { flex-direction: row; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        html { scroll-behavior: auto; }
+        #solution, .chip, .btn { transition: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <h1>Versteckte <span class="hl">3D-Bilder</span></h1>
+        <p>
+          In jedem bunten Muster versteckt sich eine Form. Sie springt dir erst entgegen,
+          wenn deine Augen richtig durch das Bild hindurchschauen – ganz ohne 3D-Brille.
+          Wähle ein Motiv und versuch es!
+        </p>
+      </header>
+
+      <div class="layout">
+        <section class="panel" aria-label="3D-Suchbild">
+          <div class="dots-row">
+            <div class="dots" id="focusDots" aria-hidden="true"><span></span><span></span></div>
+            <small>Schau entspannt durch das Bild hindurch, bis aus den zwei Punkten drei werden.</small>
+          </div>
+          <div class="canvas-wrap" id="stageWrap">
+            <canvas id="stereo" width="1200" height="760" role="img"
+              aria-label="Buntes Muster mit einer versteckten 3D-Form. Mit dem Knopf Lösung anzeigen wird die Form sichtbar."></canvas>
+            <canvas id="solution" width="1200" height="760" aria-hidden="true"></canvas>
+          </div>
+          <div class="status">
+            <span id="statusTitle">Motiv: Stern</span>
+            <span class="sub" id="statusSub">Muster: Konfetti</span>
+          </div>
+        </section>
+
+        <aside class="panel controls" aria-label="Einstellungen">
+          <div>
+            <h2>Motiv wählen</h2>
+            <div class="chip-grid" id="motifGrid"></div>
+          </div>
+
+          <div>
+            <h2>Muster</h2>
+            <div class="theme-row" id="themeGrid"></div>
+          </div>
+
+          <div>
+            <div class="slider-label">
+              <label for="periodSlider">Musterabstand</label>
+              <output id="periodOut" for="periodSlider">mittel</output>
+            </div>
+            <input type="range" id="periodSlider" min="44" max="84" step="2" value="60" />
+            <p class="hint">Kleiner ist am Handy meist leichter zu fokussieren. Größer wirkt auf dem Tablet oder Bildschirm stärker.</p>
+          </div>
+
+          <div class="btn-col">
+            <button class="btn primary" id="newPatternBtn" type="button">Neues Muster würfeln</button>
+            <button class="btn" id="solutionBtn" type="button" aria-pressed="false">Lösung anzeigen</button>
+            <button class="btn" id="downloadBtn" type="button">Bild als PNG speichern</button>
+          </div>
+        </aside>
+      </div>
+
+      <section class="section" aria-labelledby="howtoTitle">
+        <h2 id="howtoTitle">So holst du die Form aus dem Bild</h2>
+        <p class="lead">Das Ganze heißt Autostereogramm – früher gab es solche Bilder als „Magic Eye“ in Büchern und auf Postkarten. Deine beiden Augen sehen leicht versetzte Muster, und dein Gehirn baut daraus Tiefe.</p>
+        <div class="steps">
+          <div class="step">
+            <div class="num">1</div>
+            <h3>Abstand nehmen</h3>
+            <p>Halte Handy oder Tablet etwa eine Armlänge entfernt und gerade vor dich. Brille oder Kontaktlinsen bleiben auf.</p>
+          </div>
+          <div class="step">
+            <div class="num">2</div>
+            <h3>Durchschauen</h3>
+            <p>Starre nicht auf das Muster, sondern schau entspannt <em>dahinter</em> – wie durch ein Fenster in die Ferne. Aus den zwei gelben Punkten werden drei, der mittlere ist scharf.</p>
+          </div>
+          <div class="step">
+            <div class="num">3</div>
+            <h3>Warten und staunen</h3>
+            <p>Halte den Blick ruhig und blinzle normal. Nach ein paar Sekunden taucht die Form langsam auf und schwebt über dem Muster.</p>
+          </div>
+        </div>
+        <div class="tip">
+          <strong>Der Nasen-Trick:</strong> Halte die Nasenspitze fast ans Bild und entferne es dann ganz langsam,
+          ohne scharf zu stellen. Dein Blick bleibt „in der Ferne“ – und plötzlich ist die Form da.
+          Wenn die Augen müde werden, mach eine Pause.
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="drawTitle">
+        <h2 id="drawTitle">Selber malen, in 3D verwandeln</h2>
+        <p class="lead">Male eine große, dicke Form – zum Beispiel einen Buchstaben, ein Tier oder ein Herz. Aus deiner Zeichnung wird ein eigenes verstecktes 3D-Bild.</p>
+        <div class="draw-grid">
+          <canvas id="drawCanvas" width="960" height="640" aria-label="Malfläche: mit Finger oder Maus eine große Form malen"></canvas>
+          <div class="panel draw-tools">
+            <div>
+              <div class="slider-label">
+                <label for="brushSlider">Pinselgröße</label>
+                <output id="brushOut" for="brushSlider">dick</output>
+              </div>
+              <input type="range" id="brushSlider" min="12" max="80" step="4" value="40" />
+              <p class="hint">Große, gefüllte Formen funktionieren am besten. Dünne Linien verschwinden im Muster.</p>
+            </div>
+            <div class="btn-col">
+              <button class="btn" id="eraserBtn" type="button" aria-pressed="false">Radierer</button>
+              <button class="btn" id="clearBtn" type="button">Alles löschen</button>
+              <button class="btn primary" id="magicBtn" type="button">3D-Bild daraus zaubern</button>
+            </div>
+            <p id="drawHint" role="status"></p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="faqTitle">
+        <h2 id="faqTitle">Klappt noch nicht?</h2>
+        <p class="lead">Fast jeder braucht ein paar Versuche. Diese Tipps helfen:</p>
+        <details>
+          <summary>Ich sehe nur das Muster, keine Form.</summary>
+          <p>Stelle den Musterabstand kleiner, halte das Gerät etwas weiter weg und versuche den Nasen-Trick. Wichtig: nicht auf einzelne Punkte starren, sondern den Blick entspannt hinter das Bild richten. Manchmal hilft es, das Bild kurz zu schütteln oder zu blinzeln und dann ruhig zu warten.</p>
+        </details>
+        <details>
+          <summary>Die Form ist eingedellt statt erhaben.</summary>
+          <p>Dann schielst du nach innen (Kreuzblick) statt parallel in die Ferne zu schauen. Entspanne die Augen, schau „durch“ das Bild hindurch und achte auf die gelben Punkte: Aus zwei müssen drei werden.</p>
+        </details>
+        <details>
+          <summary>Geht das auch mit einem Auge?</summary>
+          <p>Nein – der Effekt entsteht, weil beide Augen das Muster leicht versetzt sehen und das Gehirn daraus Tiefe berechnet. Mit einem Auge bleibt es ein flaches Muster.</p>
+        </details>
+        <details>
+          <summary>Kann ich das Bild ausdrucken?</summary>
+          <p>Ja! Mit „Bild als PNG speichern“ lädst du das aktuelle 3D-Bild herunter. Ausgedruckt funktioniert es genauso – am besten in Farbe und nicht zu klein.</p>
+        </details>
+      </section>
+
+      <footer>
+        Jedes Bild wird frisch aus Motiv und Zufallsmuster berechnet –<br />
+        würfle ein neues Muster, und dieselbe Form versteckt sich ganz anders.
+      </footer>
+    </div>
+
+    <script>
+      "use strict";
+      var W = 1200, H = 760;
+
+      var MOTIFS = [
+        { id: "kugel",  name: "Kugel",  level: "leicht", icon: '<circle cx="12" cy="12" r="8"/><path d="M5 9c4 2 10 2 14 0"/>' },
+        { id: "herz",   name: "Herz",   level: "leicht", icon: '<path d="M12 20s-7.5-4.6-9.3-9A5.2 5.2 0 0 1 12 6.4 5.2 5.2 0 0 1 21.3 11C19.5 15.4 12 20 12 20z"/>' },
+        { id: "stern",  name: "Stern",  level: "mittel", icon: '<path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6L12 16.7l-5.4 2.9 1.1-6L3.2 9.4l6.1-.8z"/>' },
+        { id: "haus",   name: "Haus",   level: "mittel", icon: '<path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-5h4v5"/>' },
+        { id: "tanne",  name: "Tanne",  level: "mittel", icon: '<path d="M12 3l4.5 6h-2.8L18 15H6l4.3-6H7.5z"/><path d="M12 15v6"/>' },
+        { id: "fisch",  name: "Fisch",  level: "schwer", icon: '<path d="M3 12c3-4.2 6.8-6.3 10.5-6.3C17.6 5.7 20 8.4 21 12c-1 3.6-3.4 6.3-7.5 6.3C9.8 18.3 6 16.2 3 12z"/><circle cx="16.5" cy="10.5" r="1" fill="currentColor"/>' },
+        { id: "rakete", name: "Rakete", level: "schwer", icon: '<path d="M12 3c3 2.2 4.8 6 4.8 10L12 17l-4.8-4C7.2 9 9 5.2 12 3z"/><circle cx="12" cy="10" r="2"/><path d="M7.5 14L5 19l3.5-1M16.5 14L19 19l-3.5-1M12 17v4"/>' }
+      ];
+      var THEMES = [
+        { id: "konfetti", name: "Konfetti", swatch: "linear-gradient(135deg,#ff6b6b 0 33%,#ffd23f 33% 66%,#2ec4b6 66%)" },
+        { id: "sterne",   name: "Sternenhimmel", swatch: "linear-gradient(135deg,#101736 55%,#ffd23f 56% 70%,#101736 71%)" },
+        { id: "ozean",    name: "Ozean", swatch: "linear-gradient(180deg,#2ec4b6,#14507e)" },
+        { id: "regenbogen", name: "Regenbogen", swatch: "linear-gradient(90deg,#ff6b6b,#ffd23f,#57cc5e,#3fa7ff,#b388ff)" }
+      ];
+
+      var state = {
+        motif: "stern",
+        theme: "konfetti",
+        period: 60,
+        customDepth: null,
+        hiddenName: false,
+        solutionOn: false,
+        lastPw: 150
+      };
+
+      var stereo = document.getElementById("stereo");
+      var solution = document.getElementById("solution");
+      var stageWrap = document.getElementById("stageWrap");
+      var focusDots = document.getElementById("focusDots");
+      var statusTitle = document.getElementById("statusTitle");
+      var statusSub = document.getElementById("statusSub");
+      var solutionBtn = document.getElementById("solutionBtn");
+
+      function makeCanvas(w, h) {
+        var c = document.createElement("canvas");
+        c.width = w; c.height = h;
+        return c;
+      }
+      function gray(v) { return "rgb(" + v + "," + v + "," + v + ")"; }
+      function rand(a, b) { return a + Math.random() * (b - a); }
+      function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+      /* ---------------- Tiefenbilder (Formen) ---------------- */
+      function starPath(ctx, cx, cy, R, r, points, rot) {
+        ctx.beginPath();
+        for (var i = 0; i < points * 2; i++) {
+          var rad = i % 2 === 0 ? R : r;
+          var a = rot + (i * Math.PI) / points;
+          var x = cx + Math.cos(a) * rad, y = cy + Math.sin(a) * rad;
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+      }
+      function heartPath(ctx, cx, cy, s) {
+        ctx.beginPath();
+        ctx.moveTo(cx, cy + s * 0.85);
+        ctx.bezierCurveTo(cx - s * 1.25, cy + s * 0.1, cx - s * 0.95, cy - s * 0.95, cx - s * 0.42, cy - s * 0.95);
+        ctx.bezierCurveTo(cx - s * 0.12, cy - s * 0.95, cx, cy - s * 0.7, cx, cy - s * 0.45);
+        ctx.bezierCurveTo(cx, cy - s * 0.7, cx + s * 0.12, cy - s * 0.95, cx + s * 0.42, cy - s * 0.95);
+        ctx.bezierCurveTo(cx + s * 0.95, cy - s * 0.95, cx + s * 1.25, cy + s * 0.1, cx, cy + s * 0.85);
+        ctx.closePath();
+      }
+      function dome(ctx, cx, cy, r, hi, lo) {
+        var g = ctx.createRadialGradient(cx - r * 0.35, cy - r * 0.4, r * 0.1, cx, cy, r * 1.15);
+        g.addColorStop(0, gray(hi));
+        g.addColorStop(1, gray(lo));
+        return g;
+      }
+
+      function drawDepth(motif) {
+        var c = makeCanvas(W, H);
+        var ctx = c.getContext("2d");
+        var cx = W / 2, cy = H / 2;
+        ctx.fillStyle = gray(28);
+        ctx.fillRect(0, 0, W, H);
+
+        if (motif === "kugel") {
+          ctx.fillStyle = dome(ctx, cx, cy, 225, 250, 95);
+          ctx.beginPath(); ctx.arc(cx, cy, 225, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = gray(205);
+          [[-95, -60, 42], [70, 30, 55], [-30, 105, 36], [105, -95, 30]].forEach(function (s) {
+            ctx.beginPath(); ctx.arc(cx + s[0], cy + s[1], s[2], 0, Math.PI * 2); ctx.fill();
+          });
+        } else if (motif === "herz") {
+          heartPath(ctx, cx, cy + 10, 265);
+          ctx.fillStyle = dome(ctx, cx, cy, 300, 248, 162);
+          ctx.fill();
+          heartPath(ctx, cx, cy + 6, 165);
+          ctx.fillStyle = gray(238); ctx.fill();
+        } else if (motif === "stern") {
+          starPath(ctx, cx, cy, 300, 138, 5, -Math.PI / 2);
+          ctx.fillStyle = dome(ctx, cx, cy, 310, 248, 168);
+          ctx.fill();
+          starPath(ctx, cx, cy, 175, 82, 5, -Math.PI / 2);
+          ctx.fillStyle = gray(236); ctx.fill();
+          ctx.fillStyle = gray(252);
+          ctx.beginPath(); ctx.arc(cx, cy, 42, 0, Math.PI * 2); ctx.fill();
+        } else if (motif === "haus") {
+          ctx.fillStyle = gray(78);
+          ctx.beginPath(); ctx.ellipse(cx, 655, 430, 85, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = gray(150);
+          ctx.beginPath(); ctx.arc(cx + 330, 150, 72, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = gray(172);
+          ctx.fillRect(cx + 150, 235, 58, 130);
+          ctx.fillStyle = gray(152);
+          ctx.fillRect(cx - 215, 400, 430, 245);
+          ctx.fillStyle = gray(208);
+          ctx.beginPath();
+          ctx.moveTo(cx - 275, 405); ctx.lineTo(cx, 215); ctx.lineTo(cx + 275, 405);
+          ctx.closePath(); ctx.fill();
+          ctx.fillStyle = gray(228);
+          ctx.fillRect(cx - 150, 455, 82, 82);
+          ctx.fillRect(cx + 68, 455, 82, 82);
+          ctx.fillStyle = gray(246);
+          ctx.beginPath();
+          ctx.moveTo(cx - 48, 645); ctx.lineTo(cx - 48, 520);
+          ctx.arc(cx, 520, 48, Math.PI, 0);
+          ctx.lineTo(cx + 48, 645); ctx.closePath(); ctx.fill();
+        } else if (motif === "tanne") {
+          ctx.fillStyle = gray(82);
+          ctx.beginPath(); ctx.ellipse(cx, 665, 420, 80, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = gray(140);
+          ctx.fillRect(cx - 34, 560, 68, 105);
+          var tiers = [[150, 250, 150], [225, 385, 182], [300, 525, 214]];
+          tiers.forEach(function (t) {
+            ctx.fillStyle = gray(t[2]);
+            ctx.beginPath();
+            ctx.moveTo(cx, t[1] - 210);
+            ctx.lineTo(cx + t[0], t[1] + 60);
+            ctx.lineTo(cx - t[0], t[1] + 60);
+            ctx.closePath(); ctx.fill();
+          });
+          ctx.strokeStyle = gray(232); ctx.lineWidth = 13; ctx.lineCap = "round";
+          [[-95, 300, 95, 330], [-140, 445, 140, 480], [-185, 575, 185, 610]].forEach(function (g) {
+            ctx.beginPath();
+            ctx.moveTo(cx + g[0], g[1]);
+            ctx.quadraticCurveTo(cx, g[1] + 55, cx + g[2], g[3] - 30);
+            ctx.stroke();
+          });
+          ctx.fillStyle = gray(250);
+          [[-70, 275], [65, 315], [-115, 430], [0, 465], [120, 450], [-165, 565], [-45, 600], [80, 590], [175, 560]].forEach(function (o) {
+            ctx.beginPath(); ctx.arc(cx + o[0], o[1], 21, 0, Math.PI * 2); ctx.fill();
+          });
+          starPath(ctx, cx, 88, 58, 26, 5, -Math.PI / 2);
+          ctx.fillStyle = gray(254); ctx.fill();
+        } else if (motif === "fisch") {
+          ctx.fillStyle = gray(135);
+          [[cx + 300, 200, 34], [cx + 365, 130, 24], [cx + 255, 120, 18]].forEach(function (b) {
+            ctx.beginPath(); ctx.arc(b[0], b[1], b[2], 0, Math.PI * 2); ctx.fill();
+          });
+          ctx.fillStyle = gray(160);
+          ctx.beginPath();
+          ctx.moveTo(cx - 215, cy);
+          ctx.lineTo(cx - 385, cy - 150);
+          ctx.lineTo(cx - 345, cy);
+          ctx.lineTo(cx - 385, cy + 150);
+          ctx.closePath(); ctx.fill();
+          var body = new Path2D();
+          body.moveTo(cx - 255, cy);
+          body.bezierCurveTo(cx - 120, cy - 215, cx + 190, cy - 205, cx + 320, cy);
+          body.bezierCurveTo(cx + 190, cy + 205, cx - 120, cy + 215, cx - 255, cy);
+          body.closePath();
+          var lg = ctx.createLinearGradient(cx - 255, 0, cx + 320, 0);
+          lg.addColorStop(0, gray(145)); lg.addColorStop(1, gray(215));
+          ctx.fillStyle = lg; ctx.fill(body);
+          ctx.save(); ctx.clip(body);
+          ctx.strokeStyle = gray(238); ctx.lineWidth = 30;
+          [-120, -25, 70].forEach(function (off) {
+            ctx.beginPath();
+            ctx.arc(cx + off + 130, cy, 175, Math.PI * 0.62, Math.PI * 1.38);
+            ctx.stroke();
+          });
+          ctx.restore();
+          ctx.fillStyle = gray(232);
+          ctx.beginPath();
+          ctx.moveTo(cx - 30, cy + 55);
+          ctx.quadraticCurveTo(cx + 45, cy + 165, cx - 95, cy + 150);
+          ctx.quadraticCurveTo(cx - 60, cy + 95, cx - 30, cy + 55);
+          ctx.fill();
+          ctx.fillStyle = gray(252);
+          ctx.beginPath(); ctx.arc(cx + 205, cy - 55, 34, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = gray(70);
+          ctx.beginPath(); ctx.arc(cx + 205, cy - 55, 15, 0, Math.PI * 2); ctx.fill();
+        } else if (motif === "rakete") {
+          ctx.fillStyle = gray(120);
+          [[cx - 360, 130, 16], [cx + 350, 180, 20], [cx - 300, 330, 13], [cx + 320, 420, 14], [cx - 390, 520, 18]].forEach(function (s) {
+            starPath(ctx, s[0], s[1], s[2] * 1.8, s[2] * 0.8, 4, 0);
+            ctx.fill();
+          });
+          ctx.fillStyle = gray(128);
+          ctx.beginPath(); ctx.arc(cx - 345, 625, 78, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = gray(168); ctx.lineWidth = 17;
+          ctx.beginPath(); ctx.ellipse(cx - 345, 625, 128, 34, -0.32, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = gray(168);
+          ctx.beginPath();
+          ctx.moveTo(cx - 62, 560); ctx.quadraticCurveTo(cx, 740, cx + 62, 560);
+          ctx.quadraticCurveTo(cx, 625, cx - 62, 560); ctx.fill();
+          ctx.fillStyle = gray(222);
+          ctx.beginPath();
+          ctx.moveTo(cx - 34, 565); ctx.quadraticCurveTo(cx, 685, cx + 34, 565);
+          ctx.quadraticCurveTo(cx, 610, cx - 34, 565); ctx.fill();
+          ctx.fillStyle = gray(165);
+          ctx.beginPath();
+          ctx.moveTo(cx - 95, 430); ctx.quadraticCurveTo(cx - 215, 545, cx - 195, 600);
+          ctx.lineTo(cx - 80, 565); ctx.closePath(); ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(cx + 95, 430); ctx.quadraticCurveTo(cx + 215, 545, cx + 195, 600);
+          ctx.lineTo(cx + 80, 565); ctx.closePath(); ctx.fill();
+          var bg2 = ctx.createLinearGradient(cx - 110, 0, cx + 110, 0);
+          bg2.addColorStop(0, gray(150)); bg2.addColorStop(0.5, gray(238)); bg2.addColorStop(1, gray(150));
+          ctx.fillStyle = bg2;
+          ctx.beginPath();
+          ctx.moveTo(cx, 78);
+          ctx.bezierCurveTo(cx + 105, 190, cx + 112, 400, cx + 88, 575);
+          ctx.lineTo(cx - 88, 575);
+          ctx.bezierCurveTo(cx - 112, 400, cx - 105, 190, cx, 78);
+          ctx.fill();
+          ctx.fillStyle = gray(205);
+          ctx.beginPath(); ctx.arc(cx, 300, 62, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = gray(252);
+          ctx.beginPath(); ctx.arc(cx, 300, 44, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = gray(190);
+          ctx.fillRect(cx - 88, 505, 176, 34);
+        }
+        return blurCanvas(c);
+      }
+
+      function blurCanvas(src) {
+        var small = makeCanvas(Math.round(W / 12), Math.round(H / 12));
+        var sctx = small.getContext("2d");
+        sctx.imageSmoothingEnabled = true;
+        sctx.drawImage(src, 0, 0, small.width, small.height);
+        var out = makeCanvas(W, H);
+        var octx = out.getContext("2d");
+        octx.imageSmoothingEnabled = true;
+        octx.imageSmoothingQuality = "high";
+        octx.drawImage(small, 0, 0, W, H);
+        return out;
+      }
+
+      /* ---------------- Muster-Kachel ---------------- */
+      function buildTile(pw, theme) {
+        var tile = makeCanvas(pw, H);
+        var ctx = tile.getContext("2d");
+        var s = pw / 95; /* Musterelemente wachsen mit dem Abstand */
+
+        function wrapped(x, fn) {
+          fn(x); fn(x - pw); fn(x + pw);
+        }
+        function dot(x, y, r, color) {
+          ctx.fillStyle = color;
+          wrapped(x, function (xx) {
+            ctx.beginPath(); ctx.arc(xx, y, r * s, 0, Math.PI * 2); ctx.fill();
+          });
+        }
+        function sparkle(x, y, r, color) {
+          ctx.fillStyle = color;
+          wrapped(x, function (xx) {
+            starPath(ctx, xx, y, r * s, r * s * 0.32, 4, Math.PI / 4);
+            ctx.fill();
+          });
+        }
+
+        var i, n;
+        if (theme === "konfetti") {
+          ctx.fillStyle = "#26215c"; ctx.fillRect(0, 0, pw, H);
+          var cols = ["#ff6b6b", "#ffd23f", "#2ec4b6", "#ff9ff3", "#57cc5e", "#f4f2ff", "#3fa7ff"];
+          n = Math.round(pw * H / 205 / (s * s));
+          for (i = 0; i < n; i++) {
+            if (Math.random() < 0.72) {
+              dot(rand(0, pw), rand(0, H), rand(3.5, 9.5), pick(cols));
+            } else {
+              (function () {
+                var x = rand(0, pw), y = rand(0, H), w = rand(9, 18) * s, h = rand(4, 7) * s,
+                    a = rand(0, Math.PI), col = pick(cols);
+                ctx.fillStyle = col;
+                wrapped(x, function (xx) {
+                  ctx.save(); ctx.translate(xx, y); ctx.rotate(a);
+                  ctx.fillRect(-w / 2, -h / 2, w, h); ctx.restore();
+                });
+              })();
+            }
+          }
+        } else if (theme === "sterne") {
+          ctx.fillStyle = "#101736"; ctx.fillRect(0, 0, pw, H);
+          n = Math.round(pw * H / 175 / (s * s));
+          for (i = 0; i < n; i++) {
+            var r = Math.random();
+            if (r < 0.55) dot(rand(0, pw), rand(0, H), rand(1.8, 4.2), pick(["#ffffff", "#cfe4ff", "#ffe9a8"]));
+            else if (r < 0.85) sparkle(rand(0, pw), rand(0, H), rand(6, 13), pick(["#ffd23f", "#ffffff", "#ffb3d9"]));
+            else dot(rand(0, pw), rand(0, H), rand(5, 9), pick(["#3fa7ff", "#b388ff", "#2ec4b6"]));
+          }
+        } else if (theme === "ozean") {
+          var g = ctx.createLinearGradient(0, 0, 0, H);
+          g.addColorStop(0, "#1b8fa8"); g.addColorStop(1, "#0d3a6e");
+          ctx.fillStyle = g; ctx.fillRect(0, 0, pw, H);
+          n = Math.round(pw * H / 245 / (s * s));
+          for (i = 0; i < n; i++) {
+            var t = Math.random();
+            if (t < 0.45) {
+              (function () {
+                var x = rand(0, pw), y = rand(0, H), rr = rand(6, 17) * s;
+                ctx.strokeStyle = "rgba(220,248,255,.85)"; ctx.lineWidth = rand(2, 3.6) * s;
+                wrapped(x, function (xx) {
+                  ctx.beginPath(); ctx.arc(xx, y, rr, 0, Math.PI * 2); ctx.stroke();
+                });
+              })();
+            } else if (t < 0.85) {
+              dot(rand(0, pw), rand(0, H), rand(3, 8), pick(["#a8ecff", "#ffffff", "#2ec4b6", "#7fe0d4"]));
+            } else {
+              dot(rand(0, pw), rand(0, H), rand(4, 8.5), pick(["#ff8fa3", "#ffd23f", "#ff6b6b"]));
+            }
+          }
+        } else { /* regenbogen */
+          var bands = ["#ff6b6b", "#ff9f43", "#ffd23f", "#57cc5e", "#3fa7ff", "#b388ff"];
+          var bw = pw / bands.length;
+          bands.forEach(function (col, idx) {
+            ctx.fillStyle = col;
+            ctx.fillRect(Math.floor(idx * bw), 0, Math.ceil(bw) + 1, H);
+          });
+          n = Math.round(pw * H / 205 / (s * s));
+          for (i = 0; i < n; i++) {
+            if (Math.random() < 0.6) dot(rand(0, pw), rand(0, H), rand(3, 8), pick(["#ffffff", "#26215c", "#ffffff"]));
+            else sparkle(rand(0, pw), rand(0, H), rand(5, 11), "#ffffff");
+          }
+        }
+        return tile;
+      }
+
+      /* ---------------- Autostereogramm erzeugen ---------------- */
+      function generate() {
+        var displayW = stageWrap.clientWidth || 800;
+        var pw = Math.max(72, Math.min(330, Math.round(state.period * W / displayW)));
+        state.lastPw = pw;
+        var maxShift = Math.round(pw * 0.24);
+
+        var depthCanvas = state.customDepth || drawDepth(state.motif);
+        var depthData = depthCanvas.getContext("2d").getImageData(0, 0, W, H).data;
+
+        var tile = buildTile(pw, state.theme);
+        var tileData = tile.getContext("2d").getImageData(0, 0, pw, H).data;
+        var tile32 = new Uint32Array(tileData.buffer);
+
+        var out = stereo.getContext("2d").createImageData(W, H);
+        var out32 = new Uint32Array(out.data.buffer);
+
+        for (var y = 0; y < H; y++) {
+          var row = y * W, trow = y * pw;
+          for (var x = 0; x < pw; x++) out32[row + x] = tile32[trow + x];
+          for (var x2 = pw; x2 < W; x2++) {
+            var z = depthData[(row + x2) * 4];
+            var offset = pw - Math.round(z * maxShift / 255);
+            out32[row + x2] = out32[row + x2 - offset];
+          }
+        }
+        stereo.getContext("2d").putImageData(out, 0, 0);
+
+        /* Lösungsbild einfärben: fern = dunkelblau, nah = gelb */
+        var sol = solution.getContext("2d").createImageData(W, H);
+        var sd = sol.data;
+        for (var i = 0; i < W * H; i++) {
+          var t = depthData[i * 4] / 255;
+          var r, gg, b;
+          if (t < 0.5) {
+            var u = t / 0.5;
+            r = 23 + (46 - 23) * u; gg = 18 + (196 - 18) * u; b = 56 + (182 - 56) * u;
+          } else {
+            var v = (t - 0.5) / 0.5;
+            r = 46 + (255 - 46) * v; gg = 196 + (210 - 196) * v; b = 182 + (63 - 182) * v;
+          }
+          sd[i * 4] = r; sd[i * 4 + 1] = gg; sd[i * 4 + 2] = b; sd[i * 4 + 3] = 255;
+        }
+        solution.getContext("2d").putImageData(sol, 0, 0);
+        updateDots();
+        updateStatus();
+      }
+
+      function updateDots() {
+        var displayW = stageWrap.clientWidth || 800;
+        var periodCss = state.lastPw * displayW / W;
+        focusDots.style.width = (periodCss + 15) + "px";
+      }
+
+      function motifName(id) {
+        for (var i = 0; i < MOTIFS.length; i++) if (MOTIFS[i].id === id) return MOTIFS[i].name;
+        return "Eigenes Bild";
+      }
+      function themeName(id) {
+        for (var i = 0; i < THEMES.length; i++) if (THEMES[i].id === id) return THEMES[i].name;
+        return "";
+      }
+      function updateStatus() {
+        if (state.hiddenName && !state.solutionOn) {
+          statusTitle.textContent = "Überraschungsbild – was versteckt sich hier?";
+        } else if (state.customDepth) {
+          statusTitle.textContent = "Motiv: deine Zeichnung";
+        } else {
+          statusTitle.textContent = "Motiv: " + motifName(state.motif);
+        }
+        statusSub.textContent = "Muster: " + themeName(state.theme);
+      }
+      function setSolution(on) {
+        state.solutionOn = on;
+        solution.classList.toggle("show", on);
+        solutionBtn.setAttribute("aria-pressed", on ? "true" : "false");
+        solutionBtn.textContent = on ? "Lösung verstecken" : "Lösung anzeigen";
+        updateStatus();
+      }
+
+      /* ---------------- Bedienelemente ---------------- */
+      var motifGrid = document.getElementById("motifGrid");
+      MOTIFS.forEach(function (m) {
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "chip";
+        btn.dataset.motif = m.id;
+        btn.setAttribute("aria-pressed", m.id === state.motif ? "true" : "false");
+        btn.innerHTML =
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+          m.icon + "</svg><span>" + m.name + "<small>" + m.level + "</small></span>";
+        btn.addEventListener("click", function () {
+          state.motif = m.id;
+          state.customDepth = null;
+          state.hiddenName = false;
+          syncMotifChips();
+          setSolution(false);
+          generate();
+        });
+        motifGrid.appendChild(btn);
+      });
+      var surpriseBtn = document.createElement("button");
+      surpriseBtn.type = "button";
+      surpriseBtn.className = "chip wide";
+      surpriseBtn.innerHTML = "<span>Überraschungsbild würfeln</span>";
+      surpriseBtn.addEventListener("click", function () {
+        var options = MOTIFS.filter(function (m) { return m.id !== state.motif; });
+        state.motif = pick(options).id;
+        state.customDepth = null;
+        state.hiddenName = true;
+        syncMotifChips();
+        setSolution(false);
+        generate();
+      });
+      motifGrid.appendChild(surpriseBtn);
+
+      function syncMotifChips() {
+        var chips = motifGrid.querySelectorAll("[data-motif]");
+        chips.forEach(function (chip) {
+          var active = !state.hiddenName && !state.customDepth && chip.dataset.motif === state.motif;
+          chip.setAttribute("aria-pressed", active ? "true" : "false");
+        });
+      }
+
+      var themeGrid = document.getElementById("themeGrid");
+      THEMES.forEach(function (t) {
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "chip theme-chip";
+        btn.dataset.theme = t.id;
+        btn.setAttribute("aria-pressed", t.id === state.theme ? "true" : "false");
+        btn.innerHTML = '<span class="swatch" style="background:' + t.swatch + '"></span><span>' + t.name + "</span>";
+        btn.addEventListener("click", function () {
+          state.theme = t.id;
+          themeGrid.querySelectorAll("[data-theme]").forEach(function (chip) {
+            chip.setAttribute("aria-pressed", chip.dataset.theme === t.id ? "true" : "false");
+          });
+          generate();
+        });
+        themeGrid.appendChild(btn);
+      });
+
+      var periodSlider = document.getElementById("periodSlider");
+      var periodOut = document.getElementById("periodOut");
+      var periodTimer = null;
+      function periodLabel(v) { return v < 54 ? "klein" : v < 70 ? "mittel" : "groß"; }
+      periodSlider.addEventListener("input", function () {
+        state.period = parseInt(periodSlider.value, 10);
+        periodOut.textContent = periodLabel(state.period);
+        clearTimeout(periodTimer);
+        periodTimer = setTimeout(generate, 180);
+      });
+
+      document.getElementById("newPatternBtn").addEventListener("click", function () {
+        setSolution(false);
+        generate();
+      });
+      solutionBtn.addEventListener("click", function () { setSolution(!state.solutionOn); });
+      document.getElementById("downloadBtn").addEventListener("click", function () {
+        stereo.toBlob(function (blob) {
+          if (!blob) return;
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement("a");
+          a.href = url;
+          a.download = "3d-bild-" + (state.customDepth ? "eigenes" : state.motif) + ".png";
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+        }, "image/png");
+      });
+
+      var resizeTimer = null;
+      window.addEventListener("resize", function () {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(updateDots, 120);
+      });
+
+      /* ---------------- Selber malen ---------------- */
+      var drawCanvas = document.getElementById("drawCanvas");
+      var dctx = drawCanvas.getContext("2d");
+      var DRAW_BG = "#fff8ec";
+      var brushSlider = document.getElementById("brushSlider");
+      var brushOut = document.getElementById("brushOut");
+      var eraserBtn = document.getElementById("eraserBtn");
+      var drawHint = document.getElementById("drawHint");
+      var erasing = false, drawing = false, lastPos = null;
+
+      function clearDrawing() {
+        dctx.fillStyle = DRAW_BG;
+        dctx.fillRect(0, 0, drawCanvas.width, drawCanvas.height);
+      }
+      clearDrawing();
+      /* Beispiel-Form als Starthilfe, damit man gleich loszaubern kann */
+      (function starter() {
+        dctx.fillStyle = "#26215c";
+        starPath(dctx, drawCanvas.width / 2, drawCanvas.height / 2, 190, 88, 5, -Math.PI / 2);
+        dctx.fill();
+      })();
+
+      function brushLabel(v) { return v < 28 ? "fein" : v < 54 ? "dick" : "extra dick"; }
+      brushSlider.addEventListener("input", function () {
+        brushOut.textContent = brushLabel(parseInt(brushSlider.value, 10));
+      });
+      eraserBtn.addEventListener("click", function () {
+        erasing = !erasing;
+        eraserBtn.setAttribute("aria-pressed", erasing ? "true" : "false");
+        eraserBtn.textContent = erasing ? "Pinsel" : "Radierer";
+      });
+      document.getElementById("clearBtn").addEventListener("click", function () {
+        clearDrawing();
+        drawHint.textContent = "";
+      });
+
+      function drawPos(e) {
+        var rect = drawCanvas.getBoundingClientRect();
+        return {
+          x: (e.clientX - rect.left) * drawCanvas.width / rect.width,
+          y: (e.clientY - rect.top) * drawCanvas.height / rect.height
+        };
+      }
+      function strokeTo(pos) {
+        var scale = drawCanvas.width / drawCanvas.getBoundingClientRect().width;
+        dctx.strokeStyle = erasing ? DRAW_BG : "#26215c";
+        dctx.fillStyle = dctx.strokeStyle;
+        dctx.lineWidth = parseInt(brushSlider.value, 10) * scale;
+        dctx.lineCap = "round";
+        dctx.lineJoin = "round";
+        dctx.beginPath();
+        if (lastPos) {
+          dctx.moveTo(lastPos.x, lastPos.y);
+          dctx.lineTo(pos.x, pos.y);
+          dctx.stroke();
+        } else {
+          dctx.arc(pos.x, pos.y, dctx.lineWidth / 2, 0, Math.PI * 2);
+          dctx.fill();
+        }
+        lastPos = pos;
+      }
+      drawCanvas.addEventListener("pointerdown", function (e) {
+        e.preventDefault();
+        drawCanvas.setPointerCapture(e.pointerId);
+        drawing = true;
+        lastPos = null;
+        strokeTo(drawPos(e));
+      });
+      drawCanvas.addEventListener("pointermove", function (e) {
+        if (drawing) strokeTo(drawPos(e));
+      });
+      ["pointerup", "pointercancel"].forEach(function (ev) {
+        drawCanvas.addEventListener(ev, function () { drawing = false; lastPos = null; });
+      });
+
+      document.getElementById("magicBtn").addEventListener("click", function () {
+        var data = dctx.getImageData(0, 0, drawCanvas.width, drawCanvas.height).data;
+        var ink = 0, total = drawCanvas.width * drawCanvas.height;
+        for (var i = 0; i < total; i += 7) {
+          if (data[i * 4] < 140) ink++;
+        }
+        if (ink / (total / 7) < 0.004) {
+          drawHint.textContent = "Male erst eine große Form auf die Fläche.";
+          return;
+        }
+        drawHint.textContent = "";
+        var depth = makeCanvas(W, H);
+        var ctx = depth.getContext("2d");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, W, H);
+        ctx.drawImage(drawCanvas, 0, 0, W, H);
+        var img = ctx.getImageData(0, 0, W, H);
+        var px = img.data;
+        for (var j = 0; j < W * H; j++) {
+          var lum = px[j * 4];
+          var v = 28 + Math.max(0, Math.min(1, (235 - lum) / 200)) * 218;
+          px[j * 4] = v; px[j * 4 + 1] = v; px[j * 4 + 2] = v; px[j * 4 + 3] = 255;
+        }
+        ctx.putImageData(img, 0, 0);
+        state.customDepth = blurCanvas(depth);
+        state.hiddenName = false;
+        syncMotifChips();
+        setSolution(false);
+        generate();
+        stageWrap.scrollIntoView({ behavior: "smooth", block: "center" });
+      });
+
+      generate();
+    </script>
+  </body>
+</html>
