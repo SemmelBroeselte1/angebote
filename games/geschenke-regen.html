@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>🎄 Geschenke-Regen</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:linear-gradient(180deg,#0b1e3a,#123a6b 55%,#eaf4ff 55.2%,#fff);color:#fff;min-height:100vh;overflow:hidden;touch-action:none;user-select:none}
+  header{padding:.7rem 1rem .2rem;display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap}
+  h1{font-size:1.35rem;margin:0}
+  .hud{display:flex;gap:.45rem;font-weight:800}
+  .pill{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);padding:.3rem .7rem;border-radius:999px;font-size:.95rem}
+  #wrap{position:relative;width:min(100vw,720px);margin:0 auto}
+  canvas{display:block;width:100%;height:min(72vh,640px)}
+  #panel{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:1rem}
+  .card{background:rgba(255,255,255,.96);color:#17304f;border-radius:24px;padding:1.3rem 1.4rem;max-width:430px;text-align:center;box-shadow:0 18px 50px rgba(0,0,0,.35)}
+  .card h2{margin:.1rem 0 .5rem;font-size:1.6rem}
+  .card p{margin:.4rem 0;line-height:1.45}
+  .levels{display:flex;gap:.5rem;justify-content:center;margin:1rem 0 .4rem;flex-wrap:wrap}
+  button{font:inherit;font-weight:800;border:0;border-radius:999px;padding:.75rem 1.15rem;cursor:pointer;background:#e8f0fa;color:#17304f}
+  button.sel{background:#168039;color:#fff}
+  #start{background:#d92b2b;color:#fff;font-size:1.1rem;padding:.85rem 1.6rem;margin-top:.7rem;box-shadow:0 8px 20px rgba(217,43,43,.35)}
+  #hint{text-align:center;color:#dbeafe;font-size:.92rem;padding:.2rem 1rem}
+  .stars{font-size:2rem;letter-spacing:.2rem}
+</style>
+</head>
+<body>
+<header>
+  <h1>🎄 Geschenke-Regen</h1>
+  <div class="hud"><span class="pill">🎁 <span id="score">0</span></span><span class="pill">⭐ <span id="combo">×1</span></span><span class="pill">⏰ <span id="time">60</span></span></div>
+</header>
+<div id="wrap">
+  <canvas id="game" width="720" height="640"></canvas>
+  <div id="panel"><div class="card" id="card">
+    <h2>🎅 Hilf dem Weihnachtsmann!</h2>
+    <p>Fange die fallenden Geschenke mit dem Schlitten. Goldene Geschenke geben <b>5 Punkte</b> — aber pass auf die Schneebälle auf, die kosten einen Punkt!</p>
+    <p><b>So geht's:</b> Finger oder Maus bewegen, der Schlitten folgt.</p>
+    <div class="levels">
+      <button data-level="0" class="sel">🌱 6–8 Jahre</button>
+      <button data-level="1">🎄 9–10 Jahre</button>
+      <button data-level="2">⭐ 11–12 Jahre</button>
+    </div>
+    <button id="start">▶ Spiel starten</button>
+  </div></div>
+</div>
+<p id="hint">60 Sekunden Zeit — wie viele Geschenke schaffst du? 🎁</p>
+<script>
+const cv=document.getElementById('game'),ctx=cv.getContext('2d');
+const scoreEl=document.getElementById('score'),timeEl=document.getElementById('time'),comboEl=document.getElementById('combo');
+const panel=document.getElementById('panel'),card=document.getElementById('card');
+const LEVELS=[{speed:2.2,spawn:900,bad:.12},{speed:3.2,spawn:700,bad:.18},{speed:4.3,spawn:540,bad:.24}];
+let level=0,playing=false,score=0,caught=0,combo=0,timeLeft=60,items=[],snow=[],sleighX=360,lastSpawn=0,lastTick=0,raf;
+const GIFTS=['🎁','🧸','🚂','🎨','⚽','📚','🪁','🧩'];
+for(let i=0;i<90;i++)snow.push({x:Math.random()*720,y:Math.random()*640,r:1+Math.random()*2.6,s:.4+Math.random()*1.1,ph:Math.random()*6.28});
+document.querySelectorAll('[data-level]').forEach(b=>b.onclick=()=>{level=+b.dataset.level;document.querySelectorAll('[data-level]').forEach(x=>x.classList.toggle('sel',x===b));});
+function pointerX(e){const r=cv.getBoundingClientRect();const cx=(e.touches?e.touches[0].clientX:e.clientX);sleighX=Math.max(55,Math.min(665,(cx-r.left)/r.width*720));}
+cv.addEventListener('pointermove',pointerX);cv.addEventListener('pointerdown',pointerX);
+cv.addEventListener('touchmove',e=>{e.preventDefault();pointerX(e);},{passive:false});
+function beep(f,d=.09){try{const a=beep.ctx||(beep.ctx=new(window.AudioContext||window.webkitAudioContext)());const o=a.createOscillator(),g=a.createGain();o.frequency.value=f;o.type='sine';g.gain.setValueAtTime(.12,a.currentTime);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+d);o.connect(g).connect(a.destination);o.start();o.stop(a.currentTime+d);}catch(e){}}
+function spawn(now){const L=LEVELS[level];if(now-lastSpawn<L.spawn)return;lastSpawn=now;
+  const r=Math.random();
+  items.push({x:40+Math.random()*640,y:-40,vy:L.speed*(0.85+Math.random()*.5),vx:(Math.random()-.5)*.7,
+    type:r<L.bad?'snow':(r<L.bad+.08?'gold':'gift'),emoji:GIFTS[Math.floor(Math.random()*GIFTS.length)],rot:(Math.random()-.5)*.4});}
+function draw(now){
+  ctx.clearRect(0,0,720,640);
+  // moon + stars
+  ctx.font='44px serif';ctx.fillText('🌙',640,58);
+  ctx.fillStyle='rgba(255,255,255,.85)';
+  snow.forEach(s=>{s.y+=s.s;s.x+=Math.sin(now/900+s.ph)*.35;if(s.y>645){s.y=-5;s.x=Math.random()*720;}ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,6.29);ctx.fill();});
+  // trees + ground
+  ctx.font='64px serif';ctx.fillText('🎄',8,600);ctx.fillText('🎄',648,606);ctx.font='40px serif';ctx.fillText('⛄',86,612);
+  // items
+  items.forEach(it=>{ctx.save();ctx.translate(it.x,it.y);ctx.rotate(it.rot);
+    if(it.type==='gold'){ctx.shadowColor='#ffd700';ctx.shadowBlur=22;ctx.font='46px serif';ctx.fillText('🎁',-23,16);}
+    else if(it.type==='snow'){ctx.font='38px serif';ctx.fillText('❄️',-19,13);}
+    else{ctx.font='42px serif';ctx.fillText(it.emoji,-21,15);}
+    ctx.restore();});
+  // sleigh
+  ctx.font='76px serif';ctx.fillText('🛷',sleighX-58,618);
+  ctx.font='46px serif';ctx.fillText('🎅',sleighX-8,578);
+}
+function loop(now){
+  if(!playing)return;
+  spawn(now);
+  const L=LEVELS[level];
+  items=items.filter(it=>{
+    it.y+=it.vy;it.x+=it.vx;
+    if(it.y>545&&it.y<600&&Math.abs(it.x-sleighX)<62){
+      if(it.type==='snow'){score=Math.max(0,score-1);combo=0;beep(180,.15);}
+      else{combo++;caught++;score+=(it.type==='gold'?5:1)+(combo>=5?1:0);beep(it.type==='gold'?980:660+combo*30);}
+      scoreEl.textContent=score;comboEl.textContent='×'+(combo>=5?2:1);
+      return false;
+    }
+    if(it.y>650){if(it.type!=='snow')combo=0;comboEl.textContent='×1';return false;}
+    return true;
+  });
+  if(now-lastTick>=1000){lastTick=now;timeLeft--;timeEl.textContent=timeLeft;if(timeLeft<=0)return end();}
+  draw(now);raf=requestAnimationFrame(loop);
+}
+function start(){
+  score=0;caught=0;combo=0;timeLeft=60;items=[];playing=true;lastSpawn=0;lastTick=performance.now();
+  scoreEl.textContent=0;timeEl.textContent=60;comboEl.textContent='×1';
+  panel.style.display='none';raf=requestAnimationFrame(loop);
+}
+function end(){
+  playing=false;cancelAnimationFrame(raf);draw(performance.now());
+  const stars=score>=35?3:score>=20?2:score>=10?1:0;
+  card.innerHTML='<h2>🎉 Geschafft!</h2><div class="stars">'+'⭐'.repeat(stars)+'☆'.repeat(3-stars)+'</div>'+
+    '<p>Du hast <b>'+caught+' Geschenke</b> gefangen und <b>'+score+' Punkte</b> gesammelt.</p>'+
+    '<p>'+(stars===3?'Der Weihnachtsmann ist begeistert! 🎅':stars>0?'Toll gemacht — noch eine Runde?':'Übung macht den Weihnachts-Profi!')+'</p>'+
+    '<button id="start">🔁 Nochmal spielen</button>';
+  panel.style.display='flex';
+  document.getElementById('start').onclick=start;
+  beep(784,.15);setTimeout(()=>beep(988,.2),160);
+}
+document.getElementById('start').onclick=start;
+draw(0);
+</script>
+</body>
+</html>
