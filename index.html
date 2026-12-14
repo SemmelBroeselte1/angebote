@@ -143,20 +143,29 @@
   .source { margin: .95rem 0 0; font-size: .92rem; }
   .source a { font-weight: 750; text-decoration: none; }
   .source a:hover { text-decoration: underline; }
+  .searchbox { margin: 0 0 1rem; }
+  .searchbox input { width: 100%; box-sizing: border-box; padding: .85rem 1rem; font-size: 1rem; border-radius: 999px; border: 1px solid var(--border, #cfe3d4); background: var(--card, #fff); color: inherit; }
+  li.treffer { outline: 2px solid #168039; border-radius: 12px; }
 </style>
 </head>
 <body>
 <main>
   <header>
     <h1>🥩 Metzgerei-Angebote</h1>
-    <p class="meta">PLZ 84030 (Ergolding / Landshut) · Stand: 13.12.2026, 20:09 Uhr</p>
+    <p class="meta">PLZ 84030 (Ergolding / Landshut) · Stand: 14.12.2026, 09:44 Uhr</p>
     <button id="install" type="button">📲 App installieren</button>
   </header>
 
   <nav class="tabs">
     <a href="index.html" class="active">🥩 Metzgereien</a>
     <a href="supermarkt.html">🛒 Discounter &amp; Supermärkte</a>
+    <a href="games.html">🎮 Spiele</a>
   </nav>
+
+  <div class="searchbox">
+    <input id="suche" type="search" placeholder="🔍 Produkt suchen, z. B. Rinderfilet, Wiener, Käse …" aria-label="In Metzgerei-Angeboten suchen">
+    <p id="suchinfo" class="meta" hidden></p>
+  </div>
 
   <section class="card">
     <h2>🥩 Metzgerei vom Tristlhof</h2>
@@ -349,6 +358,33 @@
   window.addEventListener("appinstalled", () => {
     installButton.style.display = "none";
   });
+</script>
+<script>
+(function(){
+  var input=document.getElementById('suche'); if(!input) return;
+  var info=document.getElementById('suchinfo');
+  var cards=[].slice.call(document.querySelectorAll('section.card'));
+  input.addEventListener('input',function(){
+    var q=input.value.trim().toLowerCase();
+    var treffer=0;
+    cards.forEach(function(card){
+      var rows=[].slice.call(card.querySelectorAll('ul.offers li'));
+      if(!q){ card.style.display=''; rows.forEach(function(r){r.style.display='';r.classList.remove('treffer');}); return; }
+      var sichtbar=0;
+      rows.forEach(function(r){
+        var ok=r.textContent.toLowerCase().indexOf(q)>-1;
+        r.style.display=ok?'':'none';
+        r.classList.toggle('treffer',ok);
+        if(ok){sichtbar++;treffer++;}
+      });
+      var titel=card.querySelector('h2')?card.querySelector('h2').textContent.toLowerCase():'';
+      if(titel.indexOf(q)>-1){ rows.forEach(function(r){r.style.display='';}); sichtbar=rows.length; }
+      card.style.display=sichtbar?'':'none';
+    });
+    if(q){ info.hidden=false; info.textContent=treffer? treffer+' Treffer für „'+input.value.trim()+'“' : 'Keine Treffer für „'+input.value.trim()+'“'; }
+    else info.hidden=true;
+  });
+})();
 </script>
 </body>
 </html>

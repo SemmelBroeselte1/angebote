@@ -1,8 +1,8 @@
-const CACHE = "angebote-v31";
+const CACHE = "angebote-v32";
 const ASSETS = [
   "./",
   "./index.html",
-  "./supermarkt.html", "./info.html",
+  "./supermarkt.html", "./games.html", "./info.html",
   "./games/hausbau.html", "./games/vogel-schleuder.html", "./games/handball.html", "./games/wasserpistolen-shooter.html", "./games/haeuser-malen.html",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
