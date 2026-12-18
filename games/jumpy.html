@@ -201,6 +201,16 @@
       #effectBanner[data-effect="mond"] { background: linear-gradient(180deg, #4a5064, #232936); color: #fff; }
       #effectBanner[data-effect="ziel"] { background: linear-gradient(180deg, #ffd9d9, #ff9d9d); color: #7a1414; }
       #effectBanner[data-effect="bonus"] { background: linear-gradient(180deg, #ffe3b3, #ff9f2e); color: #6e3c00; }
+      #modeInfo.life-pop {
+        color: #e83e3e;
+        border-color: rgba(232, 62, 62, 0.55);
+        animation: lifePop 0.6s cubic-bezier(0.2, 1.6, 0.4, 1);
+      }
+      @keyframes lifePop {
+        0% { transform: scale(1); }
+        40% { transform: scale(1.28); }
+        100% { transform: scale(1); }
+      }
       #modeInfo.urgent {
         color: #fff;
         background: #e83e3e;
@@ -368,7 +378,7 @@
         .score-wrap { top: calc(env(safe-area-inset-top, 0px) + 184px); }
       }
       @media (prefers-reduced-motion: reduce) {
-        #score.pop, .card, #modeInfo.urgent, #effectBanner.pop { animation: none; }
+        #score.pop, .card, #modeInfo.urgent, #modeInfo.life-pop, #effectBanner.pop { animation: none; }
         #toast { transition: none; }
       }
     </style>
@@ -481,7 +491,7 @@
           nacht: "Nacht: Dunkel! Nur um Jumpy und den Zielpfeiler gibt es Licht. Schätze den Abstand im Dunkeln.",
           mond: "Mond: Wenig Schwerkraft — Jumpy fliegt hoch und weit, und der Kraftbalken reagiert empfindlicher. Vorsichtig laden!",
           zeit: "Zeitdruck: 60 Sekunden für so viele Pfeiler wie möglich. Jeder perfekte Sprung gibt +2 Sekunden!",
-          ziel: "Zielscheibe: Mitte 5 Punkte, mittlerer Ring 3, Rand 1 Punkt. Du hast 3 Leben.",
+          ziel: "Zielscheibe: Mitte 5 Punkte, mittlerer Ring 3, Rand 1 Punkt. Du hast 3 Leben — landest du genau in der Mitte, gibt es +1 Leben dazu (max. 5 Herzen, bei vollen Herzen stattdessen +2 Bonus-Punkte).",
           zufall: "Zufall: Bei jedem Sprung kommt etwas anderes — Wind, Eis, Nacht, Mond, Zielscheibe, Zeit-Bonus oder normal. Das Banner verrät, was als Nächstes kommt!"
         };
         var MODE_TIPS = {
@@ -491,12 +501,13 @@
           nacht: "Tipp: Der Schatten auf dem Zielpfeiler verrät im Flug, ob du darüber bist — schau genau hin!",
           mond: "Tipp: Auf dem Mond reicht oft ein kurzes Antippen. Lade lieber zu wenig als zu viel.",
           zeit: "Tipp: Perfekte Landungen geben +2 Sekunden — die Mitte lohnt sich doppelt!",
-          ziel: "Tipp: Die Ringe zeigen die Punkte: Mitte 5, mittlerer Ring 3, Rand 1. Drei Leben hast du.",
+          ziel: "Tipp: Die Ringe zeigen die Punkte: Mitte 5, mittlerer Ring 3, Rand 1. Genau in der Mitte gibt es +1 Leben dazu (max. 5 Herzen) — so kannst du dir verlorene Leben zurückholen!",
           zufall: "Tipp: Schau vor jedem Laden aufs Banner — jeder Sprung hat einen anderen Effekt. Beim Zeit-Bonus schnell landen gibt +3 Extrapunkte!"
         };
         var bestByMode = { standard: 0, wind: 0, eis: 0, nacht: 0, mond: 0, zeit: 0, ziel: 0, zufall: 0 };
         var wind = { dir: 1, level: 1, drift: 12 }; // dir +1 = Rückenwind, -1 = Gegenwind
         var lives = 3;
+        var MAX_LIVES = 5; // Zielscheibe: Mitte-Treffer geben +1 Leben bis hierhin
         var timeLeft = 60, timerRunning = false, pendingTimeUp = false, lastTickSec = -1;
         var slide = null; // Eis-Rutschen nach der Landung
         var toastTimer = null;
@@ -730,7 +741,7 @@
             text = "Zeit: " + Math.max(0, timeLeft).toFixed(1).replace(".", ",") + " Sek";
           } else if (mode === "ziel") {
             text = "Leben ";
-            for (var j = 0; j < 3; j++) text += j < lives ? "♥" : "♡";
+            for (var j = 0; j < MAX_LIVES; j++) text += j < lives ? "♥" : "♡";
           } else if (f === "bonus") {
             text = bonusActive
               ? "Bonus: " + Math.max(0, bonusTime).toFixed(1).replace(".", ",") + " Sek — landen gibt +3!"
@@ -1007,6 +1018,24 @@
               if (fx() === "ziel") {
                 gained = 5;
                 addFloater(next.x, next.y, next.h + 78, "Mitte! +5", "#e83e3e");
+                // Zielscheibe-Modus: Genau in der Mitte gibt es ein Leben dazu
+                // (bis max. 5 Herzen). Sind die Herzen schon voll, gibt es
+                // stattdessen +2 Bonus-Punkte. Im Zufall-Modus unverändert.
+                if (mode === "ziel") {
+                  if (lives < MAX_LIVES) {
+                    lives++;
+                    addFloater(next.x, next.y, next.h + 122, "+1 Leben ❤️", "#e83e3e");
+                    modeInfoEl.classList.remove("life-pop");
+                    void modeInfoEl.offsetWidth;
+                    modeInfoEl.classList.add("life-pop");
+                    setTimeout(function () { modeInfoEl.classList.remove("life-pop"); }, 650);
+                    tone(1046, 1046, 0.14, "sine", 0.12, 0.22);
+                    tone(1397, 1397, 0.22, "sine", 0.12, 0.36);
+                  } else {
+                    gained += 2;
+                    addFloater(next.x, next.y, next.h + 122, "Herzen voll! +2 Bonus", "#e8862c");
+                  }
+                }
               } else if (mode === "zeit") {
                 gained = 1;
                 timeLeft += 2;
