@@ -685,24 +685,47 @@ var Dame=(function(){
     }}
     return b;
   }
+  /* Deutsche Dame-Regeln: normale Steine ziehen nur vorwärts (schlagen
+     dürfen sie vorwärts und rückwärts), die Dame zieht beliebig weit
+     diagonal in alle Richtungen und schlägt auch über freie Felder hinweg. */
+  function isPromotion(v,toRow){ /* nur auf der gegnerischen Grundlinie */
+    return Math.abs(v)===1&&toRow===(v>0?0:7);
+  }
   function capturesFrom(b,r,c){
-    var v=b[r][c], res=[];
+    var v=b[r][c], res=[], king=Math.abs(v)===2;
     [[-1,-1],[-1,1],[1,-1],[1,1]].forEach(function(d){
-      var r1=r+d[0],c1=c+d[1],r2=r+2*d[0],c2=c+2*d[1];
-      if(r2<0||r2>7||c2<0||c2>7) return;
-      if(b[r1][c1]!==0&&Math.sign(b[r1][c1])!==Math.sign(v)&&b[r2][c2]===0)
-        res.push({from:[r,c],to:[r2,c2],cap:[r1,c1]});
+      if(!king){
+        var r1=r+d[0],c1=c+d[1],r2=r+2*d[0],c2=c+2*d[1];
+        if(r2<0||r2>7||c2<0||c2>7) return;
+        if(b[r1][c1]!==0&&Math.sign(b[r1][c1])!==Math.sign(v)&&b[r2][c2]===0)
+          res.push({from:[r,c],to:[r2,c2],cap:[r1,c1]});
+        return;
+      }
+      /* Dame: freie Felder überspringen, genau einen Gegner schlagen,
+         danach auf jedem freien Feld dahinter landen dürfen */
+      var kr=r+d[0],kc=c+d[1];
+      while(kr>=0&&kr<8&&kc>=0&&kc<8&&b[kr][kc]===0){ kr+=d[0]; kc+=d[1]; }
+      if(kr<0||kr>7||kc<0||kc>7||Math.sign(b[kr][kc])===Math.sign(v)) return;
+      var lr=kr+d[0],lc=kc+d[1];
+      while(lr>=0&&lr<8&&lc>=0&&lc<8&&b[lr][lc]===0){
+        res.push({from:[r,c],to:[lr,lc],cap:[kr,kc]});
+        lr+=d[0]; lc+=d[1];
+      }
     });
     return res;
   }
   function movesFrom(b,r,c,captureOnly){
     var caps=capturesFrom(b,r,c);
     if(captureOnly) return caps;
-    var v=b[r][c], res=caps.slice();
-    var dirs=Math.abs(v)===2?[[-1,-1],[-1,1],[1,-1],[1,1]]:(v>0?[[-1,-1],[-1,1]]:[[1,-1],[1,1]]);
+    var v=b[r][c], res=caps.slice(), king=Math.abs(v)===2;
+    var dirs=king?[[-1,-1],[-1,1],[1,-1],[1,1]]:(v>0?[[-1,-1],[-1,1]]:[[1,-1],[1,1]]);
     dirs.forEach(function(d){
       var nr=r+d[0],nc=c+d[1];
-      if(nr>=0&&nr<8&&nc>=0&&nc<8&&b[nr][nc]===0) res.push({from:[r,c],to:[nr,nc],cap:null});
+      while(nr>=0&&nr<8&&nc>=0&&nc<8&&b[nr][nc]===0){
+        res.push({from:[r,c],to:[nr,nc],cap:null});
+        if(!king) break; /* normale Steine: nur ein Feld, nur vorwärts */
+        nr+=d[0]; nc+=d[1];
+      }
     });
     return res;
   }
@@ -717,7 +740,7 @@ var Dame=(function(){
   }
   function expand(b,m,seq,out){
     var nb=applyStep(b,m);
-    var promoted = Math.abs(b[m.from[0]][m.from[1]])===1 && (m.to[0]===0||m.to[0]===7);
+    var promoted = isPromotion(b[m.from[0]][m.from[1]],m.to[0]);
     var next = promoted?[]:capturesFrom(nb,m.to[0],m.to[1]);
     if(!next.length){ out.push(seq); return; }
     next.forEach(function(nm){ expand(nb,nm,seq.concat([nm]),out); });
@@ -727,7 +750,7 @@ var Dame=(function(){
     var v=nb[m.from[0]][m.from[1]];
     nb[m.from[0]][m.from[1]]=0;
     if(m.cap) nb[m.cap[0]][m.cap[1]]=0;
-    if(Math.abs(v)===1&&(m.to[0]===0||m.to[0]===7)) v=2*Math.sign(v);
+    if(isPromotion(v,m.to[0])) v=2*Math.sign(v);
     nb[m.to[0]][m.to[1]]=v;
     return nb;
   }
@@ -735,7 +758,7 @@ var Dame=(function(){
     var s=0;
     for(var r=0;r<8;r++)for(var c=0;c<8;c++){
       var v=b[r][c]; if(!v)continue;
-      var val=Math.abs(v)===2?300:100;
+      var val=Math.abs(v)===2?350:100; /* fliegende Dame ist viel wert */
       if(Math.abs(v)===1) val+= v>0?(7-r)*5:r*5;
       if(c>=2&&c<=5&&r>=2&&r<=5) val+=6;
       s+= v>0?val:-val;
@@ -774,6 +797,9 @@ var Dame=(function(){
     if(diff===1&&Math.random()<0.45) chosen=pickRandom(moves);
     else{
       var depth=[0,1,3,5][diff], best=1e9, cands=[];
+      /* Mit fliegenden Damen gibt es viel mehr Züge: Tiefe deckeln,
+         damit „Schwer“ auf dem Handy nicht ewig rechnet */
+      if(depth>4&&st.b.some(function(row){return row.some(function(v){return Math.abs(v)===2;});})) depth=4;
       moves.forEach(function(seq){
         var nb=st.b; seq.forEach(function(m){nb=applyStep(nb,m);});
         var v=minimax(nb,1,depth-1,-1e9,1e9)+Math.random()*3;
@@ -836,7 +862,8 @@ var Dame=(function(){
     }
     html+="</div>";
     $("boardArea").innerHTML=html;
-    $("actionArea").innerHTML=st.over?"":'<div class="hint">'+(isHuman(st.turn)?"Stein antippen, dann aufs grüne Feld.":"")+'</div>';
+    $("actionArea").innerHTML=st.over?"":'<div class="hint">'+(isHuman(st.turn)?"Stein antippen, dann aufs grüne Feld.":"")+
+      '<br><span style="font-weight:600">Normale Steine ziehen nur vorwärts (schlagen auch rückwärts) · Dame ♛ zieht beliebig weit diagonal.</span></div>';
     Array.prototype.forEach.call(document.querySelectorAll("#boardArea .cell"),function(cell){
       cell.addEventListener("click",function(){
         onCell(parseInt(cell.getAttribute("data-r"),10),parseInt(cell.getAttribute("data-c"),10));
@@ -856,11 +883,10 @@ var Dame=(function(){
     }
   }
   function doStep(m){
-    var wasMan=Math.abs(st.b[m.from[0]][m.from[1]])===1;
+    var promoted=isPromotion(st.b[m.from[0]][m.from[1]],m.to[0]);
     st.b=applyStep(st.b,m);
     st.last=m.to; st.sel=null;
     snd(m.cap?"capture":"place");
-    var promoted=wasMan&&(m.to[0]===0||m.to[0]===7);
     if(m.cap&&!promoted&&capturesFrom(st.b,m.to[0],m.to[1]).length){
       st.lock=m.to; st.sel=m.to;
       render(); turnStatus("Weiter schlagen!");
@@ -2211,12 +2237,12 @@ var GAMES={
       "<li>Steht noch eine Figur im Häuschen, muss die Figur auf dem Startfeld zuerst wegziehen.</li>"+
       "<li>Ziel ist die eigene farbige Hausreihe in der Mitte. Dort musst du genau würfeln und darfst nicht auf eine eigene Figur ziehen. Wer alle vier Figuren zu Hause hat, gewinnt.</li></ul>"},
   dame:{title:"Dame",module:Dame,names:["Weiß","Schwarz"],colors:["#f3e2c2","#333"],
-    desc:"Steine diagonal ziehen, Gegner überspringen und zur Dame werden. Schlagen ist Pflicht – auch mehrfach hintereinander!",
+    desc:"Steine diagonal ziehen, Gegner überspringen und zur Dame werden – die zieht beliebig weit! Schlagen ist Pflicht, auch mehrfach hintereinander.",
     chips:["2 Spieler","Taktik","ab 8 Jahren"],
     rules:"<ul><li>Du spielst Weiß (unten), der Computer Schwarz.</li>"+
-      "<li>Steine ziehen ein Feld diagonal vorwärts. Geschlagen wird durch Überspringen eines gegnerischen Steins auf ein freies Feld dahinter – vorwärts und rückwärts.</li>"+
+      "<li>Normale Steine ziehen ein Feld diagonal – <b>nur vorwärts</b>, niemals rückwärts. Geschlagen wird durch Überspringen eines gegnerischen Steins auf das freie Feld dahinter; das darf ein normaler Stein vorwärts <b>und</b> rückwärts.</li>"+
       "<li><b>Schlagen ist Pflicht.</b> Kann derselbe Stein danach gleich weiter schlagen, muss er das tun.</li>"+
-      "<li>Wer die gegnerische Grundlinie erreicht, wird zur <b>Dame</b> (♛) und darf diagonal in alle Richtungen ziehen und schlagen.</li>"+
+      "<li>Wer die gegnerische Grundlinie erreicht, wird zur <b>Dame</b> (♛). Die Dame zieht diagonal <b>beliebig weit</b> in alle Richtungen – auch rückwärts. Beim Schlagen darf sie über freie Felder hinweg einen gegnerischen Stein überspringen und dahinter auf jedem freien Feld landen.</li>"+
       "<li>Gewonnen hat, wer alle gegnerischen Steine geschlagen hat oder den Gegner zugunfähig macht.</li></ul>"},
   muehle:{title:"Mühle",module:Muehle,names:["Weiß","Schwarz"],colors:["#f3e2c2","#333"],
     desc:"Eines der ältesten Spiele der Welt: Steine setzen, Mühlen schließen und dem Gegner die Steine wegnehmen.",
