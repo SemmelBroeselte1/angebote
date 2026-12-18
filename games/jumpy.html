@@ -29,14 +29,14 @@
         }
       }
       /* Nacht- und Mond-Modus sind immer dunkel, Eis immer hell */
-      body[data-mode="nacht"], body[data-mode="mond"] {
+      body[data-mode="nacht"], body[data-mode="mond"], body[data-fx="nacht"], body[data-fx="mond"] {
         --ink: #f2f0ff;
         --chip-bg: rgba(24, 23, 52, 0.74);
         --chip-border: rgba(242, 240, 255, 0.2);
         --card-bg: rgba(34, 33, 64, 0.96);
         --bar-track: rgba(242, 240, 255, 0.22);
       }
-      body[data-mode="eis"] {
+      body[data-mode="eis"], body[data-fx="eis"] {
         --ink: #173a5e;
         --chip-bg: rgba(255, 255, 255, 0.78);
         --chip-border: rgba(23, 58, 94, 0.18);
@@ -66,7 +66,7 @@
         top: calc(env(safe-area-inset-top, 0px) + 10px);
         left: 50%;
         transform: translateX(-50%);
-        width: min(660px, 96vw);
+        width: min(740px, 96vw);
         display: flex;
         flex-wrap: wrap;
         justify-content: center;
@@ -157,7 +157,7 @@
       @media (prefers-color-scheme: dark) {
         #streak { color: #ffb59f; }
       }
-      body[data-mode="nacht"] #streak, body[data-mode="mond"] #streak { color: #ffb59f; }
+      body[data-mode="nacht"] #streak, body[data-mode="mond"] #streak, body[data-fx="nacht"] #streak, body[data-fx="mond"] #streak { color: #ffb59f; }
       #modeInfo {
         display: inline-block;
         margin-top: 4px;
@@ -170,6 +170,31 @@
         backdrop-filter: blur(6px);
       }
       #modeInfo:empty { display: none; }
+      #effectBanner {
+        width: max-content;
+        max-width: 92vw;
+        margin: 2px auto 6px;
+        border-radius: 999px;
+        padding: 7px 18px;
+        font-family: "Fredoka", "Nunito", sans-serif;
+        font-weight: 600;
+        font-size: 1.08rem;
+        color: #2b2a4a;
+        background: linear-gradient(180deg, #ffe9a8, #ffd23f);
+        box-shadow: 0 6px 18px rgba(30, 29, 58, 0.28);
+      }
+      #effectBanner:empty { display: none; }
+      #effectBanner.pop { animation: bannerPop 0.45s cubic-bezier(0.2, 1.6, 0.4, 1); }
+      @keyframes bannerPop {
+        0% { transform: scale(0.6) rotate(-3deg); opacity: 0; }
+        100% { transform: scale(1) rotate(0deg); opacity: 1; }
+      }
+      #effectBanner[data-effect="wind"] { background: linear-gradient(180deg, #c9f2ff, #7fd4f7); }
+      #effectBanner[data-effect="eis"] { background: linear-gradient(180deg, #ffffff, #a8e6ff); color: #173a5e; }
+      #effectBanner[data-effect="nacht"] { background: linear-gradient(180deg, #3a3f8f, #232a5e); color: #fff; }
+      #effectBanner[data-effect="mond"] { background: linear-gradient(180deg, #4a5064, #232936); color: #fff; }
+      #effectBanner[data-effect="ziel"] { background: linear-gradient(180deg, #ffd9d9, #ff9d9d); color: #7a1414; }
+      #effectBanner[data-effect="bonus"] { background: linear-gradient(180deg, #ffe3b3, #ff9f2e); color: #6e3c00; }
       #modeInfo.urgent {
         color: #fff;
         background: #e83e3e;
@@ -334,7 +359,7 @@
         #toast { bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 112px); }
       }
       @media (prefers-reduced-motion: reduce) {
-        #score.pop, .card, #modeInfo.urgent { animation: none; }
+        #score.pop, .card, #modeInfo.urgent, #effectBanner.pop { animation: none; }
         #toast { transition: none; }
       }
     </style>
@@ -351,11 +376,13 @@
         <button class="mode-btn" type="button" data-mode="mond" aria-pressed="false">Mond</button>
         <button class="mode-btn" type="button" data-mode="zeit" aria-pressed="false">Zeitdruck</button>
         <button class="mode-btn" type="button" data-mode="ziel" aria-pressed="false">Zielscheibe</button>
+        <button class="mode-btn" type="button" data-mode="zufall" aria-pressed="false">🎲 Zufall</button>
       </nav>
 
       <div class="score-wrap">
         <span id="score">0</span>
         <div id="streak"></div>
+        <div id="effectBanner" aria-live="polite"></div>
         <div id="modeInfo" aria-live="polite"></div>
       </div>
 
@@ -401,6 +428,7 @@
         var scoreEl = document.getElementById("score");
         var streakEl = document.getElementById("streak");
         var modeInfoEl = document.getElementById("modeInfo");
+        var effectBannerEl = document.getElementById("effectBanner");
         var toastEl = document.getElementById("toast");
         var bestChip = document.getElementById("bestChip");
         var hintEl = document.getElementById("hint");
@@ -435,7 +463,7 @@
 
         // ---------- Modi ----------
         var mode = "standard";
-        var MODE_ORDER = ["standard", "wind", "eis", "nacht", "mond", "zeit", "ziel"];
+        var MODE_ORDER = ["standard", "wind", "eis", "nacht", "mond", "zeit", "ziel", "zufall"];
         var MODE_INFO = {
           standard: "Standard: Gedrückt halten lädt die Sprungweite, loslassen springt. Genau in der Mitte gibt es Extra-Punkte.",
           wind: "Wind: Pfeil und Stärke zeigen, wohin der Wind Jumpy treibt. Gegen den Wind weiter laden, mit dem Wind kürzer!",
@@ -443,7 +471,8 @@
           nacht: "Nacht: Dunkel! Nur um Jumpy und den Zielpfeiler gibt es Licht. Schätze den Abstand im Dunkeln.",
           mond: "Mond: Wenig Schwerkraft — Jumpy fliegt hoch und weit, und der Kraftbalken reagiert empfindlicher. Vorsichtig laden!",
           zeit: "Zeitdruck: 60 Sekunden für so viele Pfeiler wie möglich. Jeder perfekte Sprung gibt +2 Sekunden!",
-          ziel: "Zielscheibe: Mitte 5 Punkte, mittlerer Ring 3, Rand 1 Punkt. Du hast 3 Leben."
+          ziel: "Zielscheibe: Mitte 5 Punkte, mittlerer Ring 3, Rand 1 Punkt. Du hast 3 Leben.",
+          zufall: "Zufall: Bei jedem Sprung kommt etwas anderes — Wind, Eis, Nacht, Mond, Zielscheibe, Zeit-Bonus oder normal. Das Banner verrät, was als Nächstes kommt!"
         };
         var MODE_TIPS = {
           standard: "Tipp: Entscheidend ist die Mitte der Figur — landet sie auf der Oberseite, bleibst du stehen. Genau im Ring gibt es Extra-Punkte!",
@@ -452,21 +481,68 @@
           nacht: "Tipp: Der Schatten auf dem Zielpfeiler verrät im Flug, ob du darüber bist — schau genau hin!",
           mond: "Tipp: Auf dem Mond reicht oft ein kurzes Antippen. Lade lieber zu wenig als zu viel.",
           zeit: "Tipp: Perfekte Landungen geben +2 Sekunden — die Mitte lohnt sich doppelt!",
-          ziel: "Tipp: Die Ringe zeigen die Punkte: Mitte 5, mittlerer Ring 3, Rand 1. Drei Leben hast du."
+          ziel: "Tipp: Die Ringe zeigen die Punkte: Mitte 5, mittlerer Ring 3, Rand 1. Drei Leben hast du.",
+          zufall: "Tipp: Schau vor jedem Laden aufs Banner — jeder Sprung hat einen anderen Effekt. Beim Zeit-Bonus schnell landen gibt +3 Extrapunkte!"
         };
-        var bestByMode = { standard: 0, wind: 0, eis: 0, nacht: 0, mond: 0, zeit: 0, ziel: 0 };
+        var bestByMode = { standard: 0, wind: 0, eis: 0, nacht: 0, mond: 0, zeit: 0, ziel: 0, zufall: 0 };
         var wind = { dir: 1, level: 1, drift: 12 }; // dir +1 = Rückenwind, -1 = Gegenwind
         var lives = 3;
         var timeLeft = 60, timerRunning = false, pendingTimeUp = false, lastTickSec = -1;
         var slide = null; // Eis-Rutschen nach der Landung
         var toastTimer = null;
         var modeInfoCache = "";
+        // Zufall-Modus: Effekt wechselt bei jedem neuen Pfeiler (nie zweimal gleich)
+        var effect = null;
+        var bonusTime = 0, bonusActive = false;
+        var EFFECT_POOL = [
+          ["standard", 18], ["wind", 16], ["eis", 16], ["nacht", 14],
+          ["mond", 14], ["ziel", 14], ["bonus", 8]
+        ];
+        var EFFECT_LABEL = {
+          standard: "🐸 Normal — einfach springen!",
+          wind: "🌬️ Wind! Gegenhalten!",
+          eis: "🧊 Eis! Rutschgefahr!",
+          nacht: "🌙 Nacht! Es ist dunkel …",
+          mond: "🚀 Mond! Wenig Schwerkraft!",
+          ziel: "🎯 Zielscheibe! Mitte = 5 Punkte!",
+          bonus: "⏱️ Zeit-Bonus! Schnell landen = +3!"
+        };
+        // Wirksamer Effekt dieses Sprungs (außerhalb von Zufall = der Modus selbst)
+        function fx() { return mode === "zufall" ? (effect || "standard") : mode; }
+        function rollEffect(announce) {
+          var pool = EFFECT_POOL.filter(function (e) {
+            return e[0] !== effect && !(e[0] === "bonus" && jumps === 0);
+          });
+          var total = 0, i;
+          for (i = 0; i < pool.length; i++) total += pool[i][1];
+          var roll = Math.random() * total, picked = pool[0][0];
+          for (i = 0; i < pool.length; i++) {
+            roll -= pool[i][1];
+            if (roll <= 0) { picked = pool[i][0]; break; }
+          }
+          effect = picked;
+          bonusActive = effect === "bonus";
+          bonusTime = bonusActive ? 8 : 0;
+          document.body.setAttribute("data-fx", fx());
+          effectBannerEl.textContent = EFFECT_LABEL[effect];
+          effectBannerEl.setAttribute("data-effect", effect);
+          effectBannerEl.classList.remove("pop");
+          void effectBannerEl.offsetWidth;
+          effectBannerEl.classList.add("pop");
+          if (effect === "wind" && next) rollWind();
+          if (announce && audioCtx) {
+            tone(660, 660, 0.09, "sine", 0.09, 0.16);
+            tone(990, 990, 0.13, "sine", 0.09, 0.26);
+          }
+          updateModeInfo();
+        }
 
         var COLORS = ["#3ec6b8", "#ff8a66", "#ffc94d", "#8f7ff5", "#5db9f5", "#7ed957", "#f56ba8", "#4dd0c4", "#ffb04d", "#6a8ff5"];
         var PALETTES = {
           eis: ["#7fd4f7", "#a8e6ff", "#6fb7e8", "#8fe3d4", "#8fd0ff", "#c3e8ff"],
           nacht: ["#5b5bd6", "#7a4fd0", "#2f9e8f", "#c94f7c", "#4f7fd0", "#8a5fd6"],
-          mond: ["#9aa0ad", "#7d8494", "#b5bac4", "#6e7686", "#a8a29a", "#8b93a5"]
+          mond: ["#9aa0ad", "#7d8494", "#b5bac4", "#6e7686", "#a8a29a", "#8b93a5"],
+          bonus: ["#ffb04d", "#ff8a66", "#ffd23f", "#ff9f2e", "#f5a65b", "#ffc94d"]
         };
 
         function rand(a, b) { return a + Math.random() * (b - a); }
@@ -528,7 +604,7 @@
 
         // ---------- Welt / Pfeiler ----------
         function makePillar(x, y, r) {
-          var palette = PALETTES[mode] || COLORS;
+          var palette = PALETTES[fx()] || COLORS;
           var color = palette[Math.floor(Math.random() * palette.length)];
           if (pillars.length && pillars[pillars.length - 1].color === color) {
             color = palette[(palette.indexOf(color) + 3) % palette.length];
@@ -557,7 +633,8 @@
           return p.r - Math.sqrt(dx * dx + dy * dy);
         }
 
-        function spawnNext() {
+        function spawnNext(keepEffect) {
+          if (mode === "zufall" && !keepEffect) rollEffect(true);
           var axis = Math.random() < 0.5 ? "x" : "y";
           var maxD = 200 + Math.min(60, score * 2.2);
           var dist = rand(118, maxD);
@@ -570,7 +647,8 @@
           next.axis = axis;
           pillars.push(next);
           if (pillars.length > 7) pillars.splice(0, pillars.length - 7);
-          if (mode === "wind") rollWind();
+          if (fx() === "wind") rollWind();
+          updateModeInfo();
         }
 
         // Neuer Wind für den nächsten Sprung: Richtung + Stärke (Drift in Welt-Einheiten)
@@ -591,12 +669,18 @@
           power = 0; jump = null; fall = null; slide = null;
           particles = []; floaters = [];
           landBounce = 0; hueShift = 0; wobble = 0;
+          effect = null; bonusActive = false; bonusTime = 0;
+          if (mode === "zufall") rollEffect(false);
+          else {
+            effectBannerEl.textContent = "";
+            document.body.setAttribute("data-fx", mode);
+          }
           cur = makePillar(0, 0, 40);
           cur.h = 100;
           pillars.push(cur);
           pawn.x = cur.x; pawn.y = cur.y; pawn.z = cur.h; pawn.rot = 0; pawn.squash = 0;
           camAnchor.x = pawn.x; camAnchor.y = pawn.y; camAnchor.z = cur.h;
-          spawnNext();
+          spawnNext(true);
           state = "ready";
           camInit = false;
           updateHud();
@@ -622,7 +706,8 @@
         // Anzeige unter dem Punktestand: Wind, Restzeit oder Leben
         function updateModeInfo() {
           var text = "";
-          if (mode === "wind" && next) {
+          var f = fx();
+          if (f === "wind" && next) {
             var forward = next.axis === "x" ? "↘" : "↙";
             var backward = next.axis === "x" ? "↖" : "↗";
             var arrow = wind.dir > 0 ? forward : backward;
@@ -636,14 +721,26 @@
           } else if (mode === "ziel") {
             text = "Leben ";
             for (var j = 0; j < 3; j++) text += j < lives ? "♥" : "♡";
-          } else if (mode === "eis") {
+          } else if (f === "bonus") {
+            text = bonusActive
+              ? "Bonus: " + Math.max(0, bonusTime).toFixed(1).replace(".", ",") + " Sek — landen gibt +3!"
+              : "Bonus verpasst — normal landen!";
+          } else if (f === "eis") {
             text = "Achtung, Rutschgefahr!";
+          } else if (mode === "zufall" && f === "ziel") {
+            text = "Ringe: Mitte 5 · Ring 3 · Rand 1";
+          } else if (mode === "zufall" && f === "mond") {
+            text = "Vorsichtig laden — fliegt weit!";
+          } else if (mode === "zufall" && f === "nacht") {
+            text = "Der Schatten verrät die Landung!";
           }
           if (text !== modeInfoCache) {
             modeInfoCache = text;
             modeInfoEl.textContent = text;
           }
-          modeInfoEl.classList.toggle("urgent", mode === "zeit" && timerRunning && timeLeft <= 10);
+          modeInfoEl.classList.toggle("urgent",
+            (mode === "zeit" && timerRunning && timeLeft <= 10) ||
+            (f === "bonus" && bonusActive && bonusTime <= 3));
         }
 
         function showToast(text) {
@@ -757,10 +854,10 @@
         // ---------- Sprung-Logik ----------
         function doJump() {
           // Mond: gleiches Laden fliegt weiter. Sonst Standard-Weite.
-          var dist = 30 + power * (mode === "mond" ? 300 : 262);
+          var dist = 30 + power * (fx() === "mond" ? 300 : 262);
           var axis = next.axis;
           // Wind treibt den Sprung entlang der Sprungachse ab
-          var drift = mode === "wind" ? wind.drift : 0;
+          var drift = fx() === "wind" ? wind.drift : 0;
           var dx = axis === "x" ? dist + drift : 0;
           var dy = axis === "y" ? dist + drift : 0;
           var tx = pawn.x + dx, ty = pawn.y + dy;
@@ -782,10 +879,10 @@
           jump = {
             t: 0,
             // Mond: langsamer, höherer Flug bei wenig Schwerkraft
-            dur: (0.42 + dist / 620) * (mode === "mond" ? 1.65 : 1),
+            dur: (0.42 + dist / 620) * (fx() === "mond" ? 1.65 : 1),
             sx: pawn.x, sy: pawn.y, sz: pawn.z,
             tx: tx, ty: ty, tz: targetZ,
-            apex: (55 + dist * 0.34) * (mode === "mond" ? 1.85 : 1),
+            apex: (55 + dist * 0.34) * (fx() === "mond" ? 1.85 : 1),
             outcome: outcome,
             axis: axis,
             driftX: axis === "x" ? drift : 0,
@@ -809,7 +906,7 @@
 
           // Eis: Wer auf einer Oberseite landet, rutscht noch ein Stück weiter.
           // Gewertet wird erst die Endposition nach dem Rutschen.
-          if (mode === "eis" && (j.outcome === "next" || j.outcome === "back")) {
+          if (fx() === "eis" && (j.outcome === "next" || j.outcome === "back")) {
             state = "sliding";
             slide = {
               t: 0, dur: 0.5,
@@ -881,14 +978,14 @@
           if (j.outcome === "next") {
             jumps++;
             // Zielscheibe: Mitte zählt als perfekt, Ringe geben 5 / 3 / 1 Punkte
-            var perfect = mode === "ziel"
+            var perfect = fx() === "ziel"
               ? j.radial <= Math.max(7, next.r * 0.34)
               : j.radial <= 7;
             var gained;
             if (perfect) {
               streak++;
               perfects++;
-              if (mode === "ziel") {
+              if (fx() === "ziel") {
                 gained = 5;
                 addFloater(next.x, next.y, next.h + 78, "Mitte! +5", "#e83e3e");
               } else if (mode === "zeit") {
@@ -905,7 +1002,7 @@
               tone(1318, 1318, 0.2, "sine", 0.14, 0.1);
             } else {
               streak = 0;
-              if (mode === "ziel") {
+              if (fx() === "ziel") {
                 gained = j.radial <= next.r * 0.68 ? 3 : 1;
               } else {
                 gained = 1;
@@ -915,14 +1012,21 @@
                 wobble = 1; wobbleAxis = j.axis;
                 wobbleDir = j.offNext < 0 ? -1 : 1;
                 addFloater(next.x, next.y, next.h + 78,
-                  mode === "ziel" ? "Knapp! +" + gained : "Knapp! +1", "#e8862c");
+                  fx() === "ziel" ? "Knapp! +" + gained : "Knapp! +1", "#e8862c");
               } else {
                 addFloater(next.x, next.y, next.h + 78,
-                  mode === "ziel" && gained === 1 ? "Rand +" + gained : "+" + gained,
+                  fx() === "ziel" && gained === 1 ? "Rand +" + gained : "+" + gained,
                   "#37a86b");
               }
               burst(next.x, next.y, next.h + 4, 8);
               tone(200, 95, 0.14, "sine", 0.16);
+            }
+            if (mode === "zufall" && effect === "bonus" && bonusActive) {
+              bonusActive = false;
+              gained += 3;
+              addFloater(next.x, next.y, next.h + 118, "Zeit-Bonus +3!", "#e8862c");
+              tone(1175, 1175, 0.14, "sine", 0.12, 0.12);
+              tone(1568, 1568, 0.2, "sine", 0.12, 0.24);
             }
             score += gained;
             if (score > best) { best = score; bestByMode[mode] = best; }
@@ -946,7 +1050,7 @@
           streak = 0;
           state = "falling";
           var dir = j.fallDir || (j.outcome === "short" ? -1 : 1);
-          if (mode === "ziel") {
+          if (fx() === "ziel") {
             lives--;
             updateModeInfo();
           }
@@ -998,8 +1102,8 @@
           document.getElementById("goPerfectLabel").textContent =
             mode === "ziel" ? "Mitte" : "Perfekt";
           document.getElementById("goTip").textContent = MODE_TIPS[mode];
-          var strongAt = mode === "ziel" ? 40 : mode === "zeit" ? 18 : 20;
-          var goodAt = mode === "ziel" ? 18 : mode === "zeit" ? 10 : 8;
+          var strongAt = mode === "ziel" ? 40 : mode === "zeit" ? 18 : mode === "zufall" ? 28 : 20;
+          var goodAt = mode === "ziel" ? 18 : mode === "zeit" ? 10 : mode === "zufall" ? 12 : 8;
           document.getElementById("goTitle").textContent =
             reasonOverride ? "Zeit um!" :
             mode === "ziel" ? "Keine Leben mehr!" :
@@ -1061,26 +1165,26 @@
         function drawBackground(dt) {
           var dark = darkQuery.matches;
           var g = ctx.createLinearGradient(0, 0, 0, H);
-          if (mode === "nacht") {
+          if (fx() === "nacht") {
             g.addColorStop(0, "#070b2a");
             g.addColorStop(0.6, "#141a45");
             g.addColorStop(1, "#232a5e");
-          } else if (mode === "mond") {
+          } else if (fx() === "mond") {
             g.addColorStop(0, "#04060e");
             g.addColorStop(0.55, "#0e1220");
             g.addColorStop(1, "#232936");
-          } else if (mode === "eis") {
+          } else if (fx() === "eis") {
             g.addColorStop(0, "hsl(202, 92%, 89%)");
             g.addColorStop(0.6, "hsl(196, 88%, 94%)");
             g.addColorStop(1, "hsl(182, 62%, 91%)");
           } else if (dark) {
             g.addColorStop(0, "hsl(" + (248 + hueShift * 0.4) + ", 42%, 16%)");
             g.addColorStop(1, "hsl(" + (262 + hueShift * 0.4) + ", 45%, 26%)");
-          } else if (mode === "zeit") {
+          } else if (mode === "zeit" || fx() === "bonus") {
             g.addColorStop(0, "hsl(" + (30 + hueShift * 0.3) + ", 92%, 85%)");
             g.addColorStop(0.6, "hsl(46, 92%, 90%)");
             g.addColorStop(1, "hsl(150, 52%, 88%)");
-          } else if (mode === "ziel") {
+          } else if (fx() === "ziel") {
             g.addColorStop(0, "hsl(135, 62%, 87%)");
             g.addColorStop(0.6, "hsl(110, 58%, 91%)");
             g.addColorStop(1, "hsl(80, 55%, 89%)");
@@ -1092,7 +1196,7 @@
           ctx.fillStyle = g;
           ctx.fillRect(0, 0, W, H);
 
-          if (mode === "mond") {
+          if (fx() === "mond") {
             drawStars();
             // Erde am Himmel
             var ex = W * 0.86, ey = Math.max(196, H * 0.27), er = 23 * scale + 6;
@@ -1110,7 +1214,7 @@
             ctx.fill();
           }
 
-          if (mode === "wind" && next) {
+          if (fx() === "wind" && next) {
             // Wolken treiben mit dem Wind
             var dirX = wind.dir * (next.axis === "x" ? 1 : -1);
             cloudOff += dt * (16 + wind.level * 20) * dirX;
@@ -1137,7 +1241,7 @@
             for (var gy = cy - step * 9; gy <= cy + step * 9; gy += step) {
               var p = proj(gx, gy, 0);
               if (p.x < -40 || p.x > W + 40 || p.y < -40 || p.y > H + 40) continue;
-              if (mode === "mond") {
+              if (fx() === "mond") {
                 var hash = Math.abs(Math.sin(gx * 12.9898 + gy * 78.233) * 43758.5453) % 1;
                 if (hash < 0.32) {
                   var cr = (11 + hash * 46) * scale;
@@ -1151,15 +1255,15 @@
                   continue;
                 }
                 ctx.fillStyle = "rgba(255,255,255,0.16)";
-              } else if (mode === "eis") {
+              } else if (fx() === "eis") {
                 ctx.fillStyle = "rgba(255,255,255,0.65)";
-              } else if (mode === "nacht") {
+              } else if (fx() === "nacht") {
                 ctx.fillStyle = "rgba(255,255,255,0.1)";
               } else {
                 ctx.fillStyle = dark ? "rgba(255,255,255,0.13)" : "rgba(43,42,74,0.13)";
               }
               ctx.beginPath();
-              ctx.arc(p.x, p.y, (mode === "eis" ? 2.8 : 2.2) * scale, 0, Math.PI * 2);
+              ctx.arc(p.x, p.y, (fx() === "eis" ? 2.8 : 2.2) * scale, 0, Math.PI * 2);
               ctx.fill();
             }
           }
@@ -1374,7 +1478,7 @@
 
           // Eis: Frostschicht, Glitzer und Eiszapfen auf der Oberseite.
           // Die Kantenlinie bleibt sichtbar — sie ist weiter die Treffergrenze.
-          if (mode === "eis") {
+          if (fx() === "eis") {
             ctx.fillStyle = "rgba(235, 250, 255, 0.42)";
             if (p.shape === "box") {
               poly([
@@ -1566,7 +1670,7 @@
           ctx.stroke();
 
           // Ausrüstung je nach Modus
-          if (mode === "mond") {
+          if (fx() === "mond") {
             // Astronautenhelm
             ctx.fillStyle = "rgba(200, 230, 255, 0.22)";
             ctx.strokeStyle = "rgba(255,255,255,0.75)";
@@ -1580,13 +1684,13 @@
             ctx.beginPath();
             ctx.arc(0, -45, 12.5, Math.PI * 1.08, Math.PI * 1.42);
             ctx.stroke();
-          } else if (mode === "eis" || mode === "wind") {
+          } else if (fx() === "eis" || fx() === "wind") {
             // Schal, flattert im Wind entgegen der Windrichtung
-            var flutter = mode === "wind"
+            var flutter = fx() === "wind"
               ? Math.sin(performance.now() / 110) * 3.2 * wind.level
               : Math.sin(performance.now() / 300) * 1.2;
-            var tailDir = mode === "wind" ? -wind.dir * look : -look;
-            ctx.fillStyle = mode === "eis" ? "#ff5a76" : "#ff9f2e";
+            var tailDir = fx() === "wind" ? -wind.dir * look : -look;
+            ctx.fillStyle = fx() === "eis" ? "#ff5a76" : "#ff9f2e";
             ctx.beginPath();
             ctx.moveTo(tailDir * 5, -36);
             ctx.quadraticCurveTo(
@@ -1596,18 +1700,18 @@
             ctx.quadraticCurveTo(tailDir * 14, -29 + flutter * 0.6, tailDir * 5, -31.5);
             ctx.closePath();
             ctx.fill();
-            ctx.fillStyle = mode === "eis" ? "#e83e5e" : "#e8862c";
+            ctx.fillStyle = fx() === "eis" ? "#e83e5e" : "#e8862c";
             ctx.beginPath();
             ctx.ellipse(0, -35, 8.2, 3.8, 0, 0, Math.PI * 2);
             ctx.fill();
-          } else if (mode === "ziel") {
-            // Rotes Stirnband
-            ctx.strokeStyle = "#e83e3e";
+          } else if (fx() === "ziel" || fx() === "bonus") {
+            // Stirnband: rot bei Zielscheibe, orange beim Zeit-Bonus
+            ctx.strokeStyle = fx() === "bonus" ? "#ff9f2e" : "#e83e3e";
             ctx.lineWidth = 4.4;
             ctx.beginPath();
             ctx.arc(0, -45, 10.2, Math.PI * 1.12, Math.PI * 1.88);
             ctx.stroke();
-          } else if (mode === "nacht") {
+          } else if (fx() === "nacht") {
             // Stirnlampe
             ctx.fillStyle = "#ffd23f";
             ctx.beginPath();
@@ -1626,7 +1730,7 @@
             var pt = particles[i];
             pt.age += dt;
             if (pt.age >= pt.life) { particles.splice(i, 1); continue; }
-            pt.vz -= (mode === "mond" ? 140 : 420) * dt;
+            pt.vz -= (fx() === "mond" ? 140 : 420) * dt;
             pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.z += pt.vz * dt;
             var p = proj(pt.x, pt.y, Math.max(pt.z, 2));
             ctx.globalAlpha = 1 - pt.age / pt.life;
@@ -1664,7 +1768,7 @@
 
           // Laden (Mond: Kraftbalken reagiert empfindlicher)
           if (state === "charging") {
-            power = clamp((now - chargeStart) / (mode === "mond" ? 1050 : 1500), 0, 1);
+            power = clamp((now - chargeStart) / (fx() === "mond" ? 1050 : 1500), 0, 1);
             pawn.squash += (power - pawn.squash) * Math.min(1, dt * 18);
             barFill.style.width = (power * 100).toFixed(1) + "%";
             updateChargeSound(power);
@@ -1709,7 +1813,7 @@
               else pawn.y += fall.dir * fall.drift * 0.35 * dt;
               pawn.z = Math.max(0, pawn.z - 14 * dt);
             } else if (pawn.z > 0) {
-              fall.vz += (mode === "mond" ? 520 : 1500) * dt;
+              fall.vz += (fx() === "mond" ? 520 : 1500) * dt;
               pawn.z = Math.max(0, pawn.z - fall.vz * dt);
               pawn.rot += fall.rotSpeed * dt;
               if (fall.axis === "x") pawn.x += fall.dir * fall.drift * dt;
@@ -1719,10 +1823,32 @@
                 tone(140, 60, 0.18, "sine", 0.18);
                 burst(pawn.x, pawn.y, 4, 10);
               }
-            } else if (now - fall.landedAt > (mode === "mond" ? 900 : 620)) {
+            } else if (now - fall.landedAt > (fx() === "mond" ? 900 : 620)) {
               if (mode === "ziel" && lives > 0) respawn();
               else gameOver();
             }
+          }
+
+          // Zufall-Zeit-Bonus: Countdown bis zur Landung. Läuft er beim
+          // Warten ab, kommt einfach der nächste Effekt — kein Sturz.
+          if (mode === "zufall" && effect === "bonus" && bonusActive &&
+              (state === "ready" || state === "charging")) {
+            bonusTime -= dt;
+            if (bonusTime <= 3 && bonusTime > 0) {
+              var bsec = Math.ceil(bonusTime);
+              if (bsec !== lastTickSec) {
+                lastTickSec = bsec;
+                tone(1050, 1050, 0.07, "sine", 0.09);
+              }
+            }
+            if (bonusTime <= 0) {
+              bonusTime = 0;
+              bonusActive = false;
+              addFloater(pawn.x, pawn.y, pawn.z + 78, "Bonus verpasst!", "#e8862c");
+              tone(520, 300, 0.25, "sine", 0.09);
+              if (state === "ready") rollEffect(true);
+            }
+            updateModeInfo();
           }
 
           // Zeitdruck: Uhr läuft ab dem ersten Laden
@@ -1792,10 +1918,11 @@
               pawn.x + pawn.y < next.x + next.y && pawn.z < next.h + 6) {
             drawPillar(next, true);
           }
-          if (mode === "wind") drawWindStreaks(dt);
-          if (mode === "eis") drawSnow(dt);
-          if (mode === "nacht" && next) drawDarkness();
-          if (mode === "zeit" && timerRunning && timeLeft <= 10 && state !== "over") {
+          if (fx() === "wind") drawWindStreaks(dt);
+          if (fx() === "eis") drawSnow(dt);
+          if (fx() === "nacht" && next) drawDarkness();
+          if (((mode === "zeit" && timerRunning && timeLeft <= 10) ||
+               (fx() === "bonus" && bonusActive && bonusTime <= 3)) && state !== "over") {
             // Pulsierender roter Rand in den letzten 10 Sekunden
             var pulse = 0.16 + 0.14 * Math.abs(Math.sin(now / 260));
             ctx.strokeStyle = "rgba(232, 62, 62, " + pulse.toFixed(2) + ")";
