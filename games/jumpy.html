@@ -1,0 +1,945 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Jumpy</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        --ink: #2b2a4a;
+        --chip-bg: rgba(255, 255, 255, 0.72);
+        --chip-border: rgba(43, 42, 74, 0.14);
+        --card-bg: rgba(255, 255, 255, 0.94);
+        --accent: #ff7a59;
+        --accent-dark: #e85a3c;
+        --bar-track: rgba(43, 42, 74, 0.16);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --ink: #f2f0ff;
+          --chip-bg: rgba(28, 27, 54, 0.72);
+          --chip-border: rgba(242, 240, 255, 0.18);
+          --card-bg: rgba(34, 33, 64, 0.95);
+          --bar-track: rgba(242, 240, 255, 0.2);
+        }
+      }
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html, body { height: 100%; }
+      body {
+        margin: 0;
+        font-family: "Nunito", system-ui, sans-serif;
+        color: var(--ink);
+        overflow: hidden;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      #stage {
+        position: fixed;
+        inset: 0;
+        touch-action: none;
+        cursor: pointer;
+      }
+      canvas { display: block; width: 100%; height: 100%; }
+
+      .hud {
+        position: absolute;
+        top: calc(env(safe-area-inset-top, 0px) + 12px);
+        left: 14px;
+        right: 14px;
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 10px;
+        pointer-events: none;
+        z-index: 5;
+      }
+      .chip {
+        pointer-events: auto;
+        background: var(--chip-bg);
+        border: 1.5px solid var(--chip-border);
+        border-radius: 999px;
+        padding: 8px 14px;
+        font-weight: 800;
+        font-size: 0.92rem;
+        backdrop-filter: blur(6px);
+        min-height: 40px;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        color: var(--ink);
+        font-family: inherit;
+      }
+      button.chip { cursor: pointer; }
+      button.chip:active { transform: scale(0.96); }
+      .hud-right { display: flex; gap: 8px; }
+      .score-wrap {
+        position: absolute;
+        top: calc(env(safe-area-inset-top, 0px) + 6px);
+        left: 50%;
+        transform: translateX(-50%);
+        text-align: center;
+        pointer-events: none;
+        z-index: 5;
+      }
+      #score {
+        font-family: "Fredoka", "Nunito", sans-serif;
+        font-weight: 700;
+        font-size: clamp(3rem, 13vw, 4.6rem);
+        line-height: 1;
+        letter-spacing: 0.02em;
+        text-shadow: 0 3px 0 rgba(43, 42, 74, 0.12);
+        display: inline-block;
+      }
+      #score.pop { animation: pop 0.32s ease; }
+      @keyframes pop {
+        0% { transform: scale(1); }
+        40% { transform: scale(1.22); }
+        100% { transform: scale(1); }
+      }
+      #streak {
+        font-weight: 800;
+        font-size: 0.95rem;
+        color: var(--accent-dark);
+        min-height: 1.2em;
+      }
+      @media (prefers-color-scheme: dark) {
+        #streak { color: #ffb59f; }
+      }
+
+      .bottom {
+        position: absolute;
+        left: 50%;
+        transform: translateX(-50%);
+        bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 18px);
+        width: min(340px, 78vw);
+        text-align: center;
+        pointer-events: none;
+        z-index: 5;
+      }
+      #hint {
+        font-weight: 800;
+        font-size: 1.02rem;
+        margin-bottom: 10px;
+        text-shadow: 0 1px 0 rgba(255,255,255,0.35);
+        transition: opacity 0.4s ease;
+      }
+      .bar {
+        height: 18px;
+        border-radius: 999px;
+        background: var(--bar-track);
+        border: 1.5px solid var(--chip-border);
+        overflow: hidden;
+      }
+      #barFill {
+        height: 100%;
+        width: 0%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #37c978, #ffd23f 55%, #ff7a59 82%, #e83e3e);
+        transition: none;
+      }
+      .bar-label {
+        margin-top: 6px;
+        font-size: 0.8rem;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        opacity: 0.75;
+      }
+
+      #gameover {
+        position: absolute;
+        inset: 0;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        z-index: 10;
+        padding: 20px;
+        background: rgba(30, 29, 58, 0.28);
+      }
+      #gameover.show { display: flex; }
+      .card {
+        background: var(--card-bg);
+        border-radius: 26px;
+        padding: 30px 34px 26px;
+        text-align: center;
+        max-width: 360px;
+        width: 100%;
+        box-shadow: 0 24px 50px rgba(30, 29, 58, 0.3);
+        animation: cardin 0.35s cubic-bezier(0.2, 1.4, 0.4, 1);
+      }
+      @keyframes cardin {
+        from { transform: translateY(26px) scale(0.94); opacity: 0; }
+        to { transform: translateY(0) scale(1); opacity: 1; }
+      }
+      .card h1 {
+        font-family: "Fredoka", "Nunito", sans-serif;
+        font-size: 2.1rem;
+        margin: 0 0 4px;
+        font-weight: 700;
+      }
+      .card .reason { font-weight: 800; opacity: 0.8; margin: 0 0 18px; }
+      .card .big-score {
+        font-family: "Fredoka", "Nunito", sans-serif;
+        font-size: 4.2rem;
+        font-weight: 700;
+        line-height: 1;
+        color: var(--accent-dark);
+      }
+      @media (prefers-color-scheme: dark) {
+        .card .big-score { color: #ff9d82; }
+      }
+      .card .score-label {
+        font-size: 0.82rem;
+        font-weight: 800;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        opacity: 0.7;
+        margin-bottom: 14px;
+      }
+      .card .stats {
+        display: flex;
+        justify-content: center;
+        gap: 22px;
+        font-weight: 800;
+        margin-bottom: 22px;
+      }
+      .card .stats span { display: block; font-size: 0.78rem; opacity: 0.65; text-transform: uppercase; letter-spacing: 0.06em; }
+      .card .stats b { font-size: 1.25rem; }
+      #againBtn {
+        font-family: "Fredoka", "Nunito", sans-serif;
+        font-size: 1.25rem;
+        font-weight: 600;
+        color: #fff;
+        background: linear-gradient(180deg, var(--accent), var(--accent-dark));
+        border: none;
+        border-radius: 999px;
+        padding: 14px 38px;
+        min-height: 54px;
+        cursor: pointer;
+        box-shadow: 0 8px 0 rgba(160, 55, 30, 0.55), 0 14px 24px rgba(232, 90, 60, 0.35);
+      }
+      #againBtn:active { transform: translateY(4px); box-shadow: 0 4px 0 rgba(160, 55, 30, 0.55); }
+      .card .tip { margin: 16px 0 0; font-size: 0.9rem; font-weight: 700; opacity: 0.7; }
+
+      @media (max-width: 640px) {
+        .score-wrap { top: calc(env(safe-area-inset-top, 0px) + 58px); }
+        #score { font-size: 3.1rem; }
+        .chip { padding: 8px 11px; font-size: 0.86rem; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #score.pop, .card { animation: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="stage">
+      <canvas id="game" aria-label="Jumpy Spiel. Gedrückt halten, um die Sprungweite zu laden, loslassen zum Springen."></canvas>
+
+      <div class="score-wrap">
+        <span id="score">0</span>
+        <div id="streak"></div>
+      </div>
+
+      <div class="hud">
+        <div class="chip" id="bestChip">Rekord: 0</div>
+        <div class="hud-right">
+          <button class="chip" id="soundBtn" type="button">Ton: an</button>
+          <button class="chip" id="restartBtn" type="button">Neustart</button>
+        </div>
+      </div>
+
+      <div class="bottom">
+        <div id="hint">Gedrückt halten … und loslassen zum Springen!</div>
+        <div class="bar"><div id="barFill"></div></div>
+        <div class="bar-label">Sprungweite</div>
+      </div>
+
+      <div id="gameover" role="dialog" aria-modal="true" aria-labelledby="goTitle">
+        <div class="card">
+          <h1 id="goTitle">Daneben!</h1>
+          <p class="reason" id="goReason">Zu kurz gesprungen.</p>
+          <div class="big-score" id="goScore">0</div>
+          <div class="score-label">Punkte</div>
+          <div class="stats">
+            <div><b id="goBest">0</b><span>Rekord</span></div>
+            <div><b id="goJumps">0</b><span>Sprünge</span></div>
+            <div><b id="goPerfect">0</b><span>Perfekt</span></div>
+          </div>
+          <button id="againBtn" type="button">Nochmal spielen</button>
+          <p class="tip">Tipp: Landest du genau in der Mitte, gibt es Extra-Punkte!</p>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        "use strict";
+
+        var canvas = document.getElementById("game");
+        var ctx = canvas.getContext("2d");
+        var scoreEl = document.getElementById("score");
+        var streakEl = document.getElementById("streak");
+        var bestChip = document.getElementById("bestChip");
+        var hintEl = document.getElementById("hint");
+        var barFill = document.getElementById("barFill");
+        var gameoverEl = document.getElementById("gameover");
+        var stage = document.getElementById("stage");
+
+        var darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+
+        // ---------- Spielzustand ----------
+        var W = 0, H = 0, DPR = 1, scale = 1;
+        var state = "ready"; // ready | charging | jumping | falling | over
+        var pillars = [];    // {x,y,h,r,shape,color}
+        var cur = null, next = null;
+        var pawn = { x: 0, y: 0, z: 0, rot: 0, squash: 0 };
+        var score = 0, best = 0, jumps = 0, perfects = 0, streak = 0;
+        var power = 0;               // 0..1
+        var chargeStart = 0;
+        var chargeBaseX = 0, chargeBaseY = 0;
+        var jump = null;             // laufende Sprung-Animation
+        var fall = null;
+        var cam = { x: 0, y: 0 };
+        var camInit = false;
+        var particles = [];
+        var floaters = [];
+        var landBounce = 0;
+        var hueShift = 0;
+        var soundOn = true;
+        var hintShown = true;
+
+        var COLORS = ["#3ec6b8", "#ff8a66", "#ffc94d", "#8f7ff5", "#5db9f5", "#7ed957", "#f56ba8", "#4dd0c4", "#ffb04d", "#6a8ff5"];
+
+        function rand(a, b) { return a + Math.random() * (b - a); }
+        function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+
+        function shade(hex, amt) {
+          var n = parseInt(hex.slice(1), 16);
+          var r = clamp((n >> 16) + amt, 0, 255);
+          var g = clamp(((n >> 8) & 255) + amt, 0, 255);
+          var b = clamp((n & 255) + amt, 0, 255);
+          return "rgb(" + r + "," + g + "," + b + ")";
+        }
+
+        // ---------- Audio ----------
+        var audioCtx = null, chargeOsc = null, chargeGain = null;
+        function ensureAudio() {
+          if (!soundOn) return null;
+          if (!audioCtx) {
+            try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+            catch (e) { return null; }
+          }
+          if (audioCtx.state === "suspended") audioCtx.resume();
+          return audioCtx;
+        }
+        function tone(freqA, freqB, dur, type, vol, delay) {
+          var ac = ensureAudio(); if (!ac) return;
+          var t = ac.currentTime + (delay || 0);
+          var o = ac.createOscillator(), g = ac.createGain();
+          o.type = type || "sine";
+          o.frequency.setValueAtTime(freqA, t);
+          o.frequency.exponentialRampToValueAtTime(Math.max(30, freqB), t + dur);
+          g.gain.setValueAtTime(vol || 0.15, t);
+          g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+          o.connect(g); g.connect(ac.destination);
+          o.start(t); o.stop(t + dur + 0.02);
+        }
+        function startChargeSound() {
+          var ac = ensureAudio(); if (!ac) return;
+          stopChargeSound();
+          chargeOsc = ac.createOscillator();
+          chargeGain = ac.createGain();
+          chargeOsc.type = "triangle";
+          chargeOsc.frequency.value = 160;
+          chargeGain.gain.value = 0.05;
+          chargeOsc.connect(chargeGain); chargeGain.connect(ac.destination);
+          chargeOsc.start();
+        }
+        function updateChargeSound(p) {
+          if (chargeOsc && audioCtx) {
+            chargeOsc.frequency.setTargetAtTime(160 + p * 520, audioCtx.currentTime, 0.03);
+          }
+        }
+        function stopChargeSound() {
+          if (chargeOsc) {
+            try { chargeOsc.stop(); } catch (e) {}
+            chargeOsc = null; chargeGain = null;
+          }
+        }
+
+        // ---------- Welt / Pfeiler ----------
+        function makePillar(x, y, r) {
+          var color = COLORS[Math.floor(Math.random() * COLORS.length)];
+          if (pillars.length && pillars[pillars.length - 1].color === color) {
+            color = COLORS[(COLORS.indexOf(color) + 3) % COLORS.length];
+          }
+          return {
+            x: x, y: y,
+            h: rand(78, 128),
+            r: r,
+            shape: Math.random() < 0.45 ? "cylinder" : "box",
+            color: color
+          };
+        }
+
+        function spawnNext() {
+          var axis = Math.random() < 0.5 ? "x" : "y";
+          var maxD = 200 + Math.min(60, score * 2.2);
+          var dist = rand(118, maxD);
+          var r = clamp(37 - score * 0.4, 24, 37) + rand(-3.5, 3.5);
+          var nx = cur.x + (axis === "x" ? dist : 0);
+          var ny = cur.y + (axis === "y" ? dist : 0);
+          next = makePillar(nx, ny, r);
+          next.axis = axis;
+          pillars.push(next);
+          if (pillars.length > 7) pillars.splice(0, pillars.length - 7);
+        }
+
+        function reset() {
+          pillars = [];
+          score = 0; jumps = 0; perfects = 0; streak = 0;
+          power = 0; jump = null; fall = null;
+          particles = []; floaters = [];
+          landBounce = 0; hueShift = 0;
+          cur = makePillar(0, 0, 40);
+          cur.h = 100;
+          pillars.push(cur);
+          spawnNext();
+          pawn.x = cur.x; pawn.y = cur.y; pawn.z = cur.h; pawn.rot = 0; pawn.squash = 0;
+          state = "ready";
+          camInit = false;
+          updateHud();
+          gameoverEl.classList.remove("show");
+          hintEl.style.opacity = hintShown ? "1" : "0";
+          barFill.style.width = "0%";
+        }
+
+        function updateHud(pop) {
+          scoreEl.textContent = score;
+          bestChip.textContent = "Rekord: " + best;
+          streakEl.textContent = streak >= 2 ? "Perfekt-Serie ×" + streak : "";
+          if (pop) {
+            scoreEl.classList.remove("pop");
+            void scoreEl.offsetWidth;
+            scoreEl.classList.add("pop");
+          }
+        }
+
+        // ---------- Projektion ----------
+        var COS = 0.866, SIN = 0.5;
+        function proj(x, y, z) {
+          return {
+            x: cam.x + (x - y) * COS * scale,
+            y: cam.y + ((x + y) * SIN - z) * scale
+          };
+        }
+
+        function resize() {
+          DPR = Math.min(2, window.devicePixelRatio || 1);
+          W = stage.clientWidth; H = stage.clientHeight;
+          canvas.width = Math.round(W * DPR);
+          canvas.height = Math.round(H * DPR);
+          scale = clamp(Math.min(W, 560) / 430, 0.68, 1.18);
+          if (H < 520) scale = Math.min(scale, H / 560);
+        }
+        window.addEventListener("resize", resize);
+        resize();
+
+        // ---------- Eingabe ----------
+        function pressStart(e) {
+          if (state !== "ready") return;
+          ensureAudio();
+          state = "charging";
+          power = 0;
+          chargeBaseX = pawn.x; chargeBaseY = pawn.y;
+          chargeStart = performance.now();
+          startChargeSound();
+          if (hintShown) { hintShown = false; hintEl.style.opacity = "0"; }
+        }
+        function pressEnd() {
+          if (state !== "charging") return;
+          stopChargeSound();
+          doJump();
+        }
+
+        stage.addEventListener("pointerdown", function (e) {
+          if (e.target.closest("button") || e.target.closest("#gameover")) return;
+          e.preventDefault();
+          pressStart(e);
+        });
+        window.addEventListener("pointerup", pressEnd);
+        window.addEventListener("pointercancel", pressEnd);
+        stage.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+
+        window.addEventListener("keydown", function (e) {
+          if (e.code === "Space") {
+            e.preventDefault();
+            if (!e.repeat) {
+              if (state === "over") { reset(); return; }
+              pressStart(e);
+            }
+          }
+          if (e.code === "Enter" && state === "over") reset();
+        });
+        window.addEventListener("keyup", function (e) {
+          if (e.code === "Space") { e.preventDefault(); pressEnd(); }
+        });
+
+        document.getElementById("againBtn").addEventListener("click", function () { reset(); });
+        document.getElementById("restartBtn").addEventListener("click", function () { reset(); });
+        var soundBtn = document.getElementById("soundBtn");
+        soundBtn.addEventListener("click", function () {
+          soundOn = !soundOn;
+          soundBtn.textContent = soundOn ? "Ton: an" : "Ton: aus";
+          if (!soundOn) stopChargeSound();
+        });
+
+        // ---------- Sprung-Logik ----------
+        function doJump() {
+          var dist = 30 + power * 262; // Sprungweite in Welt-Einheiten
+          var axis = next.axis;
+          var dx = axis === "x" ? dist : 0;
+          var dy = axis === "y" ? dist : 0;
+          var tx = pawn.x + dx, ty = pawn.y + dy;
+
+          // Landung bestimmen
+          var outcome, targetZ;
+          var offNext = axis === "x" ? tx - next.x : ty - next.y;
+          var perpNext = axis === "x" ? ty - next.y : tx - next.x;
+          var onNext = Math.abs(offNext) <= next.r + 3 && Math.abs(perpNext) <= next.r + 3;
+          var onCur = Math.abs(tx - cur.x) <= cur.r && Math.abs(ty - cur.y) <= cur.r;
+
+          if (onNext) { outcome = "next"; targetZ = next.h; }
+          else if (onCur) { outcome = "back"; targetZ = cur.h; }
+          else {
+            outcome = offNext < 0 ? "short" : "far";
+            targetZ = next.h;
+          }
+
+          jump = {
+            t: 0,
+            dur: 0.42 + dist / 620,
+            sx: pawn.x, sy: pawn.y, sz: pawn.z,
+            tx: tx, ty: ty, tz: targetZ,
+            apex: 55 + dist * 0.34,
+            outcome: outcome,
+            offNext: offNext
+          };
+          state = "jumping";
+          power = 0;
+          barFill.style.width = "0%";
+          tone(300, 720, 0.22, "sine", 0.1);
+        }
+
+        function landJump() {
+          pawn.x = jump.tx; pawn.y = jump.ty; pawn.z = jump.tz; pawn.rot = 0;
+          landBounce = 1;
+
+          if (jump.outcome === "back") {
+            state = "ready";
+            tone(180, 90, 0.12, "sine", 0.12);
+            addFloater(pawn.x, pawn.y, pawn.z + 70, "Nochmal!", "#8a86b8");
+            jump = null;
+            return;
+          }
+
+          if (jump.outcome === "next") {
+            jumps++;
+            var perfect = Math.abs(jump.offNext) <= 7;
+            var gained;
+            if (perfect) {
+              streak++;
+              perfects++;
+              gained = Math.min(2 * streak, 8);
+              addFloater(next.x, next.y, next.h + 78, "Perfekt! +" + gained, "#e85a3c");
+              burst(next.x, next.y, next.h + 6, 26);
+              tone(880, 880, 0.12, "sine", 0.14);
+              tone(1318, 1318, 0.2, "sine", 0.14, 0.1);
+            } else {
+              streak = 0;
+              gained = 1;
+              addFloater(next.x, next.y, next.h + 78, "+1", "#37a86b");
+              burst(next.x, next.y, next.h + 4, 8);
+              tone(200, 95, 0.14, "sine", 0.16);
+            }
+            score += gained;
+            if (score > best) best = score;
+            hueShift = (hueShift + 14) % 360;
+            cur = next;
+            spawnNext();
+            state = "ready";
+            updateHud(true);
+            jump = null;
+            return;
+          }
+
+          // Daneben: fallen
+          jumps++;
+          streak = 0;
+          state = "falling";
+          fall = {
+            vz: 0,
+            reason: jump.outcome === "short" ? "Zu kurz gesprungen!" : "Zu weit gesprungen!",
+            rotSpeed: jump.outcome === "short" ? -4.2 : 4.2,
+            landedAt: 0
+          };
+          tone(620, 140, 0.55, "sawtooth", 0.06);
+          jump = null;
+        }
+
+        function gameOver() {
+          state = "over";
+          if (score > best) best = score;
+          updateHud(false);
+          document.getElementById("goReason").textContent = fall.reason;
+          document.getElementById("goScore").textContent = score;
+          document.getElementById("goBest").textContent = best;
+          document.getElementById("goJumps").textContent = jumps;
+          document.getElementById("goPerfect").textContent = perfects;
+          document.getElementById("goTitle").textContent =
+            score >= 20 ? "Stark gesprungen!" : score >= 8 ? "Gut gesprungen!" : "Daneben!";
+          gameoverEl.classList.add("show");
+        }
+
+        // ---------- Effekte ----------
+        function burst(x, y, z, n) {
+          var cols = ["#ff7a59", "#ffd23f", "#37c978", "#5db9f5", "#f56ba8"];
+          for (var i = 0; i < n; i++) {
+            var a = Math.random() * Math.PI * 2;
+            var sp = rand(25, 95);
+            particles.push({
+              x: x, y: y, z: z,
+              vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: rand(70, 190),
+              life: rand(0.5, 0.95), age: 0,
+              size: rand(2.5, 5),
+              color: cols[i % cols.length]
+            });
+          }
+        }
+        function addFloater(x, y, z, text, color) {
+          floaters.push({ x: x, y: y, z: z, text: text, color: color, age: 0 });
+        }
+
+        // ---------- Zeichnen ----------
+        function drawBackground() {
+          var dark = darkQuery.matches;
+          var g = ctx.createLinearGradient(0, 0, 0, H);
+          if (dark) {
+            g.addColorStop(0, "hsl(" + (248 + hueShift * 0.4) + ", 42%, 16%)");
+            g.addColorStop(1, "hsl(" + (262 + hueShift * 0.4) + ", 45%, 26%)");
+          } else {
+            g.addColorStop(0, "hsl(" + (205 + hueShift) + ", 85%, 88%)");
+            g.addColorStop(0.6, "hsl(" + (215 + hueShift) + ", 80%, 93%)");
+            g.addColorStop(1, "hsl(" + (160 + hueShift) + ", 55%, 90%)");
+          }
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, W, H);
+
+          // Boden-Punkte (Iso-Raster)
+          ctx.fillStyle = dark ? "rgba(255,255,255,0.13)" : "rgba(43,42,74,0.13)";
+          var step = 62;
+          var cx = Math.round(cur.x / step) * step;
+          var cy = Math.round(cur.y / step) * step;
+          for (var gx = cx - step * 9; gx <= cx + step * 9; gx += step) {
+            for (var gy = cy - step * 9; gy <= cy + step * 9; gy += step) {
+              var p = proj(gx, gy, 0);
+              if (p.x < -20 || p.x > W + 20 || p.y < -20 || p.y > H + 20) continue;
+              ctx.beginPath();
+              ctx.arc(p.x, p.y, 2.2 * scale, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        }
+
+        function drawPillar(p) {
+          var r = p.r;
+          // Bodenschatten
+          var sh = proj(p.x + 14, p.y + 14, 0);
+          ctx.fillStyle = "rgba(43,42,74,0.16)";
+          ctx.beginPath();
+          ctx.ellipse(sh.x, sh.y, r * 1.55 * scale, r * 0.8 * scale, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          if (p.shape === "box") {
+            var c1 = proj(p.x - r, p.y - r, p.h); // hinten
+            var c2 = proj(p.x + r, p.y - r, p.h); // rechts
+            var c3 = proj(p.x + r, p.y + r, p.h); // vorne
+            var c4 = proj(p.x - r, p.y + r, p.h); // links
+            var b2 = proj(p.x + r, p.y - r, 0);
+            var b3 = proj(p.x + r, p.y + r, 0);
+            var b4 = proj(p.x - r, p.y + r, 0);
+            // linke Seite (c4-c3-b3-b4)
+            ctx.fillStyle = shade(p.color, -38);
+            poly([c4, c3, b3, b4]);
+            // rechte Seite (c2-c3-b3-b2)
+            ctx.fillStyle = shade(p.color, -16);
+            poly([c2, c3, b3, b2]);
+            // Oberseite
+            ctx.fillStyle = shade(p.color, 34);
+            poly([c1, c2, c3, c4]);
+            ctx.strokeStyle = "rgba(43,42,74,0.14)";
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+          } else {
+            var top = proj(p.x, p.y, p.h);
+            var bot = proj(p.x, p.y, 0);
+            var rx = r * 1.22 * scale, ry = r * 0.71 * scale;
+            // Körper
+            var grad = ctx.createLinearGradient(top.x - rx, 0, top.x + rx, 0);
+            grad.addColorStop(0, shade(p.color, -42));
+            grad.addColorStop(0.45, shade(p.color, -6));
+            grad.addColorStop(1, shade(p.color, -34));
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.moveTo(top.x - rx, top.y);
+            ctx.lineTo(top.x - rx, bot.y);
+            ctx.ellipse(bot.x, bot.y, rx, ry, 0, Math.PI, 0, true);
+            ctx.lineTo(top.x + rx, top.y);
+            ctx.ellipse(top.x, top.y, rx, ry, 0, 0, Math.PI, false);
+            ctx.closePath();
+            ctx.fill();
+            // Oberseite
+            ctx.fillStyle = shade(p.color, 34);
+            ctx.beginPath();
+            ctx.ellipse(top.x, top.y, rx, ry, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = "rgba(43,42,74,0.14)";
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+          }
+
+          // Zielpunkt in der Mitte
+          var ctr = proj(p.x, p.y, p.h);
+          ctx.fillStyle = "rgba(255,255,255,0.85)";
+          ctx.beginPath();
+          ctx.ellipse(ctr.x, ctr.y, 7 * scale, 3.6 * scale, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "rgba(43,42,74,0.45)";
+          ctx.beginPath();
+          ctx.ellipse(ctr.x, ctr.y, 2.6 * scale, 1.4 * scale, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        function poly(points) {
+          ctx.beginPath();
+          ctx.moveTo(points[0].x, points[0].y);
+          for (var i = 1; i < points.length; i++) ctx.lineTo(points[i].x, points[i].y);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        function drawPawn() {
+          // Schatten auf der Fläche unter der Figur
+          var groundZ = 0;
+          if (Math.abs(pawn.x - cur.x) <= cur.r + 6 && Math.abs(pawn.y - cur.y) <= cur.r + 6) groundZ = cur.h;
+          else if (next && Math.abs(pawn.x - next.x) <= next.r + 6 && Math.abs(pawn.y - next.y) <= next.r + 6) groundZ = next.h;
+          if (pawn.z >= groundZ - 1) {
+            var sp = proj(pawn.x, pawn.y, groundZ);
+            var hgt = clamp((pawn.z - groundZ) / 160, 0, 1);
+            ctx.fillStyle = "rgba(43,42,74," + (0.28 - hgt * 0.16) + ")";
+            ctx.beginPath();
+            ctx.ellipse(sp.x, sp.y, (15 - hgt * 6) * scale, (7.5 - hgt * 3) * scale, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          var p = proj(pawn.x, pawn.y, pawn.z);
+          var s = scale;
+          var squashY = 1 - pawn.squash * 0.38;
+          var squashX = 1 + pawn.squash * 0.26;
+          if (landBounce > 0) {
+            var b = Math.sin(landBounce * Math.PI);
+            squashY *= 1 - b * 0.22;
+            squashX *= 1 + b * 0.14;
+          }
+
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(pawn.rot);
+          ctx.scale(squashX * s, squashY * s);
+
+          var body = "#3b3970", bodyLight = "#57549c", bodyDark = "#2a2852";
+          // Fuß
+          ctx.fillStyle = bodyDark;
+          ctx.beginPath();
+          ctx.ellipse(0, -3, 15, 6, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = body;
+          ctx.beginPath();
+          ctx.ellipse(0, -6, 15, 6.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+          // Körper (Kegel)
+          var grad = ctx.createLinearGradient(-13, 0, 13, 0);
+          grad.addColorStop(0, bodyDark);
+          grad.addColorStop(0.4, bodyLight);
+          grad.addColorStop(1, body);
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.moveTo(-12.5, -6);
+          ctx.quadraticCurveTo(-8, -26, -5.5, -34);
+          ctx.lineTo(5.5, -34);
+          ctx.quadraticCurveTo(8, -26, 12.5, -6);
+          ctx.ellipse(0, -6, 12.5, 5, 0, 0, Math.PI, false);
+          ctx.closePath();
+          ctx.fill();
+          // Kragen
+          ctx.fillStyle = body;
+          ctx.beginPath();
+          ctx.ellipse(0, -35, 8.5, 3.6, 0, 0, Math.PI * 2);
+          ctx.fill();
+          // Kopf
+          var headGrad = ctx.createRadialGradient(-3.5, -49, 2, 0, -45, 12);
+          headGrad.addColorStop(0, "#7a76c4");
+          headGrad.addColorStop(1, body);
+          ctx.fillStyle = headGrad;
+          ctx.beginPath();
+          ctx.arc(0, -45, 10.5, 0, Math.PI * 2);
+          ctx.fill();
+          // Augen (schauen in Sprungrichtung)
+          var look = next && next.axis === "y" ? -1 : 1;
+          ctx.fillStyle = "#fff";
+          ctx.beginPath();
+          ctx.arc(look * 3.4 - 3.4, -46.5, 2.5, 0, Math.PI * 2);
+          ctx.arc(look * 3.4 + 3.4, -46.5, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#232145";
+          ctx.beginPath();
+          ctx.arc(look * 4.4 - 3.4, -46.5, 1.3, 0, Math.PI * 2);
+          ctx.arc(look * 4.4 + 3.4, -46.5, 1.3, 0, Math.PI * 2);
+          ctx.fill();
+          // Mund: beim Laden angestrengt, sonst Lächeln
+          ctx.strokeStyle = "#232145";
+          ctx.lineWidth = 1.6;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          if (state === "charging" && power > 0.55) {
+            ctx.arc(look * 2, -40.5, 2.2, 0, Math.PI * 2);
+          } else {
+            ctx.arc(look * 2, -42.5, 3.4, 0.25 * Math.PI, 0.75 * Math.PI);
+          }
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        function drawParticles(dt) {
+          for (var i = particles.length - 1; i >= 0; i--) {
+            var pt = particles[i];
+            pt.age += dt;
+            if (pt.age >= pt.life) { particles.splice(i, 1); continue; }
+            pt.vz -= 420 * dt;
+            pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.z += pt.vz * dt;
+            var p = proj(pt.x, pt.y, Math.max(pt.z, 2));
+            ctx.globalAlpha = 1 - pt.age / pt.life;
+            ctx.fillStyle = pt.color;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, pt.size * scale, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+        }
+
+        function drawFloaters(dt) {
+          ctx.textAlign = "center";
+          for (var i = floaters.length - 1; i >= 0; i--) {
+            var f = floaters[i];
+            f.age += dt;
+            if (f.age > 1.15) { floaters.splice(i, 1); continue; }
+            var p = proj(f.x, f.y, f.z + f.age * 42);
+            ctx.globalAlpha = f.age < 0.75 ? 1 : 1 - (f.age - 0.75) / 0.4;
+            ctx.font = "700 " + Math.round(27 * scale) + "px Fredoka, Nunito, sans-serif";
+            ctx.lineWidth = 5;
+            ctx.strokeStyle = "rgba(255,255,255,0.85)";
+            ctx.strokeText(f.text, p.x, p.y);
+            ctx.fillStyle = f.color;
+            ctx.fillText(f.text, p.x, p.y);
+          }
+          ctx.globalAlpha = 1;
+        }
+
+        // ---------- Hauptschleife ----------
+        var lastTime = performance.now();
+        function frame(now) {
+          var dt = Math.min(0.05, (now - lastTime) / 1000);
+          lastTime = now;
+
+          // Laden
+          if (state === "charging") {
+            power = clamp((now - chargeStart) / 1500, 0, 1);
+            pawn.squash += (power - pawn.squash) * Math.min(1, dt * 18);
+            barFill.style.width = (power * 100).toFixed(1) + "%";
+            updateChargeSound(power);
+            if (power >= 1) {
+              // Zittern bei voller Kraft
+              pawn.x = chargeBaseX + rand(-0.7, 0.7);
+              pawn.y = chargeBaseY + rand(-0.7, 0.7);
+            }
+          } else {
+            pawn.squash += (0 - pawn.squash) * Math.min(1, dt * 14);
+          }
+
+          // Sprung
+          if (state === "jumping" && jump) {
+            jump.t += dt / jump.dur;
+            var t = clamp(jump.t, 0, 1);
+            pawn.x = jump.sx + (jump.tx - jump.sx) * t;
+            pawn.y = jump.sy + (jump.ty - jump.sy) * t;
+            pawn.z = jump.sz + (jump.tz - jump.sz) * t + 4 * jump.apex * t * (1 - t);
+            pawn.rot = Math.sin(t * Math.PI) * (next.axis === "x" ? 0.16 : -0.16);
+            if (jump.t >= 1) landJump();
+          }
+
+          // Fallen
+          if (state === "falling" && fall) {
+            if (pawn.z > 0) {
+              fall.vz += 1500 * dt;
+              pawn.z = Math.max(0, pawn.z - fall.vz * dt);
+              pawn.rot += fall.rotSpeed * dt;
+              if (pawn.z === 0) {
+                fall.landedAt = now;
+                tone(140, 60, 0.18, "sine", 0.18);
+                burst(pawn.x, pawn.y, 4, 10);
+              }
+            } else if (now - fall.landedAt > 620) {
+              gameOver();
+            }
+          }
+
+          if (landBounce > 0) landBounce = Math.max(0, landBounce - dt * 3.2);
+
+          // Kamera: aktuelle Figur leicht versetzt zur Mitte, Ziel-Pfeiler sichtbar
+          var dirSign = next && next.axis === "y" ? 1 : -1;
+          var desiredX = W * 0.5 + dirSign * Math.min(W * 0.16, 90);
+          var desiredY = H * 0.52;
+          var anchor = proj(cur.x, cur.y, cur.h);
+          var targetCamX = cam.x + (desiredX - anchor.x);
+          var targetCamY = cam.y + (desiredY - anchor.y);
+          if (!camInit) {
+            cam.x = targetCamX; cam.y = targetCamY; camInit = true;
+          } else {
+            var k = Math.min(1, dt * 4.2);
+            cam.x += (targetCamX - cam.x) * k;
+            cam.y += (targetCamY - cam.y) * k;
+          }
+
+          // Zeichnen
+          ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+          drawBackground();
+          var sorted = pillars.slice().sort(function (a, b) { return (a.x + a.y) - (b.x + b.y); });
+          for (var i = 0; i < sorted.length; i++) drawPillar(sorted[i]);
+          drawPawn();
+          drawParticles(dt);
+          drawFloaters(dt);
+
+          requestAnimationFrame(frame);
+        }
+
+        reset();
+        requestAnimationFrame(frame);
+      })();
+    </script>
+  </body>
+</html>

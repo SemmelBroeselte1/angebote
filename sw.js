@@ -1,9 +1,9 @@
-const CACHE = "angebote-v57";
+const CACHE = "angebote-v58";
 const ASSETS = [
   "./",
   "./index.html",
   "./supermarkt.html", "./games.html", "./info.html", "./rezepte.html", "./landkreis.html",
-  "./games/hausbau.html", "./games/vogel-schleuder.html", "./games/handball.html", "./games/wasserpistolen-shooter.html", "./games/haeuser-malen.html", "./games/geschenke-regen.html", "./games/3d-bilder.html", "./games/kopfrechnen-duell.html", "./games/history-explorer.html", "./games/wuermer-duell.html", "./games/brick-stacker.html", "./games/physik-labor.html", "./games/3d-bauwerke.html", "./games/stromkreis.html", "./games/brettspiele.html",
+  "./games/hausbau.html", "./games/vogel-schleuder.html", "./games/handball.html", "./games/wasserpistolen-shooter.html", "./games/haeuser-malen.html", "./games/geschenke-regen.html", "./games/3d-bilder.html", "./games/kopfrechnen-duell.html", "./games/history-explorer.html", "./games/wuermer-duell.html", "./games/brick-stacker.html", "./games/physik-labor.html", "./games/3d-bauwerke.html", "./games/stromkreis.html", "./games/brettspiele.html", "./games/jumpy.html",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
