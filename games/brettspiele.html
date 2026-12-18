@@ -97,7 +97,7 @@ button{font-family:inherit; cursor:pointer; min-height:40px}
   border:3px solid var(--wood-d); border-radius:22px; padding:14px;
   box-shadow:var(--shadow); position:relative;
 }
-@media(max-width:520px){.board-card{padding:8px; border-radius:16px}}
+@media(max-width:520px){.wrap{padding:14px 8px 36px}.board-card{padding:6px; border-radius:16px}}
 #boardArea{max-width:600px; margin:0 auto; position:relative}
 .panel{display:flex; flex-direction:column; gap:14px}
 .status{
@@ -1844,12 +1844,18 @@ var Schach=(function(){
 })();
 /* ================= Halma ================= */
 var Halma=(function(){
-  /* Kompakte 10x10-Variante, 15 Kegel je Spieler.
+  /* Klassisches Halma-Brett: 16x16 Felder, 19 Kegel je Spieler.
+     Die Eckhöfe sind 5, 5, 4, 3 und 2 Felder breit (= 19 Felder).
      Spieler 0 (Rot): Hof unten links, Ziel oben rechts.
      Spieler 1 (Blau): Hof oben rechts, Ziel unten links. */
-  var N=10, COL=["#c23b2e","#2b5ea7"], DIRS=[[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
+  var N=16, COL=["#c23b2e","#2b5ea7"], DIRS=[[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
+  var CAMP_W=[5,5,4,3,2];
   var st;
-  function inCamp(p,r,c){return p===0?(c-r<=-5):(c-r>=5);}
+  function inCamp(p,r,c){
+    var a=p===0?(N-1-r):r;      /* Reihe ab der eigenen Ecke */
+    var b=p===0?c:(N-1-c);      /* Spalte ab der eigenen Ecke */
+    return a<CAMP_W.length&&b<CAMP_W[a];
+  }
   function targetCamp(p){return 1-p;}
   function inB(r,c){return r>=0&&r<N&&c>=0&&c<N;}
   /* Abstand jedes Feldes zum Zielhof (BFS auf leerem Brett) */
@@ -1931,7 +1937,7 @@ var Halma=(function(){
     /* Jeder Kegel wird einem eigenen Zielfeld zugeordnet (gierig nach
        Abstand) – so packt die KI den Zielhof im Endspiel richtig. */
     var pieces=[],corner=0;
-    var tr=p===0?0:9,tc=p===0?9:0;
+    var tr=p===0?0:N-1,tc=p===0?N-1:0;
     for(var r=0;r<N;r++)for(var c=0;c<N;c++)if(b[r][c]===sign(p)){
       pieces.push([r,c]);
       corner+=Math.max(Math.abs(r-tr),Math.abs(c-tc));
@@ -1956,10 +1962,10 @@ var Halma=(function(){
   }
   function hasWon(b,p){
     var inT=countInTarget(b,p);
-    if(inT===15)return true;
+    if(inT===19)return true;
     /* Anti-Blockade: Zielhof komplett besetzt, nur ein gegnerischer
        Kegel blockiert den letzten Platz -> trotzdem gewonnen. */
-    if(inT===14){
+    if(inT===18){
       var full=true;
       TARGET_CELLS[p].forEach(function(cell){if(!b[cell[0]][cell[1]])full=false;});
       if(full)return true;
@@ -1985,7 +1991,9 @@ var Halma=(function(){
       var scored=moves.map(function(m){return{m:m,s:scoreMove(b,m,1,before)+Math.random()*(diff===1?14:2)};});
       scored.sort(function(a,b2){return b2.s-a.s;});
       if(diff===3){
-        var top=scored.slice(0,12),best=-1e18,cands=[];
+        /* Auf dem 16x16-Brett gibt es mehr Züge: nur die 8 besten
+           Kandidaten gegen die beste Gegnerantwort prüfen (Handy-Tempo) */
+        var top=scored.slice(0,8),best=-1e18,cands=[];
         top.forEach(function(x){
           var nb=applyMove(b,x.m,1);
           var oppBest=0;
@@ -2024,8 +2032,8 @@ var Halma=(function(){
     var p=st.turn;
     var who=mode==="cpu"?(p===0?"Du bist dran (Rot)":"Computer denkt nach …")
                         :GAMES.halma.names[p]+" ist dran";
-    var counts="Im Zielhof: "+(mode==="cpu"?"Du ":"Rot ")+countInTarget(st.b,0)+"/15 · "+
-               (mode==="cpu"?"Computer ":"Blau ")+countInTarget(st.b,1)+"/15.";
+    var counts="Im Zielhof: "+(mode==="cpu"?"Du ":"Rot ")+countInTarget(st.b,0)+"/19 · "+
+               (mode==="cpu"?"Computer ":"Blau ")+countInTarget(st.b,1)+"/19.";
     setStatus((extra?extra+" ":"")+who+(isHuman(p)?(st.jumped?" – weiter springen oder Zug beenden.":" – Kegel antippen."):"")+" "+counts,COL[p]);
   }
   function currentTargets(){
@@ -2048,7 +2056,7 @@ var Halma=(function(){
   }
   function render(){
     var targets=isHuman(st.turn)&&!st.over?currentTargets():{};
-    var html='<div class="bgrid" style="grid-template-columns:repeat(10,1fr)">';
+    var html='<div class="bgrid" style="grid-template-columns:repeat(16,1fr)">';
     for(var r=0;r<N;r++)for(var c=0;c<N;c++){
       var v=st.b[r][c],k=r+"_"+c;
       var bg=(r+c)%2?"#e8d3a8":"#f6ead0";
@@ -2060,13 +2068,13 @@ var Halma=(function(){
       html+='<div class="cell'+(isLast?" lastmove":"")+'" data-r="'+r+'" data-c="'+c+'" role="button" tabindex="0" aria-label="'+lbl+'" style="background:'+bg+'">';
       if(v){
         var p=v>0?0:1;
-        html+='<span class="piece" style="width:80%;height:80%;background:radial-gradient(circle at 35% 30%,#ffffff88,transparent 45%),'+COL[p]+
-          (isSel?';outline:4px solid #ffd54f;outline-offset:1px':"")+'">'+
+        html+='<span class="piece" style="width:86%;height:86%;background:radial-gradient(circle at 35% 30%,#ffffff88,transparent 45%),'+COL[p]+
+          (isSel?';outline:3px solid #ffd54f;outline-offset:1px':"")+'">'+
           '<span style="width:38%;height:38%;border-radius:50%;background:rgba(255,255,255,.85)"></span></span>';
       }else if(targets[k]){
         html+=targets[k].jump
-          ?'<span style="width:52%;height:52%;border-radius:50%;border:4px solid rgba(46,107,52,.8);background:rgba(46,107,52,.18);cursor:pointer;z-index:3"></span>'
-          :'<span class="target-dot"></span>';
+          ?'<span style="width:62%;height:62%;border-radius:50%;border:3px solid rgba(46,107,52,.85);background:rgba(46,107,52,.18);cursor:pointer;z-index:3"></span>'
+          :'<span class="target-dot" style="width:44%;height:44%"></span>';
       }
       html+="</div>";
     }
@@ -2201,16 +2209,20 @@ function previewSVG(kind){
     return s7+"</svg>";
   }
   if(kind==="halma"){
+    /* Klassisch: 16x16, Eckhöfe 5/5/4/3/2 = 19 Kegel je Spieler */
     var s8='<svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="#f6ead0"/>';
-    for(var r6=0;r6<10;r6++)for(var c6=0;c6<10;c6++){
+    var campW=[5,5,4,3,2], cell=100/16;
+    for(var r6=0;r6<16;r6++)for(var c6=0;c6<16;c6++){
+      var a0=15-r6, inRed=a0<5&&c6<campW[a0];
+      var inBlue=r6<5&&(15-c6)<campW[r6];
       var fill=(r6+c6)%2?"#e8d3a8":"#f6ead0";
-      if(c6-r6<=-5)fill="#f0c4bc"; else if(c6-r6>=5)fill="#bcd2ec";
-      s8+='<rect x="'+(c6*10)+'" y="'+(r6*10)+'" width="10" height="10" fill="'+fill+'"/>';
-      if(c6-r6<=-5)s8+='<circle cx="'+(c6*10+5)+'" cy="'+(r6*10+5)+'" r="3.6" fill="#c23b2e" stroke="rgba(0,0,0,.35)"/>';
-      if(c6-r6>=5)s8+='<circle cx="'+(c6*10+5)+'" cy="'+(r6*10+5)+'" r="3.6" fill="#2b5ea7" stroke="rgba(0,0,0,.35)"/>';
+      if(inRed)fill="#f0c4bc"; else if(inBlue)fill="#bcd2ec";
+      s8+='<rect x="'+(c6*cell)+'" y="'+(r6*cell)+'" width="'+cell+'" height="'+cell+'" fill="'+fill+'"/>';
+      if(inRed)s8+='<circle cx="'+(c6*cell+cell/2)+'" cy="'+(r6*cell+cell/2)+'" r="2.4" fill="#c23b2e" stroke="rgba(0,0,0,.35)" stroke-width="0.5"/>';
+      if(inBlue)s8+='<circle cx="'+(c6*cell+cell/2)+'" cy="'+(r6*cell+cell/2)+'" r="2.4" fill="#2b5ea7" stroke="rgba(0,0,0,.35)" stroke-width="0.5"/>';
     }
-    s8+='<circle cx="45" cy="45" r="3.6" fill="#c23b2e" stroke="#ffd54f" stroke-width="1.6"/>';
-    s8+='<circle cx="55" cy="55" r="3.6" fill="#2b5ea7" stroke="rgba(0,0,0,.35)"/>';
+    s8+='<circle cx="46.9" cy="46.9" r="2.6" fill="#c23b2e" stroke="#ffd54f" stroke-width="1.2"/>';
+    s8+='<circle cx="53.1" cy="53.1" r="2.6" fill="#2b5ea7" stroke="rgba(0,0,0,.35)" stroke-width="0.5"/>';
     return s8+"</svg>";
   }
   /* leitern */
@@ -2278,14 +2290,14 @@ var GAMES={
       "<li>Steht dein König im <b>Schach</b>, musst du ihn retten. Geht das nicht mehr, ist es <b>Schachmatt</b> und die Partie vorbei. Kein legaler Zug ohne Schach heißt <b>Patt</b> – unentschieden.</li>"+
       "<li>Tippe eine Figur an: Alle erlaubten Züge werden grün gezeigt. Mit „Zug zurück“ kannst du einen Zug rückgängig machen.</li></ul>"},
   halma:{title:"Halma",module:Halma,names:["Rot","Blau"],colors:["#c23b2e","#2b5ea7"],
-    desc:"Wettrennen der Kegel: Alle 15 eigenen Kegel in den gegenüberliegenden Hof bringen – am schnellsten geht es mit langen Sprungketten!",
+    desc:"Wettrennen der Kegel auf dem klassischen 16×16-Brett: Alle 19 eigenen Kegel in den gegenüberliegenden Hof bringen – am schnellsten geht es mit langen Sprungketten!",
     chips:["2 Spieler","Wettrennen","ab 6 Jahren"],
     rules:"<ul><li>Du spielst Rot (Hof unten links), der Computer Blau (Hof oben rechts). Ziel ist der gegenüberliegende Hof in der anderen Ecke.</li>"+
-      "<li>Hier spielen wir die kompakte Variante: 10×10 Felder mit je 15 Kegeln (klassisch: 16×16 mit 19 Kegeln – die Regeln sind gleich).</li>"+
+      "<li>Gespielt wird auf dem <b>klassischen Halma-Brett: 16×16 Felder</b> mit je <b>19 Kegeln</b>. Die Eckhöfe sind 5, 5, 4, 3 und 2 Felder breit.</li>"+
       "<li>Pro Zug bewegst du genau einen Kegel: entweder einen <b>Schritt</b> auf ein freies Nachbarfeld (auch diagonal und rückwärts) <b>oder</b> einen <b>Sprung</b> über einen direkt angrenzenden Kegel auf das freie Feld dahinter.</li>"+
       "<li>Nach einem Sprung darfst du mit demselben Kegel gleich weiter springen – auch im Zickzack. Lange Sprungketten bringen dich am schnellsten voran!</li>"+
       "<li>Übersprungen werden eigene und fremde Kegel, geschlagen wird nie – alle Kegel bleiben auf dem Brett.</li>"+
-      "<li>Gewonnen hat, wer zuerst alle 15 Kegel im Zielhof stehen hat. Blockiert ein einzelner gegnerischer Kegel den letzten Platz und alle anderen Zielfelder sind mit deinen Kegeln besetzt, gewinnst du ebenfalls.</li>"+
+      "<li>Gewonnen hat, wer zuerst alle 19 Kegel im Zielhof stehen hat. Blockiert ein einzelner gegnerischer Kegel den letzten Platz und alle anderen Zielfelder sind mit deinen Kegeln besetzt, gewinnst du ebenfalls.</li>"+
       "<li><b>Tipp:</b> Halte deine Kegel als „Treppe“ zusammen, nutze lange Sprungketten – und lass keinen Kegel zu lange im eigenen Hof stehen, sonst wird er eingepackt!</li></ul>"},
   leitern:{title:"Schlangen & Leitern",module:Leitern,names:["Rot","Blau"],colors:["#c23b2e","#2b5ea7"],noDiff:true,
     desc:"Würfeln, Leitern hochklettern und bloß nicht auf eine Schlange treten! Wer genau auf der 100 landet, gewinnt.",
