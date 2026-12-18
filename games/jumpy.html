@@ -271,7 +271,7 @@
             <div><b id="goPerfect">0</b><span>Perfekt</span></div>
           </div>
           <button id="againBtn" type="button">Nochmal spielen</button>
-          <p class="tip">Tipp: Landest du genau in der Mitte, gibt es Extra-Punkte!</p>
+          <p class="tip">Tipp: Entscheidend ist die Mitte der Figur — landet sie auf der Oberseite, bleibst du stehen. Genau im Ring gibt es Extra-Punkte!</p>
         </div>
       </div>
     </div>
@@ -306,9 +306,11 @@
         var fall = null;
         var cam = { x: 0, y: 0 };
         var camInit = false;
+        var camAnchor = { x: 0, y: 0, z: 100 };
         var particles = [];
         var floaters = [];
         var landBounce = 0;
+        var wobble = 0, wobbleDir = 1, wobbleAxis = "x";
         var hueShift = 0;
         var soundOn = true;
         var hintShown = true;
@@ -387,13 +389,29 @@
           };
         }
 
+        // Trefferfläche = exakt die sichtbare Oberseite:
+        // eckig beim Quader, rund beim Zylinder. Entscheidend ist die Figurenmitte.
+        function onTop(p, x, y) {
+          var dx = x - p.x, dy = y - p.y;
+          if (p.shape === "box") return Math.abs(dx) <= p.r && Math.abs(dy) <= p.r;
+          return dx * dx + dy * dy <= p.r * p.r;
+        }
+        // Abstand der Figurenmitte zur Kante (negativ = daneben)
+        function edgeDist(p, x, y) {
+          var dx = x - p.x, dy = y - p.y;
+          if (p.shape === "box") return p.r - Math.max(Math.abs(dx), Math.abs(dy));
+          return p.r - Math.sqrt(dx * dx + dy * dy);
+        }
+
         function spawnNext() {
           var axis = Math.random() < 0.5 ? "x" : "y";
           var maxD = 200 + Math.min(60, score * 2.2);
           var dist = rand(118, maxD);
           var r = clamp(37 - score * 0.4, 24, 37) + rand(-3.5, 3.5);
-          var nx = cur.x + (axis === "x" ? dist : 0);
-          var ny = cur.y + (axis === "y" ? dist : 0);
+          // Abstand ab der Figur messen, damit die Sprunglinie immer durch die
+          // Pfeilermitte läuft und kein versteckter Seitenversatz entsteht.
+          var nx = pawn.x + (axis === "x" ? dist : 0);
+          var ny = pawn.y + (axis === "y" ? dist : 0);
           next = makePillar(nx, ny, r);
           next.axis = axis;
           pillars.push(next);
@@ -405,12 +423,13 @@
           score = 0; jumps = 0; perfects = 0; streak = 0;
           power = 0; jump = null; fall = null;
           particles = []; floaters = [];
-          landBounce = 0; hueShift = 0;
+          landBounce = 0; hueShift = 0; wobble = 0;
           cur = makePillar(0, 0, 40);
           cur.h = 100;
           pillars.push(cur);
-          spawnNext();
           pawn.x = cur.x; pawn.y = cur.y; pawn.z = cur.h; pawn.rot = 0; pawn.squash = 0;
+          camAnchor.x = pawn.x; camAnchor.y = pawn.y; camAnchor.z = cur.h;
+          spawnNext();
           state = "ready";
           camInit = false;
           updateHud();
@@ -455,6 +474,7 @@
           if (state !== "ready") return;
           ensureAudio();
           state = "charging";
+          wobble = 0; pawn.rot = 0;
           power = 0;
           chargeBaseX = pawn.x; chargeBaseY = pawn.y;
           chargeStart = performance.now();
@@ -511,8 +531,8 @@
           var outcome, targetZ;
           var offNext = axis === "x" ? tx - next.x : ty - next.y;
           var perpNext = axis === "x" ? ty - next.y : tx - next.x;
-          var onNext = Math.abs(offNext) <= next.r + 3 && Math.abs(perpNext) <= next.r + 3;
-          var onCur = Math.abs(tx - cur.x) <= cur.r && Math.abs(ty - cur.y) <= cur.r;
+          var onNext = onTop(next, tx, ty);
+          var onCur = onTop(cur, tx, ty);
 
           if (onNext) { outcome = "next"; targetZ = next.h; }
           else if (onCur) { outcome = "back"; targetZ = cur.h; }
@@ -528,7 +548,10 @@
             tx: tx, ty: ty, tz: targetZ,
             apex: 55 + dist * 0.34,
             outcome: outcome,
-            offNext: offNext
+            axis: axis,
+            offNext: offNext,
+            radial: Math.sqrt(offNext * offNext + perpNext * perpNext),
+            edge: edgeDist(next, tx, ty)
           };
           state = "jumping";
           power = 0;
@@ -542,6 +565,9 @@
 
           if (jump.outcome === "back") {
             state = "ready";
+            if (edgeDist(cur, pawn.x, pawn.y) < 7) {
+              wobble = 1; wobbleAxis = jump.axis; wobbleDir = 1;
+            }
             tone(180, 90, 0.12, "sine", 0.12);
             addFloater(pawn.x, pawn.y, pawn.z + 70, "Nochmal!", "#8a86b8");
             jump = null;
@@ -550,7 +576,7 @@
 
           if (jump.outcome === "next") {
             jumps++;
-            var perfect = Math.abs(jump.offNext) <= 7;
+            var perfect = jump.radial <= 7;
             var gained;
             if (perfect) {
               streak++;
@@ -563,7 +589,14 @@
             } else {
               streak = 0;
               gained = 1;
-              addFloater(next.x, next.y, next.h + 78, "+1", "#37a86b");
+              if (jump.edge < 7) {
+                // Knapp an der Kante: Figur wackelt, bleibt aber stehen
+                wobble = 1; wobbleAxis = jump.axis;
+                wobbleDir = jump.offNext < 0 ? -1 : 1;
+                addFloater(next.x, next.y, next.h + 78, "Knapp! +1", "#e8862c");
+              } else {
+                addFloater(next.x, next.y, next.h + 78, "+1", "#37a86b");
+              }
               burst(next.x, next.y, next.h + 4, 8);
               tone(200, 95, 0.14, "sine", 0.16);
             }
@@ -578,14 +611,20 @@
             return;
           }
 
-          // Daneben: fallen
+          // Daneben: an der Kante kippen und an der Pfeilerseite hinunterfallen,
+          // statt senkrecht aus der Luft zu stürzen.
           jumps++;
           streak = 0;
           state = "falling";
+          var dir = jump.outcome === "short" ? -1 : 1;
           fall = {
             vz: 0,
             reason: jump.outcome === "short" ? "Zu kurz gesprungen!" : "Zu weit gesprungen!",
-            rotSpeed: jump.outcome === "short" ? -4.2 : 4.2,
+            axis: jump.axis,
+            dir: dir,
+            drift: jump.outcome === "short" ? 38 : 62,
+            rotSpeed: (jump.axis === "x" ? 1 : -1) * dir * 3.4,
+            tip: jump.edge > -9 ? 0.16 : 0,
             landedAt: 0
           };
           tone(620, 140, 0.55, "sawtooth", 0.06);
@@ -656,14 +695,21 @@
           }
         }
 
-        function drawPillar(p) {
+        function drawPillar(p, skipShadow) {
           var r = p.r;
-          // Bodenschatten
-          var sh = proj(p.x + 14, p.y + 14, 0);
-          ctx.fillStyle = "rgba(43,42,74,0.16)";
-          ctx.beginPath();
-          ctx.ellipse(sh.x, sh.y, r * 1.55 * scale, r * 0.8 * scale, 0, 0, Math.PI * 2);
-          ctx.fill();
+          var ctr = proj(p.x, p.y, p.h);
+          // Bodenschatten, weich in zwei Stufen
+          if (!skipShadow) {
+            var sh = proj(p.x + 13, p.y + 13, 0);
+            ctx.fillStyle = "rgba(43,42,74,0.09)";
+            ctx.beginPath();
+            ctx.ellipse(sh.x, sh.y, r * 1.72 * scale, r * 0.9 * scale, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = "rgba(43,42,74,0.13)";
+            ctx.beginPath();
+            ctx.ellipse(sh.x, sh.y, r * 1.45 * scale, r * 0.74 * scale, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
 
           if (p.shape === "box") {
             var c1 = proj(p.x - r, p.y - r, p.h); // hinten
@@ -673,27 +719,57 @@
             var b2 = proj(p.x + r, p.y - r, 0);
             var b3 = proj(p.x + r, p.y + r, 0);
             var b4 = proj(p.x - r, p.y + r, 0);
-            // linke Seite (c4-c3-b3-b4)
-            ctx.fillStyle = shade(p.color, -38);
+            // linke Seite (c4-c3-b3-b4), nach unten dunkler
+            var gradL = ctx.createLinearGradient(0, c4.y, 0, b3.y);
+            gradL.addColorStop(0, shade(p.color, -30));
+            gradL.addColorStop(1, shade(p.color, -54));
+            ctx.fillStyle = gradL;
             poly([c4, c3, b3, b4]);
             // rechte Seite (c2-c3-b3-b2)
-            ctx.fillStyle = shade(p.color, -16);
+            var gradR = ctx.createLinearGradient(0, c2.y, 0, b3.y);
+            gradR.addColorStop(0, shade(p.color, -8));
+            gradR.addColorStop(1, shade(p.color, -32));
+            ctx.fillStyle = gradR;
             poly([c2, c3, b3, b2]);
-            // Oberseite
-            ctx.fillStyle = shade(p.color, 34);
-            poly([c1, c2, c3, c4]);
-            ctx.strokeStyle = "rgba(43,42,74,0.14)";
+            // vordere Kante als Lichtlinie
+            ctx.strokeStyle = "rgba(255,255,255,0.28)";
             ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(c3.x, c3.y);
+            ctx.lineTo(b3.x, b3.y);
+            ctx.stroke();
+            // Oberseite mit Verlauf und klarer Kantenlinie:
+            // Die Linie ist genau die Grenze der Trefferfläche.
+            var gradT = ctx.createLinearGradient(c1.x, c1.y, c3.x, c3.y);
+            gradT.addColorStop(0, shade(p.color, 50));
+            gradT.addColorStop(1, shade(p.color, 26));
+            ctx.fillStyle = gradT;
+            poly([c1, c2, c3, c4]);
+            ctx.strokeStyle = "rgba(43,42,74,0.3)";
+            ctx.lineWidth = Math.max(1.5, 2 * scale);
+            ctx.stroke();
+            // feine Innenlinie als Fase
+            ctx.strokeStyle = "rgba(255,255,255,0.45)";
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            var corners = [c1, c2, c3, c4];
+            for (var ci = 0; ci < 4; ci++) {
+              var ix = ctr.x + (corners[ci].x - ctr.x) * 0.84;
+              var iy = ctr.y + (corners[ci].y - ctr.y) * 0.84;
+              if (ci === 0) ctx.moveTo(ix, iy); else ctx.lineTo(ix, iy);
+            }
+            ctx.closePath();
             ctx.stroke();
           } else {
             var top = proj(p.x, p.y, p.h);
             var bot = proj(p.x, p.y, 0);
             var rx = r * 1.22 * scale, ry = r * 0.71 * scale;
-            // Körper
+            // Körper mit Lichtkante
             var grad = ctx.createLinearGradient(top.x - rx, 0, top.x + rx, 0);
-            grad.addColorStop(0, shade(p.color, -42));
-            grad.addColorStop(0.45, shade(p.color, -6));
-            grad.addColorStop(1, shade(p.color, -34));
+            grad.addColorStop(0, shade(p.color, -44));
+            grad.addColorStop(0.32, shade(p.color, 6));
+            grad.addColorStop(0.55, shade(p.color, -8));
+            grad.addColorStop(1, shade(p.color, -38));
             ctx.fillStyle = grad;
             ctx.beginPath();
             ctx.moveTo(top.x - rx, top.y);
@@ -703,25 +779,39 @@
             ctx.ellipse(top.x, top.y, rx, ry, 0, 0, Math.PI, false);
             ctx.closePath();
             ctx.fill();
-            // Oberseite
-            ctx.fillStyle = shade(p.color, 34);
+            // Oberseite mit Verlauf und klarer Kantenlinie (= Grenze der Trefferfläche)
+            var gradTop = ctx.createRadialGradient(
+              top.x - rx * 0.35, top.y - ry * 0.45, rx * 0.1,
+              top.x, top.y, rx * 1.05
+            );
+            gradTop.addColorStop(0, shade(p.color, 54));
+            gradTop.addColorStop(1, shade(p.color, 28));
+            ctx.fillStyle = gradTop;
             ctx.beginPath();
             ctx.ellipse(top.x, top.y, rx, ry, 0, 0, Math.PI * 2);
             ctx.fill();
-            ctx.strokeStyle = "rgba(43,42,74,0.14)";
+            ctx.strokeStyle = "rgba(43,42,74,0.3)";
+            ctx.lineWidth = Math.max(1.5, 2 * scale);
+            ctx.stroke();
+            // feine Innenlinie als Fase
+            ctx.strokeStyle = "rgba(255,255,255,0.45)";
             ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.ellipse(top.x, top.y, rx * 0.84, ry * 0.84, 0, 0, Math.PI * 2);
             ctx.stroke();
           }
 
-          // Zielpunkt in der Mitte
-          var ctr = proj(p.x, p.y, p.h);
-          ctx.fillStyle = "rgba(255,255,255,0.85)";
+          // Zielring in der Mitte: genau die Perfekt-Zone
+          ctx.fillStyle = "rgba(255,255,255,0.38)";
           ctx.beginPath();
-          ctx.ellipse(ctr.x, ctr.y, 7 * scale, 3.6 * scale, 0, 0, Math.PI * 2);
+          ctx.ellipse(ctr.x, ctr.y, 8.6 * scale, 5 * scale, 0, 0, Math.PI * 2);
           ctx.fill();
-          ctx.fillStyle = "rgba(43,42,74,0.45)";
+          ctx.strokeStyle = "rgba(255,255,255,0.92)";
+          ctx.lineWidth = Math.max(1.5, 2.2 * scale);
+          ctx.stroke();
+          ctx.fillStyle = "rgba(43,42,74,0.55)";
           ctx.beginPath();
-          ctx.ellipse(ctr.x, ctr.y, 2.6 * scale, 1.4 * scale, 0, 0, Math.PI * 2);
+          ctx.ellipse(ctr.x, ctr.y, 2.4 * scale, 1.3 * scale, 0, 0, Math.PI * 2);
           ctx.fill();
         }
 
@@ -733,19 +823,31 @@
           ctx.fill();
         }
 
+        // Schatten der Figur: Liegt die Figurenmitte über einer Oberseite,
+        // liegt der Schatten dort — sonst auf dem Boden. So sieht man schon
+        // im Flug ehrlich, ob die Landung auf dem Pfeiler endet.
+        // groundPhase=true zeichnet nur den Bodenschatten (vor den Pfeilern),
+        // false nur den Schatten auf der Oberseite (nach den Pfeilern).
+        function drawPawnShadow(groundPhase) {
+          var groundZ = 0, onPillar = false;
+          if (onTop(cur, pawn.x, pawn.y)) { groundZ = cur.h; onPillar = true; }
+          else if (next && onTop(next, pawn.x, pawn.y)) { groundZ = next.h; onPillar = true; }
+          if (onPillar === groundPhase) return;
+          if (pawn.z < groundZ - 1) return;
+          var sp = proj(pawn.x, pawn.y, groundZ);
+          var hgt = clamp((pawn.z - groundZ) / 170, 0, 1);
+          ctx.fillStyle = "rgba(43,42,74," + (0.3 - hgt * 0.17) + ")";
+          ctx.beginPath();
+          ctx.ellipse(sp.x, sp.y, (11.5 - hgt * 4.5) * scale, (5.8 - hgt * 2.2) * scale, 0, 0, Math.PI * 2);
+          ctx.fill();
+          // dunkler Kern = genaue Position der Figurenmitte
+          ctx.fillStyle = "rgba(43,42,74," + (0.42 - hgt * 0.22) + ")";
+          ctx.beginPath();
+          ctx.ellipse(sp.x, sp.y, 2.6 * scale, 1.3 * scale, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
         function drawPawn() {
-          // Schatten auf der Fläche unter der Figur
-          var groundZ = 0;
-          if (Math.abs(pawn.x - cur.x) <= cur.r + 6 && Math.abs(pawn.y - cur.y) <= cur.r + 6) groundZ = cur.h;
-          else if (next && Math.abs(pawn.x - next.x) <= next.r + 6 && Math.abs(pawn.y - next.y) <= next.r + 6) groundZ = next.h;
-          if (pawn.z >= groundZ - 1) {
-            var sp = proj(pawn.x, pawn.y, groundZ);
-            var hgt = clamp((pawn.z - groundZ) / 160, 0, 1);
-            ctx.fillStyle = "rgba(43,42,74," + (0.28 - hgt * 0.16) + ")";
-            ctx.beginPath();
-            ctx.ellipse(sp.x, sp.y, (15 - hgt * 6) * scale, (7.5 - hgt * 3) * scale, 0, 0, Math.PI * 2);
-            ctx.fill();
-          }
 
           var p = proj(pawn.x, pawn.y, pawn.z);
           var s = scale;
@@ -763,33 +865,33 @@
           ctx.scale(squashX * s, squashY * s);
 
           var body = "#3b3970", bodyLight = "#57549c", bodyDark = "#2a2852";
-          // Fuß
+          // Fuß: bewusst schmal, damit die Mitte der Figur klar ablesbar ist
           ctx.fillStyle = bodyDark;
           ctx.beginPath();
-          ctx.ellipse(0, -3, 15, 6, 0, 0, Math.PI * 2);
+          ctx.ellipse(0, -3, 12, 5, 0, 0, Math.PI * 2);
           ctx.fill();
           ctx.fillStyle = body;
           ctx.beginPath();
-          ctx.ellipse(0, -6, 15, 6.5, 0, 0, Math.PI * 2);
+          ctx.ellipse(0, -6, 12, 5.5, 0, 0, Math.PI * 2);
           ctx.fill();
           // Körper (Kegel)
-          var grad = ctx.createLinearGradient(-13, 0, 13, 0);
+          var grad = ctx.createLinearGradient(-11, 0, 11, 0);
           grad.addColorStop(0, bodyDark);
           grad.addColorStop(0.4, bodyLight);
           grad.addColorStop(1, body);
           ctx.fillStyle = grad;
           ctx.beginPath();
-          ctx.moveTo(-12.5, -6);
-          ctx.quadraticCurveTo(-8, -26, -5.5, -34);
-          ctx.lineTo(5.5, -34);
-          ctx.quadraticCurveTo(8, -26, 12.5, -6);
-          ctx.ellipse(0, -6, 12.5, 5, 0, 0, Math.PI, false);
+          ctx.moveTo(-11, -6);
+          ctx.quadraticCurveTo(-7, -26, -5, -34);
+          ctx.lineTo(5, -34);
+          ctx.quadraticCurveTo(7, -26, 11, -6);
+          ctx.ellipse(0, -6, 11, 4.4, 0, 0, Math.PI, false);
           ctx.closePath();
           ctx.fill();
           // Kragen
           ctx.fillStyle = body;
           ctx.beginPath();
-          ctx.ellipse(0, -35, 8.5, 3.6, 0, 0, Math.PI * 2);
+          ctx.ellipse(0, -35, 7.6, 3.4, 0, 0, Math.PI * 2);
           ctx.fill();
           // Kopf
           var headGrad = ctx.createRadialGradient(-3.5, -49, 2, 0, -45, 12);
@@ -892,12 +994,20 @@
             if (jump.t >= 1) landJump();
           }
 
-          // Fallen
+          // Fallen: erst an der Kante kippen, dann an der Seite hinunter
           if (state === "falling" && fall) {
-            if (pawn.z > 0) {
+            if (fall.tip > 0) {
+              fall.tip -= dt;
+              pawn.rot += fall.rotSpeed * 0.55 * dt;
+              if (fall.axis === "x") pawn.x += fall.dir * fall.drift * 0.35 * dt;
+              else pawn.y += fall.dir * fall.drift * 0.35 * dt;
+              pawn.z = Math.max(0, pawn.z - 14 * dt);
+            } else if (pawn.z > 0) {
               fall.vz += 1500 * dt;
               pawn.z = Math.max(0, pawn.z - fall.vz * dt);
               pawn.rot += fall.rotSpeed * dt;
+              if (fall.axis === "x") pawn.x += fall.dir * fall.drift * dt;
+              else pawn.y += fall.dir * fall.drift * dt;
               if (pawn.z === 0) {
                 fall.landedAt = now;
                 tone(140, 60, 0.18, "sine", 0.18);
@@ -910,11 +1020,25 @@
 
           if (landBounce > 0) landBounce = Math.max(0, landBounce - dt * 3.2);
 
-          // Kamera: aktuelle Figur leicht versetzt zur Mitte, Ziel-Pfeiler sichtbar
+          // Wackeln nach knapper Landung an der Kante
+          if (wobble > 0 && state === "ready") {
+            wobble = Math.max(0, wobble - dt * 1.5);
+            pawn.rot = Math.sin(now / 42) * 0.13 * wobble *
+              (wobbleAxis === "x" ? 1 : -1) * wobbleDir;
+            if (wobble === 0) pawn.rot = 0;
+          }
+
+          // Kamera: Figur leicht versetzt zur Mitte, Ziel-Pfeiler sichtbar.
+          // Anker ist die Figur (nicht die Pfeilermitte), eingefroren im Sprung.
+          if (state === "ready") {
+            camAnchor.x = pawn.x; camAnchor.y = pawn.y; camAnchor.z = cur.h;
+          } else if (state === "charging") {
+            camAnchor.x = chargeBaseX; camAnchor.y = chargeBaseY; camAnchor.z = cur.h;
+          }
           var dirSign = next && next.axis === "y" ? 1 : -1;
           var desiredX = W * 0.5 + dirSign * Math.min(W * 0.16, 90);
           var desiredY = H * 0.52;
-          var anchor = proj(cur.x, cur.y, cur.h);
+          var anchor = proj(camAnchor.x, camAnchor.y, camAnchor.z);
           var targetCamX = cam.x + (desiredX - anchor.x);
           var targetCamY = cam.y + (desiredY - anchor.y);
           if (!camInit) {
@@ -928,9 +1052,17 @@
           // Zeichnen
           ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
           drawBackground();
+          drawPawnShadow(true);
           var sorted = pillars.slice().sort(function (a, b) { return (a.x + a.y) - (b.x + b.y); });
           for (var i = 0; i < sorted.length; i++) drawPillar(sorted[i]);
+          drawPawnShadow(false);
           drawPawn();
+          // Fällt die Figur hinter dem Ziel-Pfeiler hinunter, verdeckt er sie
+          // teilweise — statt dass sie scheinbar auf ihm steht.
+          if (state === "falling" && next &&
+              pawn.x + pawn.y < next.x + next.y && pawn.z < next.h + 6) {
+            drawPillar(next, true);
+          }
           drawParticles(dt);
           drawFloaters(dt);
 
