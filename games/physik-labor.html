@@ -1,0 +1,1066 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Physik-Simulationen</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  :root{
+    --bg:#edf1fb; --card:#ffffff; --ink:#182140; --muted:#5b6584; --line:#d8dff2;
+    --accent:#ff7a45; --accent-ink:#ffffff; --chip:#eef1fb; --shadow:0 10px 30px rgba(24,33,64,.12);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#0c1124; --card:#161e3a; --ink:#eef1ff; --muted:#a7b0d0; --line:#2a3560;
+      --chip:#1f294e; --shadow:0 10px 30px rgba(0,0,0,.45); }
+  }
+  html{ -webkit-text-size-adjust:100%; }
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Nunito",system-ui,sans-serif;
+    padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+  }
+  .wrap{ max-width:1180px; margin:0 auto; padding:18px 16px 34px; }
+  header.intro{ display:flex; flex-wrap:wrap; align-items:flex-end; gap:6px 18px; margin:4px 2px 14px; }
+  h1{ font-family:"Fredoka",sans-serif; font-size:clamp(28px,5vw,42px); line-height:1.05; margin:0; letter-spacing:.2px; }
+  h1 .atom{ color:var(--accent); }
+  .intro p{ margin:0; color:var(--muted); font-weight:700; font-size:15px; max-width:560px; }
+
+  /* ---------- Tabs ---------- */
+  nav.tabs{ display:grid; grid-template-columns:repeat(6,1fr); gap:8px; margin-bottom:14px; }
+  .tab{
+    appearance:none; border:2px solid var(--line); background:var(--card); color:var(--ink);
+    border-radius:16px; padding:10px 4px 8px; cursor:pointer; min-height:64px;
+    display:flex; flex-direction:column; align-items:center; gap:4px;
+    font-family:"Fredoka",sans-serif; font-size:15px; font-weight:600;
+    transition:transform .12s ease, border-color .12s ease, background .12s ease;
+  }
+  .tab svg{ width:26px; height:26px; }
+  .tab:hover{ transform:translateY(-2px); }
+  .tab.active{ border-color:var(--tabc); background:color-mix(in srgb, var(--tabc) 16%, var(--card)); box-shadow:var(--shadow); }
+  .tab:focus-visible, button:focus-visible, input:focus-visible{ outline:3px solid var(--accent); outline-offset:2px; }
+  @media (max-width:680px){
+    nav.tabs{ grid-template-columns:repeat(3,1fr); }
+    .tab{ min-height:58px; font-size:14px; }
+  }
+
+  /* ---------- Stage ---------- */
+  .stage{ display:grid; grid-template-columns:minmax(0,1fr) 330px; gap:14px; align-items:start; }
+  @media (max-width:900px){ .stage{ grid-template-columns:minmax(0,1fr); } }
+  .canvas-card{
+    position:relative; border-radius:22px; overflow:hidden; box-shadow:var(--shadow);
+    border:2px solid var(--line); background:#101736;
+  }
+  .canvas-box{ position:relative; width:100%; aspect-ratio:16/10; }
+  @media (max-width:680px){ .canvas-box{ aspect-ratio:4/3.4; } }
+  canvas{ position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; cursor:pointer; }
+  .hud{
+    position:absolute; left:12px; top:12px; max-width:calc(100% - 90px);
+    background:rgba(10,14,34,.72); color:#fff; border-radius:14px; padding:8px 12px;
+    font-weight:800; font-size:14px; line-height:1.35; pointer-events:none; backdrop-filter:blur(4px);
+  }
+  .hud:empty{ display:none; }
+  .pause-btn{
+    position:absolute; right:12px; top:12px; width:44px; height:44px; border-radius:14px;
+    border:none; background:rgba(10,14,34,.72); color:#fff; font-size:17px; cursor:pointer;
+    display:grid; place-items:center; backdrop-filter:blur(4px);
+  }
+
+  /* ---------- Control panel ---------- */
+  aside.panel-card{
+    background:var(--card); border:2px solid var(--line); border-radius:22px;
+    padding:16px 16px 14px; box-shadow:var(--shadow);
+  }
+  .panel{ display:none; }
+  .panel.active{ display:block; }
+  .panel h2{ font-family:"Fredoka",sans-serif; font-size:22px; margin:0 0 2px; }
+  .panel .sub{ color:var(--muted); font-weight:700; font-size:13.5px; margin:0 0 12px; }
+  .ctl{ margin:12px 0; }
+  .ctl label{ display:flex; justify-content:space-between; align-items:baseline; font-weight:900; font-size:14px; margin-bottom:2px; }
+  .ctl label output{ font-family:"Fredoka",sans-serif; color:var(--accent); font-size:16px; }
+  input[type=range]{ width:100%; height:36px; accent-color:var(--accent); cursor:pointer; margin:0; }
+  .seg{ display:flex; flex-wrap:wrap; gap:6px; margin:6px 0 2px; }
+  .seg button{
+    flex:1 1 42%; min-height:40px; border-radius:12px; border:2px solid var(--line);
+    background:var(--chip); color:var(--ink); font-family:"Nunito",sans-serif; font-weight:900;
+    font-size:13.5px; cursor:pointer; padding:6px 8px;
+  }
+  .seg button.on{ background:var(--accent); border-color:var(--accent); color:var(--accent-ink); }
+  .seg-label{ font-weight:900; font-size:14px; margin-top:12px; }
+  .btn-row{ display:flex; flex-wrap:wrap; gap:8px; margin:14px 0 4px; }
+  .btn{
+    flex:1 1 auto; min-height:48px; border-radius:14px; border:2px solid var(--line);
+    background:var(--chip); color:var(--ink); font-family:"Fredoka",sans-serif; font-size:16px;
+    font-weight:600; cursor:pointer; padding:8px 12px;
+  }
+  .btn.primary{ background:var(--accent); border-color:var(--accent); color:var(--accent-ink); font-size:18px; }
+  .btn:active{ transform:scale(.97); }
+  .switch-row{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin:12px 0; font-weight:900; font-size:14px; }
+  .switch{ position:relative; width:56px; height:36px; flex:0 0 auto; display:inline-block; }
+  .switch input{ appearance:none; -webkit-appearance:none; position:absolute; inset:0; width:56px; height:36px;
+    margin:0; cursor:pointer; border-radius:999px; background:var(--line); border:none; transition:background .15s; }
+  .switch input::after{ content:""; position:absolute; top:4px; left:4px; width:28px; height:28px; border-radius:50%;
+    background:#fff; box-shadow:0 2px 6px rgba(0,0,0,.3); transition:left .15s; }
+  .switch input:checked{ background:var(--accent); }
+  .switch input:checked::after{ left:24px; }
+  .switch .track{ display:none; }
+  .stats{ display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:12px 0 2px; }
+  .stat{ background:var(--chip); border-radius:14px; padding:8px 10px; }
+  .stat .k{ font-size:11.5px; font-weight:900; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  .stat .v{ font-family:"Fredoka",sans-serif; font-size:19px; line-height:1.2; }
+  .explain{ margin-top:14px; border-top:2px dashed var(--line); padding-top:12px; font-size:14.5px; line-height:1.55; font-weight:600; }
+  .explain p{ margin:0 0 8px; }
+  .mission{
+    background:color-mix(in srgb, var(--accent) 14%, var(--card));
+    border:2px solid color-mix(in srgb, var(--accent) 45%, var(--card));
+    border-radius:14px; padding:10px 12px; font-weight:800; font-size:14.5px; line-height:1.45;
+  }
+  .mission b{ font-family:"Fredoka",sans-serif; }
+  footer{ margin-top:16px; color:var(--muted); font-weight:700; font-size:13.5px; text-align:center; }
+  @media (prefers-reduced-motion: reduce){ .tab{ transition:none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="intro">
+    <h1>Das Physik-Labor <span class="atom">⚛</span></h1>
+    <p>Sechs Experimente zum Ausprobieren: schießen, schwingen, hüpfen, federn, umkreisen und Wellen machen. Verstelle die Regler und schau, was passiert!</p>
+  </header>
+
+  <nav class="tabs" id="tabs" aria-label="Experiment wählen">
+    <button class="tab active" data-sim="cannon" style="--tabc:#ff7a45">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#ff7a45" stroke-width="2" stroke-linecap="round"><circle cx="17" cy="7" r="4"/><circle cx="17" cy="7" r="1.4" fill="#ff7a45"/><path d="M3 21 Q8 6 15 8" stroke-dasharray="2.5 2.5"/></svg>
+      Kanone</button>
+    <button class="tab" data-sim="pendulum" style="--tabc:#f5a623">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#f5a623" stroke-width="2" stroke-linecap="round"><path d="M12 3v3"/><path d="M12 6 L18 16"/><circle cx="19" cy="18" r="3" fill="#f5a623" stroke="none"/><path d="M5 20 Q12 23 19 20" stroke-dasharray="2.5 2.5"/></svg>
+      Pendel</button>
+    <button class="tab" data-sim="balls" style="--tabc:#2fbf71">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#2fbf71" stroke-width="2" stroke-linecap="round"><circle cx="8" cy="9" r="4.5" fill="#2fbf71" stroke="none" opacity=".85"/><circle cx="17" cy="15" r="3.2" fill="#2fbf71" stroke="none" opacity=".55"/><path d="M3 21h18"/></svg>
+      Hüpfbälle</button>
+    <button class="tab" data-sim="spring" style="--tabc:#e2543e">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#e2543e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14"/><path d="M12 3l-4 3 8 3-8 3 8 3-4 2"/><rect x="7" y="17" width="10" height="5" rx="1.5" fill="#e2543e" stroke="none"/></svg>
+      Feder</button>
+    <button class="tab" data-sim="orbit" style="--tabc:#7c6cf0">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#7c6cf0" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.4" fill="#f5c542" stroke="none"/><ellipse cx="12" cy="12" rx="10" ry="5.5" transform="rotate(-20 12 12)"/><circle cx="20.5" cy="7.5" r="2" fill="#7c6cf0" stroke="none"/></svg>
+      Umlaufbahn</button>
+    <button class="tab" data-sim="waves" style="--tabc:#1fa8c9">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#1fa8c9" stroke-width="2.2" stroke-linecap="round"><path d="M2 12 Q5.5 4 9 12 T16 12 T23 12"/></svg>
+      Wellen</button>
+  </nav>
+
+  <div class="stage">
+    <div class="canvas-card">
+      <div class="canvas-box" id="canvasBox">
+        <canvas id="cv" aria-label="Simulationsfläche"></canvas>
+        <div class="hud" id="hud"></div>
+        <button class="pause-btn" id="pauseBtn" aria-label="Pause">❚❚</button>
+      </div>
+    </div>
+
+    <aside class="panel-card">
+      <!-- ===== Kanone ===== -->
+      <section class="panel active" data-panel="cannon">
+        <h2>🎯 Die Kanone</h2>
+        <p class="sub">Triff die Zielscheibe! Winkel und Tempo bestimmen, wie weit die Kugel fliegt.</p>
+        <div class="ctl"><label for="cAngle">Winkel <output id="cAngleOut">45°</output></label>
+          <input type="range" id="cAngle" min="5" max="85" step="1" value="45"></div>
+        <div class="ctl"><label for="cSpeed">Tempo <output id="cSpeedOut">28 m/s</output></label>
+          <input type="range" id="cSpeed" min="8" max="45" step="1" value="28"></div>
+        <div class="ctl"><label for="cWind">Wind <output id="cWindOut">0</output></label>
+          <input type="range" id="cWind" min="-6" max="6" step="1" value="0"></div>
+        <div class="seg-label">Planet (Schwerkraft)</div>
+        <div class="seg" id="cPlanets">
+          <button data-g="9.8" class="on">🌍 Erde</button>
+          <button data-g="1.6">🌕 Mond</button>
+          <button data-g="3.7">🔴 Mars</button>
+          <button data-g="24.8">🪐 Jupiter</button>
+        </div>
+        <div class="switch-row"><span>Flugbahn-Vorschau</span>
+          <span class="switch"><input type="checkbox" id="cPreview" checked><span class="track"></span></span></div>
+        <div class="btn-row"><button class="btn primary" id="cFire">💥 Feuer!</button></div>
+        <div class="stats">
+          <div class="stat"><div class="k">Treffer</div><div class="v" id="cHits">0 / 0</div></div>
+          <div class="stat"><div class="k">Letzte Weite</div><div class="v" id="cLast">–</div></div>
+        </div>
+        <div class="explain">
+          <p><b>Was passiert hier?</b> Die Kugel fliegt in einem Bogen – einer <b>Parabel</b>. Die Schwerkraft zieht sie ständig nach unten, während sie geradeaus weiterfliegt. Auf dem Mond ist die Schwerkraft viel schwächer, deshalb fliegt die Kugel dort viel weiter!</p>
+          <div class="mission"><b>🚀 Mission:</b> Triff die Scheibe einmal auf dem Mond und einmal auf dem Jupiter. Wie musst du das Tempo verändern?</div>
+        </div>
+      </section>
+
+      <!-- ===== Pendel ===== -->
+      <section class="panel" data-panel="pendulum">
+        <h2>🕰️ Das Pendel</h2>
+        <p class="sub">Ziehe die Kugel zur Seite und lass sie los. Wie schnell schwingt sie?</p>
+        <div class="ctl"><label for="pLength">Seillänge <output id="pLengthOut">1,4 m</output></label>
+          <input type="range" id="pLength" min="0.5" max="2.6" step="0.1" value="1.4"></div>
+        <div class="ctl"><label for="pMass">Gewicht der Kugel <output id="pMassOut">2 kg</output></label>
+          <input type="range" id="pMass" min="0.5" max="5" step="0.5" value="2"></div>
+        <div class="seg-label">Planet (Schwerkraft)</div>
+        <div class="seg" id="pPlanets">
+          <button data-g="9.8" class="on">🌍 Erde</button>
+          <button data-g="1.6">🌕 Mond</button>
+          <button data-g="3.7">🔴 Mars</button>
+          <button data-g="24.8">🪐 Jupiter</button>
+        </div>
+        <div class="btn-row">
+          <button class="btn" id="pPush">Anschubsen</button>
+          <button class="btn" id="pStop">Anhalten</button>
+        </div>
+        <div class="stats">
+          <div class="stat"><div class="k">Schwingungsdauer</div><div class="v" id="pPeriod">–</div></div>
+          <div class="stat"><div class="k">Schwingungen</div><div class="v" id="pCount">0</div></div>
+        </div>
+        <div class="explain">
+          <p><b>Was passiert hier?</b> Ein langes Pendel schwingt langsam, ein kurzes schnell – so funktioniert eine Pendeluhr! Überraschung: Das <b>Gewicht</b> der Kugel ändert am Tempo gar nichts.</p>
+          <div class="mission"><b>🚀 Mission:</b> Stelle die Seillänge so ein, dass eine Schwingung genau 2 Sekunden dauert. Tipp: Schau auf die Anzeige!</div>
+        </div>
+      </section>
+
+      <!-- ===== Hüpfbälle ===== -->
+      <section class="panel" data-panel="balls">
+        <h2>🏀 Hüpfbälle</h2>
+        <p class="sub">Tippe ins Bild, um einen Ball fallen zu lassen – oder wische, um ihn zu werfen!</p>
+        <div class="ctl"><label for="bGravity">Schwerkraft <output id="bGravityOut">9,8</output></label>
+          <input type="range" id="bGravity" min="0" max="25" step="0.2" value="9.8"></div>
+        <div class="ctl"><label for="bBounce">Federkraft der Bälle <output id="bBounceOut">82 %</output></label>
+          <input type="range" id="bBounce" min="0" max="98" step="1" value="82"></div>
+        <div class="btn-row">
+          <button class="btn primary" id="bRain">🌧️ Ball-Regen</button>
+          <button class="btn" id="bBoom">💥 Explosion</button>
+          <button class="btn" id="bClear">Leeren</button>
+        </div>
+        <div class="stats">
+          <div class="stat"><div class="k">Bälle</div><div class="v" id="bCount">0</div></div>
+          <div class="stat"><div class="k">Schwerkraft wie</div><div class="v" id="bLike">Erde 🌍</div></div>
+        </div>
+        <div class="explain">
+          <p><b>Was passiert hier?</b> Bei jedem Aufprall verliert der Ball etwas Energie – darum hüpft er immer niedriger. Mit 100 % Federkraft würde er ewig gleich hoch hüpfen. Und bei Schwerkraft 0 schwebt alles wie in der Raumstation!</p>
+          <div class="mission"><b>🚀 Mission:</b> Stelle die Schwerkraft auf 0, mache Ball-Regen und dann eine Explosion. Was passiert mit den Bällen?</div>
+        </div>
+      </section>
+
+      <!-- ===== Feder ===== -->
+      <section class="panel" data-panel="spring">
+        <h2>🌀 Feder &amp; Gewicht</h2>
+        <p class="sub">Ziehe das Gewicht nach unten und lass es los. Es federt auf und ab!</p>
+        <div class="ctl"><label for="sMass">Gewicht <output id="sMassOut">2 kg</output></label>
+          <input type="range" id="sMass" min="0.5" max="6" step="0.5" value="2"></div>
+        <div class="ctl"><label for="sStiff">Stärke der Feder <output id="sStiffOut">30</output></label>
+          <input type="range" id="sStiff" min="8" max="90" step="1" value="30"></div>
+        <div class="ctl"><label for="sDamp">Bremse (Dämpfung) <output id="sDampOut">wenig</output></label>
+          <input type="range" id="sDamp" min="0" max="100" step="1" value="12"></div>
+        <div class="btn-row">
+          <button class="btn primary" id="sPush">Anstoßen</button>
+          <button class="btn" id="sRest">Zur Ruhe</button>
+        </div>
+        <div class="stats">
+          <div class="stat"><div class="k">Federung in Ruhe</div><div class="v" id="sStretch">–</div></div>
+          <div class="stat"><div class="k">Schwingungsdauer</div><div class="v" id="sPeriod">–</div></div>
+        </div>
+        <div class="explain">
+          <p><b>Was passiert hier?</b> Je schwerer das Gewicht, desto mehr dehnt sich die Feder – so misst eine Federwaage! Unten siehst du als Kurve, wie das Gewicht auf und ab schwingt. Mit viel Bremse (wie in Honig) hört es schnell auf.</p>
+          <div class="mission"><b>🚀 Mission:</b> Finde eine Einstellung, bei der das Gewicht ganz langsam und lange schwingt – und eine, bei der es fast sofort stehen bleibt.</div>
+        </div>
+      </section>
+
+      <!-- ===== Umlaufbahn ===== -->
+      <section class="panel" data-panel="orbit">
+        <h2>🪐 Umlaufbahn</h2>
+        <p class="sub">Schieße einen Planeten um die Sonne. Zu langsam: Er stürzt ab. Zu schnell: Er fliegt davon!</p>
+        <div class="ctl"><label for="oSpeed">Start-Tempo <output id="oSpeedOut">100 %</output></label>
+          <input type="range" id="oSpeed" min="30" max="175" step="1" value="100"></div>
+        <div class="ctl"><label for="oGravity">Schwerkraft der Sonne <output id="oGravityOut">100 %</output></label>
+          <input type="range" id="oGravity" min="40" max="170" step="1" value="100"></div>
+        <div class="btn-row">
+          <button class="btn primary" id="oLaunch">🚀 Start!</button>
+          <button class="btn" id="oReset">Zurücksetzen</button>
+        </div>
+        <div class="stats">
+          <div class="stat"><div class="k">Tempo des Planeten</div><div class="v" id="oVel">–</div></div>
+          <div class="stat"><div class="k">Abstand zur Sonne</div><div class="v" id="oDist">–</div></div>
+        </div>
+        <div class="explain">
+          <p><b>Was passiert hier?</b> Die Schwerkraft zieht den Planeten zur Sonne, aber sein Tempo trägt ihn seitwärts weiter. Beides zusammen ergibt eine Umlaufbahn – genau so kreist die Erde um die Sonne, ohne abzustürzen!</p>
+          <div class="mission"><b>🚀 Mission:</b> Finde ein Tempo für eine schöne ovale Bahn (Ellipse), ohne dass der Planet abstürzt oder davonfliegt. Ab etwa 142 % entkommt er der Sonne!</div>
+        </div>
+      </section>
+
+      <!-- ===== Wellen ===== -->
+      <section class="panel" data-panel="waves">
+        <h2>🌊 Wellen</h2>
+        <p class="sub">Ein Seil schwingt auf und ab – die Welle läuft hindurch, aber die Punkte bleiben an ihrem Platz!</p>
+        <div class="ctl"><label for="wAmp">Höhe der Welle <output id="wAmpOut">mittel</output></label>
+          <input type="range" id="wAmp" min="8" max="110" step="1" value="55"></div>
+        <div class="ctl"><label for="wLen">Wellenlänge <output id="wLenOut">mittel</output></label>
+          <input type="range" id="wLen" min="90" max="460" step="5" value="240"></div>
+        <div class="ctl"><label for="wFreq">Tempo <output id="wFreqOut">mittel</output></label>
+          <input type="range" id="wFreq" min="10" max="260" step="5" value="90"></div>
+        <div class="switch-row"><span>Zweite Welle dazu</span>
+          <span class="switch"><input type="checkbox" id="wSecond"><span class="track"></span></span></div>
+        <div class="ctl" id="wPhaseCtl" style="display:none"><label for="wPhase">Verschiebung der 2. Welle <output id="wPhaseOut">0°</output></label>
+          <input type="range" id="wPhase" min="0" max="360" step="5" value="0"></div>
+        <div class="explain">
+          <p><b>Was passiert hier?</b> Beobachte den roten Punkt: Er bewegt sich nur auf und ab, die Welle selbst wandert weiter. So ist es auch im Meer – das Wasser bleibt ungefähr am Ort, die Welle läuft zum Strand.</p>
+          <div class="mission"><b>🚀 Mission:</b> Schalte die zweite Welle dazu und stelle die Verschiebung auf 180°. Die Wellen löschen sich aus – das Seil wird flach! Bei 0° wird die Welle doppelt so hoch.</div>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <footer>Tipp: In jedem Experiment kannst du direkt ins Bild tippen oder ziehen. Viel Spaß beim Forschen! 🔬</footer>
+</div>
+
+<script>
+"use strict";
+/* ================= Grundgerüst ================= */
+var canvas = document.getElementById('cv');
+var ctx = canvas.getContext('2d');
+var box = document.getElementById('canvasBox');
+var hud = document.getElementById('hud');
+var W = 800, H = 500;
+var sim = 'cannon';
+var paused = false;
+var TAU = Math.PI * 2;
+
+function resize(){
+  var r = box.getBoundingClientRect();
+  var dpr = Math.min(window.devicePixelRatio || 1, 2);
+  W = Math.max(280, r.width); H = Math.max(240, r.height);
+  canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+if (window.ResizeObserver) new ResizeObserver(resize).observe(box);
+window.addEventListener('resize', resize);
+resize();
+
+function clamp(v,a,b){ return v<a?a:(v>b?b:v); }
+function fmt(n,d){ return n.toFixed(d).replace('.',','); }
+function setHud(t){ if (hud.textContent !== t) hud.textContent = t; }
+function $(id){ return document.getElementById(id); }
+
+var ACCENTS = { cannon:'#ff7a45', pendulum:'#f5a623', balls:'#2fbf71', spring:'#e2543e', orbit:'#7c6cf0', waves:'#1fa8c9' };
+var HINTS = {
+  cannon:'Stelle Winkel & Tempo ein und drücke auf Feuer!',
+  pendulum:'Ziehe die Kugel zur Seite und lass los!',
+  balls:'Tippen = Ball fallen lassen · Wischen = werfen!',
+  spring:'Ziehe das Gewicht nach unten und lass los!',
+  orbit:'Tempo wählen, dann Start drücken!',
+  waves:'Verstelle die Regler und beobachte den roten Punkt!'
+};
+
+document.querySelectorAll('.tab').forEach(function(tab){
+  tab.addEventListener('click', function(){
+    sim = tab.dataset.sim;
+    document.querySelectorAll('.tab').forEach(function(t){ t.classList.toggle('active', t===tab); });
+    document.querySelectorAll('.panel').forEach(function(p){ p.classList.toggle('active', p.dataset.panel===sim); });
+    document.documentElement.style.setProperty('--accent', ACCENTS[sim]);
+    setHud(HINTS[sim]);
+    resize();
+  });
+});
+$('pauseBtn').addEventListener('click', function(){
+  paused = !paused;
+  this.textContent = paused ? '▶' : '❚❚';
+  this.setAttribute('aria-label', paused ? 'Weiter' : 'Pause');
+});
+
+function bindRange(id, outId, fn, format){
+  var el = $(id);
+  function apply(){ var v = parseFloat(el.value); fn(v); if (outId) $(outId).textContent = format(v); }
+  el.addEventListener('input', apply); apply();
+  return el;
+}
+function bindPlanets(id, fn){
+  var wrap = $(id);
+  wrap.querySelectorAll('button').forEach(function(b){
+    b.addEventListener('click', function(){
+      wrap.querySelectorAll('button').forEach(function(x){ x.classList.toggle('on', x===b); });
+      fn(parseFloat(b.dataset.g), b.textContent.trim());
+    });
+  });
+}
+function roundRect(x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+}
+function circle(x,y,r){ ctx.beginPath(); ctx.arc(x,y,r,0,TAU); }
+function ball3d(x,y,r,c1,c2){
+  var g = ctx.createRadialGradient(x-r*0.35,y-r*0.4,r*0.15,x,y,r);
+  g.addColorStop(0,c1); g.addColorStop(1,c2);
+  ctx.fillStyle = g; circle(x,y,r); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.75)';
+  circle(x-r*0.35,y-r*0.42,r*0.18); ctx.fill();
+}
+var stars = [];
+for (var i=0;i<130;i++) stars.push({x:Math.random(), y:Math.random(), r:Math.random()*1.6+0.4, p:Math.random()*TAU});
+function drawStars(t, alpha){
+  ctx.fillStyle = '#fff';
+  stars.forEach(function(s){
+    ctx.globalAlpha = alpha * (0.45 + 0.55*Math.abs(Math.sin(t*0.7+s.p)));
+    circle(s.x*W, s.y*H, s.r); ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+}
+function makeParticles(x,y,n,colors,speed){
+  var arr = [];
+  for (var i=0;i<n;i++){
+    var a = Math.random()*TAU, v = (0.3+Math.random()*0.7)*speed;
+    arr.push({x:x,y:y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-speed*0.35,life:1,
+      r:2.5+Math.random()*3.5,c:colors[i%colors.length]});
+  }
+  return arr;
+}
+function stepParticles(arr,dt,grav){
+  for (var i=arr.length-1;i>=0;i--){
+    var p = arr[i];
+    p.vy += grav*dt; p.x += p.vx*dt; p.y += p.vy*dt; p.life -= dt*0.8;
+    if (p.life<=0) arr.splice(i,1);
+  }
+}
+function drawParticles(arr){
+  arr.forEach(function(p){
+    ctx.globalAlpha = Math.max(0,p.life);
+    ctx.fillStyle = p.c; circle(p.x,p.y,p.r); ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+}
+
+/* ================= 1. Kanone ================= */
+var C = { angle:45, speed:28, wind:0, g:9.8, planet:'🌍 Erde', preview:true,
+  ball:null, trail:[], targetX:80, hits:0, shots:0, last:null, crater:null,
+  particles:[], recoil:0, msg:'' };
+function cannonGeom(){
+  var scale = (W-84)/140;
+  return { scale:scale, ox:58, groundY:H-48 };
+}
+function newTarget(){
+  var x;
+  do { x = 38 + Math.random()*92; } while (Math.abs(x-C.targetX) < 18);
+  C.targetX = x;
+}
+function fireCannon(){
+  var a = C.angle*Math.PI/180;
+  C.ball = { x:0, y:2.2, vx:C.speed*Math.cos(a), vy:C.speed*Math.sin(a) };
+  C.trail = []; C.shots++; C.recoil = 1; C.msg = '';
+  $('cHits').textContent = C.hits + ' / ' + C.shots;
+}
+bindRange('cAngle','cAngleOut',function(v){C.angle=v;},function(v){return v+'°';});
+bindRange('cSpeed','cSpeedOut',function(v){C.speed=v;},function(v){return v+' m/s';});
+bindRange('cWind','cWindOut',function(v){C.wind=v;},
+  function(v){ return v===0?'still':(v>0?'→ '+v:'← '+(-v)); });
+bindPlanets('cPlanets',function(g,name){ C.g=g; C.planet=name; C.ball=null; });
+$('cPreview').addEventListener('change',function(){ C.preview=this.checked; });
+$('cFire').addEventListener('click',fireCannon);
+
+function updateCannon(dt){
+  stepParticles(C.particles,dt,320);
+  C.recoil = Math.max(0,C.recoil-dt*4);
+  if (!C.ball) return;
+  var steps = 4, sdt = dt/steps, b = C.ball;
+  for (var i=0;i<steps;i++){
+    b.vy -= C.g*sdt; b.vx += C.wind*0.22*sdt;
+    b.x += b.vx*sdt; b.y += b.vy*sdt;
+  }
+  C.trail.push({x:b.x,y:b.y});
+  if (C.trail.length>220) C.trail.shift();
+  if (b.y<=0 && b.vy<0){
+    var dist = Math.max(0,b.x);
+    C.last = dist; C.crater = dist;
+    var diff = dist - C.targetX;
+    if (Math.abs(diff) <= 3.6){
+      C.hits++;
+      C.msg = '🎉 Treffer! Genau ins Schwarze!';
+      var g = cannonGeom();
+      C.particles = C.particles.concat(makeParticles(
+        g.ox+C.targetX*g.scale, g.groundY-30, 70,
+        ['#ffd23e','#ff7a45','#2fbf71','#1fa8c9','#e2549e'], 260));
+      newTarget();
+    } else if (diff < 0){
+      C.msg = 'Zu kurz! Noch ' + fmt(-diff,0) + ' m bis zur Scheibe.';
+    } else {
+      C.msg = 'Zu weit! ' + fmt(diff,0) + ' m über die Scheibe hinaus.';
+    }
+    $('cHits').textContent = C.hits + ' / ' + C.shots;
+    $('cLast').textContent = fmt(dist,0) + ' m';
+    C.ball = null;
+  }
+  if (b.x > 175 || b.y > 400) C.ball = null;
+}
+function drawCannon(t){
+  var g = cannonGeom(), scale=g.scale, ox=g.ox, gy=g.groundY;
+  var skyTop = C.g<2 ? '#0b1030' : (C.g>15 ? '#3a1d2e' : (C.g<5 ? '#2e1a24' : '#16265c'));
+  var skyBot = C.g<2 ? '#1c2450' : (C.g>15 ? '#7a3b2e' : (C.g<5 ? '#6e3a2e' : '#2e5aa8'));
+  var grad = ctx.createLinearGradient(0,0,0,H);
+  grad.addColorStop(0,skyTop); grad.addColorStop(1,skyBot);
+  ctx.fillStyle = grad; ctx.fillRect(0,0,W,H);
+  if (C.g<5) drawStars(t,0.9);
+  /* Sonne / Planet am Himmel */
+  ball3d(W-112, 74, 24, '#fff3b0', '#f5a623');
+  /* Hügel */
+  ctx.fillStyle = 'rgba(0,0,0,.22)';
+  ctx.beginPath(); ctx.moveTo(0,gy);
+  for (var x=0;x<=W;x+=16) ctx.lineTo(x, gy-26-22*Math.sin(x*0.008+2)-10*Math.sin(x*0.02));
+  ctx.lineTo(W,gy); ctx.closePath(); ctx.fill();
+  /* Boden */
+  ctx.fillStyle = C.g<2 ? '#8d93b8' : (C.g<5 ? '#b0623f' : (C.g>15 ? '#8a5a44' : '#2e8b57'));
+  ctx.fillRect(0,gy,W,H-gy);
+  ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(0,gy,W,4);
+  /* Meter-Markierungen */
+  ctx.fillStyle = 'rgba(255,255,255,.85)';
+  ctx.font = '700 11px Nunito,sans-serif'; ctx.textAlign='center';
+  for (var m=0;m<=140;m+=20){
+    var mx = ox + m*scale;
+    if (mx>W-8) break;
+    ctx.fillRect(mx-1,gy+6,2,8);
+    ctx.fillText(m+' m', mx, gy+28);
+  }
+  /* Krater der letzten Landung */
+  if (C.crater!==null && !C.ball){
+    var cx = ox + C.crater*scale;
+    ctx.fillStyle = 'rgba(0,0,0,.4)';
+    ctx.beginPath(); ctx.ellipse(cx,gy+3,13,4.5,0,0,TAU); ctx.fill();
+    ball3d(cx,gy-4,6,'#cfd6ea','#5b6584');
+  }
+  /* Zielscheibe */
+  var tx = ox + C.targetX*scale;
+  ctx.fillStyle = '#6b4a2b'; ctx.fillRect(tx-3,gy-34,6,34);
+  var rings = [['#ffffff',21],['#e2543e',15.5],['#ffffff',10],['#e2543e',5]];
+  rings.forEach(function(r){ ctx.fillStyle=r[0]; circle(tx,gy-44,r[1]); ctx.fill(); });
+  ctx.strokeStyle='rgba(0,0,0,.25)'; ctx.lineWidth=1.5; circle(tx,gy-44,21); ctx.stroke();
+  /* Fahne */
+  ctx.strokeStyle='#fff'; ctx.lineWidth=2;
+  ctx.beginPath(); ctx.moveTo(tx,gy-64); ctx.lineTo(tx,gy-84); ctx.stroke();
+  ctx.fillStyle='#ffd23e';
+  ctx.beginPath(); ctx.moveTo(tx,gy-84); ctx.lineTo(tx+17,gy-78); ctx.lineTo(tx,gy-72); ctx.closePath(); ctx.fill();
+  /* Vorschau */
+  if (C.preview && !C.ball){
+    var a = C.angle*Math.PI/180;
+    var px=0, py=2.2, vx=C.speed*Math.cos(a), vy=C.speed*Math.sin(a);
+    ctx.fillStyle='rgba(255,255,255,.75)';
+    for (var s=0;s<300;s++){
+      vy -= C.g*0.09; vx += C.wind*0.22*0.09; px += vx*0.09; py += vy*0.09;
+      if (py<0 || px>150) break;
+      if (s%2===0){ circle(ox+px*scale, gy-py*scale, 3); ctx.fill(); }
+    }
+  }
+  /* Flugspur + Kugel */
+  ctx.fillStyle='rgba(255,210,62,.8)';
+  C.trail.forEach(function(p,i){ if(i%2===0){ circle(ox+p.x*scale, gy-p.y*scale, 2.6); ctx.fill(); } });
+  if (C.ball) ball3d(ox+C.ball.x*scale, gy-C.ball.y*scale, 8, '#ffe9a8', '#e07b2a');
+  /* Kanone */
+  var ang = C.angle*Math.PI/180;
+  ctx.save();
+  ctx.translate(ox, gy-14);
+  ctx.fillStyle='#3c4767';
+  circle(-13,10,11); ctx.fill(); circle(13,10,11); ctx.fill();
+  ctx.fillStyle='#222a45';
+  circle(-13,10,4.5); ctx.fill(); circle(13,10,4.5); ctx.fill();
+  ctx.rotate(-ang);
+  ctx.translate(-C.recoil*7,0);
+  var bg = ctx.createLinearGradient(0,-11,0,11);
+  bg.addColorStop(0,'#8fa3cc'); bg.addColorStop(.5,'#54648c'); bg.addColorStop(1,'#333f61');
+  ctx.fillStyle=bg; roundRect(-12,-10,52,20,9); ctx.fill();
+  ctx.fillStyle='#222a45'; roundRect(30,-12,11,24,4); ctx.fill();
+  ctx.restore();
+  ball3d(ox,gy-14,9,'#aebadd','#54648c');
+  /* Winkelbogen */
+  ctx.strokeStyle='rgba(255,255,255,.55)'; ctx.lineWidth=2; ctx.setLineDash([4,4]);
+  ctx.beginPath(); ctx.arc(ox,gy-14,58,-ang,0); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle='#fff'; ctx.font='800 13px Nunito,sans-serif'; ctx.textAlign='left';
+  ctx.fillText(C.angle+'°', ox+64, gy-16);
+  drawParticles(C.particles);
+  setHud(C.msg || ('Zielscheibe bei ' + fmt(C.targetX,0) + ' m · ' + C.planet +
+    (C.wind!==0 ? ' · Wind ' + (C.wind>0?'→':'←') : '')));
+}
+
+/* ================= 2. Pendel ================= */
+var P = { theta:0.75, omega:0, L:1.4, mass:2, g:9.8, planet:'🌍 Erde',
+  dragging:false, lastTheta:0, lastTime:0, dragVel:0, trail:[], count:0,
+  prevSign:1, lastCross:0, measured:null, clock:0 };
+bindRange('pLength','pLengthOut',function(v){P.L=v;},function(v){return fmt(v,1)+' m';});
+bindRange('pMass','pMassOut',function(v){P.mass=v;},function(v){return fmt(v,1).replace(',0','')+' kg';});
+bindPlanets('pPlanets',function(g,name){ P.g=g; P.planet=name; P.measured=null; P.count=0; });
+$('pPush').addEventListener('click',function(){ P.omega += (P.theta>=0?-1:1)*1.1; });
+$('pStop').addEventListener('click',function(){ P.theta=0; P.omega=0; P.count=0; P.measured=null; });
+function pendulumGeom(){
+  var ppm = Math.min((H-175)/2.7, W/3.4);
+  return { px:W/2, py:88, ppm:ppm,
+    bx:W/2 + Math.sin(P.theta)*P.L*ppm, by:88 + Math.cos(P.theta)*P.L*ppm };
+}
+function updatePendulum(dt){
+  P.clock += dt;
+  if (!P.dragging){
+    var alpha = -(P.g/P.L)*Math.sin(P.theta) - 0.02*P.omega;
+    P.omega += alpha*dt; P.theta += P.omega*dt;
+    var sign = P.theta>=0?1:-1;
+    if (sign!==P.prevSign && P.omega>0){
+      if (P.lastCross>0) P.measured = P.clock-P.lastCross;
+      P.lastCross = P.clock; P.count++;
+      $('pCount').textContent = P.count;
+    }
+    P.prevSign = sign;
+  }
+  var g = pendulumGeom();
+  P.trail.push({x:g.bx,y:g.by});
+  if (P.trail.length>46) P.trail.shift();
+  var T = TAU*Math.sqrt(P.L/P.g);
+  $('pPeriod').textContent = fmt(T,2)+' s';
+}
+function drawPendulum(t){
+  var grad = ctx.createLinearGradient(0,0,0,H);
+  grad.addColorStop(0,'#1a2150'); grad.addColorStop(1,'#2c2a5e');
+  ctx.fillStyle=grad; ctx.fillRect(0,0,W,H);
+  /* Punkt-Raster */
+  ctx.fillStyle='rgba(255,255,255,.10)';
+  for (var x=24;x<W;x+=34) for (var y=24;y<H;y+=34){ circle(x,y,2); ctx.fill(); }
+  var g = pendulumGeom();
+  /* Deckenbalken */
+  ctx.fillStyle='#3c2f57'; roundRect(g.px-120,56,240,20,8); ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,.15)'; roundRect(g.px-120,56,240,6,3); ctx.fill();
+  /* Spur */
+  P.trail.forEach(function(p,i){
+    ctx.globalAlpha = i/P.trail.length*0.35;
+    ctx.fillStyle='#ffb020'; circle(p.x,p.y,5); ctx.fill();
+  });
+  ctx.globalAlpha=1;
+  /* Ruhelinie */
+  ctx.strokeStyle='rgba(255,255,255,.3)'; ctx.lineWidth=1.5; ctx.setLineDash([5,6]);
+  ctx.beginPath(); ctx.moveTo(g.px,g.py); ctx.lineTo(g.px,g.py+P.L*g.ppm+44); ctx.stroke();
+  ctx.setLineDash([]);
+  /* Seil + Kugel */
+  ctx.strokeStyle='#e8ecff'; ctx.lineWidth=3; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(g.px,g.py); ctx.lineTo(g.bx,g.by); ctx.stroke();
+  ctx.fillStyle='#ffd23e'; circle(g.px,g.py,7); ctx.fill();
+  ctx.strokeStyle='#a86e00'; ctx.lineWidth=2; circle(g.px,g.py,7); ctx.stroke();
+  var r = 15 + P.mass*3.4;
+  ball3d(g.bx,g.by,r,'#ffe1a1','#e07b2a');
+  ctx.fillStyle='rgba(90,45,0,.85)'; ctx.font='900 13px Nunito,sans-serif'; ctx.textAlign='center';
+  ctx.fillText(fmt(P.mass,1).replace(',0','')+' kg', g.bx, g.by+4.5);
+  /* Winkel */
+  var deg = Math.round(Math.abs(P.theta)*180/Math.PI);
+  ctx.fillStyle='rgba(255,255,255,.85)'; ctx.font='800 13px Nunito,sans-serif';
+  ctx.fillText(deg+'°', g.px + (P.theta>=0?34:-34), g.py+52);
+  setHud(P.planet+' · Seil '+fmt(P.L,1)+' m' +
+    (P.measured ? ' · '+fmt(P.measured,2)+' s / Schwingung' : ''));
+}
+
+/* ================= 3. Hüpfbälle ================= */
+var B = { balls:[], gravity:9.8, bounce:0.82, drag:null };
+var BALL_COLORS = [['#ffb3ab','#e2543e'],['#ffe1a1','#f5a623'],['#b8f0cd','#2fbf71'],
+  ['#a8e6f5','#1fa8c9'],['#d3c8ff','#7c6cf0'],['#ffc7e3','#e2549e']];
+function addBall(x,y,vx,vy){
+  if (B.balls.length>=70) B.balls.shift();
+  var c = BALL_COLORS[Math.floor(Math.random()*BALL_COLORS.length)];
+  B.balls.push({x:x,y:y,vx:vx||0,vy:vy||0,r:11+Math.random()*15,c:c});
+  $('bCount').textContent = B.balls.length;
+}
+bindRange('bGravity','bGravityOut',function(v){
+  B.gravity=v;
+  $('bLike').textContent = v<0.5?'Weltraum 🚀':v<2.5?'Mond 🌕':v<5?'Mars 🔴':v<13?'Erde 🌍':v<20?'Neptun 🔵':'Jupiter 🪐';
+},function(v){return fmt(v,1);});
+bindRange('bBounce','bBounceOut',function(v){B.bounce=v/100;},function(v){return v+' %';});
+$('bRain').addEventListener('click',function(){
+  for (var i=0;i<12;i++) addBall(30+Math.random()*(W-60), 20+Math.random()*70,
+    (Math.random()-0.5)*160, Math.random()*60);
+});
+$('bBoom').addEventListener('click',function(){
+  B.balls.forEach(function(b){
+    var dx=b.x-W/2, dy=b.y-H/2, d=Math.max(30,Math.hypot(dx,dy));
+    b.vx += dx/d*520; b.vy += dy/d*520-160;
+  });
+  if (!B.balls.length) setHud('Erst Bälle reinwerfen, dann Explosion! 💥');
+});
+$('bClear').addEventListener('click',function(){ B.balls=[]; $('bCount').textContent='0'; });
+function updateBalls(dt){
+  var gPx = B.gravity*40, floor = H-26;
+  B.balls.forEach(function(b){
+    b.vy += gPx*dt; b.x += b.vx*dt; b.y += b.vy*dt;
+    if (b.x < b.r){ b.x=b.r; b.vx=Math.abs(b.vx)*B.bounce; }
+    if (b.x > W-b.r){ b.x=W-b.r; b.vx=-Math.abs(b.vx)*B.bounce; }
+    if (b.y < b.r){ b.y=b.r; b.vy=Math.abs(b.vy)*B.bounce; }
+    if (b.y > floor-b.r){
+      b.y = floor-b.r;
+      b.vy = -Math.abs(b.vy)*B.bounce;
+      b.vx *= 0.985;
+      if (Math.abs(b.vy) < 26 && B.gravity>0.5) b.vy = 0;
+    }
+  });
+  /* Ball gegen Ball */
+  for (var i=0;i<B.balls.length;i++) for (var j=i+1;j<B.balls.length;j++){
+    var a=B.balls[i], c=B.balls[j];
+    var dx=c.x-a.x, dy=c.y-a.y, min=a.r+c.r, d2=dx*dx+dy*dy;
+    if (d2>0 && d2<min*min){
+      var d=Math.sqrt(d2), nx=dx/d, ny=dy/d, overlap=(min-d)/2;
+      a.x-=nx*overlap; a.y-=ny*overlap; c.x+=nx*overlap; c.y+=ny*overlap;
+      var rvx=c.vx-a.vx, rvy=c.vy-a.vy, vn=rvx*nx+rvy*ny;
+      if (vn<0){
+        var ma=a.r*a.r, mc=c.r*c.r, imp=-(1+Math.max(B.bounce,0.4))*vn/(1/ma+1/mc);
+        a.vx-=imp*nx/ma; a.vy-=imp*ny/ma; c.vx+=imp*nx/mc; c.vy+=imp*ny/mc;
+      }
+    }
+  }
+}
+function drawBalls(t){
+  var grad = ctx.createLinearGradient(0,0,0,H);
+  grad.addColorStop(0,'#0f2e2a'); grad.addColorStop(1,'#17453c');
+  ctx.fillStyle=grad; ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='rgba(255,255,255,.07)';
+  for (var x=24;x<W;x+=38) for (var y=24;y<H-30;y+=38){ circle(x,y,2); ctx.fill(); }
+  /* Boden */
+  ctx.fillStyle='#0a201c'; ctx.fillRect(0,H-26,W,26);
+  ctx.fillStyle='#2fbf71'; ctx.fillRect(0,H-26,W,4);
+  B.balls.forEach(function(b){ ball3d(b.x,b.y,b.r,b.c[0],b.c[1]); });
+  if (B.drag){
+    var d = B.drag;
+    ctx.strokeStyle='rgba(255,255,255,.85)'; ctx.lineWidth=3; ctx.setLineDash([6,6]);
+    ctx.beginPath(); ctx.moveTo(d.x0,d.y0); ctx.lineTo(d.x1,d.y1); ctx.stroke(); ctx.setLineDash([]);
+    ball3d(d.x0,d.y0,14,'#ffffff','#9fb4d8');
+  }
+  if (!B.balls.length && !B.drag)
+    setHud('Tippe ins Bild, um den ersten Ball fallen zu lassen! 🏀');
+  else if (B.gravity<0.5) setHud('Schwerelos wie in der Raumstation! 🚀');
+  else setHud(B.balls.length+' Bälle · Schwerkraft '+fmt(B.gravity,1));
+}
+
+/* ================= 4. Feder ================= */
+var S = { m:2, k:30, damp:0.12, y:0.38, v:0, dragging:false, hist:[],
+  lastY:0, lastTime:0, dragVel:0 };
+bindRange('sMass','sMassOut',function(v){S.m=v;},function(v){return fmt(v,1).replace(',0','')+' kg';});
+bindRange('sStiff','sStiffOut',function(v){S.k=v;},function(v){return v;});
+bindRange('sDamp','sDampOut',function(v){S.damp=v/100*2.4;},
+  function(v){ return v<8?'fast keine':v<35?'wenig':v<70?'mittel':'wie Honig 🍯'; });
+$('sPush').addEventListener('click',function(){ S.v += 1.5; });
+$('sRest').addEventListener('click',function(){ S.y=0; S.v=0; });
+function springGeom(){
+  var ppm = Math.min(120,(H-230)/1.5);
+  var anchorY = 52, restPx = 78;
+  var stretch = S.m*9.8/S.k;
+  var eqY = anchorY + restPx + Math.min(stretch,1.15)*ppm;
+  return { x:W/2, anchorY:anchorY, ppm:ppm, stretch:stretch, eqY:eqY,
+    blockY:eqY + S.y*ppm, blockW:86, blockH:52 };
+}
+function updateSpring(dt){
+  if (!S.dragging){
+    var a = -(S.k*S.y + S.damp*S.v)/S.m;
+    S.v += a*dt; S.y += S.v*dt;
+    S.y = clamp(S.y,-1.1,1.1);
+  }
+  S.hist.push(S.y);
+  if (S.hist.length>240) S.hist.shift();
+  var g = springGeom();
+  $('sStretch').textContent = fmt(g.stretch*100,0)+' cm';
+  $('sPeriod').textContent = fmt(TAU*Math.sqrt(S.m/S.k),2)+' s';
+}
+function drawSpring(t){
+  var grad = ctx.createLinearGradient(0,0,0,H);
+  grad.addColorStop(0,'#2b1830'); grad.addColorStop(1,'#43203a');
+  ctx.fillStyle=grad; ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='rgba(255,255,255,.07)';
+  for (var x=24;x<W;x+=38) for (var y=24;y<H;y+=38){ circle(x,y,2); ctx.fill(); }
+  var g = springGeom();
+  /* Balken */
+  ctx.fillStyle='#5b3550'; roundRect(g.x-130,30,260,20,8); ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,.15)'; roundRect(g.x-130,30,260,6,3); ctx.fill();
+  /* Ruhelinie */
+  ctx.strokeStyle='rgba(255,255,255,.35)'; ctx.lineWidth=1.5; ctx.setLineDash([5,6]);
+  ctx.beginPath(); ctx.moveTo(g.x-150,g.eqY); ctx.lineTo(g.x+150,g.eqY); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle='rgba(255,255,255,.7)'; ctx.font='700 11px Nunito,sans-serif'; ctx.textAlign='left';
+  ctx.fillText('Ruhelage', g.x+96, g.eqY-6);
+  /* Feder als Zickzack */
+  var topY = g.anchorY, botY = g.blockY - g.blockH/2;
+  var coils = 9, amp = 21;
+  ctx.strokeStyle = '#ffb3ab'; ctx.lineWidth = 4; ctx.lineJoin='round'; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(g.x, topY);
+  var seg = (botY-topY)/(coils*2+1);
+  ctx.lineTo(g.x, topY+seg*0.5);
+  for (var i=0;i<coils*2;i++){
+    ctx.lineTo(g.x + (i%2===0?amp:-amp), topY + seg*(i+1));
+  }
+  ctx.lineTo(g.x, botY); ctx.stroke();
+  /* Gewicht */
+  var bg = ctx.createLinearGradient(0,g.blockY-g.blockH/2,0,g.blockY+g.blockH/2);
+  bg.addColorStop(0,'#ff9d8a'); bg.addColorStop(1,'#d63c26');
+  ctx.fillStyle=bg;
+  roundRect(g.x-g.blockW/2, g.blockY-g.blockH/2, g.blockW, g.blockH, 12); ctx.fill();
+  ctx.strokeStyle='rgba(0,0,0,.25)'; ctx.lineWidth=2;
+  roundRect(g.x-g.blockW/2, g.blockY-g.blockH/2, g.blockW, g.blockH, 12); ctx.stroke();
+  ctx.fillStyle='#fff'; ctx.font='900 17px Nunito,sans-serif'; ctx.textAlign='center';
+  ctx.fillText(fmt(S.m,1).replace(',0','')+' kg', g.x, g.blockY+6);
+  /* Kurve unten */
+  var gy0 = H-58, gh = 40;
+  ctx.fillStyle='rgba(0,0,0,.3)'; roundRect(14,gy0-gh/2-8,W-28,gh+16,12); ctx.fill();
+  ctx.strokeStyle='rgba(255,255,255,.3)'; ctx.lineWidth=1; ctx.setLineDash([4,4]);
+  ctx.beginPath(); ctx.moveTo(20,gy0); ctx.lineTo(W-20,gy0); ctx.stroke(); ctx.setLineDash([]);
+  if (S.hist.length>1){
+    ctx.strokeStyle='#ffd23e'; ctx.lineWidth=2.5; ctx.beginPath();
+    S.hist.forEach(function(y,i){
+      var px = 20 + (W-40)*i/239, py = gy0 + clamp(y,-0.75,0.75)/0.75*(gh/2);
+      if (i===0) ctx.moveTo(px,py); else ctx.lineTo(px,py);
+    });
+    ctx.stroke();
+  }
+  ctx.fillStyle='rgba(255,255,255,.75)'; ctx.font='700 11px Nunito,sans-serif'; ctx.textAlign='left';
+  ctx.fillText('So schwingt das Gewicht:', 22, gy0-gh/2+4);
+  setHud('Federung: '+fmt(g.stretch*100,0)+' cm');
+}
+
+/* ================= 5. Umlaufbahn ================= */
+var O = { mode:'ready', speedPct:100, gravPct:100, x:0, y:0, vx:0, vy:0,
+  trail:[], particles:[], msg:'', rounds:0, prevAngle:null, angleSum:0 };
+bindRange('oSpeed','oSpeedOut',function(v){O.speedPct=v;},function(v){return v+' %';});
+bindRange('oGravity','oGravityOut',function(v){O.gravPct=v;},function(v){return v+' %';});
+function orbitGeom(){
+  var cx=W/2, cy=H/2, r0=Math.min(W,H)*0.34;
+  var vCirc = 100; /* px/s bei 100 % Schwerkraft */
+  return { cx:cx, cy:cy, r0:r0, vCirc:vCirc, GM:vCirc*vCirc*r0 };
+}
+function resetOrbit(){
+  O.mode='ready'; O.trail=[]; O.particles=[]; O.msg=''; O.rounds=0; O.angleSum=0; O.prevAngle=null;
+  $('oVel').textContent='–'; $('oDist').textContent='–';
+}
+function launchOrbit(){
+  var g = orbitGeom();
+  O.x = g.cx+g.r0; O.y = g.cy;
+  O.vx = 0; O.vy = -g.vCirc*Math.sqrt(O.gravPct/100)*O.speedPct/100;
+  O.mode='flying'; O.trail=[]; O.msg=''; O.rounds=0; O.angleSum=0; O.prevAngle=null;
+}
+$('oLaunch').addEventListener('click',launchOrbit);
+$('oReset').addEventListener('click',resetOrbit);
+function updateOrbit(dt){
+  stepParticles(O.particles,dt,0);
+  if (O.mode!=='flying') return;
+  var g = orbitGeom(), steps=6, sdt=dt/steps;
+  for (var i=0;i<steps;i++){
+    var dx=g.cx-O.x, dy=g.cy-O.y, r=Math.max(8,Math.hypot(dx,dy));
+    var a = g.GM*(O.gravPct/100)/(r*r);
+    O.vx += dx/r*a*sdt; O.vy += dy/r*a*sdt;
+    O.x += O.vx*sdt; O.y += O.vy*sdt;
+  }
+  O.trail.push({x:O.x,y:O.y});
+  if (O.trail.length>900) O.trail.shift();
+  var dx2=O.x-g.cx, dy2=O.y-g.cy, dist=Math.hypot(dx2,dy2);
+  var ang=Math.atan2(dy2,dx2);
+  if (O.prevAngle!==null){
+    var dAng=ang-O.prevAngle;
+    if (dAng>Math.PI) dAng-=TAU; if (dAng<-Math.PI) dAng+=TAU;
+    O.angleSum += dAng;
+    var rounds = Math.floor(Math.abs(O.angleSum)/TAU);
+    if (rounds>O.rounds){ O.rounds=rounds; O.msg='🛰️ Runde '+rounds+' geschafft! Stabile Bahn!'; }
+  }
+  O.prevAngle=ang;
+  var speed=Math.hypot(O.vx,O.vy);
+  $('oVel').textContent = fmt(speed*0.298,1)+' km/s';
+  $('oDist').textContent = fmt(dist/g.r0*150,0)+' Mio. km';
+  if (dist < 30){
+    O.mode='crashed';
+    O.particles = makeParticles(O.x,O.y,80,['#ffd23e','#ff7a45','#e2543e','#ffffff'],240);
+    O.msg='💥 Absturz! Zu langsam – die Sonne hat den Planeten eingesammelt. Mehr Tempo!';
+  } else if (dist > Math.max(W,H)*0.85){
+    O.mode='escaped';
+    O.msg='🌌 Entkommen! Der Planet fliegt in die Tiefen des Weltalls. Weniger Tempo!';
+  }
+}
+function drawOrbit(t){
+  var grad = ctx.createRadialGradient(W/2,H/2,40,W/2,H/2,Math.max(W,H)*0.75);
+  grad.addColorStop(0,'#1b1f4d'); grad.addColorStop(1,'#070a24');
+  ctx.fillStyle=grad; ctx.fillRect(0,0,W,H);
+  drawStars(t,0.95);
+  var g = orbitGeom();
+  /* Zielkreis */
+  ctx.strokeStyle='rgba(255,255,255,.22)'; ctx.lineWidth=1.5; ctx.setLineDash([5,7]);
+  circle(g.cx,g.cy,g.r0); ctx.stroke(); ctx.setLineDash([]);
+  /* Spur */
+  if (O.trail.length>1){
+    ctx.strokeStyle='rgba(124,220,255,.75)'; ctx.lineWidth=2.5; ctx.lineJoin='round';
+    ctx.beginPath();
+    O.trail.forEach(function(p,i){ if(i===0) ctx.moveTo(p.x,p.y); else ctx.lineTo(p.x,p.y); });
+    ctx.stroke();
+  }
+  /* Sonne mit Leuchten */
+  var glow = ctx.createRadialGradient(g.cx,g.cy,10,g.cx,g.cy,86);
+  glow.addColorStop(0,'rgba(255,200,60,.55)'); glow.addColorStop(1,'rgba(255,200,60,0)');
+  ctx.fillStyle=glow; circle(g.cx,g.cy,86); ctx.fill();
+  ball3d(g.cx,g.cy,27,'#fff3b0','#f08c1e');
+  ctx.fillStyle='rgba(120,60,0,.8)'; ctx.font='900 11px Nunito,sans-serif'; ctx.textAlign='center';
+  ctx.fillText('SONNE',g.cx,g.cy+4);
+  if (O.mode==='ready'){
+    var px=g.cx+g.r0, py=g.cy;
+    ball3d(px,py,14,'#a8e6f5','#1f6fc9');
+    /* Tempo-Pfeil */
+    var len = 26 + O.speedPct*0.55;
+    ctx.strokeStyle='#7cdcff'; ctx.fillStyle='#7cdcff'; ctx.lineWidth=3.5; ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(px,py-20); ctx.lineTo(px,py-20-len); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(px-7,py-20-len+2); ctx.lineTo(px+7,py-20-len+2);
+    ctx.lineTo(px,py-20-len-10); ctx.closePath(); ctx.fill();
+    ctx.font='900 14px Nunito,sans-serif';
+    ctx.fillText(O.speedPct+' %', px+34, py-24-len/2);
+    setHud('Start-Tempo '+O.speedPct+' % · 100 % = schöne runde Bahn');
+  } else if (O.mode==='flying'){
+    ball3d(O.x,O.y,14,'#a8e6f5','#1f6fc9');
+    setHud(O.msg || 'Der Planet kreist … 🪐');
+  } else {
+    if (O.mode==='escaped' && O.x>-40 && O.x<W+40 && O.y>-40 && O.y<H+40)
+      ball3d(O.x,O.y,14,'#a8e6f5','#1f6fc9');
+    setHud(O.msg);
+  }
+  drawParticles(O.particles);
+}
+
+/* ================= 6. Wellen ================= */
+var WV = { amp:55, len:240, freq:0.9, second:false, phase:0, t:0 };
+function wordFor(v,a,b){ return v<a?'klein':v<b?'mittel':'groß'; }
+bindRange('wAmp','wAmpOut',function(v){WV.amp=v;},function(v){return wordFor(v,38,78);});
+bindRange('wLen','wLenOut',function(v){WV.len=v;},function(v){return v<170?'kurz':v<330?'mittel':'lang';});
+bindRange('wFreq','wFreqOut',function(v){WV.freq=v/100;},function(v){return v<60?'langsam':v<160?'mittel':'schnell';});
+bindRange('wPhase','wPhaseOut',function(v){WV.phase=v;},function(v){return v+'°';});
+$('wSecond').addEventListener('change',function(){
+  WV.second=this.checked;
+  $('wPhaseCtl').style.display = this.checked ? '' : 'none';
+});
+var waveAmpEff = 55;
+function waveY(x, phase){
+  return waveAmpEff*Math.sin(TAU*x/WV.len - TAU*WV.freq*WV.t + phase);
+}
+function drawWaves(t, dt){
+  WV.t += dt;
+  waveAmpEff = Math.min(WV.amp, H*(WV.second?0.20:0.38));
+  var grad = ctx.createLinearGradient(0,0,0,H);
+  grad.addColorStop(0,'#0d2b45'); grad.addColorStop(1,'#103d5c');
+  ctx.fillStyle=grad; ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='rgba(255,255,255,.07)';
+  for (var x=24;x<W;x+=38) for (var y=24;y<H;y+=38){ circle(x,y,2); ctx.fill(); }
+  var midY = H/2;
+  ctx.strokeStyle='rgba(255,255,255,.3)'; ctx.lineWidth=1.5; ctx.setLineDash([5,6]);
+  ctx.beginPath(); ctx.moveTo(0,midY); ctx.lineTo(W,midY); ctx.stroke(); ctx.setLineDash([]);
+  var ph = WV.phase*Math.PI/180;
+  function strokeWave(fn,color,width,alpha){
+    ctx.globalAlpha=alpha; ctx.strokeStyle=color; ctx.lineWidth=width;
+    ctx.lineJoin='round'; ctx.lineCap='round'; ctx.beginPath();
+    for (var x=0;x<=W;x+=4){
+      var y=midY+fn(x);
+      if (x===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    }
+    ctx.stroke(); ctx.globalAlpha=1;
+  }
+  if (WV.second){
+    strokeWave(function(x){return waveY(x,0);},'#38c8e8',3,0.55);
+    strokeWave(function(x){return waveY(x,ph);},'#e88ac0',3,0.55);
+    strokeWave(function(x){return waveY(x,0)+waveY(x,ph);},'#ffd23e',5,1);
+  } else {
+    strokeWave(function(x){return waveY(x,0);},'#38c8e8',5,1);
+  }
+  /* Punkte auf dem Seil: bewegen sich nur auf/ab */
+  var redX = W*0.62;
+  for (var px=26;px<W;px+=34){
+    var total = waveY(px,0) + (WV.second?waveY(px,ph):0);
+    ctx.strokeStyle='rgba(255,255,255,.18)'; ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.moveTo(px,midY-waveAmpEff*(WV.second?2:1)-14);
+    ctx.lineTo(px,midY+waveAmpEff*(WV.second?2:1)+14); ctx.stroke();
+    ctx.fillStyle='#ffffff'; circle(px,midY+total,5); ctx.fill();
+  }
+  var redTotal = waveY(redX,0) + (WV.second?waveY(redX,ph):0);
+  ball3d(redX,midY+redTotal,11,'#ffb3ab','#d63c26');
+  ctx.strokeStyle='rgba(255,120,100,.6)'; ctx.lineWidth=2; ctx.setLineDash([3,5]);
+  ctx.beginPath(); ctx.moveTo(redX,midY-waveAmpEff*(WV.second?2:1)-20);
+  ctx.lineTo(redX,midY+waveAmpEff*(WV.second?2:1)+20); ctx.stroke(); ctx.setLineDash([]);
+  if (WV.second){
+    var p = ((WV.phase%360)+360)%360;
+    if (p>165 && p<195) setHud('🤯 Die Wellen löschen sich aus – das Seil ist flach!');
+    else if (p<15 || p>345) setHud('💪 Die Wellen verstärken sich – doppelt so hoch!');
+    else setHud('Gelb = beide Wellen zusammen · Verschiebung '+WV.phase+'°');
+  } else {
+    setHud('Der rote Punkt geht nur auf und ab – die Welle läuft weiter! 🌊');
+  }
+}
+
+/* ================= Zeiger-Steuerung ================= */
+function canvasPos(e){
+  var r = canvas.getBoundingClientRect();
+  return { x:(e.clientX-r.left)*(W/r.width), y:(e.clientY-r.top)*(H/r.height) };
+}
+canvas.addEventListener('pointerdown',function(e){
+  e.preventDefault();
+  canvas.setPointerCapture(e.pointerId);
+  var p = canvasPos(e);
+  if (sim==='pendulum'){
+    P.dragging=true; P.dragVel=0; P.lastTime=performance.now();
+    dragPendulum(p);
+  } else if (sim==='balls'){
+    B.drag={x0:p.x,y0:p.y,x1:p.x,y1:p.y};
+  } else if (sim==='spring'){
+    var g=springGeom();
+    if (Math.abs(p.x-g.x)<90 && Math.abs(p.y-g.blockY)<80){
+      S.dragging=true; S.dragVel=0; S.lastTime=performance.now(); S.lastY=S.y;
+      dragSpring(p);
+    }
+  } else if (sim==='cannon'){
+    fireCannon();
+  } else if (sim==='orbit'){
+    if (O.mode==='ready') launchOrbit(); else resetOrbit();
+  }
+});
+canvas.addEventListener('pointermove',function(e){
+  var p = canvasPos(e);
+  if (sim==='pendulum' && P.dragging) dragPendulum(p);
+  else if (sim==='balls' && B.drag){ B.drag.x1=p.x; B.drag.y1=p.y; }
+  else if (sim==='spring' && S.dragging) dragSpring(p);
+});
+function pointerEnd(e){
+  if (sim==='pendulum' && P.dragging){
+    P.dragging=false;
+    P.omega = clamp(P.dragVel,-4.5,4.5);
+    P.count=0; P.measured=null; P.lastCross=0;
+  } else if (sim==='balls' && B.drag){
+    var d=B.drag; B.drag=null;
+    var vx=(d.x1-d.x0)*4.2, vy=(d.y1-d.y0)*4.2;
+    addBall(clamp(d.x0,16,W-16), clamp(d.y0,16,H-42), clamp(vx,-900,900), clamp(vy,-900,900));
+  } else if (sim==='spring' && S.dragging){
+    S.dragging=false;
+    S.v = clamp(S.dragVel,-3,3);
+  }
+}
+canvas.addEventListener('pointerup',pointerEnd);
+canvas.addEventListener('pointercancel',pointerEnd);
+function dragPendulum(p){
+  var g=pendulumGeom();
+  var theta=clamp(Math.atan2(p.x-g.px, Math.max(20,p.y-g.py)),-1.45,1.45);
+  var now=performance.now(), dtm=(now-P.lastTime)/1000;
+  if (dtm>0.01){ P.dragVel=(theta-P.theta)/dtm*0.55; P.lastTime=now; }
+  P.theta=theta; P.omega=0;
+}
+function dragSpring(p){
+  var g=springGeom();
+  var y=clamp((p.y-g.eqY)/g.ppm,-0.85,0.85);
+  var now=performance.now(), dtm=(now-S.lastTime)/1000;
+  if (dtm>0.01){ S.dragVel=(y-S.y)/dtm*0.6; S.lastTime=now; }
+  S.y=y; S.v=0;
+}
+
+/* ================= Hauptschleife ================= */
+var lastTs = performance.now();
+function frame(ts){
+  var dt = Math.min(0.033,(ts-lastTs)/1000);
+  lastTs = ts;
+  var t = ts/1000;
+  if (!paused){
+    if (sim==='cannon'){ updateCannon(dt); drawCannon(t); }
+    else if (sim==='pendulum'){ updatePendulum(dt); drawPendulum(t); }
+    else if (sim==='balls'){ updateBalls(dt); drawBalls(t); }
+    else if (sim==='spring'){ updateSpring(dt); drawSpring(t); }
+    else if (sim==='orbit'){ updateOrbit(dt); drawOrbit(t); }
+    else if (sim==='waves'){ drawWaves(t,dt); }
+  }
+  requestAnimationFrame(frame);
+}
+setHud(HINTS.cannon);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
