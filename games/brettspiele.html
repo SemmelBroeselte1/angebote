@@ -149,7 +149,7 @@ details.rules li{margin:5px 0}
 /* generic board grids */
 /* Feste, gleich hohe Reihen (minmax(0,1fr)) + min-*:0 an den Zellen:
    sonst bestimmt der Inhalt die Feldgröße – leere Reihen werden
-   kleiner als Reihen mit Figuren (Schach, Dame, Reversi, Halma …). */
+   kleiner als Reihen mit Figuren (Schach, Dame, Reversi …). */
 .bgrid{display:grid; grid-auto-rows:minmax(0,1fr); width:100%; aspect-ratio:1; border-radius:12px; overflow:hidden; border:3px solid var(--wood-d); background:var(--board-light)}
 .bgrid .cell{position:relative; display:flex; align-items:center; justify-content:center; min-width:0; min-height:0}
 .piece{
@@ -1842,282 +1842,334 @@ var Schach=(function(){
   }
   return {start:start};
 })();
-/* ================= Halma ================= */
+/* ================= Stern-Halma ================= */
 var Halma=(function(){
-  /* Klassisches Halma-Brett: 16x16 Felder, 19 Kegel je Spieler.
-     Die Eckhöfe sind 5, 5, 4, 3 und 2 Felder breit (= 19 Felder).
-     Spieler 0 (Rot): Hof unten links, Ziel oben rechts.
-     Spieler 1 (Blau): Hof oben rechts, Ziel unten links. */
-  var N=16, COL=["#c23b2e","#2b5ea7"], DIRS=[[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
-  var CAMP_W=[5,5,4,3,2];
+  /* Stern-Halma (Chinese Checkers): sechszackiger Stern mit 121 Löchern,
+     je 10 Kegel im dreieckigen Hof (Reihen 1-2-3-4).
+     Spieler 0 (Rot): Hof unten, Ziel oben. Spieler 1 (Blau): umgekehrt.
+     Axial-Koordinaten (q,r), s=-q-r. q ist die Reihe von oben (negativ)
+     nach unten (positiv); Bildschirm: x = r + q/2, y = q * √3/2.
+     Damit liegen die Höfe genau oben (q<=-5) und unten (q>=5). */
+  var COL=["#c23b2e","#2b5ea7"];
+  var DIRS=[[1,0],[-1,0],[0,1],[0,-1],[1,-1],[-1,1]];
+  var SQ3=Math.sqrt(3)/2;
+  function inBoard(q,r){
+    var s=-q-r;
+    if(Math.max(Math.abs(q),Math.abs(r),Math.abs(s))<=4) return true; /* Sechseck-Mitte */
+    if(q>=5&&r>=-4&&s>=-4) return true;    /* Spitze unten */
+    if(q<=-5&&r<=4&&s<=4) return true;     /* Spitze oben */
+    if(r>=5&&q>=-4&&s>=-4) return true;    /* Spitze oben rechts */
+    if(r<=-5&&q<=4&&s<=4) return true;     /* Spitze unten links */
+    if(s>=5&&q>=-4&&r>=-4) return true;    /* Spitze oben links */
+    if(s<=-5&&q<=4&&r<=4) return true;     /* Spitze unten rechts */
+    return false;
+  }
+  var CELLS=[], INDEX={};
+  for(var q0=-8;q0<=8;q0++) for(var r0=-8;r0<=8;r0++){
+    if(!inBoard(q0,r0)) continue;
+    INDEX[q0+","+r0]=CELLS.length;
+    CELLS.push({q:q0,r:r0,x:r0+q0/2,y:q0*SQ3});
+  }
+  function idxAt(q,r){
+    var i=INDEX[q+","+r];
+    return i===undefined?-1:i;
+  }
+  function inHome(p,i){ return p===0?CELLS[i].q>=5:CELLS[i].q<=-5; }
+  function inTarget(p,i){ return inHome(1-p,i); }
+  var TARGETS=[[],[]];
+  CELLS.forEach(function(cell,i){
+    if(inTarget(0,i)) TARGETS[0].push(i);
+    if(inTarget(1,i)) TARGETS[1].push(i);
+  });
   var st;
-  function inCamp(p,r,c){
-    var a=p===0?(N-1-r):r;      /* Reihe ab der eigenen Ecke */
-    var b=p===0?c:(N-1-c);      /* Spalte ab der eigenen Ecke */
-    return a<CAMP_W.length&&b<CAMP_W[a];
-  }
-  function targetCamp(p){return 1-p;}
-  function inB(r,c){return r>=0&&r<N&&c>=0&&c<N;}
-  /* Abstand jedes Feldes zum Zielhof (BFS auf leerem Brett) */
-  var DIST=[null,null];
-  function computeDist(){
-    for(var p=0;p<2;p++){
-      var d=[],queue=[];
-      for(var r=0;r<N;r++){d.push([]);for(var c=0;c<N;c++){
-        if(inCamp(targetCamp(p),r,c)){d[r].push(0);queue.push([r,c]);}else d[r].push(99);
-      }}
-      while(queue.length){
-        var cur=queue.shift();
-        DIRS.forEach(function(dir){
-          var nr=cur[0]+dir[0],nc=cur[1]+dir[1];
-          if(inB(nr,nc)&&d[nr][nc]===99){d[nr][nc]=d[cur[0]][cur[1]]+1;queue.push([nr,nc]);}
-        });
-      }
-      DIST[p]=d;
-    }
-  }
-  computeDist();
+  function sign(p){return p===0?1:-1;}
   function initial(){
-    var b=[];
-    for(var r=0;r<N;r++){b.push([]);for(var c=0;c<N;c++)
-      b[r].push(inCamp(0,r,c)?1:inCamp(1,r,c)?-1:0);}
+    var b=new Array(CELLS.length).fill(0);
+    CELLS.forEach(function(cell,i){
+      if(inHome(0,i)) b[i]=1;
+      else if(inHome(1,i)) b[i]=-1;
+    });
     return b;
   }
-  function sign(p){return p===0?1:-1;}
   function countInTarget(b,p){
     var n=0;
-    for(var r=0;r<N;r++)for(var c=0;c<N;c++)
-      if(b[r][c]===sign(p)&&inCamp(targetCamp(p),r,c))n++;
+    TARGETS[p].forEach(function(i){ if(b[i]===sign(p)) n++; });
     return n;
   }
+  function hasWon(b,p){
+    var n=countInTarget(b,p);
+    if(n===10) return true;
+    /* Anti-Blockade: 9 eigene im Zielhof, der letzte Platz ist vom
+       Gegner besetzt und sonst ist der Hof voll -> trotzdem gewonnen. */
+    if(n===9){
+      var full=true;
+      TARGETS[p].forEach(function(i){ if(!b[i]) full=false; });
+      if(full) return true;
+    }
+    return false;
+  }
   /* Alle Züge eines Kegels: Schritte und Sprungketten (mit Weg) */
-  function movesFrom(b,r,c){
-    var res=[];
+  function movesFrom(b,i){
+    var res=[], cell=CELLS[i];
     DIRS.forEach(function(d){
-      var nr=r+d[0],nc=c+d[1];
-      if(inB(nr,nc)&&!b[nr][nc])res.push({from:[r,c],path:[[nr,nc]],jump:false});
+      var ni=idxAt(cell.q+d[0],cell.r+d[1]);
+      if(ni>=0&&!b[ni]) res.push({from:i,path:[ni],jump:false});
     });
-    var visited={};visited[r+"_"+c]=true;
-    (function dfs(cr,cc,path){
+    var visited={}; visited[i]=true;
+    (function dfs(ci,path){
+      var c=CELLS[ci];
       DIRS.forEach(function(d){
-        var mr=cr+d[0],mc=cc+d[1],lr=cr+2*d[0],lc=cc+2*d[1];
-        if(!inB(lr,lc))return;
-        var midOccupied=b[mr][mc]!==0&&!(mr===r&&mc===c);
-        var landEmpty=!b[lr][lc]||(lr===r&&lc===c);
-        if(midOccupied&&landEmpty&&!visited[lr+"_"+lc]){
-          visited[lr+"_"+lc]=true;
-          var np=path.concat([[lr,lc]]);
-          res.push({from:[r,c],path:np,jump:true});
-          dfs(lr,lc,np);
-          delete visited[lr+"_"+lc];
+        var mi=idxAt(c.q+d[0],c.r+d[1]);
+        var li=idxAt(c.q+2*d[0],c.r+2*d[1]);
+        if(mi<0||li<0) return;
+        /* mi!==i: Das Startloch ist in b noch besetzt, in Wirklichkeit
+           aber schon verlassen – darüber darf nicht gesprungen werden. */
+        if(b[mi]!==0&&mi!==i&&!b[li]&&!visited[li]){
+          visited[li]=true;
+          var np=path.concat([li]);
+          res.push({from:i,path:np,jump:true});
+          dfs(li,np);
+          delete visited[li];
         }
       });
-    })(r,c,[]);
+    })(i,[]);
     return res;
   }
   function allMoves(b,p){
     var res=[];
-    for(var r=0;r<N;r++)for(var c=0;c<N;c++)
-      if(b[r][c]===sign(p))res=res.concat(movesFrom(b,r,c));
+    for(var i=0;i<CELLS.length;i++)
+      if(b[i]===sign(p)) res=res.concat(movesFrom(b,i));
     return res;
   }
   function applyMove(b,m,p){
-    var nb=b.map(function(row){return row.slice();});
-    var to=m.path[m.path.length-1];
-    nb[m.from[0]][m.from[1]]=0;
-    nb[to[0]][to[1]]=sign(p);
+    var nb=b.slice(), to=m.path[m.path.length-1];
+    nb[m.from]=0;
+    nb[to]=sign(p);
     return nb;
   }
-  var TARGET_CELLS=[[],[]];
-  for(var tr0=0;tr0<N;tr0++)for(var tc0=0;tc0<N;tc0++){
-    if(inCamp(1,tr0,tc0))TARGET_CELLS[0].push([tr0,tc0]);
-    if(inCamp(0,tr0,tc0))TARGET_CELLS[1].push([tr0,tc0]);
+  function hexDist(a,b){
+    var dq=CELLS[a].q-CELLS[b].q, dr=CELLS[a].r-CELLS[b].r;
+    return (Math.abs(dq)+Math.abs(dr)+Math.abs(dq+dr))/2;
   }
   function progress(b,p){
     /* Jeder Kegel wird einem eigenen Zielfeld zugeordnet (gierig nach
        Abstand) – so packt die KI den Zielhof im Endspiel richtig. */
-    var pieces=[],corner=0;
-    var tr=p===0?0:N-1,tc=p===0?N-1:0;
-    for(var r=0;r<N;r++)for(var c=0;c<N;c++)if(b[r][c]===sign(p)){
-      pieces.push([r,c]);
-      corner+=Math.max(Math.abs(r-tr),Math.abs(c-tc));
-    }
+    var pieces=[];
+    for(var i=0;i<CELLS.length;i++) if(b[i]===sign(p)) pieces.push(i);
     var pairs=[];
     pieces.forEach(function(pc,i){
-      TARGET_CELLS[p].forEach(function(cell,j){
-        pairs.push({i:i,j:j,d:Math.max(Math.abs(pc[0]-cell[0]),Math.abs(pc[1]-cell[1]))});
+      TARGETS[p].forEach(function(cell,j){
+        pairs.push({i:i,j:j,d:hexDist(pc,cell)});
       });
     });
     pairs.sort(function(a,b2){return a.d-b2.d;});
     var usedP={},usedC={},sum=0,max=0,assigned=0;
     for(var k=0;k<pairs.length&&assigned<pieces.length;k++){
       var pr=pairs[k];
-      if(usedP[pr.i]||usedC[pr.j])continue;
-      usedP[pr.i]=true;usedC[pr.j]=true;assigned++;
-      sum+=pr.d; if(pr.d>max)max=pr.d;
+      if(usedP[pr.i]||usedC[pr.j]) continue;
+      usedP[pr.i]=true; usedC[pr.j]=true; assigned++;
+      sum+=pr.d; if(pr.d>max) max=pr.d;
     }
     var home=0;
-    pieces.forEach(function(pc){if(inCamp(p,pc[0],pc[1]))home++;});
-    return {sum:sum,max:max,corner:corner,inTarget:countInTarget(b,p),home:home};
-  }
-  function hasWon(b,p){
-    var inT=countInTarget(b,p);
-    if(inT===19)return true;
-    /* Anti-Blockade: Zielhof komplett besetzt, nur ein gegnerischer
-       Kegel blockiert den letzten Platz -> trotzdem gewonnen. */
-    if(inT===18){
-      var full=true;
-      TARGET_CELLS[p].forEach(function(cell){if(!b[cell[0]][cell[1]])full=false;});
-      if(full)return true;
-    }
-    return false;
+    pieces.forEach(function(pc){ if(inHome(p,pc)) home++; });
+    return {sum:sum,max:max,inTarget:countInTarget(b,p),home:home};
   }
   function scoreMove(b,m,p,before){
     before=before||progress(b,p);
     var nb=applyMove(b,m,p), after=progress(nb,p);
-    var s=(before.sum-after.sum)*10+(before.max-after.max)*4+
-          (after.inTarget-before.inTarget)*6+(before.corner-after.corner)*0.4+
-          (before.home-after.home)*14;
-    if(hasWon(nb,p))s+=10000;
+    var s=(before.sum-after.sum)*10+(before.max-after.max)*3+
+          (after.inTarget-before.inTarget)*8+(before.home-after.home)*6;
+    if(m.jump) s+=m.path.length*0.4;
+    if(hasWon(nb,p)) s+=10000;
     return s;
   }
   function aiMove(){
-    var b=st.b,moves=allMoves(b,1);
-    if(!moves.length){finishTurn();return;}
+    var b=st.b, moves=allMoves(b,1);
+    if(!moves.length){ finishTurn(); return; }
     var chosen;
-    if(diff===1&&Math.random()<0.45)chosen=pickRandom(moves);
+    if(diff===1&&Math.random()<0.45) chosen=pickRandom(moves);
     else{
       var before=progress(b,1);
-      var scored=moves.map(function(m){return{m:m,s:scoreMove(b,m,1,before)+Math.random()*(diff===1?14:2)};});
+      var scored=moves.map(function(m){
+        return {m:m,s:scoreMove(b,m,1,before)+Math.random()*(diff===1?16:2)};
+      });
       scored.sort(function(a,b2){return b2.s-a.s;});
       if(diff===3){
-        /* Auf dem 16x16-Brett gibt es mehr Züge: nur die 8 besten
-           Kandidaten gegen die beste Gegnerantwort prüfen (Handy-Tempo) */
-        var top=scored.slice(0,8),best=-1e18,cands=[];
+        /* Nur die 8 besten Kandidaten gegen die beste Gegnerantwort
+           prüfen, damit es auf dem Handy flott bleibt. */
+        var top=scored.slice(0,8), best=-1e18, cands=[];
         top.forEach(function(x){
-          var nb=applyMove(b,x.m,1);
-          var oppBest=0;
+          var nb=applyMove(b,x.m,1), oppBest=0;
           if(!hasWon(nb,1)){
             var oppBefore=progress(nb,0);
             allMoves(nb,0).forEach(function(om){
               var os=scoreMove(nb,om,0,oppBefore);
-              if(os>oppBest)oppBest=os;
+              if(os>oppBest) oppBest=os;
             });
           }
           var total=x.s-oppBest*0.55;
           if(total>best+0.01){best=total;cands=[x.m];}
-          else if(Math.abs(total-best)<=0.01)cands.push(x.m);
+          else if(Math.abs(total-best)<=0.01) cands.push(x.m);
         });
         chosen=pickRandom(cands);
       }else chosen=scored[0].m;
     }
     /* Weg Schritt für Schritt zeigen */
-    var idx=0,from=chosen.from;
+    var idx=0, from=chosen.from;
     (function step(){
-      if(idx>=chosen.path.length){finishTurn();return;}
+      if(idx>=chosen.path.length){ finishTurn(); return; }
       var to=chosen.path[idx++];
-      st.b[from[0]][from[1]]=0;
-      st.b[to[0]][to[1]]=-1;
-      st.last=to;from=to;
+      st.b[from]=0;
+      st.b[to]=-1;
+      st.last=to; from=to;
       snd(chosen.jump?"capture":"place");
       render();
-      schedule(step,chosen.jump?300:200);
+      schedule(step,chosen.jump?300:220);
     })();
   }
   function start(){
     st={b:initial(),turn:0,sel:null,jumped:false,visited:null,over:false,last:null};
-    render();turnStatus();
+    render(); turnStatus();
   }
   function turnStatus(extra){
     var p=st.turn;
-    var who=mode==="cpu"?(p===0?"Du bist dran (Rot)":"Computer denkt nach …")
-                        :GAMES.halma.names[p]+" ist dran";
-    var counts="Im Zielhof: "+(mode==="cpu"?"Du ":"Rot ")+countInTarget(st.b,0)+"/19 · "+
-               (mode==="cpu"?"Computer ":"Blau ")+countInTarget(st.b,1)+"/19.";
+    var who=mode==="cpu"
+      ? (p===0?"Du bist dran (Rot, unten)":"Computer denkt nach … (Blau, oben)")
+      : GAMES.halma.names[p]+(p===0?" (unten)":" (oben)")+" ist dran";
+    var counts="Im Zielhof: "+(mode==="cpu"?"Du ":"Rot ")+countInTarget(st.b,0)+"/10 · "+
+               (mode==="cpu"?"Computer ":"Blau ")+countInTarget(st.b,1)+"/10.";
     setStatus((extra?extra+" ":"")+who+(isHuman(p)?(st.jumped?" – weiter springen oder Zug beenden.":" – Kegel antippen."):"")+" "+counts,COL[p]);
   }
   function currentTargets(){
-    /* Map "r_c" -> {jump:bool} für den gewählten Kegel */
+    /* Map Feld-Index -> {jump:bool} für den gewählten Kegel */
     var res={};
-    if(!st.sel)return res;
-    var r=st.sel[0],c=st.sel[1];
+    if(st.sel===null) return res;
+    var cell=CELLS[st.sel];
     if(!st.jumped){
       DIRS.forEach(function(d){
-        var nr=r+d[0],nc=c+d[1];
-        if(inB(nr,nc)&&!st.b[nr][nc])res[nr+"_"+nc]={jump:false};
+        var ni=idxAt(cell.q+d[0],cell.r+d[1]);
+        if(ni>=0&&!st.b[ni]) res[ni]={jump:false};
       });
     }
     DIRS.forEach(function(d){
-      var mr=r+d[0],mc=c+d[1],lr=r+2*d[0],lc=c+2*d[1];
-      if(inB(lr,lc)&&st.b[mr][mc]&&!st.b[lr][lc]&&!(st.visited&&st.visited[lr+"_"+lc]))
-        res[lr+"_"+lc]={jump:true};
+      var mi=idxAt(cell.q+d[0],cell.r+d[1]);
+      var li=idxAt(cell.q+2*d[0],cell.r+2*d[1]);
+      if(mi>=0&&li>=0&&st.b[mi]&&!st.b[li]&&!(st.visited&&st.visited[li]))
+        res[li]={jump:true};
     });
     return res;
   }
+  /* Sternform: Sechseck-Mitte plus sechs Dreieck-Spitzen. Die Polygone
+     laufen durch die äußeren Loch-Mitten; eine dicke runde Kontur in
+     gleicher Farbe bläht sie gleichmäßig auf, sodass alle Löcher mit
+     Rand im Stern liegen. Erst eine dunkle Lage (Rand), dann die helle. */
+  var STAR_SHAPES=[
+    "-2,-3.464 2,-3.464 4,0 2,3.464 -2,3.464 -4,0",          /* Mitte */
+    "0,-6.928 -1.5,-4.33 1.5,-4.33",                          /* oben */
+    "0,6.928 -1.5,4.33 1.5,4.33",                             /* unten */
+    "6,-3.464 3,-3.464 4.5,-0.866",                           /* oben rechts */
+    "-6,3.464 -3,3.464 -4.5,0.866",                           /* unten links */
+    "-6,-3.464 -3,-3.464 -4.5,-0.866",                        /* oben links */
+    "6,3.464 3,3.464 4.5,0.866"                               /* unten rechts */
+  ];
+  function starLayer(fill,width){
+    return STAR_SHAPES.map(function(pts){
+      return '<polygon points="'+pts+'" fill="'+fill+'" stroke="'+fill+
+        '" stroke-width="'+width+'" stroke-linejoin="round"/>';
+    }).join("");
+  }
   function render(){
     var targets=isHuman(st.turn)&&!st.over?currentTargets():{};
-    var html='<div class="bgrid" style="grid-template-columns:repeat(16,1fr)">';
-    for(var r=0;r<N;r++)for(var c=0;c<N;c++){
-      var v=st.b[r][c],k=r+"_"+c;
-      var bg=(r+c)%2?"#e8d3a8":"#f6ead0";
-      if(inCamp(0,r,c))bg=(r+c)%2?"#f0c4bc":"#f7d9d3";
-      if(inCamp(1,r,c))bg=(r+c)%2?"#bcd2ec":"#d7e5f5";
-      var isSel=st.sel&&st.sel[0]===r&&st.sel[1]===c;
-      var isLast=st.last&&st.last[0]===r&&st.last[1]===c;
-      var lbl="Reihe "+(r+1)+" Spalte "+(c+1)+(v?(v>0?", roter Kegel":", blauer Kegel"):(targets[k]?", Zielfeld":""));
-      html+='<div class="cell'+(isLast?" lastmove":"")+'" data-r="'+r+'" data-c="'+c+'" role="button" tabindex="0" aria-label="'+lbl+'" style="background:'+bg+'">';
+    var svg='<svg viewBox="-6.85 -7.8 13.7 15.6" role="img" aria-label="Stern-Halma-Brett" '+
+      'style="width:100%;height:auto;display:block;filter:drop-shadow(0 5px 7px rgba(60,38,12,.35))">';
+    svg+='<defs>'+
+      '<radialGradient id="halmaRed" cx="35%" cy="30%" r="80%">'+
+      '<stop offset="0%" stop-color="#f2a49a"/><stop offset="45%" stop-color="#c23b2e"/>'+
+      '<stop offset="100%" stop-color="#8c241a"/></radialGradient>'+
+      '<radialGradient id="halmaBlue" cx="35%" cy="30%" r="80%">'+
+      '<stop offset="0%" stop-color="#a9c8ee"/><stop offset="45%" stop-color="#2b5ea7"/>'+
+      '<stop offset="100%" stop-color="#1a3f73"/></radialGradient></defs>';
+    svg+=starLayer("#8a5a33",1.4);
+    svg+=starLayer("#f6ead0",1.12);
+    /* Löcher */
+    CELLS.forEach(function(cell,i){
+      var s=-cell.q-cell.r;
+      var fill="#e8d3a8";
+      if(inHome(0,i)) fill="#f0c4bc";
+      else if(inHome(1,i)) fill="#bcd2ec";
+      else if(Math.abs(cell.q)>=5||Math.abs(cell.r)>=5||Math.abs(s)>=5) fill="#ecd9ae";
+      svg+='<circle cx="'+cell.x.toFixed(3)+'" cy="'+cell.y.toFixed(3)+'" r="0.34" fill="'+fill+
+        '" stroke="rgba(122,84,40,.55)" stroke-width="0.05"/>';
+      svg+='<circle cx="'+cell.x.toFixed(3)+'" cy="'+cell.y.toFixed(3)+'" r="0.24" fill="rgba(122,84,40,.28)"/>';
+    });
+    /* Ziel-Markierungen und Kegel */
+    CELLS.forEach(function(cell,i){
+      var v=st.b[i];
+      if(targets[i]&&!v){
+        svg+=targets[i].jump
+          ? '<circle cx="'+cell.x.toFixed(3)+'" cy="'+cell.y.toFixed(3)+'" r="0.31" fill="rgba(46,107,52,.18)" stroke="rgba(46,107,52,.9)" stroke-width="0.09"/>'
+          : '<circle cx="'+cell.x.toFixed(3)+'" cy="'+cell.y.toFixed(3)+'" r="0.17" fill="rgba(46,107,52,.75)" stroke="#fff" stroke-width="0.05"/>';
+      }
       if(v){
         var p=v>0?0:1;
-        html+='<span class="piece" style="width:86%;height:86%;background:radial-gradient(circle at 35% 30%,#ffffff88,transparent 45%),'+COL[p]+
-          (isSel?';outline:3px solid #ffd54f;outline-offset:1px':"")+'">'+
-          '<span style="width:38%;height:38%;border-radius:50%;background:rgba(255,255,255,.85)"></span></span>';
-      }else if(targets[k]){
-        html+=targets[k].jump
-          ?'<span style="width:62%;height:62%;border-radius:50%;border:3px solid rgba(46,107,52,.85);background:rgba(46,107,52,.18);cursor:pointer;z-index:3"></span>'
-          :'<span class="target-dot" style="width:44%;height:44%"></span>';
+        if(st.sel===i)
+          svg+='<circle cx="'+cell.x.toFixed(3)+'" cy="'+cell.y.toFixed(3)+'" r="0.48" fill="none" stroke="#ffd54f" stroke-width="0.1"/>';
+        else if(st.last===i)
+          svg+='<circle cx="'+cell.x.toFixed(3)+'" cy="'+cell.y.toFixed(3)+'" r="0.47" fill="none" stroke="#f2c230" stroke-width="0.07"/>';
+        svg+='<circle cx="'+cell.x.toFixed(3)+'" cy="'+cell.y.toFixed(3)+'" r="0.4" fill="url(#'+
+          (p===0?"halmaRed":"halmaBlue")+')" stroke="rgba(0,0,0,.4)" stroke-width="0.045"/>';
+        svg+='<circle cx="'+(cell.x-0.13).toFixed(3)+'" cy="'+(cell.y-0.15).toFixed(3)+
+          '" r="0.11" fill="rgba(255,255,255,.75)"/>';
       }
-      html+="</div>";
-    }
-    html+="</div>";
-    $("boardArea").innerHTML=html;
-    Array.prototype.forEach.call(document.querySelectorAll("#boardArea .cell"),function(cell){
-      cell.addEventListener("click",function(){
-        onCell(parseInt(cell.getAttribute("data-r"),10),parseInt(cell.getAttribute("data-c"),10));
+    });
+    /* Tipp-Flächen über allem */
+    CELLS.forEach(function(cell,i){
+      var v=st.b[i];
+      var lbl=v?(v>0?"Roter Kegel":"Blauer Kegel"):(targets[i]?"Zielfeld":"Leeres Loch");
+      svg+='<circle class="halma-hit" data-i="'+i+'" cx="'+cell.x.toFixed(3)+'" cy="'+cell.y.toFixed(3)+
+        '" r="0.49" fill="transparent" role="button" tabindex="0" aria-label="'+lbl+'" style="cursor:pointer"/>';
+    });
+    svg+="</svg>";
+    $("boardArea").innerHTML=svg;
+    Array.prototype.forEach.call(document.querySelectorAll(".halma-hit"),function(el){
+      el.addEventListener("click",function(){
+        onCell(parseInt(el.getAttribute("data-i"),10));
       });
     });
     renderAction();
   }
   function renderAction(){
     var aa=$("actionArea");
-    if(st.over){aa.innerHTML="";return;}
+    if(st.over){ aa.innerHTML=""; return; }
     if(isHuman(st.turn)&&st.jumped){
       aa.innerHTML='<div class="hint">Du darfst mit demselben Kegel weiter springen – oder den Zug beenden.</div>'+
         '<button type="button" class="btn" id="halmaEnd">Zug beenden</button>';
-      $("halmaEnd").onclick=function(){finishTurn();};
+      $("halmaEnd").onclick=function(){ finishTurn(); };
     }else if(isHuman(st.turn)){
-      aa.innerHTML='<div class="hint">Kegel antippen: grüne Punkte = Schritt, grüne Ringe = Sprung über einen Kegel.</div>';
+      aa.innerHTML='<div class="hint">Kegel antippen: grüne Punkte = Schritt, grüne Ringe = Sprung über einen Kegel.'+
+        '<br><span style="font-weight:600">Rot startet unten, Ziel ist der blaue Hof oben – Blau umgekehrt.</span></div>';
     }else{
       aa.innerHTML='<div class="hint">Der Computer überlegt …</div>';
     }
   }
-  function onCell(r,c){
-    if(st.over||!isHuman(st.turn))return;
-    var p=st.turn,targets=currentTargets(),k=r+"_"+c;
-    if(st.sel&&targets[k]){
+  function onCell(i){
+    if(st.over||!isHuman(st.turn)) return;
+    var p=st.turn, targets=currentTargets();
+    if(st.sel!==null&&targets[i]){
       var from=st.sel;
-      st.b[from[0]][from[1]]=0;
-      st.b[r][c]=sign(p);
-      st.last=[r,c];
-      if(targets[k].jump){
+      st.b[from]=0;
+      st.b[i]=sign(p);
+      st.last=i;
+      if(targets[i].jump){
         snd("capture");
-        if(!st.jumped){st.jumped=true;st.visited={};st.visited[from[0]+"_"+from[1]]=true;}
-        st.visited[k]=true;
-        st.sel=[r,c];
-        if(hasWon(st.b,p)){st.over=true;render();endGame(p);return;}
+        if(!st.jumped){ st.jumped=true; st.visited={}; st.visited[from]=true; }
+        st.visited[i]=true;
+        st.sel=i;
+        if(hasWon(st.b,p)){ st.over=true; render(); endGame(p); return; }
         var more=currentTargets();
-        var hasJump=Object.keys(more).some(function(x){return more[x].jump;});
+        var hasJump=Object.keys(more).some(function(x){ return more[x].jump; });
         render();
-        if(hasJump)turnStatus("Sprung!");
+        if(hasJump) turnStatus("Sprung!");
         else finishTurn();
         return;
       }
@@ -2126,21 +2178,21 @@ var Halma=(function(){
       finishTurn();
       return;
     }
-    if(!st.jumped&&st.b[r][c]===sign(p)){
-      st.sel=[r,c];snd("place");render();
-    }else if(st.sel&&!st.jumped){
-      st.sel=null;render();
+    if(!st.jumped&&st.b[i]===sign(p)){
+      st.sel=i; snd("place"); render();
+    }else if(st.sel!==null&&!st.jumped){
+      st.sel=null; render();
     }
   }
   function finishTurn(){
     var p=st.turn;
-    st.sel=null;st.jumped=false;st.visited=null;
+    st.sel=null; st.jumped=false; st.visited=null;
     if(hasWon(st.b,p)){
-      st.over=true;render();endGame(p);return;
+      st.over=true; render(); endGame(p); return;
     }
     st.turn=1-p;
-    render();turnStatus();
-    if(mode==="cpu"&&st.turn===1)schedule(aiMove,700);
+    render(); turnStatus();
+    if(mode==="cpu"&&st.turn===1) schedule(aiMove,700);
   }
   return {start:start};
 })();
@@ -2209,20 +2261,32 @@ function previewSVG(kind){
     return s7+"</svg>";
   }
   if(kind==="halma"){
-    /* Klassisch: 16x16, Eckhöfe 5/5/4/3/2 = 19 Kegel je Spieler */
-    var s8='<svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="#f6ead0"/>';
-    var campW=[5,5,4,3,2], cell=100/16;
-    for(var r6=0;r6<16;r6++)for(var c6=0;c6<16;c6++){
-      var a0=15-r6, inRed=a0<5&&c6<campW[a0];
-      var inBlue=r6<5&&(15-c6)<campW[r6];
-      var fill=(r6+c6)%2?"#e8d3a8":"#f6ead0";
-      if(inRed)fill="#f0c4bc"; else if(inBlue)fill="#bcd2ec";
-      s8+='<rect x="'+(c6*cell)+'" y="'+(r6*cell)+'" width="'+cell+'" height="'+cell+'" fill="'+fill+'"/>';
-      if(inRed)s8+='<circle cx="'+(c6*cell+cell/2)+'" cy="'+(r6*cell+cell/2)+'" r="2.4" fill="#c23b2e" stroke="rgba(0,0,0,.35)" stroke-width="0.5"/>';
-      if(inBlue)s8+='<circle cx="'+(c6*cell+cell/2)+'" cy="'+(r6*cell+cell/2)+'" r="2.4" fill="#2b5ea7" stroke="rgba(0,0,0,.35)" stroke-width="0.5"/>';
+    /* Stern-Halma: sechszackiger Stern, Rot unten, Blau oben */
+    var shapes=["-2,-3.464 2,-3.464 4,0 2,3.464 -2,3.464 -4,0",
+      "0,-6.928 -1.5,-4.33 1.5,-4.33","0,6.928 -1.5,4.33 1.5,4.33",
+      "6,-3.464 3,-3.464 4.5,-0.866","-6,3.464 -3,3.464 -4.5,0.866",
+      "-6,-3.464 -3,-3.464 -4.5,-0.866","6,3.464 3,3.464 4.5,0.866"];
+    var s8='<svg viewBox="-6.85 -7.8 13.7 15.6" aria-hidden="true">';
+    shapes.forEach(function(pts){
+      s8+='<polygon points="'+pts+'" fill="#8a5a33" stroke="#8a5a33" stroke-width="1.4" stroke-linejoin="round"/>';
+    });
+    shapes.forEach(function(pts){
+      s8+='<polygon points="'+pts+'" fill="#f6ead0" stroke="#f6ead0" stroke-width="1.12" stroke-linejoin="round"/>';
+    });
+    for(var q6=-8;q6<=8;q6++)for(var r6=-8;r6<=8;r6++){
+      var s6v=-q6-r6;
+      var inside=Math.max(Math.abs(q6),Math.abs(r6),Math.abs(s6v))<=4||
+        (q6>=5&&r6>=-4&&s6v>=-4)||(q6<=-5&&r6<=4&&s6v<=4)||
+        (r6>=5&&q6>=-4&&s6v>=-4)||(r6<=-5&&q6<=4&&s6v<=4)||
+        (s6v>=5&&q6>=-4&&r6>=-4)||(s6v<=-5&&q6<=4&&r6<=4);
+      if(!inside)continue;
+      var cx=(r6+q6/2).toFixed(3), cy=(q6*0.866).toFixed(3);
+      if(q6>=5)s8+='<circle cx="'+cx+'" cy="'+cy+'" r="0.4" fill="#c23b2e" stroke="rgba(0,0,0,.4)" stroke-width="0.05"/>';
+      else if(q6<=-5)s8+='<circle cx="'+cx+'" cy="'+cy+'" r="0.4" fill="#2b5ea7" stroke="rgba(0,0,0,.4)" stroke-width="0.05"/>';
+      else s8+='<circle cx="'+cx+'" cy="'+cy+'" r="0.3" fill="#e0c896" stroke="rgba(122,84,40,.5)" stroke-width="0.04"/>';
     }
-    s8+='<circle cx="46.9" cy="46.9" r="2.6" fill="#c23b2e" stroke="#ffd54f" stroke-width="1.2"/>';
-    s8+='<circle cx="53.1" cy="53.1" r="2.6" fill="#2b5ea7" stroke="rgba(0,0,0,.35)" stroke-width="0.5"/>';
+    s8+='<circle cx="-0.5" cy="-0.866" r="0.42" fill="#c23b2e" stroke="#ffd54f" stroke-width="0.12"/>';
+    s8+='<circle cx="0.5" cy="0.866" r="0.42" fill="#2b5ea7" stroke="rgba(0,0,0,.4)" stroke-width="0.05"/>';
     return s8+"</svg>";
   }
   /* leitern */
@@ -2289,16 +2353,16 @@ var GAMES={
       "<li><b>Umwandlung:</b> Ein Bauer auf der letzten Reihe wird sofort Dame, Turm, Läufer oder Springer – du wählst.</li>"+
       "<li>Steht dein König im <b>Schach</b>, musst du ihn retten. Geht das nicht mehr, ist es <b>Schachmatt</b> und die Partie vorbei. Kein legaler Zug ohne Schach heißt <b>Patt</b> – unentschieden.</li>"+
       "<li>Tippe eine Figur an: Alle erlaubten Züge werden grün gezeigt. Mit „Zug zurück“ kannst du einen Zug rückgängig machen.</li></ul>"},
-  halma:{title:"Halma",module:Halma,names:["Rot","Blau"],colors:["#c23b2e","#2b5ea7"],
-    desc:"Wettrennen der Kegel auf dem klassischen 16×16-Brett: Alle 19 eigenen Kegel in den gegenüberliegenden Hof bringen – am schnellsten geht es mit langen Sprungketten!",
+  halma:{title:"Stern-Halma",module:Halma,names:["Rot","Blau"],colors:["#c23b2e","#2b5ea7"],
+    desc:"Wettrennen auf dem sechszackigen Stern: Alle 10 eigenen Kegel vom unteren Hof in den gegenüberliegenden Hof oben bringen – am schnellsten mit langen Sprungketten!",
     chips:["2 Spieler","Wettrennen","ab 6 Jahren"],
-    rules:"<ul><li>Du spielst Rot (Hof unten links), der Computer Blau (Hof oben rechts). Ziel ist der gegenüberliegende Hof in der anderen Ecke.</li>"+
-      "<li>Gespielt wird auf dem <b>klassischen Halma-Brett: 16×16 Felder</b> mit je <b>19 Kegeln</b>. Die Eckhöfe sind 5, 5, 4, 3 und 2 Felder breit.</li>"+
-      "<li>Pro Zug bewegst du genau einen Kegel: entweder einen <b>Schritt</b> auf ein freies Nachbarfeld (auch diagonal und rückwärts) <b>oder</b> einen <b>Sprung</b> über einen direkt angrenzenden Kegel auf das freie Feld dahinter.</li>"+
-      "<li>Nach einem Sprung darfst du mit demselben Kegel gleich weiter springen – auch im Zickzack. Lange Sprungketten bringen dich am schnellsten voran!</li>"+
-      "<li>Übersprungen werden eigene und fremde Kegel, geschlagen wird nie – alle Kegel bleiben auf dem Brett.</li>"+
-      "<li>Gewonnen hat, wer zuerst alle 19 Kegel im Zielhof stehen hat. Blockiert ein einzelner gegnerischer Kegel den letzten Platz und alle anderen Zielfelder sind mit deinen Kegeln besetzt, gewinnst du ebenfalls.</li>"+
-      "<li><b>Tipp:</b> Halte deine Kegel als „Treppe“ zusammen, nutze lange Sprungketten – und lass keinen Kegel zu lange im eigenen Hof stehen, sonst wird er eingepackt!</li></ul>"},
+    rules:"<ul><li>Du spielst Rot (Dreieck-Hof unten), der Computer Blau (Hof oben) – zu zweit Rot gegen Blau, immer gegenüberliegend. Ziel ist der Hof auf der anderen Seite des Sterns.</li>"+
+      "<li>Gespielt wird auf dem <b>sechszackigen Sternbrett</b> mit 121 Löchern. Jeder hat <b>10 Kegel</b> in seinem Dreieck-Hof (Reihen mit 1, 2, 3 und 4 Kegeln).</li>"+
+      "<li>Pro Zug bewegst du genau einen Kegel: entweder einen <b>Schritt</b> auf ein freies Nachbarloch (in alle 6 Richtungen, auch rückwärts) <b>oder</b> einen <b>Sprung</b> über einen direkt angrenzenden Kegel auf das freie Loch dahinter.</li>"+
+      "<li>Nach einem Sprung darfst du mit demselben Kegel gleich weiter springen – auch im Zickzack und mit Richtungswechsel. Schritte und Sprünge lassen sich in einem Zug nicht mischen.</li>"+
+      "<li>Übersprungen werden eigene und fremde Kegel, geschlagen wird nie – alle Kegel bleiben auf dem Brett. Auch die leeren Seiten-Spitzen des Sterns darfst du betreten.</li>"+
+      "<li>Gewonnen hat, wer zuerst alle 10 Kegel im gegenüberliegenden Hof stehen hat. Blockiert ein einzelner gegnerischer Kegel den letzten Platz und alle anderen Ziellöcher sind mit deinen Kegeln besetzt, gewinnst du ebenfalls.</li>"+
+      "<li><b>Tipp:</b> Baue dir eine „Treppe“ aus Kegeln für lange Sprungketten – aber Vorsicht: Der Gegner kann deine Treppe genauso benutzen! Und lass keinen Kegel zu lange im eigenen Hof stehen.</li></ul>"},
   leitern:{title:"Schlangen & Leitern",module:Leitern,names:["Rot","Blau"],colors:["#c23b2e","#2b5ea7"],noDiff:true,
     desc:"Würfeln, Leitern hochklettern und bloß nicht auf eine Schlange treten! Wer genau auf der 100 landet, gewinnt.",
     chips:["2 Spieler","Würfelglück","ab 5 Jahren"],
@@ -2312,7 +2376,7 @@ var RULE_URLS={
   schach:"https://www.blinky.games/learn/de/chess-rules.html",
   dame:"https://www.spielregeln-spielanleitungen.de/spiel/dame/",
   muehle:"https://www.boardgamez.de/spiele/muehle",
-  halma:"https://www.spielregeln-spielanleitungen.de/spiel/halma/",
+  halma:"https://www.blinky.games/learn/de/chinese-checkers-rules.html",
   vier:"https://www.spielregeln-spielanleitungen.de/spiel/vier-gewinnt/",
   reversi:"https://www.spielregeln-spielanleitungen.de/brettspiel/reversi/",
   leitern:"https://vanikar.games/de/boardgames/snakes-and-ladders/"
