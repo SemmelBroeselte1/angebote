@@ -1,0 +1,1158 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>Stromkreis-Experimente</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#e8f0fe; --bg2:#dbeafe; --card:#ffffff; --card2:#f4f8ff;
+  --ink:#14213d; --muted:#4b5b7a; --line:#c7d7f5;
+  --blue:#2563eb; --blue-d:#1d4ed8; --yellow:#ffc21c; --amber:#f59e0b;
+  --coral:#f4534a; --teal:#0d9488; --green:#16a34a; --purple:#7c3aed;
+  --wire:#3b4a6b; --shadow:0 10px 28px rgba(20,45,110,.14);
+  --stage:#fdfdff;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#0a1128; --bg2:#101b3d; --card:#141f42; --card2:#1a2750;
+    --ink:#eef3ff; --muted:#a9bce0; --line:#2b3c6e;
+    --blue:#4f83f1; --blue-d:#3b6fe0; --wire:#9db4e4;
+    --shadow:0 10px 28px rgba(0,0,0,.45); --stage:#0e1734;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:"Nunito",system-ui,sans-serif;background:linear-gradient(180deg,var(--bg2),var(--bg) 340px);color:var(--ink);
+  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));}
+h1,h2,h3{font-family:"Fredoka","Nunito",sans-serif;line-height:1.12;margin:0}
+p{line-height:1.55}
+button{font-family:inherit;cursor:pointer;min-height:44px}
+.wrap{max-width:1060px;margin:0 auto;padding:0 16px 64px}
+body.age6 .only12{display:none!important}
+body.age12 .only6{display:none!important}
+
+/* Kopfleiste */
+.topbar{position:sticky;top:0;z-index:50;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:2px solid var(--line)}
+.topbar-in{max-width:1060px;margin:0 auto;padding:10px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.ageswitch{display:flex;background:var(--card);border:2px solid var(--line);border-radius:999px;padding:4px;gap:4px}
+.ageswitch button{border:0;background:transparent;color:var(--muted);font-weight:900;font-size:1rem;padding:8px 18px;border-radius:999px;min-height:44px}
+.ageswitch button[aria-pressed="true"]{background:var(--yellow);color:#3a2a00;box-shadow:0 3px 0 #d99e00}
+.points{margin-left:auto;display:flex;align-items:center;gap:8px;background:var(--card);border:2px solid var(--line);border-radius:999px;padding:8px 16px;font-weight:900}
+.points .star{color:var(--amber);font-size:1.25rem;line-height:1}
+
+/* Held */
+.hero{padding:34px 0 8px;display:grid;grid-template-columns:1.25fr .75fr;gap:24px;align-items:center}
+.hero h1{font-size:clamp(2.1rem,6vw,3.6rem);font-weight:700}
+.hero h1 .hl{color:var(--blue)}
+.hero h1 .hl2{color:var(--amber)}
+.hero p.lead{font-size:1.13rem;color:var(--muted);font-weight:600;max-width:34em}
+.hero-art{background:var(--stage);border:2px solid var(--line);border-radius:24px;box-shadow:var(--shadow);padding:10px}
+.hero-art svg{display:block;width:100%;height:auto}
+.safety{display:flex;gap:14px;align-items:flex-start;background:#fff3d6;border:2px solid #f2c94c;color:#5b4300;border-radius:18px;padding:14px 18px;margin:18px 0 6px;font-weight:700}
+@media (prefers-color-scheme:dark){.safety{background:#3a2f0d;color:#ffe9a8;border-color:#8a6d1a}}
+.safety .ico{font-size:1.6rem;line-height:1.1;flex:none}
+.safety p{margin:0}
+
+/* Navigation */
+.nav{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0 8px}
+.nav a{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:9px 16px;background:var(--card);border:2px solid var(--line);
+  border-radius:999px;color:var(--ink);text-decoration:none;font-weight:900;font-size:.95rem}
+.nav a:hover{border-color:var(--blue)}
+.nav .dot{width:12px;height:12px;border-radius:50%;flex:none}
+
+/* Experiment-Karten */
+.exp{background:var(--card);border:2px solid var(--line);border-radius:26px;box-shadow:var(--shadow);padding:24px;margin:26px 0;scroll-margin-top:92px}
+.exp-head{display:flex;gap:16px;align-items:flex-start;margin-bottom:6px}
+.num{flex:none;width:52px;height:52px;border-radius:16px;display:grid;place-items:center;font-family:"Fredoka";font-size:1.5rem;font-weight:700;color:#fff;box-shadow:0 4px 0 rgba(0,0,0,.18)}
+.exp h2{font-size:clamp(1.45rem,4vw,2rem)}
+.exp .sub{color:var(--muted);font-weight:700;margin:4px 0 0}
+.expl{font-size:1.05rem;max-width:62em}
+.expl b{color:var(--blue)}
+.stage{background:var(--stage);border:2px dashed var(--line);border-radius:20px;padding:8px;margin:16px 0}
+.stage svg{display:block;width:100%;height:auto;max-height:430px}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0}
+.btn{border:2px solid var(--line);background:var(--card2);color:var(--ink);border-radius:999px;padding:10px 20px;font-weight:900;font-size:1rem;min-height:48px}
+.btn:hover{border-color:var(--blue)}
+.btn.primary{background:var(--blue);border-color:var(--blue-d);color:#fff;box-shadow:0 4px 0 var(--blue-d)}
+.btn.primary:active{transform:translateY(2px);box-shadow:0 2px 0 var(--blue-d)}
+.btn.warn{background:var(--coral);border-color:#c93a33;color:#fff;box-shadow:0 4px 0 #c93a33}
+.btn[aria-pressed="true"]{background:var(--yellow);border-color:#d99e00;color:#3a2a00}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.status{font-weight:900;font-size:1.05rem;background:var(--card2);border:2px solid var(--line);border-radius:14px;padding:12px 16px;margin:12px 0}
+.status.good{border-color:var(--green);color:var(--green)}
+.status.bad{border-color:var(--coral);color:var(--coral)}
+.mission{display:flex;gap:12px;align-items:flex-start;background:color-mix(in srgb,var(--purple) 10%,var(--card));border:2px solid color-mix(in srgb,var(--purple) 45%,var(--card));border-radius:16px;padding:13px 16px;margin:14px 0;font-weight:700}
+.mission .tag{flex:none;background:var(--purple);color:#fff;font-weight:900;border-radius:999px;padding:4px 12px;font-size:.82rem;margin-top:2px}
+.mission.done{border-color:var(--green)}
+.mission.done .tag{background:var(--green)}
+.real{border-top:2px dotted var(--line);margin-top:16px;padding-top:14px;color:var(--muted);font-weight:600}
+.real b{color:var(--ink)}
+.profi{background:color-mix(in srgb,var(--blue) 9%,var(--card));border:2px solid color-mix(in srgb,var(--blue) 40%,var(--card));border-radius:16px;padding:14px 18px;margin:14px 0}
+.profi h3{font-size:1.05rem;color:var(--blue);margin-bottom:6px}
+.profi p{margin:6px 0}
+code.formula{font-family:"Fredoka";font-size:1.15rem;background:var(--card);border:2px solid var(--line);border-radius:10px;padding:3px 12px;display:inline-block;margin:4px 0}
+
+/* SVG-Bauteile */
+.wire{fill:none;stroke:var(--wire);stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
+.wire-thin{fill:none;stroke:var(--wire);stroke-width:5;stroke-linecap:round}
+.electron{fill:var(--yellow);stroke:#8a6200;stroke-width:1.6}
+.bulb .glow{fill:var(--yellow);opacity:0;transition:opacity .25s}
+.bulb .glass{fill:#dbe6f7;stroke:var(--wire);stroke-width:4;transition:fill .25s}
+.bulb .filament{fill:none;stroke:#8a6200;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
+.bulb .base{fill:#94a7c9;stroke:var(--wire);stroke-width:3}
+.bulb.broken .glass{fill:#c9cedb}
+.bulb .crack{display:none;stroke:#475069;stroke-width:3;fill:none;stroke-linecap:round}
+.bulb.broken .crack{display:block}
+.battery-body{fill:#f4534a;stroke:#a52a24;stroke-width:3.5}
+.battery-top{fill:#94a7c9;stroke:var(--wire);stroke-width:3}
+.battery-plus{font-family:"Fredoka";font-weight:700;fill:#fff}
+.lbl{font-family:"Nunito";font-weight:900;fill:var(--ink);font-size:19px}
+.lbl-small{font-family:"Nunito";font-weight:800;fill:var(--muted);font-size:16px}
+.clickable{cursor:pointer}
+#wireLeft,#wireTop,#wireRight{stroke-width:11;stroke-linecap:round}
+.switch-blade{stroke:var(--wire);stroke-width:7;stroke-linecap:round;transition:transform .22s}
+.switch-dot{fill:var(--card);stroke:var(--wire);stroke-width:4}
+.fan-blades{transform-box:fill-box;transform-origin:center;animation:spin 1s linear infinite paused}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.fan-blades{animation:none}html{scroll-behavior:auto}}
+
+/* Material-Buttons */
+.materials{display:flex;flex-wrap:wrap;gap:10px}
+.materials .btn{display:inline-flex;align-items:center;gap:9px}
+.swatch{width:20px;height:20px;border-radius:6px;border:2px solid rgba(0,0,0,.25);flex:none}
+
+/* Wahrheitstabelle */
+table.truth{border-collapse:collapse;margin:10px 0;font-weight:800}
+table.truth th,table.truth td{border:2px solid var(--line);padding:9px 18px;text-align:center;background:var(--card2)}
+table.truth th{background:var(--card)}
+table.truth tr.now td{background:#fff0bf;color:#5b4300}
+@media (prefers-color-scheme:dark){table.truth tr.now td{background:#4a3a08;color:#ffe9a8}}
+.tablewrap{overflow-x:auto}
+
+/* Regler */
+.slider-row{display:flex;flex-wrap:wrap;gap:14px 26px;align-items:center;margin:12px 0}
+.slider-row label{font-weight:900;display:flex;flex-direction:column;gap:6px;min-width:min(260px,100%)}
+input[type=range]{width:100%;min-height:44px;accent-color:var(--blue)}
+.readout{font-family:"Fredoka";font-size:1.5rem;font-weight:600}
+.readout small{display:block;font-family:"Nunito";font-size:.85rem;font-weight:800;color:var(--muted)}
+
+/* Quiz */
+.quiz-q{border:2px solid var(--line);border-radius:18px;padding:18px;margin:16px 0;background:var(--card2)}
+.quiz-q h3{font-size:1.12rem;margin-bottom:12px}
+.quiz-opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
+.quiz-opts button{text-align:left;border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:14px;padding:13px 16px;font-weight:800;font-size:1rem;min-height:52px}
+.quiz-opts button.right{background:#d9f5e3;border-color:var(--green);color:#14532d}
+.quiz-opts button.wrong{background:#fde3e1;border-color:var(--coral);color:#7a1d18}
+@media (prefers-color-scheme:dark){
+  .quiz-opts button.right{background:#0f3a22;color:#a7f3c4}
+  .quiz-opts button.wrong{background:#471a17;color:#ffc4bf}
+}
+.quiz-feed{font-weight:900;margin:12px 0 0;min-height:1.4em}
+
+/* Begriffe + Zuhause */
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;margin:16px 0}
+.tile{background:var(--card2);border:2px solid var(--line);border-radius:18px;padding:18px}
+.tile h3{font-size:1.15rem;margin-bottom:6px}
+.tile p{margin:0;color:var(--muted);font-weight:600}
+.tile .unit{font-family:"Fredoka";color:var(--amber);font-size:1.3rem}
+ol.steps{margin:10px 0 0;padding-left:22px;color:var(--muted);font-weight:600;line-height:1.6}
+.toast{position:fixed;left:50%;bottom:calc(22px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));transform:translate(-50%,140%);z-index:80;
+  background:var(--ink);color:var(--bg);font-weight:900;border-radius:999px;padding:14px 24px;box-shadow:var(--shadow);transition:transform .35s;max-width:92vw;text-align:center}
+.toast.show{transform:translate(-50%,0)}
+footer{color:var(--muted);font-weight:700;text-align:center;padding:10px 0 0}
+@media (max-width:760px){
+  .hero{grid-template-columns:1fr;padding-top:22px}
+  .hero-art{max-width:420px}
+  .exp{padding:18px 16px}
+  .points{margin-left:0}
+}
+</style>
+</head>
+<body class="age6">
+
+<div class="topbar">
+  <div class="topbar-in">
+    <div class="ageswitch" role="group" aria-label="Alter wählen">
+      <button id="age6btn" aria-pressed="true">6 Jahre</button>
+      <button id="age12btn" aria-pressed="false">12 Jahre</button>
+    </div>
+    <div class="points" aria-live="polite"><span class="star">★</span><span><span id="points">0</span> Forscherpunkte</span></div>
+  </div>
+</div>
+
+<div class="wrap">
+
+  <header class="hero">
+    <div>
+      <h1>Stromkreis-<span class="hl">Experimente</span> zum <span class="hl2">Ausprobieren</span></h1>
+      <p class="lead only6">Warum leuchtet eine Lampe? Schalte, stecke und baue selbst – und finde heraus, wie der Strom im Kreis herumfließt.</p>
+      <p class="lead only12">Spannung, Stromstärke, Widerstand: Baue echte Schaltungen nach, miss Werte und knacke die Forscher-Missionen wie im Physikunterricht – nur spannender.</p>
+    </div>
+    <div class="hero-art" aria-hidden="true">
+      <svg viewBox="0 0 400 300">
+        <path class="wire" d="M70 250 V70 H330 V250 H70"/>
+        <path id="heroPath" d="M70 250 V70 H330 V250 H70" fill="none" stroke="none"/>
+        <g id="heroDots"></g>
+        <g class="bulb" id="heroBulb">
+          <circle class="glow" cx="200" cy="42" r="42"/>
+          <circle class="glass" cx="200" cy="42" r="27"/>
+          <path class="filament" d="M188 55 L195 40 L200 51 L205 40 L212 55"/>
+          <rect class="base" x="189" y="66" width="22" height="13" rx="3"/>
+        </g>
+        <g transform="translate(70,160)">
+          <rect class="battery-body" x="-24" y="-32" width="48" height="64" rx="9"/>
+          <rect class="battery-top" x="-10" y="-42" width="20" height="11" rx="3"/>
+          <text class="battery-plus" x="0" y="-8" text-anchor="middle" font-size="24">+</text>
+          <text class="battery-plus" x="0" y="26" text-anchor="middle" font-size="24">−</text>
+        </g>
+        <text class="lbl" x="200" y="288" text-anchor="middle">Der Strom fließt im Kreis!</text>
+      </svg>
+    </div>
+  </header>
+
+  <div class="safety" role="note">
+    <span class="ico" aria-hidden="true">⚠</span>
+    <p><span class="only6">Wichtige Regel: Experimentiere <b>nur mit Batterien</b> – und am besten mit einem Erwachsenen. Strom aus der Steckdose ist gefährlich und nichts zum Spielen!</span><span class="only12">Sicherheitsregel: Alle Experimente hier laufen mit <b>Batterien (1,5–9&nbsp;V)</b>. Netzspannung aus der Steckdose (230&nbsp;V) ist lebensgefährlich – damit wird niemals experimentiert.</span></p>
+  </div>
+
+  <nav class="nav" aria-label="Experimente">
+    <a href="#exp1"><span class="dot" style="background:#2563eb"></span>1 · Der geschlossene Kreis</a>
+    <a href="#exp2"><span class="dot" style="background:#0d9488"></span>2 · Leiter-Test</a>
+    <a href="#exp3"><span class="dot" style="background:#f4534a"></span>3 · Reihe oder parallel?</a>
+    <a href="#exp4"><span class="dot" style="background:#f59e0b"></span>4 · Mehr Power!</a>
+    <a href="#exp5"><span class="dot" style="background:#7c3aed"></span>5 · Schalter-Logik</a>
+    <a href="#exp6"><span class="dot" style="background:#16a34a"></span>6 · Baue selbst</a>
+    <a href="#quiz"><span class="dot" style="background:#db2777"></span>Forscher-Check</a>
+  </nav>
+
+  <!-- ============ EXPERIMENT 1 ============ -->
+  <section class="exp" id="exp1">
+    <div class="exp-head">
+      <div class="num" style="background:#2563eb">1</div>
+      <div>
+        <h2>Der geschlossene Kreis</h2>
+        <p class="sub only6">Ohne Kreis kein Licht!</p>
+        <p class="sub only12">Strom fließt nur im geschlossenen Stromkreis</p>
+      </div>
+    </div>
+    <p class="expl only6">Stell dir den Strom wie Wasser in einem Rohr vor: Die <b>Batterie ist die Pumpe</b>, die Kabel sind die Rohre, die <b>Lampe ist ein Wasserrad</b> und der Schalter ist ein Ventil. Nur wenn das Rohr überall geschlossen ist, kann das Wasser im Kreis fließen – und die Lampe leuchtet. Tippe auf den Schalter!</p>
+    <p class="expl only12">In den Kabeln sitzen winzige Teilchen, die <b>Elektronen</b>. Die Batterie treibt sie an wie eine Pumpe – das nennt man <b>Spannung</b>. Die Elektronen können aber nur fließen, wenn der Kreis <b>lückenlos geschlossen</b> ist. Eine einzige Unterbrechung, und überall steht der Strom still. Probiere es am Schalter aus!</p>
+    <div class="stage">
+      <svg viewBox="0 0 640 360" role="img" aria-label="Stromkreis mit Batterie, Lampe und Schalter">
+        <path class="wire" d="M110 300 V90 H530 V300 H380"/>
+        <path class="wire" d="M260 300 H110"/>
+        <path id="path1" d="M110 300 V90 H530 V300 H110" fill="none" stroke="none"/>
+        <g id="dots1"></g>
+        <g class="bulb" id="bulb1">
+          <circle class="glow" cx="320" cy="60" r="48"/>
+          <circle class="glass" cx="320" cy="60" r="31"/>
+          <path class="filament" d="M305 75 L313 57 L320 70 L327 57 L335 75"/>
+          <rect class="base" x="307" y="87" width="26" height="15" rx="3"/>
+        </g>
+        <text class="lbl" x="320" y="140" text-anchor="middle">Lampe</text>
+        <g transform="translate(110,195)">
+          <rect class="battery-body" x="-27" y="-36" width="54" height="72" rx="10"/>
+          <rect class="battery-top" x="-11" y="-47" width="22" height="12" rx="3"/>
+          <text class="battery-plus" x="0" y="-8" text-anchor="middle" font-size="27">+</text>
+          <text class="battery-plus" x="0" y="29" text-anchor="middle" font-size="27">−</text>
+        </g>
+        <text class="lbl" x="110" y="292" text-anchor="middle">Batterie</text>
+        <g class="clickable" id="switch1" role="button" aria-label="Schalter umlegen" tabindex="0">
+          <rect x="240" y="252" width="160" height="86" fill="transparent"/>
+          <circle class="switch-dot" cx="260" cy="300" r="9"/>
+          <circle class="switch-dot" cx="380" cy="300" r="9"/>
+          <line class="switch-blade" id="blade1" x1="260" y1="300" x2="380" y2="300"/>
+        </g>
+        <text class="lbl" x="320" y="348" text-anchor="middle">Schalter (tippen!)</text>
+      </svg>
+    </div>
+    <div class="controls">
+      <button class="btn primary" id="btnSwitch1">Schalter schließen</button>
+    </div>
+    <div class="status" id="status1">Der Schalter ist offen – die Lampe bleibt dunkel. Schließe den Kreis!</div>
+    <div class="mission" id="mission1"><span class="tag">Mission</span><span>Bringe die Lampe zum Leuchten – und schalte sie danach wieder aus. <span class="only12">Beobachte: Die Elektronen bewegen sich überall gleichzeitig, nicht nacheinander!</span></span></div>
+    <p class="real"><b>Echt ausprobieren:</b> <span class="only6">Du brauchst zwei Batterien (AA) hintereinander, ein kleines Lämpchen und zwei Kabel mit Krokodilklemmen. Verbinde Batterie → Lampe → zurück zur Batterie. Leuchtet sie? Dann nimm ein Kabel weg: Der Kreis ist offen!</span><span class="only12">Baue den Kreis mit AA-Batterie, Glühlämpchen (3,5&nbsp;V) und Kabeln nach. Miss mit einem Multimeter die Spannung an der Lampe – einmal bei offenem, einmal bei geschlossenem Schalter. Was fällt dir auf?</span></p>
+  </section>
+
+  <!-- ============ EXPERIMENT 2 ============ -->
+  <section class="exp" id="exp2">
+    <div class="exp-head">
+      <div class="num" style="background:#0d9488">2</div>
+      <div>
+        <h2>Leiter oder Nichtleiter?</h2>
+        <p class="sub only6">Durch welche Sachen fließt der Strom?</p>
+        <p class="sub only12">Elektrische Leiter und Isolatoren</p>
+      </div>
+    </div>
+    <p class="expl only6">Im Kabel ist eine Lücke. Stecke verschiedene Sachen dazwischen und schau, ob die Lampe leuchtet. Sachen, durch die Strom fließen kann, heißen <b>Leiter</b>. Sachen, die den Strom stoppen, heißen <b>Nichtleiter</b>.</p>
+    <p class="expl only12">Zwischen den beiden Klemmen ist eine Lücke im Kreis. <b>Leiter</b> (meist Metalle) lassen Elektronen frei wandern. <b>Isolatoren</b> wie Kunststoff oder Holz halten ihre Elektronen fest – deshalb sind Kabel mit Plastik ummantelt. Ein Material ist der Sonderfall: Finde ihn!</p>
+    <div class="stage">
+      <svg viewBox="0 0 640 360" role="img" aria-label="Leiter-Test mit Lücke im Stromkreis">
+        <path class="wire" d="M110 300 V90 H530 V150"/>
+        <path class="wire" d="M530 240 V300 H110"/>
+        <path id="path2" d="M110 300 V90 H530 V300 H110" fill="none" stroke="none"/>
+        <g id="dots2"></g>
+        <g class="bulb" id="bulb2">
+          <circle class="glow" cx="320" cy="60" r="48"/>
+          <circle class="glass" cx="320" cy="60" r="31"/>
+          <path class="filament" d="M305 75 L313 57 L320 70 L327 57 L335 75"/>
+          <rect class="base" x="307" y="87" width="26" height="15" rx="3"/>
+        </g>
+        <text class="lbl" x="320" y="140" text-anchor="middle">Lampe</text>
+        <g transform="translate(110,195)">
+          <rect class="battery-body" x="-27" y="-36" width="54" height="72" rx="10"/>
+          <rect class="battery-top" x="-11" y="-47" width="22" height="12" rx="3"/>
+          <text class="battery-plus" x="0" y="-8" text-anchor="middle" font-size="27">+</text>
+          <text class="battery-plus" x="0" y="29" text-anchor="middle" font-size="27">−</text>
+        </g>
+        <circle class="switch-dot" cx="530" cy="150" r="9"/>
+        <circle class="switch-dot" cx="530" cy="240" r="9"/>
+        <g id="materialPiece" style="display:none">
+          <rect id="materialRect" x="512" y="150" width="36" height="90" rx="8" fill="#c0c8d8" stroke="rgba(0,0,0,.35)" stroke-width="3"/>
+        </g>
+        <text class="lbl" id="materialName" x="530" y="278" text-anchor="middle">Lücke</text>
+      </svg>
+    </div>
+    <div class="controls materials" id="materials" role="group" aria-label="Material wählen"></div>
+    <div class="status" id="status2">Wähle ein Material und stecke es in die Lücke!</div>
+    <div class="mission" id="mission2"><span class="tag">Mission</span><span>Finde <b>3 Leiter</b> und <b>2 Nichtleiter</b>. <span id="mission2prog">(0/3 Leiter · 0/2 Nichtleiter)</span></span></div>
+    <p class="real"><b>Echt ausprobieren:</b> <span class="only6">Baue den Kreis aus Experiment 1 und lasse eine Lücke zwischen zwei Kabelenden. Teste Münzen, Alufolie, einen Holzstab, ein Radiergummi … Was leitet?</span><span class="only12">Teste zusätzlich: Bleistiftmine (Graphit), Salzwasser vs. destilliertes Wasser, eine Büroklammer mit Lackschicht. Erkläre die Unterschiede mit dem Elektronenmodell.</span></p>
+  </section>
+
+  <!-- ============ EXPERIMENT 3 ============ -->
+  <section class="exp" id="exp3">
+    <div class="exp-head">
+      <div class="num" style="background:#f4534a">3</div>
+      <div>
+        <h2>Reihe oder parallel?</h2>
+        <p class="sub only6">Zwei Lampen – zwei Arten, sie anzuschließen</p>
+        <p class="sub only12">Reihenschaltung vs. Parallelschaltung</p>
+      </div>
+    </div>
+    <p class="expl only6">Bei der <b>Reihe</b> sitzen beide Lampen hintereinander auf demselben Weg – sie müssen sich die Kraft der Batterie (die Spannung) teilen und leuchten schwächer. Bei <b>parallel</b> hat jede Lampe ihren eigenen Weg zur Batterie und leuchtet hell. Tippe auf eine Lampe, um sie „kaputt“ zu machen: Was passiert mit der anderen?</p>
+    <p class="expl only12">In der <b>Reihenschaltung</b> fließt derselbe Strom durch beide Lampen, die Spannung teilt sich auf – jede bekommt nur die Hälfte. In der <b>Parallelschaltung</b> liegt an jeder Lampe die volle Batteriespannung, dafür fließt insgesamt mehr Strom. Deshalb sind Lampen zu Hause parallel geschaltet! Mache eine Lampe kaputt und vergleiche.</p>
+    <div class="controls" role="group" aria-label="Schaltungsart">
+      <button class="btn" id="modeSeries" aria-pressed="true">Reihenschaltung</button>
+      <button class="btn" id="modeParallel" aria-pressed="false">Parallelschaltung</button>
+      <button class="btn" id="btnRepair3">Lampen reparieren</button>
+    </div>
+    <div class="stage">
+      <svg viewBox="0 0 640 380" role="img" aria-label="Zwei Lampen in Reihe oder parallel">
+        <g id="sceneSeries">
+          <path class="wire" d="M110 320 V110 H530 V320 H110"/>
+          <path id="path3s" d="M110 320 V110 H530 V320 H110" fill="none" stroke="none"/>
+        </g>
+        <g id="sceneParallel" style="display:none">
+          <path class="wire" d="M110 320 V110 H530 V320"/>
+          <path class="wire" d="M110 320 H530"/>
+          <path class="wire" d="M320 110 V320"/>
+          <path id="path3p" d="M110 320 V110 H320 V320 H110" fill="none" stroke="none"/>
+          <path id="path3p2" d="M110 320 V110 H530 V320 H110" fill="none" stroke="none"/>
+          <circle cx="320" cy="110" r="8" fill="var(--wire)"/>
+          <circle cx="320" cy="320" r="8" fill="var(--wire)"/>
+        </g>
+        <g id="dots3s"></g><g id="dots3p"></g><g id="dots3p2"></g>
+        <g class="bulb clickable" id="bulb3a" role="button" aria-label="Lampe A kaputt machen oder reparieren" tabindex="0">
+          <rect x="150" y="8" width="130" height="140" fill="transparent"/>
+          <circle class="glow" cx="215" cy="80" r="48"/>
+          <circle class="glass" cx="215" cy="80" r="31"/>
+          <path class="filament" d="M200 95 L208 77 L215 90 L222 77 L230 95"/>
+          <path class="crack" d="M198 62 L210 78 L202 92 L216 104"/>
+          <rect class="base" x="202" y="107" width="26" height="15" rx="3"/>
+        </g>
+        <text class="lbl" x="215" y="160" text-anchor="middle">Lampe A</text>
+        <g class="bulb clickable" id="bulb3b" role="button" aria-label="Lampe B kaputt machen oder reparieren" tabindex="0">
+          <rect x="360" y="8" width="130" height="140" fill="transparent"/>
+          <circle class="glow" cx="425" cy="80" r="48"/>
+          <circle class="glass" cx="425" cy="80" r="31"/>
+          <path class="filament" d="M410 95 L418 77 L425 90 L432 77 L440 95"/>
+          <path class="crack" d="M408 62 L420 78 L412 92 L426 104"/>
+          <rect class="base" x="412" y="107" width="26" height="15" rx="3"/>
+        </g>
+        <text class="lbl" x="425" y="160" text-anchor="middle">Lampe B</text>
+        <g transform="translate(110,215)">
+          <rect class="battery-body" x="-27" y="-36" width="54" height="72" rx="10"/>
+          <rect class="battery-top" x="-11" y="-47" width="22" height="12" rx="3"/>
+          <text class="battery-plus" x="0" y="-8" text-anchor="middle" font-size="27">+</text>
+          <text class="battery-plus" x="0" y="29" text-anchor="middle" font-size="27">−</text>
+        </g>
+        <text class="lbl-small" x="320" y="362" text-anchor="middle">Tippe auf eine Lampe, um sie kaputt zu machen</text>
+      </svg>
+    </div>
+    <div class="status" id="status3"></div>
+    <div class="profi only12">
+      <h3>Profi-Wissen: Spannungsteilung</h3>
+      <p>Reihe: An jeder Lampe liegen nur <b>0,75&nbsp;V</b> (die Hälfte von 1,5&nbsp;V) – darum das schwache Glimmen. Parallel: Jede Lampe bekommt <b>1,5&nbsp;V</b>, aber die Batterie muss doppelt so viel Strom liefern und ist schneller leer. Bei der alten Lichterkette in Reihe gingen alle Lampen aus, wenn eine kaputt war – genau wie hier!</p>
+    </div>
+    <div class="mission" id="mission3"><span class="tag">Mission</span><span>Sorge dafür, dass eine Lampe kaputt ist – und die andere trotzdem hell weiterleuchtet.</span></div>
+    <p class="real"><b>Echt ausprobieren:</b> <span class="only6">Schließe zwei Lämpchen erst hintereinander, dann nebeneinander an. Vergleiche die Helligkeit und drehe dann ein Lämpchen heraus.</span><span class="only12">Miss in beiden Schaltungen Spannung und Stromstärke an jeder Lampe und prüfe die Regeln: Reihe = gleicher Strom, Spannung teilt sich. Parallel = gleiche Spannung, Strom teilt sich.</span></p>
+  </section>
+
+  <!-- ============ EXPERIMENT 4 ============ -->
+  <section class="exp" id="exp4">
+    <div class="exp-head">
+      <div class="num" style="background:#f59e0b">4</div>
+      <div>
+        <h2>Mehr Power!</h2>
+        <p class="sub only6">Was passiert mit zwei oder drei Batterien?</p>
+        <p class="sub only12">Spannung addieren – und der Widerstand bremst</p>
+      </div>
+    </div>
+    <p class="expl only6">Eine Batterie drückt den Strom durch den Kreis. Zwei Batterien hintereinander drücken <b>doppelt so stark</b>: Die Lampe leuchtet heller und der Ventilator dreht schneller. Aber Vorsicht: Zu viel Power kann die Lampe kaputt machen! Ein <b>Widerstand</b> ist wie eine Bremse für den Strom.</p>
+    <p class="expl only12">Batterien in Reihe addieren ihre Spannung: 1,5&nbsp;V + 1,5&nbsp;V = <b>3&nbsp;V</b>. Mehr Spannung → mehr Strom → mehr Leistung. Zu viel davon überhitzt den Glühfaden, bis er durchbrennt. Ein <b>Widerstand</b> begrenzt den Strom und schützt die Bauteile – genau dafür sitzt in jeder LED-Schaltung einer.</p>
+    <div class="stage">
+      <svg viewBox="0 0 640 380" role="img" aria-label="Lampe und Ventilator mit ein bis drei Batterien">
+        <path class="wire" d="M110 320 V110 H530 V320 H110"/>
+        <path id="path4" d="M110 320 V110 H530 V320 H110" fill="none" stroke="none"/>
+        <g id="dots4"></g>
+        <g class="bulb" id="bulb4">
+          <circle class="glow" cx="250" cy="80" r="50"/>
+          <circle class="glass" cx="250" cy="80" r="31"/>
+          <path class="filament" d="M235 95 L243 77 L250 90 L257 77 L265 95"/>
+          <path class="crack" d="M233 62 L245 78 L237 92 L251 104"/>
+          <rect class="base" x="237" y="107" width="26" height="15" rx="3"/>
+        </g>
+        <text class="lbl" x="250" y="160" text-anchor="middle">Lampe</text>
+        <g id="fan4">
+          <circle cx="530" cy="215" r="52" fill="var(--card2)" stroke="var(--wire)" stroke-width="4"/>
+          <g class="fan-blades" id="fanBlades">
+            <path d="M530 215 Q505 175 528 168 Q548 178 530 215" fill="#4f83f1"/>
+            <path d="M530 215 Q570 228 562 250 Q540 258 530 215" fill="#4f83f1"/>
+            <path d="M530 215 Q492 240 492 218 Q498 198 530 215" fill="#4f83f1"/>
+          </g>
+          <circle cx="530" cy="215" r="10" fill="var(--wire)"/>
+        </g>
+        <text class="lbl" x="530" y="298" text-anchor="middle">Motor</text>
+        <g id="batteries4"></g>
+        <g id="resistor4" style="display:none">
+          <rect x="330" y="304" width="86" height="32" rx="8" fill="#e8d5b5" stroke="#8a6200" stroke-width="3"/>
+          <rect x="348" y="304" width="9" height="32" fill="#b91c1c"/>
+          <rect x="366" y="304" width="9" height="32" fill="#7c3aed"/>
+          <rect x="384" y="304" width="9" height="32" fill="#b45309"/>
+          <text class="lbl-small" x="373" y="366" text-anchor="middle">Widerstand</text>
+        </g>
+        <text class="lbl" id="volt4" x="320" y="215" text-anchor="middle" font-size="30">1,5 V</text>
+        <text class="lbl-small" x="320" y="243" text-anchor="middle">Spannung</text>
+      </svg>
+    </div>
+    <div class="controls" role="group" aria-label="Batterien">
+      <button class="btn" data-batt="1" aria-pressed="true">1 Batterie</button>
+      <button class="btn" data-batt="2" aria-pressed="false">2 Batterien</button>
+      <button class="btn" data-batt="3" aria-pressed="false">3 Batterien</button>
+      <button class="btn" id="btnResistor" aria-pressed="false">Widerstand einbauen</button>
+      <button class="btn warn" id="btnNewBulb" style="display:none">Neue Lampe einsetzen</button>
+    </div>
+    <div class="status" id="status4"></div>
+    <div class="mission" id="mission4"><span class="tag">Mission</span><span><span class="only6">Lass den Ventilator richtig schnell drehen, ohne dass die Lampe kaputt geht. Die Bremse (Widerstand) hilft dir!</span><span class="only12">Erreiche 4,5&nbsp;V Spannung, ohne die Lampe zu zerstören. Tipp: Der Widerstand begrenzt den Strom.</span></span></div>
+    <p class="real"><b>Echt ausprobieren:</b> <span class="only6">Lege zwei Batterien so hintereinander, dass Plus an Minus stößt (wie in der Fernbedienung). Die Lampe leuchtet heller! Drei Batterien an einem kleinen Lämpchen lieber nicht – es könnte durchbrennen.</span><span class="only12">Berechne vorher: Ein 3,5-V-Lämpchen an 4,5&nbsp;V – wie groß muss ein Vorwiderstand sein, damit der Strom bei 0,2&nbsp;A bleibt? (U<sub>R</sub> = 1&nbsp;V, R = U/I = 5&nbsp;Ω.) Dann nachbauen und messen.</span></p>
+  </section>
+
+  <!-- ============ EXPERIMENT 5 ============ -->
+  <section class="exp" id="exp5">
+    <div class="exp-head">
+      <div class="num" style="background:#7c3aed">5</div>
+      <div>
+        <h2>Schalter-Logik: UND &amp; ODER</h2>
+        <p class="sub only6">Zwei Schalter – wann leuchtet die Lampe?</p>
+        <p class="sub only12">So denkt ein Computer: Logikgatter aus Schaltern</p>
+      </div>
+    </div>
+    <p class="expl only6">Bei <b>UND</b> müssen <b>beide</b> Schalter zu sein – wie bei einer Geheimtür mit zwei Schlössern. Bei <b>ODER</b> reicht <b>ein</b> Schalter – wie bei der Klingel an zwei Türen. Tippe auf die Schalter A und B!</p>
+    <p class="expl only12">Zwei Schalter in Reihe ergeben eine <b>UND-Verknüpfung</b>, parallel eine <b>ODER-Verknüpfung</b>. Genau so arbeiten Computer: Milliarden winziger Schalter (Transistoren) rechnen nur mit „an“ und „aus“. Die Tabelle unten heißt <b>Wahrheitstabelle</b> – die aktuelle Zeile ist markiert.</p>
+    <div class="controls" role="group" aria-label="Logikart">
+      <button class="btn" id="modeAnd" aria-pressed="true">UND (beide nötig)</button>
+      <button class="btn" id="modeOr" aria-pressed="false">ODER (einer reicht)</button>
+    </div>
+    <div class="stage">
+      <svg viewBox="0 0 640 380" role="img" aria-label="Zwei Schalter steuern eine Lampe">
+        <g id="sceneAnd">
+          <path class="wire" d="M110 320 V110 H530 V320 H470"/>
+          <path class="wire" d="M390 320 H350"/>
+          <path class="wire" d="M270 320 H110"/>
+          <path id="path5a" d="M110 320 V110 H530 V320 H110" fill="none" stroke="none"/>
+        </g>
+        <g id="sceneOr" style="display:none">
+          <path class="wire" d="M110 320 V110 H530 V250 H350"/>
+          <path class="wire" d="M270 250 H110"/>
+          <path class="wire" d="M530 250 V320 H470"/>
+          <path class="wire" d="M390 320 H110"/>
+          <path class="wire" d="M110 250 V320"/>
+          <path id="path5o" d="M110 320 V110 H530 V250 H110" fill="none" stroke="none"/>
+          <path id="path5o2" d="M110 320 V110 H530 V320 H110" fill="none" stroke="none"/>
+          <circle cx="530" cy="250" r="8" fill="var(--wire)"/>
+          <circle cx="110" cy="250" r="8" fill="var(--wire)"/>
+        </g>
+        <g id="dots5a"></g><g id="dots5o"></g><g id="dots5o2"></g>
+        <g class="bulb" id="bulb5">
+          <circle class="glow" cx="320" cy="80" r="48"/>
+          <circle class="glass" cx="320" cy="80" r="31"/>
+          <path class="filament" d="M305 95 L313 77 L320 90 L327 77 L335 95"/>
+          <rect class="base" x="307" y="107" width="26" height="15" rx="3"/>
+        </g>
+        <text class="lbl" x="320" y="160" text-anchor="middle">Lampe</text>
+        <g transform="translate(110,215)">
+          <rect class="battery-body" x="-27" y="-36" width="54" height="72" rx="10"/>
+          <rect class="battery-top" x="-11" y="-47" width="22" height="12" rx="3"/>
+          <text class="battery-plus" x="0" y="-8" text-anchor="middle" font-size="27">+</text>
+          <text class="battery-plus" x="0" y="29" text-anchor="middle" font-size="27">−</text>
+        </g>
+        <g class="clickable" id="switchA" role="button" aria-label="Schalter A umlegen" tabindex="0">
+          <rect x="250" y="222" width="140" height="120" fill="transparent"/>
+          <circle class="switch-dot" cx="270" cy="320" r="9"/>
+          <circle class="switch-dot" cx="350" cy="320" r="9"/>
+          <line class="switch-blade" id="bladeA" x1="270" y1="320" x2="350" y2="320"/>
+        </g>
+        <g class="clickable" id="switchB" role="button" aria-label="Schalter B umlegen" tabindex="0">
+          <rect x="370" y="222" width="140" height="120" fill="transparent"/>
+          <circle class="switch-dot" cx="390" cy="320" r="9"/>
+          <circle class="switch-dot" cx="470" cy="320" r="9"/>
+          <line class="switch-blade" id="bladeB" x1="390" y1="320" x2="470" y2="320"/>
+        </g>
+        <text class="lbl" id="labelA" x="310" y="362" text-anchor="middle">Schalter A</text>
+        <text class="lbl" id="labelB" x="430" y="362" text-anchor="middle">Schalter B</text>
+      </svg>
+    </div>
+    <div class="controls">
+      <button class="btn" id="btnA" aria-pressed="false">Schalter A: aus</button>
+      <button class="btn" id="btnB" aria-pressed="false">Schalter B: aus</button>
+    </div>
+    <div class="status" id="status5"></div>
+    <div class="tablewrap">
+      <table class="truth" aria-label="Wahrheitstabelle">
+        <thead><tr><th>Schalter A</th><th>Schalter B</th><th>Lampe</th></tr></thead>
+        <tbody id="truthBody"></tbody>
+      </table>
+    </div>
+    <div class="mission" id="mission5"><span class="tag">Mission</span><span>Bringe die Lampe einmal mit <b>UND</b> zum Leuchten und einmal mit <b>ODER</b> – bei ODER darf nur <b>ein</b> Schalter an sein.</span></div>
+    <p class="real"><b>Echt ausprobieren:</b> <span class="only6">Baue aus Pappe, Alufolie und Büroklammern zwei eigene Schalter: Folie auf Pappe kleben, Büroklammer als Hebel. Damit steuerst du deine Lampe!</span><span class="only12">Wo findest du UND/ODER im Alltag? Mikrowelle (Tür zu UND Start), Treppenhauslicht (Schalter oben ODER unten). Finde je ein eigenes Beispiel und zeichne den Schaltplan.</span></p>
+  </section>
+
+  <!-- ============ EXPERIMENT 6 ============ -->
+  <section class="exp" id="exp6">
+    <div class="exp-head">
+      <div class="num" style="background:#16a34a">6</div>
+      <div>
+        <h2>Baue deinen eigenen Kreis</h2>
+        <p class="sub only6">Du bist der Erfinder!</p>
+        <p class="sub only12">Freies Labor: Verbraucher, Polung und Kabel</p>
+      </div>
+    </div>
+    <p class="expl only6">Wähle oben, was der Strom antreiben soll: eine <b>Lampe</b>, eine <b>LED</b> (ein kleines Lämpchen) oder einen <b>Motor</b>. Dann tippe auf die drei Kabel, um sie anzuschließen, und lege den Schalter um. Achtung: Die LED ist wählerisch – sie leuchtet nur in eine Richtung! Drehe notfalls die Batterie um.</p>
+    <p class="expl only12">Wähle den Verbraucher und schließe alle Kabel an. Die <b>LED</b> ist eine Diode: Sie lässt Strom nur in Durchlassrichtung fließen – bei falscher Polung bleibt sie dunkel (und geht ohne Vorwiderstand kaputt). Der <b>Motor</b> dagegen läuft in beide Richtungen, nur eben andersherum. Teste die Batterie-Drehung!</p>
+    <div class="controls" role="group" aria-label="Verbraucher wählen">
+      <button class="btn" data-load="lamp" aria-pressed="true">Lampe</button>
+      <button class="btn" data-load="led" aria-pressed="false">LED</button>
+      <button class="btn" data-load="motor" aria-pressed="false">Motor</button>
+      <button class="btn" id="btnFlip">Batterie umdrehen</button>
+    </div>
+    <div class="stage">
+      <svg viewBox="0 0 640 400" role="img" aria-label="Eigener Stromkreis zum Bauen">
+        <path id="path6" d="M130 330 V110 H510 V330 H130" fill="none" stroke="none"/>
+        <path class="wire clickable" id="wireLeft" role="button" tabindex="0" aria-label="Linkes Kabel anschließen oder abklemmen" d="M130 330 V110" stroke-dasharray="2 14" opacity=".45"/>
+        <path class="wire clickable" id="wireTop" role="button" tabindex="0" aria-label="Oberes Kabel anschließen oder abklemmen" d="M130 110 H510" stroke-dasharray="2 14" opacity=".45"/>
+        <path class="wire clickable" id="wireRight" role="button" tabindex="0" aria-label="Rechtes Kabel anschließen oder abklemmen" d="M510 110 V235" stroke-dasharray="2 14" opacity=".45"/>
+        <path class="wire" d="M510 315 V330 H130"/>
+        <g id="dots6"></g>
+        <g id="loadLamp" class="bulb">
+          <circle class="glow" cx="320" cy="80" r="48"/>
+          <circle class="glass" cx="320" cy="80" r="31"/>
+          <path class="filament" d="M305 95 L313 77 L320 90 L327 77 L335 95"/>
+          <rect class="base" x="307" y="107" width="26" height="15" rx="3"/>
+        </g>
+        <g id="loadLed" style="display:none">
+          <circle id="ledGlow" cx="320" cy="82" r="44" fill="#f4534a" opacity="0"/>
+          <path id="ledDome" d="M296 108 V84 a24 24 0 0 1 48 0 V108 Z" fill="#f3b8b4" stroke="#a52a24" stroke-width="4"/>
+          <line x1="306" y1="108" x2="306" y2="126" stroke="var(--wire)" stroke-width="5"/>
+          <line x1="334" y1="108" x2="334" y2="118" stroke="var(--wire)" stroke-width="5"/>
+        </g>
+        <g id="loadMotor" style="display:none">
+          <circle cx="320" cy="84" r="40" fill="var(--card2)" stroke="var(--wire)" stroke-width="4"/>
+          <g class="fan-blades" id="motorBlades">
+            <path d="M320 84 Q302 54 318 48 Q332 56 320 84" fill="#16a34a"/>
+            <path d="M320 84 Q350 94 344 110 Q328 116 320 84" fill="#16a34a"/>
+            <path d="M320 84 Q292 102 292 86 Q297 71 320 84" fill="#16a34a"/>
+          </g>
+          <circle cx="320" cy="84" r="8" fill="var(--wire)"/>
+        </g>
+        <text class="lbl" id="loadName" x="320" y="168" text-anchor="middle">Lampe</text>
+        <g class="clickable" id="switch6" role="button" aria-label="Schalter umlegen" tabindex="0">
+          <rect x="452" y="228" width="116" height="96" fill="transparent"/>
+          <circle class="switch-dot" cx="510" cy="235" r="9"/>
+          <circle class="switch-dot" cx="510" cy="315" r="9"/>
+          <line class="switch-blade" id="blade6" x1="510" y1="315" x2="510" y2="235"/>
+        </g>
+        <text class="lbl" x="510" y="362" text-anchor="middle">Schalter</text>
+        <g id="battery6" transform="translate(320,330) rotate(-90)">
+          <rect class="battery-body" x="-27" y="-36" width="54" height="72" rx="10"/>
+          <rect class="battery-top" x="-11" y="-47" width="22" height="12" rx="3"/>
+          <text class="battery-plus" x="0" y="-8" text-anchor="middle" font-size="27">+</text>
+          <text class="battery-plus" x="0" y="29" text-anchor="middle" font-size="27">−</text>
+        </g>
+        <text class="lbl" x="320" y="388" text-anchor="middle">Batterie</text>
+        <text class="lbl-small" x="96" y="222" text-anchor="middle" transform="rotate(-90 96 222)">Kabel tippen!</text>
+      </svg>
+    </div>
+    <div class="controls">
+      <button class="btn" id="btnWireLeft" aria-pressed="false">Kabel links</button>
+      <button class="btn" id="btnWireTop" aria-pressed="false">Kabel oben</button>
+      <button class="btn" id="btnWireRight" aria-pressed="false">Kabel rechts</button>
+      <button class="btn primary" id="btnSwitch6">Schalter schließen</button>
+      <button class="btn" id="btnReset6">Alles abbauen</button>
+    </div>
+    <div class="status" id="status6"></div>
+    <div class="mission" id="mission6"><span class="tag">Mission</span><span>Baue einen Kreis, der funktioniert – und bringe danach auch die <b>LED</b> zum Leuchten.</span></div>
+  </section>
+
+  <!-- ============ PROFI-LABOR (12) ============ -->
+  <section class="exp only12" id="ohm">
+    <div class="exp-head">
+      <div class="num" style="background:#2563eb">Ω</div>
+      <div>
+        <h2>Profi-Labor: Das Ohmsche Gesetz</h2>
+        <p class="sub">Spannung, Widerstand und Stromstärke hängen zusammen</p>
+      </div>
+    </div>
+    <p class="expl">Georg Simon Ohm fand 1826 heraus: Je größer die <b>Spannung U</b>, desto mehr <b>Strom I</b> fließt. Je größer der <b>Widerstand R</b>, desto weniger. Stelle die Regler ein und beobachte Stromstärke und Leistung.</p>
+    <p><code class="formula">I = U ÷ R</code> &nbsp; <code class="formula">P = U × I</code></p>
+    <div class="slider-row">
+      <label>Spannung U: <span id="ohmUVal">6,0 V</span>
+        <input type="range" id="ohmU" min="1.5" max="12" step="0.5" value="6">
+      </label>
+      <label>Widerstand R: <span id="ohmRVal">12 Ω</span>
+        <input type="range" id="ohmR" min="2" max="100" step="1" value="12">
+      </label>
+    </div>
+    <div class="slider-row">
+      <div class="readout"><span id="ohmI">0,50 A</span><small>Stromstärke I = U ÷ R</small></div>
+      <div class="readout"><span id="ohmP">3,0 W</span><small>Leistung P = U × I</small></div>
+      <div class="readout"><span id="ohmNote">wie ein kleines Lämpchen</span><small>Zum Vergleich</small></div>
+    </div>
+    <div class="profi">
+      <h3>Rechenaufgabe</h3>
+      <p>Eine LED braucht 20&nbsp;mA (0,02&nbsp;A) und verträgt 2&nbsp;V. An einer 9-V-Batterie müssen am Vorwiderstand 7&nbsp;V abfallen. Wie groß muss R sein? <button class="btn" id="btnOhmAnswer" style="min-height:44px;padding:6px 16px">Lösung zeigen</button></p>
+      <p id="ohmAnswer" style="display:none"><b>R = U ÷ I = 7&nbsp;V ÷ 0,02&nbsp;A = 350&nbsp;Ω.</b> In der Praxis nimmt man den nächstgrößeren Normwert: 360&nbsp;Ω oder 390&nbsp;Ω.</p>
+    </div>
+  </section>
+
+  <!-- ============ BEGRIFFE ============ -->
+  <section class="exp" id="begriffe">
+    <div class="exp-head">
+      <div class="num" style="background:#db2777">?</div>
+      <div>
+        <h2><span class="only6">Wörter der Strom-Forscher</span><span class="only12">Die wichtigsten Begriffe</span></h2>
+        <p class="sub">Zum Nachschlagen</p>
+      </div>
+    </div>
+    <div class="grid">
+      <div class="tile"><h3>Spannung <span class="unit">Volt (V)</span></h3><p class="only6">Wie stark die Batterie den Strom drückt. Eine AA-Batterie hat 1,5 Volt.</p><p class="only12">Der „Druck“, der Elektronen antreibt. AA-Zelle: 1,5&nbsp;V, Autobatterie: 12&nbsp;V, Steckdose: 230&nbsp;V.</p></div>
+      <div class="tile"><h3>Stromstärke <span class="unit">Ampere (A)</span></h3><p class="only6">Wie viel Strom durch das Kabel fließt – wie viel Wasser durchs Rohr.</p><p class="only12">Wie viele Elektronen pro Sekunde durch einen Punkt fließen. LED: 0,02&nbsp;A, Wasserkocher: ca. 9&nbsp;A.</p></div>
+      <div class="tile"><h3>Widerstand <span class="unit">Ohm (Ω)</span></h3><p class="only6">Eine Bremse für den Strom. Die Lampe selbst ist auch eine Bremse – darum wird sie warm und hell.</p><p class="only12">Bremst den Stromfluss und wandelt elektrische Energie in Wärme (und Licht) um. Jeder Verbraucher hat einen Widerstand.</p></div>
+      <div class="tile"><h3>Leiter &amp; Isolator</h3><p class="only6">Metalle lassen Strom durch (Leiter). Plastik, Holz und Gummi stoppen ihn (Isolator) – darum fasst du Kabel gefahrlos an.</p><p class="only12">In Leitern sind Elektronen frei beweglich, in Isolatoren fest gebunden. Kupfer ist der Standard für Kabel, Silber leitet am besten.</p></div>
+      <div class="tile only12"><h3>Leistung <span class="unit">Watt (W)</span></h3><p>P = U × I. Eine LED-Lampe: 5&nbsp;W, ein Föhn: 2000&nbsp;W. Leistung × Zeit = Energie – das bezahlt man auf der Stromrechnung (kWh).</p></div>
+      <div class="tile only12"><h3>Kurzschluss</h3><p>Verbindet man Plus und Minus ohne Verbraucher, fließt riesiger Strom: Kabel werden heiß, die Batterie kann auslaufen. Darum immer einen Verbraucher oder Widerstand einbauen!</p></div>
+    </div>
+  </section>
+
+  <!-- ============ ZUHAUSE ============ -->
+  <section class="exp" id="zuhause">
+    <div class="exp-head">
+      <div class="num" style="background:#0d9488">⌂</div>
+      <div>
+        <h2>Experimente für zu Hause</h2>
+        <p class="sub">Mit Sachen aus der Schublade – nur mit Batterien!</p>
+      </div>
+    </div>
+    <div class="grid">
+      <div class="tile">
+        <h3>Taschenlampe selbst gebaut</h3>
+        <ol class="steps">
+          <li>Zwei AA-Batterien (zusammen 3&nbsp;V), eine LED, einen 100-Ω-Widerstand und Kabel mit Krokodilklemmen bereitlegen. Eine einzelne Batterie ist für die LED zu schwach!</li>
+          <li>Alles in Reihe verbinden: Batterie → Widerstand → langes LED-Beinchen, kurzes Beinchen zurück zur Batterie.</li>
+          <li>Leuchtet nicht? LED umdrehen – sie mag nur eine Richtung.</li>
+          <li class="only12">Profi: Warum der Widerstand? Er begrenzt den Strom auf wenige Milliampere, damit die LED nicht durchbrennt.</li>
+        </ol>
+      </div>
+      <div class="tile">
+        <h3>Der große Leiter-Test</h3>
+        <ol class="steps">
+          <li>Kreis mit Lampe bauen, eine Lücke lassen.</li>
+          <li>Gegenstände in die Lücke klemmen: Münze, Schlüssel, Holz, Gummi, Alufolie …</li>
+          <li>Ergebnisse in zwei Listen sortieren: Leiter / Nichtleiter.</li>
+          <li class="only12">Profi: Mit dem Multimeter den Widerstand messen und Werte vergleichen.</li>
+        </ol>
+      </div>
+      <div class="tile">
+        <h3><span class="only6">Alufolien-Schalter</span><span class="only12">Zitronen-Batterie</span></h3>
+        <ol class="steps only6">
+          <li>Zwei Alufolien-Streifen auf Pappe kleben, kleine Lücke dazwischen.</li>
+          <li>Kabel an beide Streifen klemmen.</li>
+          <li>Mit einer Büroklammer die Lücke überbrücken: Lampe an!</li>
+        </ol>
+        <ol class="steps only12">
+          <li>In eine Zitrone eine Zinkschraube und ein Kupferstück stecken.</li>
+          <li>Spannung messen: ca. 0,9&nbsp;V pro Zitrone!</li>
+          <li>3–4 Zitronen in Reihe schalten (Kupfer an Zink) und eine LED anschließen.</li>
+          <li>Erklärung: Chemische Reaktion trennt Ladungen – wie in jeder Batterie.</li>
+        </ol>
+      </div>
+    </div>
+    <p class="real"><b>Dein Forscher-Set:</b> AA-Batterien mit Halter, Kabel mit Krokodilklemmen, Glühlämpchen (3,5&nbsp;V) mit Fassung, LEDs, Widerstände (100&nbsp;Ω), ein kleiner Motor<span class="only12"> und ein Multimeter</span>. Gibt es als Experimentierkasten – oder einzeln im Elektronikladen.</p>
+  </section>
+
+  <!-- ============ QUIZ ============ -->
+  <section class="exp" id="quiz">
+    <div class="exp-head">
+      <div class="num" style="background:#db2777">★</div>
+      <div>
+        <h2>Forscher-Check</h2>
+        <p class="sub"><span class="only6">Vier Fragen für Strom-Profis</span><span class="only12">Fünf Fragen – schaffst du alle?</span></p>
+      </div>
+    </div>
+    <div id="quizBox"></div>
+    <div class="status" id="quizStatus">Beantworte alle Fragen richtig für den letzten Forscherpunkt!</div>
+  </section>
+
+  <footer>⚡ Nur mit Batterien experimentieren – nie an der Steckdose! ⚡</footer>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+function fmt(n,d){return n.toFixed(d).replace(".",",")}
+
+/* ---------- Punkte & Missionen ---------- */
+var points=0, doneMissions={};
+var toastTimer=null;
+function toast(msg){
+  var t=$("toast"); t.textContent=msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer=setTimeout(function(){t.classList.remove("show")},3200);
+}
+function completeMission(id,msg){
+  if(doneMissions[id])return; doneMissions[id]=true; points++;
+  $("points").textContent=points;
+  var m=$(id); if(m){m.classList.add("done"); var tag=m.querySelector(".tag"); if(tag)tag.textContent="Geschafft ★";}
+  toast("★ Forscherpunkt! "+msg);
+}
+
+/* ---------- Alter ---------- */
+function setAge(age){
+  document.body.className="age"+age;
+  $("age6btn").setAttribute("aria-pressed",age===6?"true":"false");
+  $("age12btn").setAttribute("aria-pressed",age===12?"true":"false");
+  renderQuiz();
+}
+$("age6btn").addEventListener("click",function(){setAge(6)});
+$("age12btn").addEventListener("click",function(){setAge(12)});
+
+/* ---------- Elektronen-Animation ---------- */
+var circuits=[];
+function addCircuit(pathId,dotsId,count,activeFn,speedFn){
+  var path=$(pathId),g=$(dotsId); if(!path||!g)return;
+  var dots=[];
+  for(var i=0;i<count;i++){
+    var c=document.createElementNS("http://www.w3.org/2000/svg","circle");
+    c.setAttribute("r","7"); c.setAttribute("class","electron"); c.style.display="none";
+    g.appendChild(c); dots.push(c);
+  }
+  circuits.push({path:path,dots:dots,len:path.getTotalLength(),off:Math.random(),active:activeFn,speed:speedFn||function(){return 0.14}});
+}
+var lastT=performance.now();
+function tick(now){
+  var dt=Math.min(0.05,(now-lastT)/1000); lastT=now;
+  circuits.forEach(function(c){
+    var on=c.active();
+    if(on)c.off=(c.off+c.speed()*dt)%1;
+    c.dots.forEach(function(d,i){
+      if(!on){d.style.display="none";return}
+      d.style.display="";
+      var p=c.path.getPointAtLength(((c.off+i/c.dots.length)%1)*c.len);
+      d.setAttribute("cx",p.x); d.setAttribute("cy",p.y);
+    });
+  });
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+/* ---------- Lampe setzen ---------- */
+function setBulb(id,level){ /* 0..1 */
+  var b=$(id); if(!b)return;
+  var glow=b.querySelector(".glow"),glass=b.querySelector(".glass");
+  if(glow)glow.style.opacity=(level*0.75).toFixed(2);
+  if(glass&&!b.classList.contains("broken"))
+    glass.style.fill=level<=0?"":(level<0.45?"#ffe9a8":"#ffd94d");
+}
+
+/* ---------- Held ---------- */
+setBulb("heroBulb",1);
+addCircuit("heroPath","heroDots",10,function(){return true},function(){return 0.1});
+
+/* ---------- Experiment 1 ---------- */
+var sw1=false, sw1WasOn=false;
+function render1(){
+  $("blade1").setAttribute("transform",sw1?"":"rotate(-26 260 300)");
+  setBulb("bulb1",sw1?1:0);
+  $("btnSwitch1").textContent=sw1?"Schalter öffnen":"Schalter schließen";
+  var s=$("status1");
+  if(sw1){s.textContent="Kreis geschlossen – der Strom fließt, die Lampe leuchtet!";s.className="status good";sw1WasOn=true;}
+  else if(sw1WasOn){s.textContent="Kreis offen – der Strom steht überall still. Genau wie ein Wasserhahn, den man zudreht.";s.className="status";
+    completeMission("mission1","Du hast den Stromkreis geschlossen und geöffnet.");}
+  else{s.textContent="Der Schalter ist offen – die Lampe bleibt dunkel. Schließe den Kreis!";s.className="status";}
+}
+function toggle1(){sw1=!sw1;render1()}
+$("btnSwitch1").addEventListener("click",toggle1);
+$("switch1").addEventListener("click",toggle1);
+addCircuit("path1","dots1",14,function(){return sw1});
+render1();
+
+/* ---------- Experiment 2 ---------- */
+var materials=[
+  {name:"Kupfermünze",color:"#d08a4e",level:1,note:"Metall leitet super – die Lampe leuchtet hell!"},
+  {name:"Alufolie",color:"#c9d2e0",level:1,note:"Aluminium ist ein Metall – Strom fließt! Darum sind Kabel oft aus Metall."},
+  {name:"Eisennagel",color:"#8d99ae",level:1,note:"Eisen leitet den Strom. Fast alle Metalle sind Leiter."},
+  {name:"Bleistiftmine",color:"#4a4a55",level:0.35,note:"Überraschung! Die Mine ist aus Graphit – sie leitet, aber schlechter als Metall. Die Lampe glimmt nur."},
+  {name:"Holzstab",color:"#c49a63",level:0,note:"Holz ist ein Nichtleiter – kein Strom, kein Licht."},
+  {name:"Radiergummi",color:"#f2a7c3",level:0,note:"Gummi stoppt den Strom. Darum sind Kabel mit Gummi oder Plastik ummantelt!"},
+  {name:"Plastiklöffel",color:"#7cc7e8",level:0,note:"Plastik ist ein Isolator – der Kreis bleibt unterbrochen."},
+  {name:"Pappe",color:"#d9c39a",level:0,note:"Pappe leitet nicht. Der Strom kommt nicht durch."}
+];
+var matLevel=0, foundConductors={}, foundInsulators={};
+var matBox=$("materials");
+materials.forEach(function(m){
+  var b=document.createElement("button");
+  b.className="btn"; b.setAttribute("aria-pressed","false");
+  b.innerHTML='<span class="swatch" style="background:'+m.color+'"></span>'+m.name;
+  b.addEventListener("click",function(){
+    matBox.querySelectorAll("button").forEach(function(x){x.setAttribute("aria-pressed","false")});
+    b.setAttribute("aria-pressed","true");
+    matLevel=m.level;
+    $("materialPiece").style.display="";
+    $("materialRect").setAttribute("fill",m.color);
+    $("materialName").textContent=m.name;
+    setBulb("bulb2",m.level);
+    var s=$("status2");
+    s.textContent=(m.level>0?"Leiter! ":"Nichtleiter. ")+m.note;
+    s.className="status "+(m.level>0?"good":"bad");
+    if(m.level>0)foundConductors[m.name]=true; else foundInsulators[m.name]=true;
+    var nc=Object.keys(foundConductors).length, ni=Object.keys(foundInsulators).length;
+    $("mission2prog").textContent="("+Math.min(nc,3)+"/3 Leiter · "+Math.min(ni,2)+"/2 Nichtleiter)";
+    if(nc>=3&&ni>=2)completeMission("mission2","Du kennst Leiter und Nichtleiter.");
+  });
+  matBox.appendChild(b);
+});
+addCircuit("path2","dots2",14,function(){return matLevel>0},function(){return matLevel<0.5?0.06:0.14});
+
+/* ---------- Experiment 3 ---------- */
+var mode3="series", brokenA=false, brokenB=false;
+function render3(){
+  var series=mode3==="series";
+  $("sceneSeries").style.display=series?"":"none";
+  $("sceneParallel").style.display=series?"none":"";
+  $("modeSeries").setAttribute("aria-pressed",series?"true":"false");
+  $("modeParallel").setAttribute("aria-pressed",series?"false":"true");
+  $("bulb3a").classList.toggle("broken",brokenA);
+  $("bulb3b").classList.toggle("broken",brokenB);
+  var lvlA,lvlB,s=$("status3");
+  if(series){
+    var on=!brokenA&&!brokenB;
+    lvlA=lvlB=on?0.45:0;
+    if(on)s.textContent="Reihe: Beide Lampen teilen sich die Spannung und glimmen nur schwach.";
+    else s.textContent="Reihe: Eine Lampe ist kaputt – der ganze Kreis ist unterbrochen, beide sind aus! Wie bei der alten Lichterkette.";
+    s.className="status"+(on?"":" bad");
+  }else{
+    lvlA=brokenA?0:1; lvlB=brokenB?0:1;
+    if(!brokenA&&!brokenB){s.textContent="Parallel: Jede Lampe hat ihren eigenen Weg zur Batterie – beide leuchten hell!";s.className="status good";}
+    else if(brokenA&&brokenB){s.textContent="Beide Lampen kaputt. Repariere sie mit dem Knopf oben!";s.className="status bad";}
+    else{s.textContent="Parallel: Eine Lampe ist kaputt, aber die andere leuchtet hell weiter – ihr eigener Kreis ist noch geschlossen!";s.className="status good";
+      completeMission("mission3","Parallelschaltung verstanden – wie zu Hause an der Decke.");}
+  }
+  setBulb("bulb3a",lvlA); setBulb("bulb3b",lvlB);
+}
+$("modeSeries").addEventListener("click",function(){mode3="series";render3()});
+$("modeParallel").addEventListener("click",function(){mode3="parallel";render3()});
+$("btnRepair3").addEventListener("click",function(){brokenA=brokenB=false;render3()});
+$("bulb3a").addEventListener("click",function(){brokenA=!brokenA;render3()});
+$("bulb3b").addEventListener("click",function(){brokenB=!brokenB;render3()});
+addCircuit("path3s","dots3s",14,function(){return mode3==="series"&&!brokenA&&!brokenB},function(){return 0.08});
+addCircuit("path3p","dots3p",8,function(){return mode3==="parallel"&&!brokenA});
+addCircuit("path3p2","dots3p2",12,function(){return mode3==="parallel"&&!brokenB});
+render3();
+
+/* ---------- Experiment 4 ---------- */
+var batt=1, resistor=false, bulbDead=false, burnTimer=null;
+function drawBatteries(){
+  var g=$("batteries4"); g.innerHTML="";
+  for(var i=0;i<batt;i++){
+    var x=150+i*78;
+    var grp=document.createElementNS("http://www.w3.org/2000/svg","g");
+    grp.setAttribute("transform","translate("+x+",320) rotate(90)");
+    grp.innerHTML='<rect class="battery-body" x="-24" y="-33" width="48" height="66" rx="9"/>'+
+      '<rect class="battery-top" x="-10" y="-43" width="20" height="11" rx="3"/>'+
+      '<text class="battery-plus" x="0" y="-6" text-anchor="middle" font-size="24">+</text>'+
+      '<text class="battery-plus" x="0" y="27" text-anchor="middle" font-size="24">−</text>';
+    g.appendChild(grp);
+  }
+}
+function power4(){ /* 0..1 gefühlte Leistung */
+  var p=batt/2; if(resistor)p*=0.45; return p;
+}
+function render4(){
+  drawBatteries();
+  document.querySelectorAll("[data-batt]").forEach(function(b){
+    b.setAttribute("aria-pressed",+b.getAttribute("data-batt")===batt?"true":"false");
+  });
+  $("btnResistor").setAttribute("aria-pressed",resistor?"true":"false");
+  $("resistor4").style.display=resistor?"":"none";
+  $("volt4").textContent=fmt(batt*1.5,1)+" V";
+  $("bulb4").classList.toggle("broken",bulbDead);
+  $("btnNewBulb").style.display=bulbDead?"":"none";
+  var p=power4(), s=$("status4");
+  clearTimeout(burnTimer);
+  if(bulbDead){
+    setBulb("bulb4",0);
+    $("fanBlades").style.animationPlayState="paused";
+    s.textContent="Die Lampe ist durchgebrannt – zu viel Spannung ohne Widerstand! Setze eine neue Lampe ein und baue die Bremse ein.";
+    s.className="status bad"; return;
+  }
+  setBulb("bulb4",Math.min(1,p));
+  var fan=$("fanBlades");
+  fan.style.animationPlayState="running";
+  fan.style.animationDuration=(1.6/Math.max(0.25,p*1.6)).toFixed(2)+"s";
+  if(batt===3&&!resistor){
+    s.textContent="4,5 V ohne Widerstand – die Lampe glüht gefährlich hell … gleich brennt sie durch!";
+    s.className="status bad";
+    burnTimer=setTimeout(function(){bulbDead=true;render4()},2600);
+  }else if(batt===3&&resistor){
+    s.textContent="4,5 V mit Widerstand: Der Strom bleibt begrenzt, Lampe und Motor laufen kräftig, aber sicher!";
+    s.className="status good";
+    completeMission("mission4","Volle Power – aber sicher mit Widerstand.");
+  }else if(batt===2){
+    s.textContent="3 V: doppelt so viel Druck wie eine Batterie – Lampe hell, Motor flott. Genau richtig für diese Lampe!";
+    s.className="status good";
+  }else{
+    s.textContent=resistor?"1,5 V mit Widerstand: Die Bremse macht alles langsamer und dunkler."
+      :"1,5 V: Die Lampe leuchtet, der Motor dreht gemütlich. Geht da noch mehr?";
+    s.className="status";
+  }
+}
+document.querySelectorAll("[data-batt]").forEach(function(b){
+  b.addEventListener("click",function(){batt=+b.getAttribute("data-batt");render4()});
+});
+$("btnResistor").addEventListener("click",function(){resistor=!resistor;render4()});
+$("btnNewBulb").addEventListener("click",function(){bulbDead=false;render4()});
+addCircuit("path4","dots4",14,function(){return !bulbDead},function(){return 0.05+power4()*0.12});
+render4();
+
+/* ---------- Experiment 5 ---------- */
+var mode5="and", swA=false, swB=false, andDone=false;
+function lamp5(){return mode5==="and"?(swA&&swB):(swA||swB)}
+function render5(){
+  var and=mode5==="and";
+  $("sceneAnd").style.display=and?"":"none";
+  $("sceneOr").style.display=and?"none":"";
+  $("modeAnd").setAttribute("aria-pressed",and?"true":"false");
+  $("modeOr").setAttribute("aria-pressed",and?"false":"true");
+  /* Schalter B wandert bei ODER in die untere Reihe – hier bleiben beide unten,
+     A sitzt bei ODER oben: wir verschieben A per Transform */
+  $("switchA").setAttribute("transform",and?"":"translate(0,-70)");
+  $("labelA").setAttribute("y",and?"362":"292");
+  $("bladeA").setAttribute("transform",swA?"":"rotate(-24 270 320)");
+  $("bladeB").setAttribute("transform",swB?"":"rotate(-24 390 320)");
+  $("btnA").textContent="Schalter A: "+(swA?"an":"aus");
+  $("btnB").textContent="Schalter B: "+(swB?"an":"aus");
+  $("btnA").setAttribute("aria-pressed",swA?"true":"false");
+  $("btnB").setAttribute("aria-pressed",swB?"true":"false");
+  var on=lamp5();
+  setBulb("bulb5",on?1:0);
+  var s=$("status5");
+  if(and){
+    s.textContent=on?"UND: Beide Schalter sind an – die Lampe leuchtet!"
+      :"UND: Die Lampe leuchtet nur, wenn A UND B an sind. Es fehlt noch "+(!swA&&!swB?"beides":(!swA?"Schalter A":"Schalter B"))+".";
+    if(on)andDone=true;
+  }else{
+    s.textContent=on?("ODER: "+(swA&&swB?"Beide Schalter an – geht auch, aber einer hätte gereicht!":"Ein Schalter reicht – die Lampe leuchtet!"))
+      :"ODER: Schalte A ODER B an – einer von beiden genügt.";
+    if(on&&swA!==swB&&andDone)completeMission("mission5","UND und ODER geknackt – so denkt ein Computer.");
+  }
+  s.className="status"+(on?" good":"");
+  /* Wahrheitstabelle */
+  var rows=[[false,false],[false,true],[true,false],[true,true]],html="";
+  rows.forEach(function(r){
+    var res=and?(r[0]&&r[1]):(r[0]||r[1]);
+    var now=r[0]===swA&&r[1]===swB;
+    html+='<tr'+(now?' class="now"':"")+'><td>'+(r[0]?"an":"aus")+"</td><td>"+(r[1]?"an":"aus")+"</td><td>"+(res?"💡 an":"aus")+"</td></tr>";
+  });
+  $("truthBody").innerHTML=html;
+}
+$("modeAnd").addEventListener("click",function(){mode5="and";render5()});
+$("modeOr").addEventListener("click",function(){mode5="or";render5()});
+function toggleA(){swA=!swA;render5()}
+function toggleB(){swB=!swB;render5()}
+$("btnA").addEventListener("click",toggleA);
+$("btnB").addEventListener("click",toggleB);
+$("switchA").addEventListener("click",toggleA);
+$("switchB").addEventListener("click",toggleB);
+addCircuit("path5a","dots5a",14,function(){return mode5==="and"&&lamp5()});
+addCircuit("path5o","dots5o",10,function(){return mode5==="or"&&swA});
+addCircuit("path5o2","dots5o2",14,function(){return mode5==="or"&&swB});
+render5();
+
+/* ---------- Experiment 6 ---------- */
+var load="lamp", wires={left:false,top:false,right:false}, sw6=false, flipped=false, builtOnce=false;
+function circuit6closed(){return wires.left&&wires.top&&wires.right&&sw6}
+function loadWorks6(){
+  if(!circuit6closed())return false;
+  if(load==="led"&&flipped)return false;
+  return true;
+}
+function render6(){
+  document.querySelectorAll("[data-load]").forEach(function(b){
+    b.setAttribute("aria-pressed",b.getAttribute("data-load")===load?"true":"false");
+  });
+  $("loadLamp").style.display=load==="lamp"?"":"none";
+  $("loadLed").style.display=load==="led"?"":"none";
+  $("loadMotor").style.display=load==="motor"?"":"none";
+  $("loadName").textContent=load==="lamp"?"Lampe":load==="led"?"LED":"Motor";
+  [["wireLeft","left"],["wireTop","top"],["wireRight","right"]].forEach(function(pair){
+    var el=$(pair[0]),on=wires[pair[1]];
+    el.setAttribute("stroke-dasharray",on?"none":"2 14");
+    el.setAttribute("opacity",on?"1":"0.45");
+    el.style.stroke=on?"#b45309":"";
+  });
+  $("btnWireLeft").setAttribute("aria-pressed",wires.left?"true":"false");
+  $("btnWireTop").setAttribute("aria-pressed",wires.top?"true":"false");
+  $("btnWireRight").setAttribute("aria-pressed",wires.right?"true":"false");
+  $("blade6").setAttribute("transform",sw6?"":"rotate(24 510 315)");
+  $("btnSwitch6").textContent=sw6?"Schalter öffnen":"Schalter schließen";
+  $("battery6").setAttribute("transform","translate(320,330) rotate("+(flipped?90:-90)+")");
+  var works=loadWorks6(), s=$("status6");
+  setBulb("loadLamp",works&&load==="lamp"?1:0);
+  $("ledGlow").style.opacity=works&&load==="led"?"0.55":"0";
+  $("ledDome").style.fill=works&&load==="led"?"#ff6b61":"#f3b8b4";
+  var mb=$("motorBlades");
+  mb.style.animationPlayState=works&&load==="motor"?"running":"paused";
+  mb.style.animationDuration="0.7s";
+  mb.style.animationDirection=flipped?"reverse":"normal";
+  var missing=[];
+  if(!wires.left)missing.push("linkes Kabel");
+  if(!wires.top)missing.push("oberes Kabel");
+  if(!wires.right)missing.push("rechtes Kabel");
+  if(!sw6)missing.push("Schalter offen");
+  if(works){
+    s.textContent=load==="lamp"?"Es leuchtet! Dein eigener Stromkreis funktioniert."
+      :load==="led"?"Die LED leuchtet rot – die Richtung stimmt (Plus am langen Beinchen)!"
+      :(flipped?"Der Motor dreht sich andersherum – die Batterie ist umgedreht!":"Der Motor läuft! Drehe mal die Batterie um …");
+    s.className="status good";
+    if(load!=="led")builtOnce=true;
+    if(load==="led"&&builtOnce)completeMission("mission6","Eigener Kreis gebaut und LED zum Leuchten gebracht.");
+    if(load==="led"&&!builtOnce){builtOnce=true;completeMission("mission6","Eigener Kreis gebaut und LED zum Leuchten gebracht.");}
+  }else if(circuit6closed()&&load==="led"&&flipped){
+    s.textContent="Alles angeschlossen, aber die LED bleibt dunkel: Sie lässt Strom nur in eine Richtung durch. Drehe die Batterie um!";
+    s.className="status bad";
+  }else{
+    s.textContent="Noch kein geschlossener Kreis. Es fehlt: "+missing.join(", ")+". Tippe auf die gestrichelten Kabel!";
+    s.className="status";
+  }
+}
+document.querySelectorAll("[data-load]").forEach(function(b){
+  b.addEventListener("click",function(){load=b.getAttribute("data-load");render6()});
+});
+function toggleWire(k){wires[k]=!wires[k];render6()}
+$("wireLeft").addEventListener("click",function(){toggleWire("left")});
+$("wireTop").addEventListener("click",function(){toggleWire("top")});
+$("wireRight").addEventListener("click",function(){toggleWire("right")});
+$("btnWireLeft").addEventListener("click",function(){toggleWire("left")});
+$("btnWireTop").addEventListener("click",function(){toggleWire("top")});
+$("btnWireRight").addEventListener("click",function(){toggleWire("right")});
+function toggle6(){sw6=!sw6;render6()}
+$("btnSwitch6").addEventListener("click",toggle6);
+$("switch6").addEventListener("click",toggle6);
+$("btnFlip").addEventListener("click",function(){flipped=!flipped;render6()});
+$("btnReset6").addEventListener("click",function(){wires={left:false,top:false,right:false};sw6=false;render6()});
+addCircuit("path6","dots6",14,function(){return loadWorks6()});
+render6();
+
+/* ---------- Ohm-Labor ---------- */
+function renderOhm(){
+  var U=+$("ohmU").value,R=+$("ohmR").value,I=U/R,P=U*I;
+  $("ohmUVal").textContent=fmt(U,1)+" V";
+  $("ohmRVal").textContent=R+" Ω";
+  $("ohmI").textContent=I<0.1?fmt(I*1000,0)+" mA":fmt(I,2)+" A";
+  $("ohmP").textContent=fmt(P,1)+" W";
+  $("ohmNote").textContent=P<0.5?"wie eine LED":P<5?"wie ein kleines Lämpchen":P<25?"wie eine LED-Lampe zu Hause":P<80?"wie eine alte Glühbirne":"wie ein Laptop-Netzteil";
+}
+$("ohmU").addEventListener("input",renderOhm);
+$("ohmR").addEventListener("input",renderOhm);
+$("btnOhmAnswer").addEventListener("click",function(){$("ohmAnswer").style.display="";this.style.display="none"});
+renderOhm();
+
+/* ---------- Quiz ---------- */
+var quizData={
+  6:[
+    {q:"Wann leuchtet die Lampe?",opts:["Wenn der Kreis geschlossen ist","Wenn ein Kabel fehlt","Wenn der Schalter offen ist"],right:0,why:"Genau! Nur im geschlossenen Kreis kann der Strom fließen."},
+    {q:"Welches Material leitet den Strom?",opts:["Holzstab","Kupfermünze","Radiergummi"],right:1,why:"Richtig! Metalle wie Kupfer sind Leiter."},
+    {q:"Zwei Lampen in Reihe, eine geht kaputt. Was passiert?",opts:["Die andere leuchtet heller","Beide gehen aus","Gar nichts"],right:1,why:"Stimmt! In Reihe unterbricht eine kaputte Lampe den ganzen Kreis."},
+    {q:"Womit darfst du experimentieren?",opts:["Mit der Steckdose","Nur mit Batterien","Mit dem Blitz"],right:1,why:"Genau richtig – nur Batterien, nie die Steckdose!"}
+  ],
+  12:[
+    {q:"Zwei gleiche Lampen in Reihe an 1,5 V. Welche Spannung liegt an jeder Lampe?",opts:["1,5 V","0,75 V","3 V"],right:1,why:"Richtig: Die Spannung teilt sich auf – jede Lampe bekommt die Hälfte."},
+    {q:"Warum sind Lampen zu Hause parallel geschaltet?",opts:["Damit sie schwächer leuchten","Jede bekommt volle Spannung und funktioniert unabhängig","Das spart Kabel"],right:1,why:"Genau: Volle 230 V an jeder Lampe, und eine kaputte Lampe stört die anderen nicht."},
+    {q:"Drei AA-Batterien (je 1,5 V) in Reihe ergeben …",opts:["1,5 V","3 V","4,5 V"],right:2,why:"Stimmt: Spannungen in Reihe addieren sich: 3 × 1,5 V = 4,5 V."},
+    {q:"Ein Widerstand von 3 Ω liegt an 6 V. Wie groß ist der Strom?",opts:["0,5 A","2 A","18 A"],right:1,why:"I = U ÷ R = 6 V ÷ 3 Ω = 2 A. Ohmsches Gesetz sitzt!"},
+    {q:"Warum leuchtet eine LED nur in eine Richtung?",opts:["Sie ist eine Diode und lässt Strom nur in Durchlassrichtung fließen","Die Batterie ist zu schwach","LEDs brauchen Wechselstrom"],right:0,why:"Richtig! Bei falscher Polung sperrt die Diode den Strom."}
+  ]
+};
+var quizSolved={};
+function renderQuiz(){
+  var age=document.body.classList.contains("age12")?12:6;
+  var box=$("quizBox"); box.innerHTML="";
+  var qs=quizData[age];
+  qs.forEach(function(item,qi){
+    var div=document.createElement("div"); div.className="quiz-q";
+    var h=document.createElement("h3"); h.textContent="Frage "+(qi+1)+": "+item.q; div.appendChild(h);
+    var opts=document.createElement("div"); opts.className="quiz-opts";
+    var feed=document.createElement("p"); feed.className="quiz-feed";
+    item.opts.forEach(function(text,oi){
+      var b=document.createElement("button"); b.textContent=text;
+      b.addEventListener("click",function(){
+        if(quizSolved[age+"-"+qi])return;
+        if(oi===item.right){
+          b.classList.add("right"); feed.textContent="★ "+item.why;
+          quizSolved[age+"-"+qi]=true;
+          var solved=qs.filter(function(_,i){return quizSolved[age+"-"+i]}).length;
+          if(solved===qs.length){
+            $("quizStatus").textContent="Alle Fragen richtig – du bist ein echter Stromkreis-Profi! ★";
+            $("quizStatus").className="status good";
+            completeMission("quiz","Forscher-Check bestanden!");
+          }else{
+            $("quizStatus").textContent=solved+" von "+qs.length+" Fragen richtig. Weiter so!";
+            $("quizStatus").className="status";
+          }
+        }else{
+          b.classList.add("wrong"); b.disabled=true;
+          feed.textContent="Nicht ganz – versuch es noch einmal! Tipp: Schau dir das passende Experiment an.";
+        }
+      });
+      opts.appendChild(b);
+    });
+    div.appendChild(opts); div.appendChild(feed); box.appendChild(div);
+  });
+  var solvedNow=qs.filter(function(_,i){return quizSolved[age+"-"+i]}).length;
+  if(solvedNow<qs.length){
+    $("quizStatus").textContent="Beantworte alle Fragen richtig für den letzten Forscherpunkt!";
+    $("quizStatus").className="status";
+  }
+}
+renderQuiz();
+})();
+</script>
+</body>
+</html>
