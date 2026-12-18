@@ -23,24 +23,14 @@
     font-family:"Nunito",system-ui,sans-serif; color:var(--ink);
     background:linear-gradient(180deg,var(--bg),var(--panel2));
     min-height:100dvh;
-    padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
   }
-  .wrap{ max-width:1060px; margin:0 auto; padding:10px 12px 18px; }
-  button{ font-family:inherit; cursor:pointer; }
-  .topbar{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px; }
-  .pill{
-    display:inline-flex; align-items:center; gap:6px; min-height:36px;
-    background:var(--panel); border:2px solid var(--line); border-radius:999px;
-    padding:4px 14px; font-weight:800; font-size:15px;
+  .wrap{
+    max-width:1320px; margin:0 auto;
+    padding:8px max(8px,env(safe-area-inset-right,0px))
+      max(10px,env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))
+      max(8px,env(safe-area-inset-left,0px));
   }
-  .pill.turn-player{ border-color:var(--blue); }
-  .pill.turn-enemy{ border-color:var(--red); }
-  .spacer{ flex:1; }
-  .iconbtn{
-    min-width:44px; min-height:44px; border-radius:14px; border:2px solid var(--line);
-    background:var(--panel); color:var(--ink); font-size:19px; font-weight:800; padding:4px 12px;
-  }
-  .iconbtn:active{ transform:translateY(1px); }
+  .shell{ position:relative; display:flex; flex-direction:column; gap:8px; }
   .stage{
     position:relative; border-radius:20px; overflow:hidden;
     border:3px solid rgba(23,35,63,.25);
@@ -48,9 +38,35 @@
     background:#87ceeb;
   }
   canvas{ display:block; width:100%; height:auto; aspect-ratio:16/9; touch-action:none; }
+
+  /* Overlay controls sit on the stage itself */
+  .topbar{
+    position:absolute; top:8px; left:8px; right:8px; z-index:4;
+    display:flex; align-items:center; gap:6px; pointer-events:none;
+  }
+  .pill{
+    display:inline-flex; align-items:center; gap:6px; min-height:38px;
+    background:color-mix(in srgb, var(--panel) 86%, transparent);
+    -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);
+    border:2px solid var(--line); border-radius:999px;
+    padding:4px 12px; font-weight:800; font-size:14px; white-space:nowrap;
+  }
+  .pill.turn-player{ border-color:var(--blue); }
+  .pill.turn-enemy{ border-color:var(--red); }
+  #turnPill{ max-width:40%; overflow:hidden; text-overflow:ellipsis; }
+  #scorePill{ display:none; }
+  .spacer{ flex:1; }
+  .iconbtn{
+    pointer-events:auto; min-width:42px; min-height:42px; border-radius:14px;
+    border:2px solid var(--line); color:var(--ink); font-size:18px; font-weight:800; padding:4px 10px;
+    background:color-mix(in srgb, var(--panel) 86%, transparent);
+    -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);
+  }
+  .iconbtn:active{ transform:translateY(1px); }
+
   .overlay{
-    position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
-    background:rgba(13,23,48,.45); padding:12px; z-index:5;
+    position:absolute; inset:0; z-index:10; display:flex; align-items:center; justify-content:center;
+    background:rgba(13,23,48,.45); padding:12px; border-radius:20px;
   }
   .overlay[hidden]{ display:none; }
   .card{
@@ -60,6 +76,7 @@
   }
   .card h1{ font-family:"Baloo 2",cursive; font-size:clamp(28px,5.4vw,42px); margin:0 0 2px; line-height:1.05; }
   .card p{ margin:6px 0 12px; font-weight:700; opacity:.85; }
+  .card .hint{ font-size:13px; margin:12px 0 0; }
   .group-label{ font-family:"Baloo 2",cursive; font-weight:800; font-size:17px; margin:12px 0 6px; text-align:left; }
   .choices{ display:flex; flex-wrap:wrap; gap:8px; }
   .choice{
@@ -75,83 +92,185 @@
     box-shadow:0 6px 0 #c26200;
   }
   .bigbtn:active{ transform:translateY(3px); box-shadow:0 3px 0 #c26200; }
-  .hud{ display:flex; gap:10px; margin-top:10px; flex-wrap:wrap; }
-  .team{
-    flex:1 1 240px; background:var(--panel); border:2px solid var(--line);
-    border-radius:16px; padding:8px 12px 10px;
+
+  .weapons{ display:flex; gap:6px; pointer-events:none; }
+  .weapon{
+    pointer-events:auto; flex:1 1 0; min-width:0; min-height:56px;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px;
+    border-radius:14px; border:3px solid var(--line); color:var(--ink);
+    background:color-mix(in srgb, var(--panel) 88%, transparent);
+    -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);
+    font-weight:800; padding:5px 2px;
   }
-  .team h2{ font-family:"Baloo 2",cursive; font-size:17px; margin:0 0 6px; display:flex; justify-content:space-between; }
+  .weapon .wicon{ font-size:20px; line-height:1.1; }
+  .weapon .wtext{ display:flex; flex-direction:column; align-items:center; min-width:0; }
+  .weapon .wname{ font-size:12px; line-height:1.15; }
+  .weapon .ammo{ font-size:11px; opacity:.75; line-height:1.15; }
+  .weapon.sel{ border-color:var(--gold); background:color-mix(in srgb, var(--gold) 30%, var(--panel)); }
+  .weapon:disabled{ opacity:.38; cursor:not-allowed; }
+
+  .padrow{ display:flex; gap:10px; align-items:flex-end; flex-wrap:wrap; justify-content:space-between; pointer-events:none; }
+  .cluster{ display:flex; flex-direction:column; gap:5px; }
+  .pads{ display:flex; gap:8px; }
+  .pads > div{ display:flex; flex-direction:column; align-items:center; gap:2px; }
+  .pad{
+    pointer-events:auto; width:56px; height:56px; border-radius:16px; border:2px solid var(--line);
+    background:color-mix(in srgb, var(--panel2) 88%, transparent);
+    -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);
+    color:var(--ink); font-size:24px; font-weight:800;
+    user-select:none; touch-action:none;
+  }
+  .pad:active,.pad.held{ background:color-mix(in srgb, var(--blue) 32%, var(--panel)); }
+  .pad:disabled{ opacity:.4; }
+  .cluster .cap{ font-size:12px; font-weight:800; opacity:.7; text-align:center; }
+  .firewrap{ flex:1 1 220px; display:flex; flex-direction:column; gap:5px; pointer-events:none; }
+  #fireBtn{
+    pointer-events:auto; flex:1; min-height:58px; border:none; border-radius:16px;
+    background:linear-gradient(180deg,#ff6b4a,#e63946); color:#fff;
+    font-family:"Baloo 2",cursive; font-size:19px; line-height:1.15; font-weight:800;
+    padding:6px 10px; box-shadow:0 5px 0 #9d1b28; user-select:none; touch-action:none;
+  }
+  #fireBtn:active{ transform:translateY(2px); box-shadow:0 3px 0 #9d1b28; }
+  #fireBtn:disabled{ opacity:.45; box-shadow:none; }
+  .meter{ height:13px; border-radius:999px; background:color-mix(in srgb, var(--panel) 72%, transparent); border:1px solid var(--line); overflow:hidden; }
+  .meter i{ display:block; height:100%; width:0%; background:linear-gradient(90deg,#37b24d,#ffb703,#e63946); }
+  .meter.move i{ background:linear-gradient(90deg,#2f7df6,#74c0fc); }
+  .meterlabel{ font-size:12px; font-weight:800; opacity:.8; display:flex; justify-content:space-between; gap:8px; }
+
+  .hud{ display:flex; gap:8px; }
+  .team{
+    flex:1 1 0; min-width:0; background:var(--panel); border:2px solid var(--line);
+    border-radius:16px; padding:7px 12px 9px;
+  }
+  .team h2{ font-family:"Baloo 2",cursive; font-size:16px; margin:0 0 5px; display:flex; justify-content:space-between; }
   .team .dot{ display:inline-block; width:12px; height:12px; border-radius:50%; margin-right:6px; vertical-align:-1px; }
   .wrow{ display:flex; align-items:center; gap:8px; font-size:14px; font-weight:800; margin:3px 0; }
-  .wrow .nm{ width:64px; }
+  .wrow .nm{ width:56px; }
   .wrow.out{ opacity:.4; text-decoration:line-through; }
   .wrow.active .nm::after{ content:" ⭐"; }
   .bar{ flex:1; height:12px; border-radius:999px; background:var(--panel2); border:1px solid var(--line); overflow:hidden; }
   .bar i{ display:block; height:100%; border-radius:999px; transition:width .35s; }
-  .controls{ margin-top:10px; background:var(--panel); border:2px solid var(--line); border-radius:18px; padding:10px; }
-  .weapons{ display:flex; flex-wrap:wrap; gap:8px; }
-  .weapon{
-    flex:1 1 120px; min-height:52px; border-radius:14px; border:3px solid var(--line);
-    background:var(--panel2); color:var(--ink); font-weight:800; font-size:14px; padding:4px 6px;
-  }
-  .weapon .ammo{ display:block; font-size:12px; opacity:.75; }
-  .weapon.sel{ border-color:var(--gold); background:color-mix(in srgb, var(--gold) 22%, var(--panel)); }
-  .weapon:disabled{ opacity:.38; cursor:not-allowed; }
-  .padrow{ display:flex; gap:10px; margin-top:10px; align-items:stretch; flex-wrap:wrap; }
-  .cluster{ display:flex; gap:8px; align-items:center; }
-  .pad{
-    width:58px; height:58px; border-radius:16px; border:2px solid var(--line);
-    background:var(--panel2); color:var(--ink); font-size:24px; font-weight:800;
-    user-select:none; touch-action:none;
-  }
-  .pad:active,.pad.held{ background:color-mix(in srgb, var(--blue) 25%, var(--panel)); }
-  .pad:disabled{ opacity:.4; }
-  .cluster .cap{ font-size:12px; font-weight:800; opacity:.7; text-align:center; }
-  .firewrap{ flex:1 1 200px; display:flex; flex-direction:column; gap:6px; }
-  #fireBtn{
-    flex:1; min-height:58px; border:none; border-radius:16px;
-    background:linear-gradient(180deg,#ff6b4a,#e63946); color:#fff;
-    font-family:"Baloo 2",cursive; font-size:22px; font-weight:800;
-    box-shadow:0 5px 0 #9d1b28; user-select:none; touch-action:none;
-  }
-  #fireBtn:active{ transform:translateY(2px); box-shadow:0 3px 0 #9d1b28; }
-  #fireBtn:disabled{ opacity:.45; box-shadow:none; }
-  .meter{ height:14px; border-radius:999px; background:var(--panel2); border:1px solid var(--line); overflow:hidden; position:relative; }
-  .meter i{ display:block; height:100%; width:0%; background:linear-gradient(90deg,#37b24d,#ffb703,#e63946); }
-  .meter.move i{ background:linear-gradient(90deg,#2f7df6,#74c0fc); }
-  .meterlabel{ font-size:12px; font-weight:800; opacity:.75; display:flex; justify-content:space-between; }
-  .help{ margin-top:10px; font-size:14px; font-weight:700; opacity:.85; line-height:1.5; }
+  .help{ margin:10px 2px 0; font-size:14px; font-weight:700; opacity:.85; line-height:1.5; }
   .help b{ opacity:1; }
-  @media (max-width:700px){
-    .overlay{ position:fixed; inset:0; z-index:50; padding:10px;
-      padding-bottom:max(10px, env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)); }
-    .card{ max-height:100%; padding:14px; }
+
+  /* Landscape: the stage fills the screen, every control overlays it */
+  @media (orientation:landscape){
+    .wrap{
+      max-width:none; min-height:100dvh;
+      display:flex; align-items:center; justify-content:center;
+      padding:6px max(6px,env(safe-area-inset-right,0px))
+        max(6px,env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))
+        max(6px,env(safe-area-inset-left,0px));
+    }
+    .shell{
+      display:block; aspect-ratio:16/9;
+      width:min(1280px,100%,calc((100dvh - 12px - var(--bottom-padding,0px)) * 16 / 9));
+    }
+    .stage{ position:absolute; inset:0; }
+    canvas{ width:100%; height:100%; aspect-ratio:auto; }
+    .weapons{
+      position:absolute; top:56px; left:50%; transform:translateX(-50%);
+      width:min(780px,88%); z-index:4;
+    }
+    .weapon{ flex-direction:row; gap:6px; min-height:48px; padding:4px 8px; }
+    .weapon .wtext{ align-items:flex-start; text-align:left; }
+    .weapon .wicon{ font-size:18px; }
+    .weapon .wname{ font-size:13px; }
+    .padrow{
+      position:absolute; left:10px; right:10px; bottom:10px; z-index:4;
+      flex-wrap:nowrap; justify-content:flex-start;
+    }
+    .aim-cluster{ margin-left:auto; }
+    .move-cluster .pads{ order:3; }
+    .firewrap{ flex:0 0 178px; }
+    #fireBtn{ min-height:64px; font-size:16px; }
+    .cluster .cap{ display:none; }
+    .meterlabel{ color:#fff; opacity:1; text-shadow:0 1px 3px rgba(0,0,0,.6); }
+    #scorePill{ display:inline-flex; }
+    .hud,.help{ display:none; }
+  }
+  @media (orientation:landscape) and (max-width:900px){
+    #themePill{ display:none; }
+    .weapons{ top:52px; width:min(620px,94%); }
+    .weapon .wname{ font-size:11.5px; }
+    .weapon .ammo{ font-size:10.5px; }
+    .pad{ width:54px; height:54px; }
+    .firewrap{ flex-basis:160px; }
+    .pill{ font-size:13px; min-height:36px; padding:3px 10px; }
+  }
+  @media (orientation:portrait){
+    #themePill{ display:none; }
+    .topbar{ top:6px; left:6px; right:6px; }
+    .pill{ font-size:13px; min-height:34px; padding:3px 10px; }
+    #turnPill{ max-width:46%; }
+    .iconbtn{ min-width:38px; min-height:38px; font-size:17px; padding:2px 8px; }
+    .overlay{
+      position:fixed; inset:0; z-index:50; border-radius:0; padding:10px;
+      padding-bottom:max(10px, env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+    }
+    .card{ padding:14px; }
     .card h1{ font-size:30px; }
     .card p{ font-size:14px; margin:4px 0 8px; }
     .group-label{ margin:9px 0 5px; font-size:15px; }
     .choice{ min-height:44px; font-size:14px; }
     .bigbtn{ min-height:52px; font-size:21px; margin-top:12px; }
   }
-  @media (max-width:560px){
-    .pad{ width:52px; height:52px; }
-    .weapon{ flex-basis:31%; font-size:13px; }
-  }
 </style>
 </head>
 <body>
 <main class="wrap">
-  <div class="topbar">
-    <span class="pill" id="turnPill">Bereit?</span>
-    <span class="pill" id="windPill" title="Wind">🌬️ Wind: –</span>
-    <span class="pill" id="themePill">🎲 Zufalls-Level</span>
-    <span class="spacer"></span>
-    <button class="iconbtn" id="soundBtn" aria-label="Ton an oder aus">🔊</button>
-    <button class="iconbtn" id="newBtn">🎲 Neues Level</button>
-    <button class="iconbtn" id="menuBtn">☰ Menü</button>
-  </div>
+  <div class="shell">
+    <div class="stage">
+      <canvas id="game" width="960" height="540" aria-label="Spielfeld Würmer-Duell"></canvas>
+    </div>
 
-  <div class="stage">
-    <canvas id="game" width="960" height="540" aria-label="Spielfeld Würmer-Duell"></canvas>
+    <div class="topbar">
+      <span class="pill" id="turnPill">Bereit?</span>
+      <span class="pill" id="windPill" title="Wind">🌬️ Wind: –</span>
+      <span class="pill" id="scorePill" title="Herzen beider Teams">🔵 – · 🔴 –</span>
+      <span class="pill" id="themePill">🎲 Zufalls-Level</span>
+      <span class="spacer"></span>
+      <button class="iconbtn" id="soundBtn" aria-label="Ton an oder aus" title="Ton an/aus">🔊</button>
+      <button class="iconbtn" id="newBtn" aria-label="Neues Level" title="Neues Level">🎲</button>
+      <button class="iconbtn" id="menuBtn" aria-label="Menü" title="Menü">☰</button>
+    </div>
+
+    <div class="weapons" id="weapons" aria-label="Waffe wählen"></div>
+
+    <div class="padrow">
+      <div class="cluster move-cluster">
+        <div class="pads">
+          <div><button class="pad" id="leftBtn" aria-label="Nach links laufen">◀</button><div class="cap">laufen</div></div>
+          <div><button class="pad" id="jumpBtn" aria-label="Springen">⬆</button><div class="cap">hüpfen</div></div>
+          <div><button class="pad" id="rightBtn" aria-label="Nach rechts laufen">▶</button><div class="cap">laufen</div></div>
+        </div>
+        <div class="meterlabel"><span>Lauf-Energie</span><span id="movePct"></span></div>
+        <div class="meter move"><i id="moveBar"></i></div>
+      </div>
+      <div class="cluster aim-cluster">
+        <div class="pads">
+          <div><button class="pad" id="aimUpBtn" aria-label="Höher zielen">↖</button><div class="cap">zielen</div></div>
+          <div><button class="pad" id="aimDownBtn" aria-label="Tiefer zielen">↙</button><div class="cap">zielen</div></div>
+        </div>
+      </div>
+      <div class="firewrap">
+        <div class="meterlabel"><span>Schusskraft</span><span id="powerPct">0%</span></div>
+        <div class="meter"><i id="powerBar"></i></div>
+        <button id="fireBtn">🔥 Halten = Kraft laden, loslassen = Schuss!</button>
+      </div>
+    </div>
+
+    <div class="hud">
+      <section class="team" aria-label="Dein Team">
+        <h2><span><span class="dot" style="background:#2f7df6"></span>Dein Team</span><span id="hpPlayer"></span></h2>
+        <div id="teamPlayer"></div>
+      </section>
+      <section class="team" aria-label="Gegner-Team">
+        <h2><span><span class="dot" style="background:#f2542d"></span>Gegner</span><span id="hpEnemy"></span></h2>
+        <div id="teamEnemy"></div>
+      </section>
+    </div>
+
     <div class="overlay" id="overlay">
       <div class="card">
         <h1 id="ovTitle">🪱 Würmer-Duell</h1>
@@ -172,39 +291,7 @@
           <button class="choice" data-theme="vulkan">🌋 Vulkan</button>
         </div>
         <button class="bigbtn" id="startBtn">▶ Spiel starten</button>
-      </div>
-    </div>
-  </div>
-
-  <div class="hud">
-    <section class="team" aria-label="Dein Team">
-      <h2><span><span class="dot" style="background:#2f7df6"></span>Dein Team</span><span id="hpPlayer"></span></h2>
-      <div id="teamPlayer"></div>
-    </section>
-    <section class="team" aria-label="Gegner-Team">
-      <h2><span><span class="dot" style="background:#f2542d"></span>Gegner</span><span id="hpEnemy"></span></h2>
-      <div id="teamEnemy"></div>
-    </section>
-  </div>
-
-  <div class="controls">
-    <div class="weapons" id="weapons"></div>
-    <div class="padrow">
-      <div class="cluster">
-        <div><button class="pad" id="leftBtn" aria-label="Nach links laufen">◀</button><div class="cap">laufen</div></div>
-        <div><button class="pad" id="jumpBtn" aria-label="Springen">⬆</button><div class="cap">hüpfen</div></div>
-        <div><button class="pad" id="rightBtn" aria-label="Nach rechts laufen">▶</button><div class="cap">laufen</div></div>
-      </div>
-      <div class="cluster">
-        <div><button class="pad" id="aimUpBtn" aria-label="Höher zielen">↖</button><div class="cap">zielen</div></div>
-        <div><button class="pad" id="aimDownBtn" aria-label="Tiefer zielen">↙</button><div class="cap">zielen</div></div>
-      </div>
-      <div class="firewrap">
-        <button id="fireBtn">🔥 Gedrückt halten = Kraft laden, loslassen = Schuss!</button>
-        <div class="meterlabel"><span>Schusskraft</span><span id="powerPct">0%</span></div>
-        <div class="meter"><i id="powerBar"></i></div>
-        <div class="meterlabel"><span>Lauf-Energie</span><span id="movePct"></span></div>
-        <div class="meter move"><i id="moveBar"></i></div>
+        <p class="hint">📱 Im Querformat liegt die Steuerung direkt auf dem Spielfeld: Waffen oben, Laufen links unten, Zielen &amp; Feuern rechts unten.</p>
       </div>
     </div>
   </div>
@@ -214,7 +301,7 @@
     oder zieh einfach mit Finger/Maus auf dem Spielfeld. Dann den roten Knopf gedrückt halten und loslassen.
     Achte auf den <b>Wind</b> oben! Fallende <b>Kisten</b> geben Herzen, Schilde, Turbo-Schuhe oder Doppelschaden –
     einfach drüberlaufen. Pass auf: Wer ins Wasser plumpst, ist raus! 💦
-    Auf dem Handy spielt es sich im Querformat am besten.
+    Im <b>Querformat</b> füllt das Spiel den ganzen Bildschirm und alle Knöpfe liegen als Overlay direkt auf dem Spielfeld.
   </p>
 </main>
 
@@ -390,7 +477,7 @@ function startTurn(team){
     G.state='ai';
     G.aiTimer=rand(0.9,1.5);
     G.aiPlan=null;
-    setMessage('😈 '+w.name+' (Gegner) überlegt …');
+    setMessage('😈 '+w.name+' überlegt …');
   }
   updateHud();updateControls();
 }
@@ -419,7 +506,7 @@ function checkWin(){
 function dropCrate(){
   var type=pick(CRATE_TYPES);
   G.crates.push({x:rand(70,W-70),y:-30,vy:26,type:type,landed:false,sway:rand(0,6.28)});
-  setMessage('🎁 Eine Power-up-Kiste fällt vom Himmel!');
+  setMessage('🎁 Kiste fällt vom Himmel!');
   beep(880,0.15,'sine',0.1,1320);
 }
 function applyCrate(worm,crate){
@@ -1070,7 +1157,8 @@ function buildWeaponButtons(){
     var b=document.createElement('button');
     b.className='weapon'+(i===G.weaponIdx?' sel':'');
     var ammo=G.ammo[w.id];
-    b.innerHTML=w.icon+' '+w.name+'<span class="ammo">'+(ammo===Infinity?'unbegrenzt':'noch '+ammo+'×')+'</span>';
+    b.title=w.name;
+    b.innerHTML='<span class="wicon">'+w.icon+'</span><span class="wtext"><span class="wname">'+w.name+'</span><span class="ammo">'+(ammo===Infinity?'∞':ammo+'×')+'</span></span>';
     b.disabled=ammo<=0;
     b.addEventListener('click',function(){
       if(G.state!=='aim')return;
@@ -1094,11 +1182,14 @@ function updateHud(){
   if(!G)return;
   $('teamPlayer').innerHTML=teamHtml(0);
   $('teamEnemy').innerHTML=teamHtml(1);
-  $('hpPlayer').textContent=aliveWorms(0).reduce(function(s,w){return s+w.hp;},0)+' ❤️';
-  $('hpEnemy').textContent=aliveWorms(1).reduce(function(s,w){return s+w.hp;},0)+' ❤️';
+  var hp0=aliveWorms(0).reduce(function(s,w){return s+w.hp;},0);
+  var hp1=aliveWorms(1).reduce(function(s,w){return s+w.hp;},0);
+  $('hpPlayer').textContent=hp0+' ❤️';
+  $('hpEnemy').textContent=hp1+' ❤️';
+  $('scorePill').textContent='🔵 '+hp0+' ❤️ · 🔴 '+hp1+' ❤️';
   var wind=G.wind;
   var arrow=wind===0?'·':wind>0?'➡'.repeat(Math.min(3,Math.ceil(wind/2))):'⬅'.repeat(Math.min(3,Math.ceil(-wind/2)));
-  $('windPill').textContent='🌬️ Wind: '+arrow+' ('+(wind>0?'+':'')+wind+')';
+  $('windPill').textContent='🌬️ '+arrow+' '+(wind>0?'+':'')+wind;
   updateMoveBar();updatePowerBar();
 }
 function updateMoveBar(){
@@ -1118,7 +1209,7 @@ function updateControls(){
     $(id).disabled=!myTurn;
   });
   $('fireBtn').textContent=myTurn
-    ?'🔥 Gedrückt halten = Kraft laden, loslassen = Schuss!'
+    ?'🔥 Halten = Kraft laden, loslassen = Schuss!'
     :(G&&G.over?'🏁 Spiel vorbei'
       :(G&&G.state==='menu'?'▶ Spiel starten, um zu beginnen':'⏳ Gegner ist dran …'));
 }
@@ -1232,7 +1323,7 @@ $('soundBtn').addEventListener('click',function(){
 /* ---------- Boot: preview level behind menu ---------- */
 newGame();
 G.state='menu';
-$('turnPill').textContent='Bereit fürs Duell?';
+$('turnPill').textContent='Bereit? 🪱';
 updateControls();
 requestAnimationFrame(loop);
 })();
