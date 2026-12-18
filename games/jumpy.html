@@ -87,6 +87,11 @@
         backdrop-filter: blur(6px);
       }
       .mode-btn:active { transform: scale(0.95); }
+      .mode-btn[data-mode="zufall"]:not(.active) {
+        background: linear-gradient(180deg, #ffe9a8, #ffd23f);
+        border-color: rgba(184, 124, 0, 0.45);
+        color: #4a3400;
+      }
       .mode-btn.active {
         background: linear-gradient(180deg, var(--accent), var(--accent-dark));
         border-color: transparent;
@@ -101,7 +106,8 @@
         display: flex;
         align-items: flex-start;
         justify-content: space-between;
-        gap: 10px;
+        flex-wrap: wrap;
+        gap: 8px;
         pointer-events: none;
         z-index: 5;
       }
@@ -123,7 +129,7 @@
       }
       button.chip { cursor: pointer; }
       button.chip:active { transform: scale(0.96); }
-      .hud-right { display: flex; gap: 8px; }
+      .hud-right { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
       .score-wrap {
         position: absolute;
         top: calc(env(safe-area-inset-top, 0px) + 100px);
@@ -348,7 +354,7 @@
         .hud { top: calc(env(safe-area-inset-top, 0px) + 94px); }
         .score-wrap { top: calc(env(safe-area-inset-top, 0px) + 136px); }
         #score { font-size: 2.7rem; }
-        .chip { padding: 8px 11px; font-size: 0.86rem; }
+        .chip { padding: 7px 10px; font-size: 0.82rem; min-height: 38px; }
         #modeInfo { font-size: 0.92rem; }
       }
       @media (max-height: 520px) {
@@ -357,6 +363,9 @@
         .score-wrap { top: calc(env(safe-area-inset-top, 0px) + 88px); }
         #score { font-size: 2.2rem; }
         #toast { bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 112px); }
+      }
+      @media (max-width: 430px) {
+        .score-wrap { top: calc(env(safe-area-inset-top, 0px) + 184px); }
       }
       @media (prefers-reduced-motion: reduce) {
         #score.pop, .card, #modeInfo.urgent, #effectBanner.pop { animation: none; }
@@ -393,6 +402,7 @@
         <div class="hud-right">
           <button class="chip" id="soundBtn" type="button">Ton: an</button>
           <button class="chip" id="restartBtn" type="button">Neustart</button>
+          <button class="chip" id="reloadBtn" type="button" title="Seite neu laden, um die neueste Version zu holen">🔄 Neu laden</button>
         </div>
       </div>
 
@@ -844,6 +854,15 @@
 
         document.getElementById("againBtn").addEventListener("click", function () { reset(); });
         document.getElementById("restartBtn").addEventListener("click", function () { reset(); });
+        document.getElementById("reloadBtn").addEventListener("click", function () {
+          // Mit Zeitstempel-Parameter neu laden, damit Browser/PWA-Cache
+          // nicht wieder die alte Version ausliefert (kein Pull-to-Refresh nötig).
+          try {
+            window.location.search = "_neu=" + Date.now();
+          } catch (e) {
+            window.location.reload();
+          }
+        });
         var soundBtn = document.getElementById("soundBtn");
         soundBtn.addEventListener("click", function () {
           soundOn = !soundOn;
