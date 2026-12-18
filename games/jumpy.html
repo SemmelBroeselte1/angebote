@@ -28,6 +28,21 @@
           --bar-track: rgba(242, 240, 255, 0.2);
         }
       }
+      /* Nacht- und Mond-Modus sind immer dunkel, Eis immer hell */
+      body[data-mode="nacht"], body[data-mode="mond"] {
+        --ink: #f2f0ff;
+        --chip-bg: rgba(24, 23, 52, 0.74);
+        --chip-border: rgba(242, 240, 255, 0.2);
+        --card-bg: rgba(34, 33, 64, 0.96);
+        --bar-track: rgba(242, 240, 255, 0.22);
+      }
+      body[data-mode="eis"] {
+        --ink: #173a5e;
+        --chip-bg: rgba(255, 255, 255, 0.78);
+        --chip-border: rgba(23, 58, 94, 0.18);
+        --card-bg: rgba(255, 255, 255, 0.95);
+        --bar-track: rgba(23, 58, 94, 0.16);
+      }
       * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
       html, body { height: 100%; }
       body {
@@ -46,9 +61,41 @@
       }
       canvas { display: block; width: 100%; height: 100%; }
 
+      .modebar {
+        position: absolute;
+        top: calc(env(safe-area-inset-top, 0px) + 10px);
+        left: 50%;
+        transform: translateX(-50%);
+        width: min(660px, 96vw);
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 6px;
+        z-index: 6;
+      }
+      .mode-btn {
+        font-family: inherit;
+        font-weight: 800;
+        font-size: 0.88rem;
+        color: var(--ink);
+        background: var(--chip-bg);
+        border: 1.5px solid var(--chip-border);
+        border-radius: 999px;
+        padding: 7px 13px;
+        min-height: 38px;
+        cursor: pointer;
+        backdrop-filter: blur(6px);
+      }
+      .mode-btn:active { transform: scale(0.95); }
+      .mode-btn.active {
+        background: linear-gradient(180deg, var(--accent), var(--accent-dark));
+        border-color: transparent;
+        color: #fff;
+        box-shadow: 0 4px 14px rgba(232, 90, 60, 0.4);
+      }
       .hud {
         position: absolute;
-        top: calc(env(safe-area-inset-top, 0px) + 12px);
+        top: calc(env(safe-area-inset-top, 0px) + 58px);
         left: 14px;
         right: 14px;
         display: flex;
@@ -79,7 +126,7 @@
       .hud-right { display: flex; gap: 8px; }
       .score-wrap {
         position: absolute;
-        top: calc(env(safe-area-inset-top, 0px) + 6px);
+        top: calc(env(safe-area-inset-top, 0px) + 100px);
         left: 50%;
         transform: translateX(-50%);
         text-align: center;
@@ -110,6 +157,51 @@
       @media (prefers-color-scheme: dark) {
         #streak { color: #ffb59f; }
       }
+      body[data-mode="nacht"] #streak, body[data-mode="mond"] #streak { color: #ffb59f; }
+      #modeInfo {
+        display: inline-block;
+        margin-top: 4px;
+        background: var(--chip-bg);
+        border: 1.5px solid var(--chip-border);
+        border-radius: 999px;
+        padding: 5px 14px;
+        font-weight: 800;
+        font-size: 0.98rem;
+        backdrop-filter: blur(6px);
+      }
+      #modeInfo:empty { display: none; }
+      #modeInfo.urgent {
+        color: #fff;
+        background: #e83e3e;
+        border-color: transparent;
+        animation: urgentPulse 0.5s ease-in-out infinite alternate;
+      }
+      @keyframes urgentPulse {
+        from { transform: scale(1); }
+        to { transform: scale(1.09); }
+      }
+      #toast {
+        position: absolute;
+        left: 50%;
+        bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 134px);
+        transform: translate(-50%, 12px);
+        width: max-content;
+        max-width: min(440px, 90vw);
+        text-align: center;
+        background: var(--card-bg);
+        border: 1.5px solid var(--chip-border);
+        border-radius: 18px;
+        padding: 11px 18px;
+        font-weight: 800;
+        font-size: 0.98rem;
+        line-height: 1.35;
+        box-shadow: 0 14px 34px rgba(30, 29, 58, 0.25);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.35s ease, transform 0.35s ease;
+        z-index: 7;
+      }
+      #toast.show { opacity: 1; transform: translate(-50%, 0); }
 
       .bottom {
         position: absolute;
@@ -227,23 +319,47 @@
       .card .tip { margin: 16px 0 0; font-size: 0.9rem; font-weight: 700; opacity: 0.7; }
 
       @media (max-width: 640px) {
-        .score-wrap { top: calc(env(safe-area-inset-top, 0px) + 58px); }
-        #score { font-size: 3.1rem; }
+        .mode-btn { padding: 6px 10px; font-size: 0.82rem; min-height: 34px; }
+        .hud { top: calc(env(safe-area-inset-top, 0px) + 94px); }
+        .score-wrap { top: calc(env(safe-area-inset-top, 0px) + 136px); }
+        #score { font-size: 2.7rem; }
         .chip { padding: 8px 11px; font-size: 0.86rem; }
+        #modeInfo { font-size: 0.92rem; }
+      }
+      @media (max-height: 520px) {
+        .mode-btn { min-height: 32px; padding: 5px 11px; }
+        .hud { top: calc(env(safe-area-inset-top, 0px) + 52px); }
+        .score-wrap { top: calc(env(safe-area-inset-top, 0px) + 88px); }
+        #score { font-size: 2.2rem; }
+        #toast { bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 112px); }
       }
       @media (prefers-reduced-motion: reduce) {
-        #score.pop, .card { animation: none; }
+        #score.pop, .card, #modeInfo.urgent { animation: none; }
+        #toast { transition: none; }
       }
     </style>
   </head>
-  <body>
+  <body data-mode="standard">
     <div id="stage">
       <canvas id="game" aria-label="Jumpy Spiel. Gedrückt halten, um die Sprungweite zu laden, loslassen zum Springen."></canvas>
+
+      <nav class="modebar" aria-label="Spielmodus wählen">
+        <button class="mode-btn active" type="button" data-mode="standard" aria-pressed="true">Standard</button>
+        <button class="mode-btn" type="button" data-mode="wind" aria-pressed="false">Wind</button>
+        <button class="mode-btn" type="button" data-mode="eis" aria-pressed="false">Eis</button>
+        <button class="mode-btn" type="button" data-mode="nacht" aria-pressed="false">Nacht</button>
+        <button class="mode-btn" type="button" data-mode="mond" aria-pressed="false">Mond</button>
+        <button class="mode-btn" type="button" data-mode="zeit" aria-pressed="false">Zeitdruck</button>
+        <button class="mode-btn" type="button" data-mode="ziel" aria-pressed="false">Zielscheibe</button>
+      </nav>
 
       <div class="score-wrap">
         <span id="score">0</span>
         <div id="streak"></div>
+        <div id="modeInfo" aria-live="polite"></div>
       </div>
+
+      <div id="toast" role="status"></div>
 
       <div class="hud">
         <div class="chip" id="bestChip">Rekord: 0</div>
@@ -264,14 +380,14 @@
           <h1 id="goTitle">Daneben!</h1>
           <p class="reason" id="goReason">Zu kurz gesprungen.</p>
           <div class="big-score" id="goScore">0</div>
-          <div class="score-label">Punkte</div>
+          <div class="score-label" id="goScoreLabel">Punkte</div>
           <div class="stats">
             <div><b id="goBest">0</b><span>Rekord</span></div>
             <div><b id="goJumps">0</b><span>Sprünge</span></div>
-            <div><b id="goPerfect">0</b><span>Perfekt</span></div>
+            <div><b id="goPerfect">0</b><span id="goPerfectLabel">Perfekt</span></div>
           </div>
           <button id="againBtn" type="button">Nochmal spielen</button>
-          <p class="tip">Tipp: Entscheidend ist die Mitte der Figur — landet sie auf der Oberseite, bleibst du stehen. Genau im Ring gibt es Extra-Punkte!</p>
+          <p class="tip" id="goTip">Tipp: Entscheidend ist die Mitte der Figur — landet sie auf der Oberseite, bleibst du stehen. Genau im Ring gibt es Extra-Punkte!</p>
         </div>
       </div>
     </div>
@@ -284,6 +400,8 @@
         var ctx = canvas.getContext("2d");
         var scoreEl = document.getElementById("score");
         var streakEl = document.getElementById("streak");
+        var modeInfoEl = document.getElementById("modeInfo");
+        var toastEl = document.getElementById("toast");
         var bestChip = document.getElementById("bestChip");
         var hintEl = document.getElementById("hint");
         var barFill = document.getElementById("barFill");
@@ -315,7 +433,41 @@
         var soundOn = true;
         var hintShown = true;
 
+        // ---------- Modi ----------
+        var mode = "standard";
+        var MODE_ORDER = ["standard", "wind", "eis", "nacht", "mond", "zeit", "ziel"];
+        var MODE_INFO = {
+          standard: "Standard: Gedrückt halten lädt die Sprungweite, loslassen springt. Genau in der Mitte gibt es Extra-Punkte.",
+          wind: "Wind: Pfeil und Stärke zeigen, wohin der Wind Jumpy treibt. Gegen den Wind weiter laden, mit dem Wind kürzer!",
+          eis: "Eis: Die Pfeiler sind vereist — nach der Landung rutscht Jumpy noch ein Stück weiter. Plane den Rutschweg ein!",
+          nacht: "Nacht: Dunkel! Nur um Jumpy und den Zielpfeiler gibt es Licht. Schätze den Abstand im Dunkeln.",
+          mond: "Mond: Wenig Schwerkraft — Jumpy fliegt hoch und weit, und der Kraftbalken reagiert empfindlicher. Vorsichtig laden!",
+          zeit: "Zeitdruck: 60 Sekunden für so viele Pfeiler wie möglich. Jeder perfekte Sprung gibt +2 Sekunden!",
+          ziel: "Zielscheibe: Mitte 5 Punkte, mittlerer Ring 3, Rand 1 Punkt. Du hast 3 Leben."
+        };
+        var MODE_TIPS = {
+          standard: "Tipp: Entscheidend ist die Mitte der Figur — landet sie auf der Oberseite, bleibst du stehen. Genau im Ring gibt es Extra-Punkte!",
+          wind: "Tipp: Die Windstärke bleibt gleich, bis du landest. Starke Böen treiben Jumpy richtig weit — lade entsprechend gegen.",
+          eis: "Tipp: Ziele ein Stück vor die Mitte, dann rutscht Jumpy genau hinein. Wer auf der Mitte landet, rutscht an die Kante!",
+          nacht: "Tipp: Der Schatten auf dem Zielpfeiler verrät im Flug, ob du darüber bist — schau genau hin!",
+          mond: "Tipp: Auf dem Mond reicht oft ein kurzes Antippen. Lade lieber zu wenig als zu viel.",
+          zeit: "Tipp: Perfekte Landungen geben +2 Sekunden — die Mitte lohnt sich doppelt!",
+          ziel: "Tipp: Die Ringe zeigen die Punkte: Mitte 5, mittlerer Ring 3, Rand 1. Drei Leben hast du."
+        };
+        var bestByMode = { standard: 0, wind: 0, eis: 0, nacht: 0, mond: 0, zeit: 0, ziel: 0 };
+        var wind = { dir: 1, level: 1, drift: 12 }; // dir +1 = Rückenwind, -1 = Gegenwind
+        var lives = 3;
+        var timeLeft = 60, timerRunning = false, pendingTimeUp = false, lastTickSec = -1;
+        var slide = null; // Eis-Rutschen nach der Landung
+        var toastTimer = null;
+        var modeInfoCache = "";
+
         var COLORS = ["#3ec6b8", "#ff8a66", "#ffc94d", "#8f7ff5", "#5db9f5", "#7ed957", "#f56ba8", "#4dd0c4", "#ffb04d", "#6a8ff5"];
+        var PALETTES = {
+          eis: ["#7fd4f7", "#a8e6ff", "#6fb7e8", "#8fe3d4", "#8fd0ff", "#c3e8ff"],
+          nacht: ["#5b5bd6", "#7a4fd0", "#2f9e8f", "#c94f7c", "#4f7fd0", "#8a5fd6"],
+          mond: ["#9aa0ad", "#7d8494", "#b5bac4", "#6e7686", "#a8a29a", "#8b93a5"]
+        };
 
         function rand(a, b) { return a + Math.random() * (b - a); }
         function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
@@ -376,16 +528,18 @@
 
         // ---------- Welt / Pfeiler ----------
         function makePillar(x, y, r) {
-          var color = COLORS[Math.floor(Math.random() * COLORS.length)];
+          var palette = PALETTES[mode] || COLORS;
+          var color = palette[Math.floor(Math.random() * palette.length)];
           if (pillars.length && pillars[pillars.length - 1].color === color) {
-            color = COLORS[(COLORS.indexOf(color) + 3) % COLORS.length];
+            color = palette[(palette.indexOf(color) + 3) % palette.length];
           }
           return {
             x: x, y: y,
             h: rand(78, 128),
             r: r,
             shape: Math.random() < 0.45 ? "cylinder" : "box",
-            color: color
+            color: color,
+            seed: Math.random() * 1000
           };
         }
 
@@ -416,12 +570,25 @@
           next.axis = axis;
           pillars.push(next);
           if (pillars.length > 7) pillars.splice(0, pillars.length - 7);
+          if (mode === "wind") rollWind();
+        }
+
+        // Neuer Wind für den nächsten Sprung: Richtung + Stärke (Drift in Welt-Einheiten)
+        function rollWind() {
+          wind.dir = Math.random() < 0.5 ? 1 : -1;
+          var roll = Math.random();
+          wind.level = roll < 0.4 ? 1 : roll < 0.78 ? 2 : 3;
+          wind.drift = wind.dir * [12, 24, 36][wind.level - 1];
+          updateModeInfo();
         }
 
         function reset() {
           pillars = [];
           score = 0; jumps = 0; perfects = 0; streak = 0;
-          power = 0; jump = null; fall = null;
+          best = bestByMode[mode];
+          lives = 3;
+          timeLeft = 60; timerRunning = false; pendingTimeUp = false; lastTickSec = -1;
+          power = 0; jump = null; fall = null; slide = null;
           particles = []; floaters = [];
           landBounce = 0; hueShift = 0; wobble = 0;
           cur = makePillar(0, 0, 40);
@@ -441,12 +608,63 @@
         function updateHud(pop) {
           scoreEl.textContent = score;
           bestChip.textContent = "Rekord: " + best;
-          streakEl.textContent = streak >= 2 ? "Perfekt-Serie ×" + streak : "";
+          streakEl.textContent = streak >= 2
+            ? (mode === "ziel" ? "Mitte-Serie ×" : "Perfekt-Serie ×") + streak
+            : "";
           if (pop) {
             scoreEl.classList.remove("pop");
             void scoreEl.offsetWidth;
             scoreEl.classList.add("pop");
           }
+          updateModeInfo();
+        }
+
+        // Anzeige unter dem Punktestand: Wind, Restzeit oder Leben
+        function updateModeInfo() {
+          var text = "";
+          if (mode === "wind" && next) {
+            var forward = next.axis === "x" ? "↘" : "↙";
+            var backward = next.axis === "x" ? "↖" : "↗";
+            var arrow = wind.dir > 0 ? forward : backward;
+            var label = wind.dir > 0 ? "Rückenwind" : "Gegenwind";
+            var strength = ["schwach", "mittel", "stark"][wind.level - 1];
+            var dots = "";
+            for (var i = 0; i < 3; i++) dots += i < wind.level ? "●" : "○";
+            text = "Wind " + arrow + " " + label + " · " + strength + " " + dots;
+          } else if (mode === "zeit") {
+            text = "Zeit: " + Math.max(0, timeLeft).toFixed(1).replace(".", ",") + " Sek";
+          } else if (mode === "ziel") {
+            text = "Leben ";
+            for (var j = 0; j < 3; j++) text += j < lives ? "♥" : "♡";
+          } else if (mode === "eis") {
+            text = "Achtung, Rutschgefahr!";
+          }
+          if (text !== modeInfoCache) {
+            modeInfoCache = text;
+            modeInfoEl.textContent = text;
+          }
+          modeInfoEl.classList.toggle("urgent", mode === "zeit" && timerRunning && timeLeft <= 10);
+        }
+
+        function showToast(text) {
+          toastEl.textContent = text;
+          toastEl.classList.add("show");
+          if (toastTimer) clearTimeout(toastTimer);
+          toastTimer = setTimeout(function () { toastEl.classList.remove("show"); }, 4400);
+        }
+
+        function setMode(newMode) {
+          mode = newMode;
+          document.body.setAttribute("data-mode", mode);
+          var btns = document.querySelectorAll(".mode-btn");
+          for (var i = 0; i < btns.length; i++) {
+            var active = btns[i].getAttribute("data-mode") === mode;
+            btns[i].classList.toggle("active", active);
+            btns[i].setAttribute("aria-pressed", active ? "true" : "false");
+          }
+          stopChargeSound();
+          reset();
+          showToast(MODE_INFO[mode]);
         }
 
         // ---------- Projektion ----------
@@ -458,11 +676,17 @@
           };
         }
 
+        // Dunkelheits-Ebene für den Nacht-Modus (Lichtkegel werden ausgestanzt)
+        var darkCanvas = document.createElement("canvas");
+        var dctx = darkCanvas.getContext("2d");
+
         function resize() {
           DPR = Math.min(2, window.devicePixelRatio || 1);
           W = stage.clientWidth; H = stage.clientHeight;
           canvas.width = Math.round(W * DPR);
           canvas.height = Math.round(H * DPR);
+          darkCanvas.width = Math.round(W * DPR);
+          darkCanvas.height = Math.round(H * DPR);
           scale = clamp(Math.min(W, 560) / 430, 0.68, 1.18);
           if (H < 520) scale = Math.min(scale, H / 560);
         }
@@ -478,6 +702,7 @@
           power = 0;
           chargeBaseX = pawn.x; chargeBaseY = pawn.y;
           chargeStart = performance.now();
+          if (mode === "zeit") timerRunning = true; // Uhr startet mit dem ersten Laden
           startChargeSound();
           if (hintShown) { hintShown = false; hintEl.style.opacity = "0"; }
         }
@@ -496,7 +721,17 @@
         window.addEventListener("pointercancel", pressEnd);
         stage.addEventListener("contextmenu", function (e) { e.preventDefault(); });
 
+        var modeBtns = document.querySelectorAll(".mode-btn");
+        for (var mb = 0; mb < modeBtns.length; mb++) {
+          modeBtns[mb].addEventListener("click", function () {
+            setMode(this.getAttribute("data-mode"));
+            this.blur();
+          });
+        }
+
         window.addEventListener("keydown", function (e) {
+          var num = parseInt(e.key, 10);
+          if (num >= 1 && num <= MODE_ORDER.length) { setMode(MODE_ORDER[num - 1]); return; }
           if (e.code === "Space") {
             e.preventDefault();
             if (!e.repeat) {
@@ -521,10 +756,13 @@
 
         // ---------- Sprung-Logik ----------
         function doJump() {
-          var dist = 30 + power * 262; // Sprungweite in Welt-Einheiten
+          // Mond: gleiches Laden fliegt weiter. Sonst Standard-Weite.
+          var dist = 30 + power * (mode === "mond" ? 300 : 262);
           var axis = next.axis;
-          var dx = axis === "x" ? dist : 0;
-          var dy = axis === "y" ? dist : 0;
+          // Wind treibt den Sprung entlang der Sprungachse ab
+          var drift = mode === "wind" ? wind.drift : 0;
+          var dx = axis === "x" ? dist + drift : 0;
+          var dy = axis === "y" ? dist + drift : 0;
           var tx = pawn.x + dx, ty = pawn.y + dy;
 
           // Landung bestimmen
@@ -543,12 +781,16 @@
 
           jump = {
             t: 0,
-            dur: 0.42 + dist / 620,
+            // Mond: langsamer, höherer Flug bei wenig Schwerkraft
+            dur: (0.42 + dist / 620) * (mode === "mond" ? 1.65 : 1),
             sx: pawn.x, sy: pawn.y, sz: pawn.z,
             tx: tx, ty: ty, tz: targetZ,
-            apex: 55 + dist * 0.34,
+            apex: (55 + dist * 0.34) * (mode === "mond" ? 1.85 : 1),
             outcome: outcome,
             axis: axis,
+            driftX: axis === "x" ? drift : 0,
+            driftY: axis === "y" ? drift : 0,
+            slideDist: 12 + power * 16, // Eis: Rutschweg nach der Landung
             offNext: offNext,
             radial: Math.sqrt(offNext * offNext + perpNext * perpNext),
             edge: edgeDist(next, tx, ty)
@@ -562,86 +804,207 @@
         function landJump() {
           pawn.x = jump.tx; pawn.y = jump.ty; pawn.z = jump.tz; pawn.rot = 0;
           landBounce = 1;
+          var j = jump;
+          jump = null;
 
-          if (jump.outcome === "back") {
+          // Eis: Wer auf einer Oberseite landet, rutscht noch ein Stück weiter.
+          // Gewertet wird erst die Endposition nach dem Rutschen.
+          if (mode === "eis" && (j.outcome === "next" || j.outcome === "back")) {
+            state = "sliding";
+            slide = {
+              t: 0, dur: 0.5,
+              sx: pawn.x, sy: pawn.y,
+              axis: j.axis, dist: j.slideDist,
+              respawnX: j.sx, respawnY: j.sy
+            };
+            tone(950, 520, 0.4, "sine", 0.05);
+            iceSpray(pawn.x, pawn.y, pawn.z);
+            return;
+          }
+          finishLanding(j);
+        }
+
+        function finishSlide() {
+          var fx = slide.sx + (slide.axis === "x" ? slide.dist : 0);
+          var fy = slide.sy + (slide.axis === "y" ? slide.dist : 0);
+          pawn.x = fx; pawn.y = fy; pawn.rot = 0;
+          landBounce = 0.6;
+          iceSpray(fx, fy, pawn.z);
+          var offNext = slide.axis === "x" ? fx - next.x : fy - next.y;
+          var perpNext = slide.axis === "x" ? fy - next.y : fx - next.x;
+          var j = {
+            axis: slide.axis,
+            sx: slide.respawnX, sy: slide.respawnY,
+            offNext: offNext,
+            radial: Math.sqrt(offNext * offNext + perpNext * perpNext),
+            edge: edgeDist(next, fx, fy)
+          };
+          slide = null;
+          if (onTop(next, fx, fy)) {
+            j.outcome = "next";
+          } else if (onTop(cur, fx, fy)) {
+            j.outcome = "back";
+          } else {
+            j.outcome = offNext < 0 ? "short" : "far";
+            j.fallDir = 1; // gerutscht wird immer nach vorne
+            j.reason = offNext > 0
+              ? "Auf dem Eis zu weit gerutscht!"
+              : "Auf dem Eis weggerutscht!";
+          }
+          finishLanding(j);
+        }
+
+        function iceSpray(x, y, z) {
+          for (var i = 0; i < 12; i++) {
+            particles.push({
+              x: x, y: y, z: z + 2,
+              vx: rand(-70, 70), vy: rand(-70, 70), vz: rand(20, 90),
+              life: rand(0.3, 0.6), age: 0,
+              size: rand(1.8, 3.6),
+              color: i % 2 ? "#ffffff" : "#a8e6ff"
+            });
+          }
+        }
+
+        function finishLanding(j) {
+          if (j.outcome === "back") {
+            if (pendingTimeUp) { gameOver("Die Zeit ist um!"); return; }
             state = "ready";
             if (edgeDist(cur, pawn.x, pawn.y) < 7) {
-              wobble = 1; wobbleAxis = jump.axis; wobbleDir = 1;
+              wobble = 1; wobbleAxis = j.axis; wobbleDir = 1;
             }
             tone(180, 90, 0.12, "sine", 0.12);
             addFloater(pawn.x, pawn.y, pawn.z + 70, "Nochmal!", "#8a86b8");
-            jump = null;
             return;
           }
 
-          if (jump.outcome === "next") {
+          if (j.outcome === "next") {
             jumps++;
-            var perfect = jump.radial <= 7;
+            // Zielscheibe: Mitte zählt als perfekt, Ringe geben 5 / 3 / 1 Punkte
+            var perfect = mode === "ziel"
+              ? j.radial <= Math.max(7, next.r * 0.34)
+              : j.radial <= 7;
             var gained;
             if (perfect) {
               streak++;
               perfects++;
-              gained = Math.min(2 * streak, 8);
-              addFloater(next.x, next.y, next.h + 78, "Perfekt! +" + gained, "#e85a3c");
+              if (mode === "ziel") {
+                gained = 5;
+                addFloater(next.x, next.y, next.h + 78, "Mitte! +5", "#e83e3e");
+              } else if (mode === "zeit") {
+                gained = 1;
+                timeLeft += 2;
+                pendingTimeUp = false;
+                addFloater(next.x, next.y, next.h + 78, "Perfekt! +2 Sek", "#e85a3c");
+              } else {
+                gained = Math.min(2 * streak, 8);
+                addFloater(next.x, next.y, next.h + 78, "Perfekt! +" + gained, "#e85a3c");
+              }
               burst(next.x, next.y, next.h + 6, 26);
               tone(880, 880, 0.12, "sine", 0.14);
               tone(1318, 1318, 0.2, "sine", 0.14, 0.1);
             } else {
               streak = 0;
-              gained = 1;
-              if (jump.edge < 7) {
-                // Knapp an der Kante: Figur wackelt, bleibt aber stehen
-                wobble = 1; wobbleAxis = jump.axis;
-                wobbleDir = jump.offNext < 0 ? -1 : 1;
-                addFloater(next.x, next.y, next.h + 78, "Knapp! +1", "#e8862c");
+              if (mode === "ziel") {
+                gained = j.radial <= next.r * 0.68 ? 3 : 1;
               } else {
-                addFloater(next.x, next.y, next.h + 78, "+1", "#37a86b");
+                gained = 1;
+              }
+              if (j.edge < 7) {
+                // Knapp an der Kante: Figur wackelt, bleibt aber stehen
+                wobble = 1; wobbleAxis = j.axis;
+                wobbleDir = j.offNext < 0 ? -1 : 1;
+                addFloater(next.x, next.y, next.h + 78,
+                  mode === "ziel" ? "Knapp! +" + gained : "Knapp! +1", "#e8862c");
+              } else {
+                addFloater(next.x, next.y, next.h + 78,
+                  mode === "ziel" && gained === 1 ? "Rand +" + gained : "+" + gained,
+                  "#37a86b");
               }
               burst(next.x, next.y, next.h + 4, 8);
               tone(200, 95, 0.14, "sine", 0.16);
             }
             score += gained;
-            if (score > best) best = score;
+            if (score > best) { best = score; bestByMode[mode] = best; }
             hueShift = (hueShift + 14) % 360;
             cur = next;
+            updateHud(true);
+            if (pendingTimeUp) { gameOver("Die Zeit ist um!"); return; }
             spawnNext();
             state = "ready";
-            updateHud(true);
-            jump = null;
+            updateHud(false);
             return;
           }
 
-          // Daneben: an der Kante kippen und an der Pfeilerseite hinunterfallen,
-          // statt senkrecht aus der Luft zu stürzen.
+          startFall(j);
+        }
+
+        // Daneben: an der Kante kippen und an der Pfeilerseite hinunterfallen,
+        // statt senkrecht aus der Luft zu stürzen.
+        function startFall(j) {
           jumps++;
           streak = 0;
           state = "falling";
-          var dir = jump.outcome === "short" ? -1 : 1;
+          var dir = j.fallDir || (j.outcome === "short" ? -1 : 1);
+          if (mode === "ziel") {
+            lives--;
+            updateModeInfo();
+          }
           fall = {
             vz: 0,
-            reason: jump.outcome === "short" ? "Zu kurz gesprungen!" : "Zu weit gesprungen!",
-            axis: jump.axis,
+            reason: j.reason || (j.outcome === "short" ? "Zu kurz gesprungen!" : "Zu weit gesprungen!"),
+            axis: j.axis,
             dir: dir,
-            drift: jump.outcome === "short" ? 38 : 62,
-            rotSpeed: (jump.axis === "x" ? 1 : -1) * dir * 3.4,
-            tip: jump.edge > -9 ? 0.16 : 0,
-            landedAt: 0
+            drift: j.outcome === "short" ? 38 : 62,
+            rotSpeed: (j.axis === "x" ? 1 : -1) * dir * 3.4,
+            tip: j.edge > -9 ? 0.16 : 0,
+            landedAt: 0,
+            respawnX: j.sx, respawnY: j.sy
           };
           tone(620, 140, 0.55, "sawtooth", 0.06);
-          jump = null;
+          updateHud(false);
         }
 
-        function gameOver() {
-          state = "over";
-          if (score > best) best = score;
+        // Zielscheibe: Nach einem Sturz geht es mit einem Leben weniger
+        // vom selben Pfeiler aus weiter.
+        function respawn() {
+          pawn.x = fall.respawnX; pawn.y = fall.respawnY;
+          pawn.z = cur.h; pawn.rot = 0; pawn.squash = 0;
+          fall = null;
+          state = "ready";
+          landBounce = 1;
+          addFloater(pawn.x, pawn.y, pawn.z + 78,
+            lives === 1 ? "Letztes Leben!" : "Noch " + lives + " Leben!", "#e83e3e");
+          tone(520, 780, 0.18, "sine", 0.12);
           updateHud(false);
-          document.getElementById("goReason").textContent = fall.reason;
+        }
+
+        function gameOver(reasonOverride) {
+          state = "over";
+          timerRunning = false;
+          power = 0;
+          barFill.style.width = "0%";
+          stopChargeSound();
+          if (score > best) { best = score; bestByMode[mode] = best; }
+          updateHud(false);
+          document.getElementById("goReason").textContent =
+            reasonOverride || (fall ? fall.reason : "");
           document.getElementById("goScore").textContent = score;
+          document.getElementById("goScoreLabel").textContent =
+            mode === "zeit" ? "Pfeiler" : "Punkte";
           document.getElementById("goBest").textContent = best;
           document.getElementById("goJumps").textContent = jumps;
           document.getElementById("goPerfect").textContent = perfects;
+          document.getElementById("goPerfectLabel").textContent =
+            mode === "ziel" ? "Mitte" : "Perfekt";
+          document.getElementById("goTip").textContent = MODE_TIPS[mode];
+          var strongAt = mode === "ziel" ? 40 : mode === "zeit" ? 18 : 20;
+          var goodAt = mode === "ziel" ? 18 : mode === "zeit" ? 10 : 8;
           document.getElementById("goTitle").textContent =
-            score >= 20 ? "Stark gesprungen!" : score >= 8 ? "Gut gesprungen!" : "Daneben!";
+            reasonOverride ? "Zeit um!" :
+            mode === "ziel" ? "Keine Leben mehr!" :
+            score >= strongAt ? "Stark gesprungen!" :
+            score >= goodAt ? "Gut gesprungen!" : "Daneben!";
           gameoverEl.classList.add("show");
         }
 
@@ -665,12 +1028,62 @@
         }
 
         // ---------- Zeichnen ----------
-        function drawBackground() {
+        // Umgebungs-Effekte der Modi
+        var stars = [], snowflakes = [], windStreaks = [], cloudOff = 0;
+        for (var si = 0; si < 120; si++) {
+          stars.push({ x: Math.random(), y: Math.random() * 0.8, r: rand(0.7, 2), phase: rand(0, 6.28) });
+        }
+        for (var sni = 0; sni < 85; sni++) {
+          snowflakes.push({ x: Math.random(), y: Math.random(), r: rand(1.4, 3.6), phase: rand(0, 6.28), speed: rand(28, 68) });
+        }
+        for (var wi = 0; wi < 26; wi++) {
+          windStreaks.push({ x: Math.random(), y: Math.random(), len: rand(24, 56), mul: rand(0.7, 1.3) });
+        }
+        var clouds = [
+          { x: 0.08, y: 0.13, s: 1 }, { x: 0.42, y: 0.08, s: 0.75 },
+          { x: 0.72, y: 0.18, s: 1.15 }, { x: 0.25, y: 0.3, s: 0.6 },
+          { x: 0.9, y: 0.34, s: 0.7 }, { x: 0.58, y: 0.26, s: 0.55 }
+        ];
+
+        function drawStars() {
+          var now = performance.now();
+          for (var i = 0; i < stars.length; i++) {
+            var st = stars[i];
+            ctx.globalAlpha = 0.45 + 0.5 * Math.abs(Math.sin(now / 800 + st.phase));
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath();
+            ctx.arc(st.x * W, st.y * H, st.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+        }
+
+        function drawBackground(dt) {
           var dark = darkQuery.matches;
           var g = ctx.createLinearGradient(0, 0, 0, H);
-          if (dark) {
+          if (mode === "nacht") {
+            g.addColorStop(0, "#070b2a");
+            g.addColorStop(0.6, "#141a45");
+            g.addColorStop(1, "#232a5e");
+          } else if (mode === "mond") {
+            g.addColorStop(0, "#04060e");
+            g.addColorStop(0.55, "#0e1220");
+            g.addColorStop(1, "#232936");
+          } else if (mode === "eis") {
+            g.addColorStop(0, "hsl(202, 92%, 89%)");
+            g.addColorStop(0.6, "hsl(196, 88%, 94%)");
+            g.addColorStop(1, "hsl(182, 62%, 91%)");
+          } else if (dark) {
             g.addColorStop(0, "hsl(" + (248 + hueShift * 0.4) + ", 42%, 16%)");
             g.addColorStop(1, "hsl(" + (262 + hueShift * 0.4) + ", 45%, 26%)");
+          } else if (mode === "zeit") {
+            g.addColorStop(0, "hsl(" + (30 + hueShift * 0.3) + ", 92%, 85%)");
+            g.addColorStop(0.6, "hsl(46, 92%, 90%)");
+            g.addColorStop(1, "hsl(150, 52%, 88%)");
+          } else if (mode === "ziel") {
+            g.addColorStop(0, "hsl(135, 62%, 87%)");
+            g.addColorStop(0.6, "hsl(110, 58%, 91%)");
+            g.addColorStop(1, "hsl(80, 55%, 89%)");
           } else {
             g.addColorStop(0, "hsl(" + (205 + hueShift) + ", 85%, 88%)");
             g.addColorStop(0.6, "hsl(" + (215 + hueShift) + ", 80%, 93%)");
@@ -679,20 +1092,178 @@
           ctx.fillStyle = g;
           ctx.fillRect(0, 0, W, H);
 
-          // Boden-Punkte (Iso-Raster)
-          ctx.fillStyle = dark ? "rgba(255,255,255,0.13)" : "rgba(43,42,74,0.13)";
+          if (mode === "mond") {
+            drawStars();
+            // Erde am Himmel
+            var ex = W * 0.86, ey = Math.max(196, H * 0.27), er = 23 * scale + 6;
+            var eg = ctx.createRadialGradient(ex - er * 0.4, ey - er * 0.4, er * 0.2, ex, ey, er);
+            eg.addColorStop(0, "#9fd8ff");
+            eg.addColorStop(1, "#2b6fd6");
+            ctx.fillStyle = eg;
+            ctx.beginPath();
+            ctx.arc(ex, ey, er, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = "rgba(84, 199, 120, 0.85)";
+            ctx.beginPath();
+            ctx.ellipse(ex - er * 0.3, ey - er * 0.15, er * 0.34, er * 0.22, 0.5, 0, Math.PI * 2);
+            ctx.ellipse(ex + er * 0.35, ey + er * 0.3, er * 0.28, er * 0.18, -0.4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          if (mode === "wind" && next) {
+            // Wolken treiben mit dem Wind
+            var dirX = wind.dir * (next.axis === "x" ? 1 : -1);
+            cloudOff += dt * (16 + wind.level * 20) * dirX;
+            ctx.fillStyle = dark ? "rgba(255,255,255,0.14)" : "rgba(255,255,255,0.6)";
+            for (var ci = 0; ci < clouds.length; ci++) {
+              var c = clouds[ci];
+              var span = W + 380;
+              var cxp = ((c.x * span + cloudOff) % span + span) % span - 190;
+              var cyp = c.y * H;
+              var cs = c.s * scale;
+              ctx.beginPath();
+              ctx.ellipse(cxp, cyp, 46 * cs, 15 * cs, 0, 0, Math.PI * 2);
+              ctx.ellipse(cxp - 28 * cs, cyp + 5 * cs, 30 * cs, 11 * cs, 0, 0, Math.PI * 2);
+              ctx.ellipse(cxp + 30 * cs, cyp + 5 * cs, 32 * cs, 12 * cs, 0, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+
+          // Boden-Punkte (Iso-Raster), auf dem Mond Krater, auf Eis Schnee
           var step = 62;
           var cx = Math.round(cur.x / step) * step;
           var cy = Math.round(cur.y / step) * step;
           for (var gx = cx - step * 9; gx <= cx + step * 9; gx += step) {
             for (var gy = cy - step * 9; gy <= cy + step * 9; gy += step) {
               var p = proj(gx, gy, 0);
-              if (p.x < -20 || p.x > W + 20 || p.y < -20 || p.y > H + 20) continue;
+              if (p.x < -40 || p.x > W + 40 || p.y < -40 || p.y > H + 40) continue;
+              if (mode === "mond") {
+                var hash = Math.abs(Math.sin(gx * 12.9898 + gy * 78.233) * 43758.5453) % 1;
+                if (hash < 0.32) {
+                  var cr = (11 + hash * 46) * scale;
+                  ctx.fillStyle = "rgba(255,255,255,0.07)";
+                  ctx.beginPath();
+                  ctx.ellipse(p.x, p.y, cr, cr * 0.42, 0, 0, Math.PI * 2);
+                  ctx.fill();
+                  ctx.strokeStyle = "rgba(255,255,255,0.13)";
+                  ctx.lineWidth = 1.5;
+                  ctx.stroke();
+                  continue;
+                }
+                ctx.fillStyle = "rgba(255,255,255,0.16)";
+              } else if (mode === "eis") {
+                ctx.fillStyle = "rgba(255,255,255,0.65)";
+              } else if (mode === "nacht") {
+                ctx.fillStyle = "rgba(255,255,255,0.1)";
+              } else {
+                ctx.fillStyle = dark ? "rgba(255,255,255,0.13)" : "rgba(43,42,74,0.13)";
+              }
               ctx.beginPath();
-              ctx.arc(p.x, p.y, 2.2 * scale, 0, Math.PI * 2);
+              ctx.arc(p.x, p.y, (mode === "eis" ? 2.8 : 2.2) * scale, 0, Math.PI * 2);
               ctx.fill();
             }
           }
+        }
+
+        function drawSnow(dt) {
+          var now = performance.now();
+          ctx.fillStyle = "rgba(255,255,255,0.9)";
+          for (var i = 0; i < snowflakes.length; i++) {
+            var f = snowflakes[i];
+            f.y += (f.speed * dt) / Math.max(H, 1);
+            if (f.y > 1.02) { f.y = -0.02; f.x = Math.random(); }
+            var fx = f.x * W + Math.sin(now / 900 + f.phase) * 14;
+            ctx.beginPath();
+            ctx.arc(fx, f.y * H, f.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        function drawWindStreaks(dt) {
+          if (!next) return;
+          var fwdX = next.axis === "x" ? 0.866 : -0.866;
+          var vx = wind.dir * fwdX, vy = wind.dir * 0.5;
+          var speed = 180 + wind.level * 120;
+          ctx.strokeStyle = "rgba(255,255,255,0.42)";
+          ctx.lineWidth = 2.2;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          for (var i = 0; i < windStreaks.length; i++) {
+            var s = windStreaks[i];
+            s.x += (vx * speed * s.mul * dt) / Math.max(W, 1);
+            s.y += (vy * speed * s.mul * dt) / Math.max(H, 1);
+            if (s.x < -0.08 || s.x > 1.08 || s.y < -0.08 || s.y > 1.08) {
+              s.x = Math.random(); s.y = Math.random();
+            }
+            var px = s.x * W, py = s.y * H;
+            ctx.moveTo(px, py);
+            ctx.lineTo(px - vx * s.len, py - vy * s.len);
+          }
+          ctx.stroke();
+        }
+
+        // Nacht: Dunkelheit über der Szene, Lichtkegel um Jumpy und Zielpfeiler
+        function drawDarkness() {
+          dctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+          dctx.clearRect(0, 0, W, H);
+          dctx.globalCompositeOperation = "source-over";
+          dctx.fillStyle = "rgba(4, 7, 30, 0.84)";
+          dctx.fillRect(0, 0, W, H);
+          dctx.globalCompositeOperation = "destination-out";
+          var holes = [
+            { p: proj(pawn.x, pawn.y, pawn.z + 26), r: 150 * scale + 46 },
+            { p: proj(next.x, next.y, next.h), r: 128 * scale + 36 }
+          ];
+          for (var i = 0; i < holes.length; i++) {
+            var hg = dctx.createRadialGradient(
+              holes[i].p.x, holes[i].p.y, holes[i].r * 0.25,
+              holes[i].p.x, holes[i].p.y, holes[i].r
+            );
+            hg.addColorStop(0, "rgba(0,0,0,1)");
+            hg.addColorStop(0.62, "rgba(0,0,0,0.92)");
+            hg.addColorStop(1, "rgba(0,0,0,0)");
+            dctx.fillStyle = hg;
+            dctx.fillRect(
+              holes[i].p.x - holes[i].r, holes[i].p.y - holes[i].r,
+              holes[i].r * 2, holes[i].r * 2
+            );
+          }
+          dctx.globalCompositeOperation = "source-over";
+          ctx.drawImage(darkCanvas, 0, 0, W, H);
+
+          drawStars();
+          // Mond am Himmel
+          var mx = W * 0.86, my = Math.max(196, H * 0.27), mr = 24 * scale + 6;
+          var mg = ctx.createRadialGradient(mx - mr * 0.4, my - mr * 0.4, mr * 0.2, mx, my, mr);
+          mg.addColorStop(0, "#fffbe8");
+          mg.addColorStop(1, "#e8dfae");
+          ctx.fillStyle = mg;
+          ctx.beginPath();
+          ctx.arc(mx, my, mr, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "rgba(190, 175, 120, 0.5)";
+          ctx.beginPath();
+          ctx.arc(mx - mr * 0.3, my + mr * 0.2, mr * 0.18, 0, Math.PI * 2);
+          ctx.arc(mx + mr * 0.35, my - mr * 0.3, mr * 0.13, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Lichtkegel von Jumpys Stirnlampe zum Zielpfeiler
+          var head = proj(pawn.x, pawn.y, pawn.z + 46);
+          var target = proj(next.x, next.y, next.h);
+          var dx = target.x - head.x, dy = target.y - head.y;
+          var len = Math.sqrt(dx * dx + dy * dy) || 1;
+          var nxv = -dy / len, nyv = dx / len;
+          var spread = 54 * scale;
+          var cone = ctx.createLinearGradient(head.x, head.y, target.x, target.y);
+          cone.addColorStop(0, "rgba(255, 236, 170, 0.34)");
+          cone.addColorStop(1, "rgba(255, 236, 170, 0.02)");
+          ctx.fillStyle = cone;
+          ctx.beginPath();
+          ctx.moveTo(head.x, head.y);
+          ctx.lineTo(target.x + nxv * spread, target.y + nyv * spread);
+          ctx.lineTo(target.x - nxv * spread, target.y - nyv * spread);
+          ctx.closePath();
+          ctx.fill();
         }
 
         function drawPillar(p, skipShadow) {
@@ -801,18 +1372,87 @@
             ctx.stroke();
           }
 
-          // Zielring in der Mitte: genau die Perfekt-Zone
-          ctx.fillStyle = "rgba(255,255,255,0.38)";
-          ctx.beginPath();
-          ctx.ellipse(ctr.x, ctr.y, 8.6 * scale, 5 * scale, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = "rgba(255,255,255,0.92)";
-          ctx.lineWidth = Math.max(1.5, 2.2 * scale);
-          ctx.stroke();
-          ctx.fillStyle = "rgba(43,42,74,0.55)";
-          ctx.beginPath();
-          ctx.ellipse(ctr.x, ctr.y, 2.4 * scale, 1.3 * scale, 0, 0, Math.PI * 2);
-          ctx.fill();
+          // Eis: Frostschicht, Glitzer und Eiszapfen auf der Oberseite.
+          // Die Kantenlinie bleibt sichtbar — sie ist weiter die Treffergrenze.
+          if (mode === "eis") {
+            ctx.fillStyle = "rgba(235, 250, 255, 0.42)";
+            if (p.shape === "box") {
+              poly([
+                proj(p.x - r, p.y - r, p.h), proj(p.x + r, p.y - r, p.h),
+                proj(p.x + r, p.y + r, p.h), proj(p.x - r, p.y + r, p.h)
+              ]);
+            } else {
+              ctx.beginPath();
+              ctx.ellipse(ctr.x, ctr.y, r * 1.22 * scale, r * 0.71 * scale, 0, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            // Glitzerpunkte (feste Positionen pro Pfeiler, funkeln zeitversetzt)
+            var nowMs = performance.now();
+            for (var gi = 0; gi < 7; gi++) {
+              var ga = p.seed + gi * 2.399;
+              var gr = r * (0.25 + ((p.seed * (gi + 3)) % 1) * 0.62);
+              var gp = proj(p.x + Math.cos(ga) * gr, p.y + Math.sin(ga) * gr, p.h);
+              var tw = 0.35 + 0.65 * Math.abs(Math.sin(nowMs / 420 + p.seed + gi * 1.7));
+              ctx.strokeStyle = "rgba(255,255,255," + tw.toFixed(2) + ")";
+              ctx.lineWidth = 1.6;
+              var gs = (3.2 + tw * 2.4) * scale;
+              ctx.beginPath();
+              ctx.moveTo(gp.x - gs, gp.y); ctx.lineTo(gp.x + gs, gp.y);
+              ctx.moveTo(gp.x, gp.y - gs); ctx.lineTo(gp.x, gp.y + gs);
+              ctx.stroke();
+            }
+            // Eiszapfen an der Vorderseite
+            ctx.fillStyle = "rgba(200, 238, 255, 0.85)";
+            for (var ii = 0; ii < 4; ii++) {
+              var frac = -0.66 + ii * 0.44;
+              var ip = p.shape === "box"
+                ? proj(p.x + r * frac, p.y + r, p.h)
+                : proj(p.x + r * frac, p.y + r * Math.sqrt(Math.max(0, 1 - frac * frac)), p.h);
+              var ilen = (9 + ((p.seed + ii * 37) % 9)) * scale;
+              ctx.beginPath();
+              ctx.moveTo(ip.x - 3 * scale, ip.y);
+              ctx.lineTo(ip.x + 3 * scale, ip.y);
+              ctx.lineTo(ip.x, ip.y + ilen);
+              ctx.closePath();
+              ctx.fill();
+            }
+          }
+
+          if (mode === "ziel") {
+            // Zielscheibe: Ringe = Punktezonen (Mitte 5, mittlerer Ring 3, Rand 1)
+            var ringRx = r * 1.22 * scale, ringRy = r * 0.71 * scale;
+            var rings = [
+              { f: 0.97, color: "rgba(232, 62, 62, 0.82)" },
+              { f: 0.68, color: "rgba(255, 255, 255, 0.92)" },
+              { f: 0.34, color: "rgba(232, 62, 62, 0.95)" }
+            ];
+            for (var ri = 0; ri < rings.length; ri++) {
+              ctx.fillStyle = rings[ri].color;
+              ctx.beginPath();
+              ctx.ellipse(ctr.x, ctr.y, ringRx * rings[ri].f, ringRy * rings[ri].f, 0, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.strokeStyle = "rgba(43,42,74,0.28)";
+              ctx.lineWidth = 1.4;
+              ctx.stroke();
+            }
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath();
+            ctx.ellipse(ctr.x, ctr.y, ringRx * 0.11, ringRy * 0.11, 0, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            // Zielring in der Mitte: genau die Perfekt-Zone
+            ctx.fillStyle = "rgba(255,255,255,0.38)";
+            ctx.beginPath();
+            ctx.ellipse(ctr.x, ctr.y, 8.6 * scale, 5 * scale, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = "rgba(255,255,255,0.92)";
+            ctx.lineWidth = Math.max(1.5, 2.2 * scale);
+            ctx.stroke();
+            ctx.fillStyle = "rgba(43,42,74,0.55)";
+            ctx.beginPath();
+            ctx.ellipse(ctr.x, ctr.y, 2.4 * scale, 1.3 * scale, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
         }
 
         function poly(points) {
@@ -924,6 +1564,60 @@
             ctx.arc(look * 2, -42.5, 3.4, 0.25 * Math.PI, 0.75 * Math.PI);
           }
           ctx.stroke();
+
+          // Ausrüstung je nach Modus
+          if (mode === "mond") {
+            // Astronautenhelm
+            ctx.fillStyle = "rgba(200, 230, 255, 0.22)";
+            ctx.strokeStyle = "rgba(255,255,255,0.75)";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(0, -45, 15.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.strokeStyle = "rgba(255,255,255,0.9)";
+            ctx.lineWidth = 2.4;
+            ctx.beginPath();
+            ctx.arc(0, -45, 12.5, Math.PI * 1.08, Math.PI * 1.42);
+            ctx.stroke();
+          } else if (mode === "eis" || mode === "wind") {
+            // Schal, flattert im Wind entgegen der Windrichtung
+            var flutter = mode === "wind"
+              ? Math.sin(performance.now() / 110) * 3.2 * wind.level
+              : Math.sin(performance.now() / 300) * 1.2;
+            var tailDir = mode === "wind" ? -wind.dir * look : -look;
+            ctx.fillStyle = mode === "eis" ? "#ff5a76" : "#ff9f2e";
+            ctx.beginPath();
+            ctx.moveTo(tailDir * 5, -36);
+            ctx.quadraticCurveTo(
+              tailDir * 15, -34 + flutter,
+              tailDir * 21, -29 + flutter * 1.6
+            );
+            ctx.quadraticCurveTo(tailDir * 14, -29 + flutter * 0.6, tailDir * 5, -31.5);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = mode === "eis" ? "#e83e5e" : "#e8862c";
+            ctx.beginPath();
+            ctx.ellipse(0, -35, 8.2, 3.8, 0, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (mode === "ziel") {
+            // Rotes Stirnband
+            ctx.strokeStyle = "#e83e3e";
+            ctx.lineWidth = 4.4;
+            ctx.beginPath();
+            ctx.arc(0, -45, 10.2, Math.PI * 1.12, Math.PI * 1.88);
+            ctx.stroke();
+          } else if (mode === "nacht") {
+            // Stirnlampe
+            ctx.fillStyle = "#ffd23f";
+            ctx.beginPath();
+            ctx.arc(look * 6.5, -52, 3.4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = "rgba(255, 236, 170, 0.5)";
+            ctx.beginPath();
+            ctx.arc(look * 6.5, -52, 6.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
           ctx.restore();
         }
 
@@ -932,7 +1626,7 @@
             var pt = particles[i];
             pt.age += dt;
             if (pt.age >= pt.life) { particles.splice(i, 1); continue; }
-            pt.vz -= 420 * dt;
+            pt.vz -= (mode === "mond" ? 140 : 420) * dt;
             pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.z += pt.vz * dt;
             var p = proj(pt.x, pt.y, Math.max(pt.z, 2));
             ctx.globalAlpha = 1 - pt.age / pt.life;
@@ -968,9 +1662,9 @@
           var dt = Math.min(0.05, (now - lastTime) / 1000);
           lastTime = now;
 
-          // Laden
+          // Laden (Mond: Kraftbalken reagiert empfindlicher)
           if (state === "charging") {
-            power = clamp((now - chargeStart) / 1500, 0, 1);
+            power = clamp((now - chargeStart) / (mode === "mond" ? 1050 : 1500), 0, 1);
             pawn.squash += (power - pawn.squash) * Math.min(1, dt * 18);
             barFill.style.width = (power * 100).toFixed(1) + "%";
             updateChargeSound(power);
@@ -983,15 +1677,27 @@
             pawn.squash += (0 - pawn.squash) * Math.min(1, dt * 14);
           }
 
-          // Sprung
+          // Sprung (Wind-Drift wirkt zunehmend im Flug, Endpunkt bleibt exakt)
           if (state === "jumping" && jump) {
             jump.t += dt / jump.dur;
             var t = clamp(jump.t, 0, 1);
-            pawn.x = jump.sx + (jump.tx - jump.sx) * t;
-            pawn.y = jump.sy + (jump.ty - jump.sy) * t;
+            pawn.x = jump.sx + (jump.tx - jump.driftX - jump.sx) * t + jump.driftX * t * t;
+            pawn.y = jump.sy + (jump.ty - jump.driftY - jump.sy) * t + jump.driftY * t * t;
             pawn.z = jump.sz + (jump.tz - jump.sz) * t + 4 * jump.apex * t * (1 - t);
             pawn.rot = Math.sin(t * Math.PI) * (next.axis === "x" ? 0.16 : -0.16);
             if (jump.t >= 1) landJump();
+          }
+
+          // Eis: Rutschen nach der Landung, sanft auslaufend
+          if (state === "sliding" && slide) {
+            slide.t += dt / slide.dur;
+            var st = clamp(slide.t, 0, 1);
+            var ease = 1 - Math.pow(1 - st, 3);
+            if (slide.axis === "x") pawn.x = slide.sx + slide.dist * ease;
+            else pawn.y = slide.sy + slide.dist * ease;
+            pawn.rot = (slide.axis === "x" ? 1 : -1) * 0.14 * (1 - st);
+            if (Math.random() < 0.55) iceSpray(pawn.x, pawn.y, pawn.z);
+            if (slide.t >= 1) finishSlide();
           }
 
           // Fallen: erst an der Kante kippen, dann an der Seite hinunter
@@ -1003,7 +1709,7 @@
               else pawn.y += fall.dir * fall.drift * 0.35 * dt;
               pawn.z = Math.max(0, pawn.z - 14 * dt);
             } else if (pawn.z > 0) {
-              fall.vz += 1500 * dt;
+              fall.vz += (mode === "mond" ? 520 : 1500) * dt;
               pawn.z = Math.max(0, pawn.z - fall.vz * dt);
               pawn.rot += fall.rotSpeed * dt;
               if (fall.axis === "x") pawn.x += fall.dir * fall.drift * dt;
@@ -1013,9 +1719,32 @@
                 tone(140, 60, 0.18, "sine", 0.18);
                 burst(pawn.x, pawn.y, 4, 10);
               }
-            } else if (now - fall.landedAt > 620) {
-              gameOver();
+            } else if (now - fall.landedAt > (mode === "mond" ? 900 : 620)) {
+              if (mode === "ziel" && lives > 0) respawn();
+              else gameOver();
             }
+          }
+
+          // Zeitdruck: Uhr läuft ab dem ersten Laden
+          if (mode === "zeit" && timerRunning &&
+              (state === "ready" || state === "charging" || state === "jumping" || state === "sliding")) {
+            timeLeft -= dt;
+            if (timeLeft <= 5.5 && timeLeft > 0) {
+              var sec = Math.ceil(timeLeft);
+              if (sec !== lastTickSec) {
+                lastTickSec = sec;
+                tone(1050, 1050, 0.07, "sine", 0.09);
+              }
+            }
+            if (timeLeft <= 0) {
+              timeLeft = 0;
+              if (state === "jumping" || state === "sliding") {
+                pendingTimeUp = true; // Landung noch werten, Perfekt rettet +2 Sek
+              } else {
+                gameOver("Die Zeit ist um!");
+              }
+            }
+            updateModeInfo();
           }
 
           if (landBounce > 0) landBounce = Math.max(0, landBounce - dt * 3.2);
@@ -1051,7 +1780,7 @@
 
           // Zeichnen
           ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-          drawBackground();
+          drawBackground(dt);
           drawPawnShadow(true);
           var sorted = pillars.slice().sort(function (a, b) { return (a.x + a.y) - (b.x + b.y); });
           for (var i = 0; i < sorted.length; i++) drawPillar(sorted[i]);
@@ -1062,6 +1791,16 @@
           if (state === "falling" && next &&
               pawn.x + pawn.y < next.x + next.y && pawn.z < next.h + 6) {
             drawPillar(next, true);
+          }
+          if (mode === "wind") drawWindStreaks(dt);
+          if (mode === "eis") drawSnow(dt);
+          if (mode === "nacht" && next) drawDarkness();
+          if (mode === "zeit" && timerRunning && timeLeft <= 10 && state !== "over") {
+            // Pulsierender roter Rand in den letzten 10 Sekunden
+            var pulse = 0.16 + 0.14 * Math.abs(Math.sin(now / 260));
+            ctx.strokeStyle = "rgba(232, 62, 62, " + pulse.toFixed(2) + ")";
+            ctx.lineWidth = 14;
+            ctx.strokeRect(0, 0, W, H);
           }
           drawParticles(dt);
           drawFloaters(dt);
