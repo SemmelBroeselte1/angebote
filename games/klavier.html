@@ -199,7 +199,7 @@
   @media (max-width:560px){
     .topbar{gap:5px; padding:8px 8px 4px;}
     .tabs{padding:3px;}
-    .tabs button{padding:7px 9px; font-size:13px;}
+    .tabs button{padding:7px 7px; font-size:12.5px;}
     .iconbtn{padding:7px 9px; font-size:13px;}
     .stage{padding:4px 10px 8px;}
     .panel{padding:10px 12px;}
@@ -233,6 +233,40 @@
     .message{min-height:0; margin-top:4px;}
     .stats{margin-top:6px;}
   }
+  /* Quellen & Erweiterung */
+  body.sources-mode .stage{flex:1; overflow-y:auto; min-height:0;}
+  body.sources-mode .piano-wrap{display:none;}
+  body.sources-mode #btnLabels{display:none;}
+  .filter-row{display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-bottom:8px;}
+  .filter-row .lbl{font-size:12px; font-weight:800; color:var(--ink-soft);
+    letter-spacing:.06em; text-transform:uppercase;}
+  .filter-row .chip{padding:6px 12px; font-size:13.5px;}
+  .source-line{font-size:12.5px; color:var(--ink-soft); font-weight:600;
+    margin-top:5px; line-height:1.45;}
+  .source-line a{color:var(--accent); font-weight:800;}
+  .src-intro{font-size:14.5px; line-height:1.55; margin:4px 0 12px;}
+  .src-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:10px;}
+  .src-card{background:var(--chip); border:1.5px solid var(--panel-brd);
+    border-radius:14px; padding:12px 14px;}
+  .src-card h3{margin:0 0 6px; font-size:17px; font-family:Georgia,"Times New Roman",serif;}
+  .src-card h3 a{color:var(--accent); text-decoration:none;}
+  .src-card h3 a:hover{text-decoration:underline;}
+  .src-card p{margin:0 0 7px; font-size:13.5px; line-height:1.5;}
+  .src-card p:last-child{margin-bottom:0;}
+  .src-card .tag{display:inline-block; font-size:11px; font-weight:800; letter-spacing:.05em;
+    text-transform:uppercase; color:var(--chip-on-ink); background:var(--chip-on);
+    border-radius:999px; padding:2px 9px; margin-bottom:7px;}
+  .src-rule{margin-top:12px; border:1.5px dashed var(--panel-brd); border-radius:14px;
+    padding:12px 14px; font-size:14px; line-height:1.55;}
+  .src-rule b{color:var(--accent);}
+  #panelSources h2{font-family:Georgia,"Times New Roman",serif; font-size:22px; margin:2px 0 8px;}
+  #panelSources h3.sec{font-family:Georgia,"Times New Roman",serif; font-size:18px; margin:18px 0 8px;}
+  .piece-overview{display:flex; flex-direction:column; gap:8px;}
+  .ov-row{background:var(--chip); border:1.5px solid var(--panel-brd); border-radius:12px;
+    padding:10px 13px; font-size:13.5px; line-height:1.5;}
+  .ov-row .ov-title{font-weight:800; font-size:15px;}
+  .ov-row .ov-diff{color:var(--accent); font-weight:800; white-space:nowrap;}
+  .ov-row a{color:var(--accent); font-weight:800;}
   @media (prefers-reduced-motion: reduce){
     .key.target,.key.target::before,.stars .lit,.recording .rec-dot{animation:none;}
     .particle{display:none;}
@@ -247,6 +281,7 @@
     <button id="tabFree" class="on" type="button">🎹 Frei</button>
     <button id="tabLearn" type="button">🎯 Nachspielen</button>
     <button id="tabSheet" type="button">🎼 Noten</button>
+    <button id="tabSources" type="button">📚 Quellen</button>
   </div>
   <div class="spacer"></div>
   <button id="btnLabels" class="iconbtn on" type="button" aria-pressed="true">Noten</button>
@@ -289,8 +324,10 @@
 
   <!-- Nachspielen -->
   <section class="panel hidden" id="panelLearn">
+    <div class="filter-row diff-filter" aria-label="Schwierigkeit filtern"></div>
     <label class="sheet-select-wrap">Stück <select id="learnPieceSelect" aria-label="Stück zum Nachspielen"></select></label>
     <div class="piece-info" id="pieceInfoLearn"></div>
+    <div class="source-line" id="pieceSourceLearn"></div>
     <div class="section-row" id="sectionRow"></div>
     <div class="learn-bar">
       <button class="bigbtn secondary" id="btnPreview" type="button">▶ Vorhören</button>
@@ -312,10 +349,12 @@
 
   <!-- Notenblatt -->
   <section class="panel hidden" id="panelSheet">
+    <div class="filter-row diff-filter" aria-label="Schwierigkeit filtern"></div>
     <label class="sheet-select-wrap">Stück <select id="sheetPieceSelect" aria-label="Stück für das Notenblatt"></select></label>
     <div class="sheet-head">
       <h2 id="sheetTitle"></h2>
       <div class="piece-info" id="sheetMeta"></div>
+      <div class="source-line" id="pieceSourceSheet"></div>
     </div>
     <div class="learn-bar">
       <button class="bigbtn" id="btnSheetPlay" type="button">▶ Noten abspielen</button>
@@ -347,6 +386,64 @@
     </div>
     <div class="sheet-scroll" id="sheetScroll"><div class="sheet-inner" id="sheetInner"></div></div>
     <div class="hint">Großes Notenblatt zum Mitlesen am echten Klavier: oben Violinschlüssel (rechte Hand), unten Bassschlüssel (linke Hand), darüber die Akkorde. Beim Abspielen läuft die aktuelle Note golden mit. Eine Note antippen spielt sie einzeln. Mit − / + zoomen, dann seitlich und nach unten scrollen.</div>
+  </section>
+
+  <!-- Quellen & Erweiterung -->
+  <section class="panel hidden" id="panelSources">
+    <h2>Quellen &amp; Erweiterung</h2>
+    <p class="src-intro">Woher neue Stücke kommen können – und worauf man bei den Rechten achten muss.
+      Kurz gesagt: <b>Eine gemeinfreie Komposition heißt nicht, dass jede Ausgabe frei ist.</b>
+      Ein moderner Notensatz oder ein neues Arrangement kann eigene Rechte haben.
+      Deshalb steht bei jedem Stück hier im Klavier Quelle, Lizenz und Status (Original oder vereinfacht) dabei.</p>
+    <div class="src-grid">
+      <div class="src-card">
+        <span class="tag">Referenz</span>
+        <h3><a href="https://imslp.org/" target="_blank" rel="noopener">IMSLP – Petrucci Music Library ↗</a></h3>
+        <p>Größte Sammlung alter, gemeinfreier Ausgaben als PDF-Scans. Ideal als Referenz,
+          um unsere Noten gegen eine historische Ausgabe zu prüfen (z.&nbsp;B. Für Elise, Breitkopf &amp; Härtel 1888).</p>
+        <p><b>Lizenz:</b> pro Datei angegeben und je nach Land verschieden – vor dem Übernehmen
+          die Rechteangabe der konkreten Datei für Deutschland prüfen. Meist nur PDF, keine maschinenlesbaren Noten.</p>
+      </div>
+      <div class="src-card">
+        <span class="tag">Direkt übernehmbar</span>
+        <h3><a href="https://www.mutopiaproject.org/" target="_blank" rel="noopener">Mutopia Project ↗</a></h3>
+        <p>Über 2.100 Stücke, von Freiwilligen neu gesetzt und frei herunterladbar als PDF, MIDI und
+          LilyPond-Quelltext. Für uns am besten geeignet, weil sich die Noten direkt übernehmen und umwandeln lassen.</p>
+        <p><b>Lizenz:</b> je Stück Public Domain oder Creative Commons (meist CC BY / CC BY-SA) –
+          Namensnennung und ggf. Weitergabe unter gleichen Bedingungen vermerken.</p>
+      </div>
+      <div class="src-card">
+        <span class="tag">MusicXML · CC0</span>
+        <h3><a href="https://fourscoreandmore.org/openscore/" target="_blank" rel="noopener">OpenScore ↗</a></h3>
+        <p>Lieder- und Streichquartett-Sammlungen als MusicXML/MuseScore-Dateien unter CC0, also völlig frei.
+          Gut für Kunstlieder mit Klavierbegleitung und alles, was maschinenlesbar weiterverarbeitet werden soll.</p>
+        <p><b>Lizenz:</b> CC0 – keine Namensnennung nötig, Quelle trotzdem der Übersicht halber vermerken.</p>
+      </div>
+      <div class="src-card">
+        <span class="tag">Chor &amp; Weihnachten</span>
+        <h3><a href="http://www.cpdl.org/wiki/index.php/ChoralWiki:CPDL" target="_blank" rel="noopener">CPDL – Choral Public Domain Library ↗</a></h3>
+        <p>Vor allem Chormusik, oft mit MusicXML/MIDI. Interessant für Weihnachtslieder und Choräle,
+          deren Melodie wir fürs Klavier übernehmen können.</p>
+        <p><b>Lizenz:</b> pro Ausgabe unterschiedlich (CPDL-Lizenz, CC-Varianten oder „Personal“) –
+          immer die Angabe zur konkreten Ausgabe prüfen.</p>
+      </div>
+      <div class="src-card">
+        <span class="tag">Nur Ideengeber</span>
+        <h3><a href="https://musescore.com/?page=4" target="_blank" rel="noopener">MuseScore.com ↗</a></h3>
+        <p>Viele Community-Arrangements, auch leichte Versionen mit Schwierigkeitsangabe
+          (Beginner / Intermediate / Advanced). Gut, um Ideen und Schwierigkeitsgrade zu finden.</p>
+        <p><b>Lizenz:</b> Ein Arrangement ist ein eigenes Werk des Bearbeiters, Qualität schwankt,
+          Download-Bedingungen prüfen – also nicht blind übernehmen, sondern gegen IMSLP/Mutopia abgleichen.</p>
+      </div>
+    </div>
+    <div class="src-rule">
+      <b>So erweitern wir:</b> Stück bei Mutopia oder OpenScore suchen (maschinenlesbar), sonst bei IMSLP
+      die alte Ausgabe als Referenz nehmen. Dann Quelle, Lizenz, Schwierigkeitsgrad (Leicht / Mittel / Schwer)
+      und Status im Stück vermerken – und ehrlich kennzeichnen, wenn unsere Fassung vereinfacht ist
+      oder die linke Hand aus Akkorden erzeugt wird, statt sie als Original auszugeben.
+    </div>
+    <h3 class="sec">Unsere Stücke: Quelle, Lizenz, Status</h3>
+    <div class="piece-overview" id="pieceOverview"></div>
   </section>
 </div>
 
@@ -385,6 +482,10 @@ var OFFSETS = 25;                        // 2 Oktaven + C
    bass: "C3:4 ..." für die linke Hand, sonst wird sie aus
    chords (ein Akkord pro Takt) erzeugt. beatValue 0.5 heißt:
    ein Schlag ist eine Achtel (Für Elise im 3/8-Takt).
+   Pro Stück außerdem pflegen: diff (1 Leicht, 2 Mittel, 3 Schwer),
+   source, license, status (Original/vereinfacht, linke Hand
+   generiert) und optional sourceUrl – wird in Auswahl, Notenblatt
+   und Quellen-Übersicht angezeigt.
    ============================================================ */
 var LETTER_STEP = {C:0,D:1,E:2,F:3,G:4,A:5,H:6};
 var LETTER_SEMI = {C:0,D:2,E:4,F:5,G:7,A:9,H:11};
@@ -440,88 +541,138 @@ function chordRootNote(ch){
   if (n.off < -19) n = shiftNote(n, 12, 7, 1);   // tiefe Grundtöne eine Oktave höher
   return n;
 }
+/* Für Elise, A-Teil: Thema + Episode + Thema (Wiederholungen nicht
+   ausgeschrieben). Einheit = Achtel, 0.5 = Sechzehntel, Pausen wie im
+   Original; der Oktavsprung E5–E6 in der Episode ist auf E5 gefaltet. */
 var FE_A = "E5:0.5 Dis5:0.5 E5:0.5 H4:0.5 D5:0.5 C5:0.5 " +
-  "A4:1.5 C4:0.5 E4:0.5 A4:0.5 H4:1.5 E4:0.5 Gis4:0.5 H4:0.5 C5:1.5 E4:0.5 E5:0.5 Dis5:0.5 " +
-  "E5:0.5 Dis5:0.5 E5:0.5 H4:0.5 D5:0.5 C5:0.5 A4:1.5 C4:0.5 E4:0.5 A4:0.5 H4:1.5 E4:0.5 C5:0.5 H4:0.5 " +
-  "A4:1.5 H4:0.5 C5:0.5 D5:0.5 E5:1.5 G4:0.5 F5:0.5 E5:0.5 D5:1.5 F4:0.5 E5:0.5 D5:0.5 " +
-  "C5:1.5 E4:0.5 D5:0.5 C5:0.5 H4:1.5 E4:0.5 E5:1 E5:1.5 E5:0.5 Dis5:0.5 E5:0.5 " +
-  "Dis5:1 E5:1 H4:1 D5:1 C5:1 A4:1 A4:3";
-var FE_A_CHORDS = ["Am","Am","E","Am","Am","Am","E","Am","C","G","C","E","E","E","Am","Am"];
+  "A4:1 R:0.5 C4:0.5 E4:0.5 A4:0.5 H4:1 R:0.5 E4:0.5 Gis4:0.5 H4:0.5 " +
+  "C5:1 R:0.5 E4:0.5 E5:0.5 Dis5:0.5 E5:0.5 Dis5:0.5 E5:0.5 H4:0.5 D5:0.5 C5:0.5 " +
+  "A4:1 R:0.5 C4:0.5 E4:0.5 A4:0.5 H4:1 R:0.5 E4:0.5 C5:0.5 H4:0.5 " +
+  "A4:1 R:0.5 H4:0.5 C5:0.5 D5:0.5 E5:1.5 G4:0.5 F5:0.5 E5:0.5 " +
+  "D5:1.5 F4:0.5 E5:0.5 D5:0.5 C5:1.5 E4:0.5 D5:0.5 C5:0.5 " +
+  "H4:1 R:0.5 E4:0.5 E5:1 E5:0.5 R:1 Dis5:0.5 E5:1 " +
+  "R:0.5 Dis5:0.5 E5:0.5 Dis5:0.5 E5:0.5 Dis5:0.5 E5:0.5 Dis5:0.5 E5:0.5 H4:0.5 D5:0.5 C5:0.5 " +
+  "A4:1 R:0.5 C4:0.5 E4:0.5 A4:0.5 H4:1 R:0.5 E4:0.5 Gis4:0.5 H4:0.5 " +
+  "C5:1 R:0.5 E4:0.5 E5:0.5 Dis5:0.5 E5:0.5 Dis5:0.5 E5:0.5 H4:0.5 D5:0.5 C5:0.5 " +
+  "A4:1 R:0.5 C4:0.5 E4:0.5 A4:0.5 H4:1 R:0.5 E4:0.5 C5:0.5 H4:0.5 A4:3";
+var FE_A_CHORDS = ["Am","Am","E","Am","Am","Am","E","Am","C","G","Am","E","Am","Am","Am",
+                   "Am","E","Am","Am","Am","E","Am"];
 var PIECES = [
-  { id:"entchen", title:"Alle meine Entchen", composer:"Volkslied", diff:1, tempo:105,
-    time:[4,4], key:"C-Dur", flats:0, sharps:0,
+  { id:"entchen", title:"Alle meine Entchen", composer:"Volkslied", diff:1, tempo:100,
+    time:[2,4], key:"C-Dur", flats:0, sharps:0,
+    source:"Volkslied, überlieferte Melodie (keine bestimmte Ausgabe übernommen)",
+    license:"Gemeinfrei", status:"Melodie originalgetreu im 2/4-Takt, linke Hand aus Akkorden erzeugt",
     sections:[{ name:"", chords:["C","C","F","C","F","C","F","C","G","C"],
-      notes:"C4 D4 E4 F4 G4:2 G4:2 A4 A4 A4 A4 G4:4 A4 A4 A4 A4 G4:4 F4 F4 F4 F4 E4:2 E4:2 D4 D4 D4 D4 C4:4" }]},
-  { id:"haenschen", title:"Hänschen klein", composer:"Volkslied", diff:1, tempo:105,
+      notes:"C4:0.5 D4:0.5 E4:0.5 F4:0.5 G4 G4 A4:0.5 A4:0.5 A4:0.5 A4:0.5 G4:2 A4:0.5 A4:0.5 A4:0.5 A4:0.5 G4:2 F4:0.5 F4:0.5 F4:0.5 F4:0.5 E4 E4 D4:0.5 D4:0.5 D4:0.5 D4:0.5 C4:2" }]},
+  { id:"haenschen", title:"Hänschen klein", composer:"Volkslied", diff:1, tempo:100,
+    time:[2,4], key:"C-Dur", flats:0, sharps:0,
+    source:"Volkslied, überlieferte Melodie (keine bestimmte Ausgabe übernommen)",
+    license:"Gemeinfrei", status:"Melodie vollständig mit Mittelteil (16 Takte), linke Hand aus Akkorden erzeugt",
+    sections:[{ name:"", chords:["C","G","C","G","C","G","C","C","G","G","C","C","C","G","C","C"],
+      notes:"G4:0.5 E4:0.5 E4 F4:0.5 D4:0.5 D4 C4:0.5 D4:0.5 E4:0.5 F4:0.5 G4:0.5 G4:0.5 G4 " +
+        "G4:0.5 E4:0.5 E4 F4:0.5 D4:0.5 D4 C4:0.5 E4:0.5 G4:0.5 G4:0.5 C4:2 " +
+        "D4:0.5 D4:0.5 D4:0.5 D4:0.5 D4:0.5 E4:0.5 F4 E4:0.5 E4:0.5 E4:0.5 E4:0.5 E4:0.5 F4:0.5 G4 " +
+        "G4:0.5 E4:0.5 E4 F4:0.5 D4:0.5 D4 C4:0.5 E4:0.5 G4:0.5 G4:0.5 C4:2" }]},
+  { id:"jakob", title:"Bruder Jakob", composer:"Volkslied (traditionell)", diff:1, tempo:110,
     time:[4,4], key:"C-Dur", flats:0, sharps:0,
-    sections:[{ name:"", chords:["C","G","C","G","C","G","C","C"],
-      notes:"G4 E4 E4:2 F4 D4 D4:2 C4 D4 E4 F4 G4 G4 G4:2 G4 E4 E4:2 F4 D4 D4:2 C4 E4 G4 G4 C5:4" }]},
-  { id:"jakob", title:"Bruder Jakob", composer:"Volkslied", diff:1, tempo:110,
-    time:[4,4], key:"C-Dur", flats:0, sharps:0,
+    source:"Traditionelle Melodie (Frère Jacques), keine bestimmte Ausgabe übernommen",
+    license:"Gemeinfrei", status:"Melodie originalgetreu, linke Hand aus Akkorden erzeugt",
     sections:[{ name:"", chords:["C","C","F","F","C","C","C","C"],
       notes:"C5 D5 E5 C5 C5 D5 E5 C5 E5 F5 G5:2 E5 F5 G5:2 G5:0.5 A5:0.5 G5:0.5 F5:0.5 E5 C5 G5:0.5 A5:0.5 G5:0.5 F5:0.5 E5 C5 C5 G4 C5:2 C5 G4 C5:2" }]},
-  { id:"weihnachtsmann", title:"Morgen kommt der Weihnachtsmann", composer:"Weihnachtslied", diff:1, tempo:110,
+  { id:"weihnachtsmann", title:"Morgen kommt der Weihnachtsmann", composer:"Weihnachtslied, Melodie traditionell", diff:1, tempo:110,
     time:[4,4], key:"C-Dur", flats:0, sharps:0,
+    source:"Traditionelle Melodie (Ah! vous dirai-je, maman), keine bestimmte Ausgabe übernommen",
+    license:"Gemeinfrei", status:"Melodie originalgetreu, linke Hand aus Akkorden erzeugt",
     sections:[{ name:"", chords:["C","C","F","C","C","G","C","G","C","C","F","C"],
       notes:"C4 C4 G4 G4 A4 A4 G4:2 F4 F4 E4 E4 D4 D4 C4:2 G4 G4 F4 F4 E4 E4 D4:2 G4 G4 F4 F4 E4 E4 D4:2 C4 C4 G4 G4 A4 A4 G4:2 F4 F4 E4 E4 D4 D4 C4:2" }]},
-  { id:"stille-nacht", title:"Stille Nacht", composer:"Franz Gruber", diff:2, tempo:80,
+  { id:"stille-nacht", title:"Stille Nacht", composer:"Franz Xaver Gruber (1818)", diff:2, tempo:80,
     time:[3,4], key:"C-Dur", flats:0, sharps:0,
-    sections:[{ name:"", chords:["C","C","C","C","G","G","C","C","F","C","C","C","F","C","C","C","G","G","C","C","F","C"],
+    source:"Übliche Fassung der Melodie; Ausgaben z. B. bei CPDL (Lizenz pro Ausgabe) und IMSLP",
+    license:"Komposition gemeinfrei", status:"Melodie originalgetreu (statt 6/8 im 3/4-Takt notiert), linke Hand aus Akkorden erzeugt",
+    sections:[{ name:"", chords:["C","C","C","C","G","G","C","C","F","C","C","C","F","C","C","C","G","G","C","C","C","G","C"],
       notes:"G4:1.5 A4:0.5 G4 E4:3 G4:1.5 A4:0.5 G4 E4:3 D5:2 D5 H4:3 C5:2 C5 G4:3 " +
         "A4:2 A4 C5:1.5 H4:0.5 A4 G4:1.5 A4:0.5 G4 E4:3 A4:2 A4 C5:1.5 H4:0.5 A4 G4:1.5 A4:0.5 G4 E4:3 " +
-        "D5:2 D5 F5:1.5 D5:0.5 H4 C5 E5:2 C5:1.5 G4:0.5 E4 G4 F4:1.5 D4:0.5 C4:3" }]},
-  { id:"birthday", title:"Happy Birthday", composer:"traditionell", diff:2, tempo:105,
+        "D5:2 D5 F5:1.5 D5:0.5 H4 C5:3 E5:3 C5 G4 E4 G4:1.5 F4:0.5 D4 C4:3" }]},
+  { id:"birthday", title:"Happy Birthday", composer:"Mildred & Patty Hill (1893)", diff:2, tempo:105,
     time:[3,4], key:"C-Dur", flats:0, sharps:0, pickup:1,
+    source:"Übliche Fassung der Melodie, keine bestimmte Ausgabe übernommen",
+    license:"Gemeinfrei", status:"Melodie und Rhythmus originalgetreu, linke Hand aus Akkorden erzeugt",
     sections:[{ name:"", chords:["G","C","G","G","C","C","F","C","C"],
       notes:"G4:0.75 G4:0.25 A4 G4 C5 H4:2 G4:0.75 G4:0.25 A4 G4 D5 C5:2 G4:0.75 G4:0.25 " +
         "G5 E5 C5 H4 A4:2 F5:0.75 F5:0.25 E5 C5 D5 C5:2" }]},
-  { id:"fuer-elise", title:"Für Elise (ganz)", composer:"Ludwig van Beethoven", diff:3, tempo:132,
+  { id:"fuer-elise", title:"Für Elise (ganz)", composer:"Ludwig van Beethoven, WoO 59", diff:3, tempo:132,
     time:[3,8], key:"a-Moll", flats:0, sharps:0, pickup:1, beatValue:0.5, bassPattern:"arp3",
-    info:"Ganze Form A–B–A–C–A im originalen 3/8-Takt. Linke Hand als einfache gebrochene Akkorde; die allerhöchsten Läufe sind für die Bildschirm-Tastatur eine Oktave tiefer gelegt.",
+    source:"Mutopia Project Nr. 931 (Notensatz Stelios Samelis nach Breitkopf & Härtel 1888, auch bei IMSLP)",
+    sourceUrl:"https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=931",
+    license:"Public Domain (vom Notensetzer freigegeben)",
+    status:"Vereinfacht: ganze Form A–B–A–C–A als einlinige Melodie, Wiederholungen nicht ausgeschrieben, Akkorde auf die Oberstimme reduziert, höchste Läufe eine Oktave tiefer, linke Hand aus Akkorden erzeugt – kein Originalsatz",
+    info:"Ganze Form A–B–A–C–A im originalen 3/8-Takt. Melodie gegen die Mutopia-Ausgabe (Breitkopf & Härtel 1888) abgeglichen.",
     sections:[
       { name:"A · Hauptteil", chords:[""].concat(FE_A_CHORDS),
         notes:"E5:0.5 Dis5:0.5 " + FE_A },
-      { name:"B · F-Dur-Teil", chords:["F","B","F","B","F","E","F","G","C","G","C","G","C","G","C","G","E","E"],
-        notes:"F4:0.5 A4:0.5 C5:0.5 F5:1.5 B5:1.5 A5:0.5 G5:0.5 F5:0.5 E5:1.5 D5:0.5 C5:0.5 B4:0.5 " +
-          "A4:1.5 B4:0.5 A4:0.5 G4:0.5 A4:1 B4:1 C5:1 D5:1 Dis5:1 E5:1 E5:1 F5:1 A4:1 C5:1 D5:1 H4:1 " +
-          "C5:0.5 G5:0.5 G4:0.5 G5:0.5 A4:0.5 G5:0.5 H4:0.5 G5:0.5 C5:0.5 G5:0.5 D5:0.5 G5:0.5 " +
-          "E5:0.5 G5:0.5 C6:0.5 H5:0.5 A5:0.5 G5:0.5 F5:0.5 E5:0.5 D5:0.5 G5:0.5 F5:0.5 D5:0.5 " +
-          "C5:0.5 G5:0.5 G4:0.5 G5:0.5 A4:0.5 G5:0.5 H4:0.5 G5:0.5 C5:0.5 G5:0.5 D5:0.5 G5:0.5 " +
-          "E5:0.5 G5:0.5 C6:0.5 H5:0.5 A5:0.5 G5:0.5 F5:0.5 E5:0.5 D5:0.5 H4:0.5 C5:1 " +
-          "E5:1.5 H4:0.5 E5:0.5 Dis5:0.5 E5:1 Dis5:1 E5:1" },
+      { name:"B · F-Dur-Teil", chords:["F","B","F","B","F","E","Am","C","C","C","C","E","Am","Am","Am","Am"],
+        notes:"C5:2 F5:0.75 E5:0.25 E5:1 D5:1 B5:0.75 A5:0.25 " +
+          "A5:0.5 G5:0.5 F5:0.5 E5:0.5 D5:0.5 C5:0.5 B4:1 A4:0.5 B4:0.25 A4:0.25 G4:0.25 A4:0.25 B4:0.5 " +
+          "C5:2 D5:0.5 Dis5:0.5 E5:1.5 E5:0.5 F5:0.5 A4:0.5 C5:2 D5:0.75 H4:0.25 " +
+          "C5:0.25 G5:0.25 G4:0.25 G5:0.25 A4:0.25 G5:0.25 H4:0.25 G5:0.25 C5:0.25 G5:0.25 D5:0.25 G5:0.25 " +
+          "E5:0.25 G5:0.25 C6:0.25 H5:0.25 A5:0.25 G5:0.25 F5:0.25 E5:0.25 D5:0.25 G5:0.25 F5:0.25 D5:0.25 " +
+          "C5:0.25 G5:0.25 G4:0.25 G5:0.25 A4:0.25 G5:0.25 H4:0.25 G5:0.25 C5:0.25 G5:0.25 D5:0.25 G5:0.25 " +
+          "E5:0.25 G5:0.25 C6:0.25 H5:0.25 A5:0.25 G5:0.25 F5:0.25 E5:0.25 D5:0.25 G5:0.25 F5:0.25 D5:0.25 " +
+          "E5:0.25 F5:0.25 E5:0.25 Dis5:0.25 E5:0.25 H4:0.25 E5:0.25 Dis5:0.25 E5:0.25 H4:0.25 E5:0.25 Dis5:0.25 " +
+          "E5:1.5 H4:0.5 E5:0.5 Dis5:0.5 E5:1.5 H4:0.5 E5:0.5 Dis5:0.5 " +
+          "E5:0.5 Dis5:0.5 E5:0.5 Dis5:0.5 E5:0.5 Dis5:0.5 E5:0.5 H4:0.5 D5:0.5 C5:0.5 R:1" },
       { name:"A · Hauptteil", chords:FE_A_CHORDS, notes:FE_A },
-      { name:"C · Dramatischer Teil", chords:["Am","Am","Am","E","Am","B","F","E","Am","H","Am","E","Am","Am","E","Am"],
-        notes:"A4:1 C5:1 E5:1 A5:1.5 G5:0.5 F5:0.5 E5:0.5 D5:1.5 C5:0.5 H4:0.5 A4:0.5 Gis4:1.5 H4:0.5 E5:0.5 Dis5:0.5 " +
-          "A4:1 C5:1 E5:1 A5:1.5 B5:0.5 A5:0.5 G5:0.5 F5:1.5 E5:0.5 D5:0.5 C5:0.5 H4:1.5 A4:0.5 Gis4:0.5 A4:0.5 " +
-          "A4:3 H4:3 C5:1 H4:1 A4:1 Gis4:1 A4:2 " +
-          "A4:0.5 C5:0.5 E5:0.5 A5:0.5 C6:0.5 H5:0.5 A5:0.5 Gis5:0.5 G5:0.5 Fis5:0.5 F5:0.5 E5:0.5 " +
-          "Dis5:0.5 D5:0.5 Cis5:0.5 C5:0.5 H4:0.5 B4:0.5 A4:0.5 Gis4:0.5 A4:1 E5:1" },
+      { name:"C · Dramatischer Teil", chords:["A°","Dm","E","Am","Dm","D","Am","Am","A°","Dm","E","Dm","Es","B","E","Am","E","Am","Am","Am","Am","Am","Am","Am","Am"],
+        notes:"Cis5:3 D5:2 E5:0.5 F5:0.5 F5:2 F5:1 E5:3 " +
+          "D5:2 C5:0.5 H4:0.5 A4:2 A4:1 A4:1 C5:0.5 H4:0.5 A4:1 A4:3 " +
+          "Cis5:3 D5:2 E5:0.5 F5:0.5 F5:2 F5:1 F5:3 " +
+          "Es5:2 D5:0.5 C5:0.5 B4:2 A4:1 Gis4:2 Gis4:1 A4:2 R:1 H4:1 R:2 " +
+          "A4:0.5 C5:0.5 E5:0.5 A4:0.5 C5:0.5 E5:0.5 D5:0.5 C5:0.5 H4:0.5 A4:0.5 C5:0.5 E5:0.5 " +
+          "A5:0.5 C6:0.5 E5:0.5 D5:0.5 C5:0.5 H4:0.5 A5:0.5 C6:0.5 E5:0.5 A5:0.5 C6:0.5 E5:0.5 " +
+          "D5:0.5 C5:0.5 H4:0.5 B4:0.5 A4:0.5 Gis4:0.5 G4:0.5 Fis4:0.5 F4:0.5 E4:0.5 Dis4:0.5 D4:0.5 " +
+          "Cis4:0.5 C4:0.5 H4:0.5 B4:0.5 A4:0.5 Gis4:0.5 G4:0.5 Fis4:0.5 F4:0.5 R:1.5" },
       { name:"A · Schluss", chords:FE_A_CHORDS, notes:FE_A }
     ]},
   { id:"landmann", title:"Fröhlicher Landmann", composer:"Robert Schumann, Album für die Jugend op. 68 Nr. 10", diff:2, tempo:112,
-    time:[4,4], key:"F-Dur", flats:1, sharps:0, pickup:1, bassPattern:"alberti",
-    info:"Frisch und munter. Im Original singt die Melodie zuerst in der linken Hand; hier steht sie in der rechten Hand mit einfacher Bass-Begleitung, damit man sie leicht nachspielen kann.",
+    time:[4,4], key:"F-Dur", flats:1, sharps:0, pickup:0.5, bassPattern:"alberti",
+    source:"Mutopia Project Nr. 659 (Notensatz Philippe Hézaine nach der Peters-Ausgabe)",
+    sourceUrl:"https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=659",
+    license:"CC BY-SA 2.5 (Notensatz Philippe Hézaine / Mutopia Project)",
+    status:"Vereinfacht: Melodie originalgetreu, aber eine Oktave höher in der rechten Hand (im Original singt sie zuerst links), rechte Akkordschläge weggelassen, linke Hand aus Akkorden erzeugt – kein Originalsatz",
+    info:"Frisch und munter. Melodie Note für Note gegen die Mutopia-Ausgabe abgeglichen.",
     sections:[
-      { name:"Teil 1", chords:["C","F","B","F","C","F","B","F","F"],
-        notes:"C4:1 F4:1.5 A4:0.5 C5:2 B4:1.5 D5:0.5 F5:1 D5:1 C5:1 A4:1 B4:1 G4:1 A4:1 G4:1 C5:2 " +
-          "F4:1.5 A4:0.5 C5:2 B4:1.5 D5:0.5 F5:1 D5:1 C5:1 A4:1 B4:1 G4:1 F4:2 C5:2" },
-      { name:"Teil 2", chords:["C","C","F","B","F","C","F","F"],
-        notes:"B4:1.5 C5:0.5 D5:1 B4:1 A4:1 G4:1 F4:1 E4:1 F4:1.5 A4:0.5 C5:1 F5:1 " +
-          "D5:1.5 C5:0.5 A4:1 B4:1 G4:1 C5:1 B4:1 A4:1 C5:2 A4:1 G4:1 F4:1.5 A4:0.5 C5:1 F5:1 F5:3 R:1" }
+      { name:"Hauptteil", chords:["C","F","B","C","C","F","B","C","C"],
+        notes:"C4:0.5 F4:1.5 A4:0.5 C5:1.5 F4:0.5 B4:0.5 D5:0.5 F5:0.5 D5:0.5 C5:1.5 A4:0.5 " +
+          "B4:0.5 G4:0.5 C4:0.5 B4:0.5 A4:0.5 F4:0.5 C4:0.5 A4:0.5 E4 D4 C4 R:0.5 C4:0.5 " +
+          "F4:1.5 A4:0.5 C5:1.5 F4:0.5 B4:0.5 D5:0.5 F5:0.5 D5:0.5 C5:1.5 A4:0.5 " +
+          "B4:0.5 G4:0.5 C4:0.5 B4:0.5 A4:0.5 F4:0.5 C4:0.5 A4:0.5 E4 D4 C4 R:0.5 C4:0.5" },
+      { name:"Mittelteil", chords:["C","C","F","B","C","F"],
+        notes:"G4:1.5 F4:0.5 E4:1.5 C4:0.5 G4:0.5 F4:0.5 E4:0.5 D4:0.5 E4:1.5 C4:0.5 " +
+          "F4:1.5 A4:0.5 C5:1.5 F4:0.5 B4:0.5 D5:0.5 F5:0.5 D5:0.5 C5:1.5 A4:0.5 " +
+          "B4:0.5 G4:0.5 C4:0.5 B4:0.5 A4:0.5 F4:0.5 C4:0.5 A4:0.5 G4 E4 F4 R:0.5 C4:0.5" },
+      { name:"Mittelteil & Schluss", chords:["C","C","F","B","C","F"],
+        notes:"G4:1.5 F4:0.5 E4:1.5 C4:0.5 G4:0.5 F4:0.5 E4:0.5 D4:0.5 E4:1.5 C4:0.5 " +
+          "F4:1.5 A4:0.5 C5:1.5 F4:0.5 B4:0.5 D5:0.5 F5:0.5 D5:0.5 C5:1.5 A4:0.5 " +
+          "B4:0.5 G4:0.5 C4:0.5 B4:0.5 A4:0.5 F4:0.5 C4:0.5 A4:0.5 G4 E4 F4 R:1" }
     ]},
-  { id:"passacaglia", title:"Passacaglia", composer:"Georg Friedrich Händel / Johan Halvorsen", diff:3, tempo:84,
+  { id:"passacaglia", title:"Passacaglia", composer:"Georg Friedrich Händel (HWV 432) / Johan Halvorsen", diff:3, tempo:88,
     time:[4,4], key:"g-Moll", flats:2, sharps:0, bassPattern:"halfRoots",
-    info:"Thema und zwei Variationen in spielbarer Klavierfassung. Der Grundbass läuft immer gleich: g-Moll – c-Moll – F – B – Es – A vermindert – D – g-Moll.",
+    source:"Händels Passacaille aus der Suite g-Moll HWV 432 (1720), alte Ausgaben bei IMSLP; Thema auch in Halvorsens Duo (1893/94)",
+    sourceUrl:"https://imslp.org/wiki/Suite%20in%20G%20minor,%20HWV%20432%20(Handel,%20George%20Frideric)",
+    license:"Komposition gemeinfrei (Händel gest. 1759, Halvorsen gest. 1935)",
+    status:"Vereinfacht: Thema als Oberstimme originalgetreu, zwei eigene Variationen (nicht von Händel/Halvorsen), linke Hand als Grundbass aus den Akkorden erzeugt – kein Originalsatz",
+    info:"Der Grundbass läuft immer gleich: g-Moll – c-Moll – F – B – Es – A vermindert – D – g-Moll.",
     sections:[
       { name:"Thema", chords:["Gm+Cm","F+B","Es+A°","D+Gm"],
-        notes:"D5:0.75 Es5:0.25 C5:0.75 D5:0.25 Es5:0.75 D5:0.25 Es5:0.75 C5:0.25 " +
-          "B4:0.75 C5:0.25 A4:0.75 B4:0.25 C5:0.75 B4:0.25 C5:0.75 A4:0.25 " +
-          "G4:0.75 A4:0.25 Fis4:0.75 G4:0.25 A4:0.75 G4:0.25 A4:0.75 Fis4:0.25 G5:2 D5:1 H4:1" },
-      { name:"Variation", chords:["Gm+Cm","F+B","Es+A°","D+Gm"],
-        notes:"G5:0.75 Fis5:0.25 Es5:0.75 D5:0.25 C5:0.75 D5:0.25 Es5:0.75 C5:0.25 " +
+        notes:"D5:0.75 Es5:0.25 C5:0.75 D5:0.25 Es5:0.75 Es5:0.25 D5:0.75 Es5:0.25 " +
+          "C5:0.75 F5:0.25 Es5:0.75 F5:0.25 D5:0.75 D5:0.25 C5:0.75 D5:0.25 " +
+          "B4:0.75 B4:0.25 A4:0.75 B4:0.25 C5:0.75 C5:0.25 B4:0.75 C5:0.25 " +
+          "A4:0.75 D5:0.25 C5:0.75 D5:0.25 B4:0.5 A4:0.5 G4" },
+      { name:"Eigene Variation", chords:["Gm+Cm","F+B","Es+A°","D+Gm"],
+        notes:"G5:0.75 Es5:0.25 D5:0.75 Es5:0.25 C5:0.75 D5:0.25 Es5:0.75 C5:0.25 " +
           "B4:0.75 C5:0.25 D5:0.75 Es5:0.25 F5:0.75 Es5:0.25 D5:0.75 C5:0.25 " +
-          "B4:0.75 A4:0.25 G4:0.75 A4:0.25 B4:0.75 C5:0.25 D5:0.75 Fis5:0.25 G5:3 R:1" },
-      { name:"Arpeggio-Variation", chords:["Gm+Cm","F+B","Es+A°","D+Gm"],
+          "B4:0.75 A4:0.25 G4:0.75 A4:0.25 B4:0.75 C5:0.25 D5:0.75 Fis5:0.25 G5:2 D5 B4" },
+      { name:"Arpeggio-Variation (eigen)", chords:["Gm+Cm","F+B","Es+A°","D+Gm"],
         notes:"G4:0.5 B4:0.5 D5:0.5 G5:0.5 Es5:0.5 C5:0.5 G4:0.5 Es4:0.5 " +
           "F4:0.5 A4:0.5 C5:0.5 F5:0.5 D5:0.5 B4:0.5 F4:0.5 D4:0.5 " +
           "Es4:0.5 G4:0.5 B4:0.5 Es5:0.5 C5:0.5 A4:0.5 Es4:0.5 C4:0.5 " +
@@ -535,9 +686,31 @@ function pieceSectionNotes(piece, secIdx){
   piece.sections.forEach(function(sec){ out = out.concat(parseNotes(sec.notes)); });
   return out;
 }
+var DIFF_LABELS = {1:"Leicht", 2:"Mittel", 3:"Schwer"};
+function diffLabel(piece){ return DIFF_LABELS[piece.diff] || "Leicht"; }
 function pieceMeta(piece){
   return piece.composer + " · " + piece.key + " · " + piece.time[0] + "/" + piece.time[1] +
+    " · Schwierigkeit: " + diffLabel(piece) + " " +
+    "●".repeat(piece.diff) + "○".repeat(Math.max(0, 3 - piece.diff)) +
     (piece.info ? " · " + piece.info : "");
+}
+function pieceSourceHtml(piece){
+  var html = "<b>Quelle:</b> " + escHtml(piece.source || "–") +
+    (piece.sourceUrl ? ' <a href="' + escHtml(piece.sourceUrl) +
+      '" target="_blank" rel="noopener">Quelle öffnen ↗</a>' : "") +
+    "<br><b>Lizenz:</b> " + escHtml(piece.license || "–") +
+    "<br><b>Status:</b> " + escHtml(piece.status || "–");
+  return html;
+}
+function renderPieceOverview(){
+  var box = document.getElementById("pieceOverview");
+  if (!box) return;
+  box.innerHTML = PIECES.map(function(piece){
+    return '<div class="ov-row"><span class="ov-title">' + escHtml(piece.title) + "</span> " +
+      '<span class="ov-diff">' + diffLabel(piece) + " " +
+      "●".repeat(piece.diff) + "○".repeat(Math.max(0, 3 - piece.diff)) + "</span><br>" +
+      pieceSourceHtml(piece) + "</div>";
+  }).join("");
 }
 /* Takte mit rechter + linker Hand fürs Notenblatt */
 function pieceBars(piece){
@@ -931,15 +1104,43 @@ function stopPlayback(){
 }
 
 /* ---------- Nachspielen ---------- */
+var diffFilter = 0;   // 0 = alle, 1 Leicht, 2 Mittel, 3 Schwer
+function buildDiffFilters(){
+  document.querySelectorAll(".diff-filter").forEach(function(row){
+    row.innerHTML = "";
+    var lbl = document.createElement("span");
+    lbl.className = "lbl"; lbl.textContent = "Schwierigkeit";
+    row.appendChild(lbl);
+    [[0,"Alle"],[1,"Leicht"],[2,"Mittel"],[3,"Schwer"]].forEach(function(opt){
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "chip" + (diffFilter === opt[0] ? " on" : "");
+      b.textContent = opt[1];
+      b.setAttribute("aria-pressed", diffFilter === opt[0]);
+      b.addEventListener("click", function(){
+        diffFilter = opt[0];
+        buildDiffFilters();
+        if (diffFilter && PIECES[learn.melody].diff !== diffFilter){
+          var first = PIECES.findIndex(function(pc){ return pc.diff === diffFilter; });
+          if (first >= 0){ selectMelody(first); return; }
+        }
+        rebuildPieceLists();
+      });
+      row.appendChild(b);
+    });
+  });
+}
 function rebuildPieceLists(){
   ["learnPieceSelect", "sheetPieceSelect"].forEach(function(id){
     var sel = document.getElementById(id);
     if (!sel) return;
     sel.innerHTML = "";
     PIECES.forEach(function(piece, i){
+      if (diffFilter && piece.diff !== diffFilter) return;
       var o = document.createElement("option");
       o.value = i;
-      o.textContent = piece.title + " " + "●".repeat(piece.diff) + "○".repeat(Math.max(0, 3 - piece.diff));
+      o.textContent = piece.title + " · " + diffLabel(piece) + " " +
+        "●".repeat(piece.diff) + "○".repeat(Math.max(0, 3 - piece.diff));
       sel.appendChild(o);
     });
     sel.value = learn.melody;
@@ -989,6 +1190,7 @@ tempoEl.addEventListener("input", function(){
 function selectMelody(i){
   learn.melody = i;
   var piece = PIECES[i];
+  if (diffFilter && piece.diff !== diffFilter){ diffFilter = 0; buildDiffFilters(); }
   learn.section = piece.sections.length > 1 ? 0 : -1;
   learn.active = false; stopPlayback(); clearTarget();
   learn.list = currentLearnNotes();
@@ -996,6 +1198,9 @@ function selectMelody(i){
   tempoEl.value = piece.tempo;
   document.getElementById("tempoVal").textContent = piece.tempo;
   document.getElementById("pieceInfoLearn").textContent = pieceMeta(piece);
+  document.getElementById("pieceSourceLearn").innerHTML = pieceSourceHtml(piece);
+  document.getElementById("pieceSourceSheet").innerHTML = pieceSourceHtml(piece);
+  renderPieceOverview();
   setStats(0, learn.list.length, 0, 0, 0);
   var secName = learn.section >= 0 ? " (" + piece.sections[learn.section].name + ")" : "";
   setMsg("„" + piece.title + "“" + secName + " – " + learn.list.length +
@@ -1431,6 +1636,8 @@ document.getElementById("btnCustomAdd").addEventListener("click", function(){
         bad.map(function(n){ return n.name; }).join(", ") + ". Bitte eine Oktave verschieben.");
     PIECES.push({ id:"custom-" + Date.now(), title:title, composer:"Eigenes Stück", diff:1, tempo:100,
       time:[4,4], key:"frei", flats:0, sharps:0, autoBass:true, bassPattern:"root",
+      source:"Selbst eingegeben", license:"–",
+      status:"Eigenes Stück, linke Hand aus Akkorden erzeugt",
       info:"Selbst eingegeben. Die linke Hand spielt den Grundton jedes Takts.",
       sections:[{name:"", notes:text, chords:[]}] });
     selectMelody(PIECES.length - 1);
@@ -1446,20 +1653,26 @@ document.getElementById("btnCustomAdd").addEventListener("click", function(){
 function setMode(next){
   mode = next; stopPlayback();
   document.body.classList.toggle("sheet-mode", next === "sheet");
+  document.body.classList.toggle("sources-mode", next === "sources");
   document.getElementById("tabFree").classList.toggle("on", next === "free");
   document.getElementById("tabLearn").classList.toggle("on", next === "learn");
   document.getElementById("tabSheet").classList.toggle("on", next === "sheet");
+  document.getElementById("tabSources").classList.toggle("on", next === "sources");
   document.getElementById("panelFree").classList.toggle("hidden", next !== "free");
   document.getElementById("panelLearn").classList.toggle("hidden", next !== "learn");
   document.getElementById("panelSheet").classList.toggle("hidden", next !== "sheet");
+  document.getElementById("panelSources").classList.toggle("hidden", next !== "sources");
   if (next === "learn" && learn.active) showTarget(); else clearTarget();
   if (next === "sheet") renderSheet(false);
+  if (next === "sources") renderPieceOverview();
 }
 document.getElementById("tabFree").addEventListener("click", function(){ setMode("free"); });
 document.getElementById("tabLearn").addEventListener("click", function(){ setMode("learn"); });
 document.getElementById("tabSheet").addEventListener("click", function(){ setMode("sheet"); });
+document.getElementById("tabSources").addEventListener("click", function(){ setMode("sources"); });
 
 buildKeys();
+buildDiffFilters();
 selectMelody(0);
 </script>
 </body>
