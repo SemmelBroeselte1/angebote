@@ -336,6 +336,50 @@
   .ov-row .ov-title{font-weight:800; font-size:15px;}
   .ov-row .ov-diff{color:var(--accent); font-weight:800; white-space:nowrap;}
   .ov-row a{color:var(--accent); font-weight:800;}
+  /* MIDI / Casio Digital Piano */
+  .midi-head{display:flex; gap:10px; align-items:center; flex-wrap:wrap;}
+  .midi-head h2{font-family:Georgia,"Times New Roman",serif; font-size:22px; margin:2px 0;}
+  .midi-status{display:flex; gap:8px; align-items:center; font-weight:800; font-size:14.5px;
+    background:var(--chip); border:1.5px solid var(--panel-brd); border-radius:999px; padding:8px 14px;}
+  .midi-dot{width:12px; height:12px; border-radius:50%; background:#b8a888; flex:none;
+    box-shadow:inset 0 1px 2px rgba(0,0,0,.35);}
+  .midi-dot.on{background:var(--good); box-shadow:0 0 8px rgba(22,163,74,.75);}
+  .midi-dot.err{background:var(--bad);}
+  .midi-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:10px; margin-top:10px;}
+  .midi-card{background:var(--chip); border:1.5px solid var(--panel-brd); border-radius:14px; padding:12px 14px; min-width:0;}
+  .midi-card h3{margin:0 0 8px; font-size:16px; font-family:Georgia,"Times New Roman",serif;}
+  .midi-card p{margin:0 0 8px; font-size:13.5px; line-height:1.5;}
+  .midi-card p:last-child{margin-bottom:0;}
+  .midi-card select{width:100%; min-width:0; font:inherit; font-weight:700; color:var(--ink);
+    background:var(--panel); border:1.5px solid var(--panel-brd); border-radius:999px;
+    padding:8px 12px; min-height:42px; margin-bottom:8px;}
+  .midi-card .lbl{display:block; font-size:12px; font-weight:800; color:var(--ink-soft);
+    letter-spacing:.06em; text-transform:uppercase; margin-bottom:4px;}
+  .midi-seg{display:flex; gap:6px; flex-wrap:wrap;}
+  .midi-activity{font-weight:800; font-size:15px; color:var(--accent); min-height:22px;}
+  .midi-steps{margin:0; padding-left:22px; font-size:14px; line-height:1.55;}
+  .midi-steps li{margin-bottom:7px;}
+  .midi-steps li:last-child{margin-bottom:0;}
+  .midi-warn{border:1.5px dashed var(--panel-brd); border-radius:14px; padding:11px 14px;
+    margin-top:10px; font-size:13.5px; line-height:1.55;}
+  .midi-warn b{color:var(--accent);}
+  @media (max-width:560px){
+    /* Fünf Tabs + Neu-laden müssen aufs Handy passen */
+    .topbar{gap:4px;}
+    .tabs{gap:2px; padding:3px; flex:1 1 auto; min-width:0;}
+    .tabs button{flex:1 1 0; min-width:0; padding:7px 1px; font-size:10.5px;
+      letter-spacing:-.02em; overflow:hidden;}
+    .tabs button:nth-child(1){flex-grow:.72;}
+    .tabs button:nth-child(2){flex-grow:1.65;}
+    .tabs button:nth-child(3){flex-grow:.92;}
+    .tabs button:nth-child(4){flex-grow:1.12;}
+    .tabs button:nth-child(5){flex-grow:.82;}
+    /* Notennamen-Schalter kompakt statt versteckt */
+    #btnLabels{display:block; font-size:0; padding:7px 9px;}
+    #btnLabels::after{content:"Aa"; font-size:13px; font-weight:800;}
+    .midi-grid{grid-template-columns:1fr;}
+    .midi-status{font-size:13.5px; padding:7px 11px;}
+  }
   @media (prefers-reduced-motion: reduce){
     .key.target,.key.target::before,.stars .lit,.recording .rec-dot{animation:none;}
     .particle{display:none;}
@@ -351,9 +395,10 @@
     <button id="tabLearn" type="button">🎯 Nachspielen</button>
     <button id="tabSheet" type="button">🎼 Noten</button>
     <button id="tabSources" type="button">📚 Quellen</button>
+    <button id="tabMidi" type="button">🎛 MIDI</button>
   </div>
   <div class="spacer"></div>
-  <button id="btnLabels" class="iconbtn on" type="button" aria-pressed="true">Noten</button>
+  <button id="btnLabels" class="iconbtn on" type="button" aria-pressed="true" title="Notennamen auf den Tasten ein/aus">Noten</button>
   <button id="btnReload" class="iconbtn" type="button" title="Neu laden">🔄</button>
 </div>
 
@@ -388,6 +433,7 @@
         </div>
       </div>
     </div>
+    <div class="hint">🎛 <b>Casio Digital Piano anschließen?</b> Oben auf <b>MIDI</b> tippen – dort verbinden, Klang wählen (App / MIDI-Piano / beides) und mit echten Tasten spielen.</div>
     <div class="hint kbhint">Computertastatur: <b>A W S E D F T G Z H U J K</b> … spielt die Tasten von links nach rechts. Mehrere Tasten gleichzeitig = Akkord. Mit gedrückter Maustaste über die Tasten wischen geht auch!</div>
   </section>
 
@@ -444,6 +490,7 @@
         <button class="chip" id="zoomIn" type="button" aria-label="Noten größer">+</button>
       </span>
       <button class="chip on" id="btnSheetNames" type="button" aria-pressed="true">Notennamen</button>
+      <button class="chip" id="btnSheetMidi" type="button" title="Klangziel umschalten: App, MIDI-Piano oder beides (verbinden im MIDI-Tab)">🔊 App</button>
       <button class="chip hidden" id="btnCloseFullscreen" type="button">✕ Schließen</button>
     </div>
     <div class="section-chips hidden" id="sectionChips" aria-label="Abschnitt im Notenblatt anspringen"></div>
@@ -474,6 +521,64 @@
       <div class="custom-err" id="customErr"></div>
     </div>
     <div class="hint">Zum Spielen am echten Klavier: <b>⛶ Vollbild</b> antippen und Handy quer drehen – dann sind die Noten am größten. Oben Violinschlüssel (rechte Hand), unten Bassschlüssel (linke Hand). Bei Stücken mit Originalsatz lässt sich oben zwischen „Vereinfacht“ und „Originalsatz“ (beide Hände wie in der Ausgabe) umschalten. Beim Abspielen läuft die aktuelle Note golden mit, eine Note antippen spielt sie einzeln.</div>
+  </section>
+
+  <!-- MIDI: Casio Digital Piano -->
+  <section class="panel hidden" id="panelMidi">
+    <div class="midi-head">
+      <h2>🎛 MIDI – Casio Digital Piano</h2>
+      <span class="midi-status"><span class="midi-dot" id="midiDot"></span><span id="midiStatus">Nicht verbunden</span></span>
+      <button class="bigbtn" id="btnMidiConnect" type="button">🔌 MIDI verbinden</button>
+    </div>
+    <div class="midi-grid">
+      <div class="midi-card">
+        <h3>Geräte</h3>
+        <span class="lbl">Eingang (Tasten am Piano)</span>
+        <select id="midiInputSelect" aria-label="MIDI-Eingang wählen" disabled>
+          <option value="">Kein Eingang gefunden</option>
+        </select>
+        <span class="lbl">Ausgang (Klang ans Piano)</span>
+        <select id="midiOutputSelect" aria-label="MIDI-Ausgang wählen" disabled>
+          <option value="">Kein Ausgang gefunden</option>
+        </select>
+        <div class="midi-activity" id="midiActivity">Noch keine MIDI-Note empfangen.</div>
+        <p id="midiPedalState">Pedal: –</p>
+        <div class="row">
+          <button class="chip" id="btnMidiTest" type="button" disabled>🎵 Testton ans Piano</button>
+          <button class="chip" id="btnMidiPanic" type="button">⏹ Alle Töne aus</button>
+        </div>
+      </div>
+      <div class="midi-card">
+        <h3>Klang: wo soll es klingen?</h3>
+        <div class="midi-seg" role="group" aria-label="Klangziel wählen">
+          <button class="chip sound-target on" data-target="app" type="button" aria-pressed="true">🔊 App</button>
+          <button class="chip sound-target" data-target="midi" type="button" aria-pressed="false">🎹 MIDI-Piano</button>
+          <button class="chip sound-target" data-target="both" type="button" aria-pressed="false">🔊+🎹 Beides</button>
+        </div>
+        <p id="midiTargetHint" style="margin-top:9px"></p>
+        <p>Das gilt fürs <b>Abspielen im Notenblatt</b>, <b>Vorhören beim Nachspielen</b>, Aufnahmen und die Bildschirmtasten.
+          Beim Spielen auf dem Casio prüft <b>Nachspielen</b> deine echten Anschläge (inkl. Anschlagstärke und Pedal),
+          und die Bildschirmtastatur leuchtet mit.</p>
+      </div>
+      <div class="midi-card">
+        <h3>Anschluss in 4 Schritten</h3>
+        <ol class="midi-steps">
+          <li><b>Casio einschalten.</b> USB-Kabel in die Buchse <b>USB-to-Host</b> am Piano stecken (eckiger USB-B-Anschluss, meist auf der Rückseite) – nicht in „USB-to-Device“/Flash.</li>
+          <li>Anderes Ende über einen <b>USB-OTG-Adapter</b> (USB-A auf USB-C) ans <b>Android-Tablet oder Smartphone</b> stecken. Ein reines Ladekabel reicht nicht, der Adapter muss OTG können.</li>
+          <li>Diese Seite in <b>Chrome auf Android</b> öffnen (Web MIDI). Geht es in der installierten App/PWA nicht, die Seite stattdessen im Chrome-Browser öffnen. Auf iPhone/iPad unterstützt Safari kein Web MIDI.</li>
+          <li>Oben <b>„MIDI verbinden“</b> antippen und den Zugriff erlauben. Das Casio sollte dann bei Eingang und Ausgang erscheinen.</li>
+        </ol>
+      </div>
+    </div>
+    <div class="midi-warn" id="midiHelp">
+      <b>Kein Gerät gefunden?</b> Piano eingeschaltet? Kabel wirklich in <b>USB-to-Host</b>? OTG-Adapter dazwischen?
+      Dann Chrome-Seite neu laden und erneut „MIDI verbinden“ tippen. <b>Zugriff abgelehnt?</b> In Chrome unter
+      Website-Einstellungen den MIDI-Zugriff für diese Seite erlauben. <b>Doppelklang</b> beim Spielen auf dem Casio?
+      Klang auf <b>„🎹 MIDI-Piano“</b> stellen (App bleibt stumm) – oder am Casio „Local Control“ ausschalten.
+      <b>Kein Ton am Casio beim Abspielen?</b> Klang darf nicht auf „App“ stehen, Ausgang muss das Casio sein,
+      Lautstärke am Piano prüfen; es erklingt der am Casio gewählte Klang (z.&nbsp;B. Grand Piano).
+      Bluetooth-MIDI-Adapter erscheinen ggf. ebenfalls in der Liste, USB ist aber zuverlässiger.
+    </div>
   </section>
 
   <!-- Quellen & Erweiterung -->
@@ -4703,6 +4808,14 @@ var timers = [];                   // Autoplay-/Playback-Timer
 var playing = null;                // "preview" | "rec" | null
 var rec = { recording:false, events:[], t0:0 };
 var sheetVersion = "simple";   // "simple" | "original" (wo vorhanden)
+/* MIDI (Casio Digital Piano per Web MIDI): Klangziel und Gerätezustand.
+   soundTarget: "app" = nur App-Klang, "midi" = nur Piano (App stumm),
+   "both" = App + Piano. */
+var soundTarget = "app";
+var midiAccess = null, midiOutput = null, midiConnected = false;
+var midiPedal = false, midiAutoRouted = false, midiPedalSent = false;
+var appHeld = {}, pedalHeld = {}, midiOutHeld = {};
+var keyDownCount = {}, highlightStack = {};
 
 /* ---------- Audio ---------- */
 var AC = null, master = null;
@@ -4731,6 +4844,7 @@ function freq(midi){ return 440 * Math.pow(2, (midi - 69) / 12); }
 
 function startVoice(midi, vel){
   audio();
+  delete pedalHeld[midi];
   stopVoice(midi, 0.03);
   var t = AC.currentTime, f = freq(midi);
   var g = AC.createGain(); g.connect(master);
@@ -4784,10 +4898,29 @@ function stopVoice(midi, fade){
     v.oscs.forEach(function(o){ try{ o.stop(t + (fade || 0.15) + 0.05); }catch(e){} });
   }catch(e){}
 }
+function pedalDown(){ return pedal || midiPedal; }
 function releaseVoice(midi){
-  if (pedal && sound !== "organ") return;      // Pedal: ausklingen lassen
   if (sound === "bell") return;                // Glocke klingt immer aus
+  if (pedalDown()){ pedalHeld[midi] = true; return; }  // Pedal (App oder Casio CC64): halten
   stopVoice(midi, sound === "organ" ? 0.09 : 0.16);
+}
+/* Pedal losgelassen: alle nur noch vom Pedal gehaltenen Töne beenden */
+function pedalReleased(){
+  if (pedalDown()) return;
+  Object.keys(pedalHeld).forEach(function(m){
+    if (!appHeld[m]) stopVoice(+m, 0.18);
+  });
+  pedalHeld = {};
+}
+function refreshPedalUI(){
+  var b = document.getElementById("btnPedal");
+  if (b){
+    b.classList.toggle("on", pedalDown());
+    b.setAttribute("aria-pressed", pedalDown());
+  }
+  var s = document.getElementById("midiPedalState");
+  if (s) s.textContent = "Pedal: " + (midiPedal ? "gedrückt (Casio) 🎹"
+    : pedal ? "gedrückt (App)" : midiConnected ? "losgelassen" : "–");
 }
 
 /* ---------- Klaviatur bauen ---------- */
@@ -4837,8 +4970,12 @@ function refreshLabels(){
 
 /* ---------- Spielen ---------- */
 function flash(el, cls, ms){
+  if (!el) return;
   el.classList.add(cls);
   setTimeout(function(){ el.classList.remove(cls); }, ms || 380);
+}
+function midiName(midi){
+  return NAMES[((midi % 12) + 12) % 12] + (Math.floor(midi / 12) - 1);
 }
 function particle(offset){
   var el = keyEls[offset]; if (!el) return;
@@ -4849,25 +4986,69 @@ function particle(offset){
   keysEl.appendChild(p);
   setTimeout(function(){ p.remove(); }, 1050);
 }
-function pressNote(offset, vel, byUser){
-  var midi = baseMidi + offset;
-  startVoice(midi, vel || 0.9);
-  var el = keyEls[offset];
-  if (el) el.classList.add("down");
-  if (byUser){
-    document.getElementById("lastNote").textContent = NAMES[offset % 12];
-    document.getElementById("lastNoteSub").textContent = noteName(offset);
+/* Zentrale Noten-Logik mit Klangziel (App / MIDI-Piano / beides).
+   opts.source: "screen" (Bildschirmtaste), "midi" (echte Taste am Casio,
+   wird nie ans Piano zurückgesendet) oder "auto" (Abspielen/Vorhören).
+   opts.highlightOffset: Bildschirmtaste, die leuchten soll (null = keine). */
+function routeToApp(source){
+  if (source === "midi") return soundTarget !== "midi";  // Casio klingt selbst
+  /* Bildschirm/Abspielen: ohne MIDI-Ausgang nie stumm bleiben */
+  return soundTarget !== "midi" || !midiOutput;
+}
+function routeToMidi(source){
+  return source !== "midi" && soundTarget !== "app" && !!midiOutput;
+}
+function pressMidi(midi, vel, opts){
+  opts = opts || {};
+  var source = opts.source || "auto";
+  vel = vel || 0.9;
+  if (routeToApp(source)){
+    startVoice(midi, vel);
+    appHeld[midi] = (appHeld[midi] || 0) + 1;
+  }
+  if (routeToMidi(source)) midiNoteOn(midi, vel);
+  var off = opts.highlightOffset !== undefined ? opts.highlightOffset : midi - baseMidi;
+  if (off !== null && off >= 0 && off < OFFSETS && keyEls[off]){
+    keyDownCount[off] = (keyDownCount[off] || 0) + 1;
+    keyEls[off].classList.add("down");
+    (highlightStack[midi] = highlightStack[midi] || []).push(off);
+  }
+  if (opts.byUser){
+    document.getElementById("lastNote").textContent = NAMES[((midi % 12) + 12) % 12];
+    document.getElementById("lastNoteSub").textContent = midiName(midi) +
+      (source === "midi" ? " · Casio 🎹" : "");
     if (rec.recording)
-      rec.events.push({ t: performance.now() - rec.t0, off: offset, on: true, vel: vel || 0.9 });
-    if (mode === "learn" && learn.active) learnPress(offset);
+      rec.events.push({ t: performance.now() - rec.t0, midi: midi,
+        off: (off !== null && off >= 0 && off < OFFSETS) ? off : midi - 60,
+        on: true, vel: vel });
+    if (mode === "learn" && learn.active)
+      learnPress(opts.learnOffset !== undefined ? opts.learnOffset : midi - 60, midi);
   }
 }
+function releaseMidi(midi, opts){
+  opts = opts || {};
+  if (appHeld[midi]){
+    appHeld[midi]--;
+    if (appHeld[midi] <= 0){ delete appHeld[midi]; releaseVoice(midi); }
+  }
+  if (midiOutHeld[midi]) midiNoteOff(midi);
+  var stack = highlightStack[midi];
+  if (stack && stack.length){
+    var off = stack.pop();
+    if (!stack.length) delete highlightStack[midi];
+    keyDownCount[off] = Math.max(0, (keyDownCount[off] || 1) - 1);
+    if (!keyDownCount[off] && keyEls[off]) keyEls[off].classList.remove("down");
+  }
+  if (opts.byUser && rec.recording)
+    rec.events.push({ t: performance.now() - rec.t0, midi: midi,
+      off: midi - baseMidi, on: false });
+}
+function pressNote(offset, vel, byUser){
+  pressMidi(baseMidi + offset, vel, { source: byUser ? "screen" : "auto",
+    byUser: byUser, highlightOffset: offset, learnOffset: offset });
+}
 function releaseNote(offset, byUser){
-  releaseVoice(baseMidi + offset);
-  var el = keyEls[offset];
-  if (el) el.classList.remove("down");
-  if (byUser && rec.recording)
-    rec.events.push({ t: performance.now() - rec.t0, off: offset, on: false });
+  releaseMidi(baseMidi + offset, { byUser: byUser });
 }
 
 /* Zeiger: Mehrfinger + Wischen (Glissando) */
@@ -4935,13 +5116,18 @@ document.querySelectorAll(".sound").forEach(function(b){
 });
 document.getElementById("btnPedal").addEventListener("click", function(){
   pedal = !pedal;
-  this.classList.toggle("on", pedal);
-  this.setAttribute("aria-pressed", pedal);
+  refreshPedalUI();
+  if (!pedal) pedalReleased();
+  /* Pedal auch ans Casio melden, wenn der Klang dorthin geht */
+  if (midiOutput && soundTarget !== "app"){
+    midiSend([0xB0, 64, pedal ? 127 : 0]);
+    midiPedalSent = pedal;
+  }
 });
 function shiftOctave(d){
   var next = baseMidi + d * 12;
   if (next < 36 || next > 72) return;
-  Object.keys(voices).forEach(function(m){ stopVoice(+m, 0.05); });
+  clearHeldNotes();
   baseMidi = next; refreshLabels();
 }
 document.getElementById("octDown").addEventListener("click", function(){ shiftOctave(-1); });
@@ -4984,8 +5170,12 @@ btnPlayRec.addEventListener("click", function(){
   rec.events.forEach(function(ev){
     end = Math.max(end, ev.t);
     timers.push(setTimeout(function(){
-      if (ev.on){ pressNote(ev.off, ev.vel, false); flash(keyEls[ev.off], "auto", 300); }
-      else releaseNote(ev.off, false);
+      var midi = ev.midi !== undefined ? ev.midi : baseMidi + ev.off;
+      var off = (ev.off >= 0 && ev.off < OFFSETS) ? ev.off : null;
+      if (ev.on){
+        pressMidi(midi, ev.vel, { source: "auto", highlightOffset: off });
+        if (off !== null) flash(keyEls[off], "auto", 300);
+      } else releaseMidi(midi, {});
     }, ev.t));
   });
   timers.push(setTimeout(stopPlayback, end + 600));
@@ -4995,6 +5185,15 @@ btnDelRec.addEventListener("click", function(){
   recInfo.textContent = ""; btnPlayRec.disabled = true; btnDelRec.disabled = true;
 });
 var sheetSched = null;
+/* Alle klingenden Töne beenden: App-Stimmen, Bildschirmtasten und
+   MIDI-Ausgang (Note Offs + All Notes Off ans Casio). */
+function clearHeldNotes(){
+  Object.keys(voices).forEach(function(m){ stopVoice(+m, 0.08); });
+  appHeld = {}; pedalHeld = {}; highlightStack = {}; keyDownCount = {};
+  for (var o = 0; o < OFFSETS; o++)
+    if (keyEls[o]) keyEls[o].classList.remove("down");
+  midiAllNotesOff();
+}
 function stopPlayback(){
   timers.forEach(clearTimeout); timers = [];
   if (sheetSched){ clearInterval(sheetSched); sheetSched = null; }
@@ -5009,7 +5208,8 @@ function stopPlayback(){
     clearSheetHighlight();
   }
   for (var o = 0; o < OFFSETS; o++)
-    if (keyEls[o]) keyEls[o].classList.remove("auto", "down");
+    if (keyEls[o]) keyEls[o].classList.remove("auto");
+  clearHeldNotes();
 }
 
 /* ---------- Nachspielen ---------- */
@@ -5187,14 +5387,15 @@ function startLearn(){
   learn.list = currentLearnNotes();
   setStats(0, learn.list.length, 0, 0, 0);
   setMsg("Los geht's! Spiel die golden leuchtende Taste: " +
-    NAMES[((learn.list[0][0] % 12) + 12) % 12], "");
+    NAMES[((learn.list[0][0] % 12) + 12) % 12] +
+    (midiConnected ? " – gern auf dem Casio 🎹, deine Anschläge werden geprüft." : ""), "");
   document.getElementById("btnStart").textContent = "↻ Von vorne";
   showTarget();
 }
 document.getElementById("btnStart").addEventListener("click", startLearn);
 
 var PRAISE = ["Richtig! 🎵","Genau!","Toll!","Weiter so!","Klasse!","Perfekt!"];
-function learnPress(offset){
+function learnPress(offset, midi){
   var want = learn.list[learn.idx][0];
   if (offset === want){
     flash(keyEls[offset], "good", 350);
@@ -5213,7 +5414,11 @@ function learnPress(offset){
     learn.errors++; learn.streak = 0; learn.errOnNote++;
     learn.points = Math.max(0, learn.points - 3);
     setStats(learn.idx, learn.list.length, learn.points, learn.errors, learn.streak);
-    var hint = learn.errOnNote >= 2
+    var sameClass = ((offset - want) % 12 + 12) % 12 === 0;
+    var hint = sameClass
+      ? "Richtiger Ton, falsche Oktave: gesucht ist " + midiName(60 + want) +
+        (midi !== undefined ? ", gespielt hast du " + midiName(midi) : "") + "."
+      : learn.errOnNote >= 2
       ? "Tipp: Gesucht ist " + NAMES[((want % 12) + 12) % 12] + " – die goldene Taste!"
       : "Das war " + NAMES[((offset % 12) + 12) % 12] + " – gesucht ist die goldene Taste.";
     setMsg("Knapp daneben! " + hint, "bad");
@@ -5247,8 +5452,9 @@ function finishLearn(){
   // kleine Fanfare
   [0,4,7,12].forEach(function(off, i){
     setTimeout(function(){
-      pressNote(off, 0.8, false); particle(off);
-      setTimeout(function(){ releaseNote(off, false); }, 500);
+      pressMidi(60 + off, 0.8, { source: "auto", highlightOffset: off });
+      particle(off);
+      setTimeout(function(){ releaseMidi(60 + off, {}); }, 500);
     }, 250 + i * 160);
   });
 }
@@ -5273,14 +5479,13 @@ document.getElementById("btnPreview").addEventListener("click", function(){
     (function(note, at){
       if (!note.rest){
         timers.push(setTimeout(function(){
-          if (note.off >= 0 && note.off < OFFSETS){
-            pressNote(note.off, 0.9, false);
-            flash(keyEls[note.off], "auto", Math.min(600, note.dur * beat * 0.9));
-          } else startVoice(60 + note.off, 0.9);
+          var off = (note.off >= 0 && note.off < OFFSETS) ? note.off : null;
+          pressMidi(60 + note.off, 0.9, { source: "auto", highlightOffset: off });
+          if (off !== null)
+            flash(keyEls[off], "auto", Math.min(600, note.dur * beat * 0.9));
         }, at));
         timers.push(setTimeout(function(){
-          if (note.off >= 0 && note.off < OFFSETS) releaseNote(note.off, false);
-          else releaseVoice(60 + note.off);
+          releaseMidi(60 + note.off, {});
         }, at + Math.max(120, note.dur * beat * 0.85)));
       }
     })(n, t);
@@ -5414,10 +5619,14 @@ document.getElementById("sheetInner").addEventListener("click", function(e){
   if (!el) return;
   audio();
   var midis = el.getAttribute("data-midis").split(",").map(Number);
-  midis.forEach(function(midi){ startVoice(midi, 0.9 / Math.sqrt(midis.length)); });
+  midis.forEach(function(midi){
+    pressMidi(midi, 0.9 / Math.sqrt(midis.length),
+      { source: "auto", highlightOffset: null });
+  });
   el.classList.add("playing");
   setTimeout(function(){
-    midis.forEach(releaseVoice); el.classList.remove("playing");
+    midis.forEach(function(midi){ releaseMidi(midi, {}); });
+    el.classList.remove("playing");
   }, 650);
 });
 function drawSystem(piece, sys, si, margin, allBars, W, data, showTime){
@@ -5710,8 +5919,10 @@ function playSheet(){
     while (ni < notes.length && notes[ni].start * beat <= horizon){
       (function(pl){
         var delay = Math.max(0, pl.start * beat - elapsed);
-        timers.push(setTimeout(function(){ startVoice(pl.midi, pl.vel); }, delay));
-        timers.push(setTimeout(function(){ releaseVoice(pl.midi); }, delay + pl.dur));
+        timers.push(setTimeout(function(){
+          pressMidi(pl.midi, pl.vel, { source: "auto", highlightOffset: null });
+        }, delay));
+        timers.push(setTimeout(function(){ releaseMidi(pl.midi, {}); }, delay + pl.dur));
       })(notes[ni++]);
     }
     while (hi < highlights.length && highlights[hi].at <= horizon){
@@ -5844,28 +6055,298 @@ document.getElementById("btnCustomAdd").addEventListener("click", function(){
   }
 });
 
+/* ---------- MIDI (Web MIDI API, Casio Digital Piano) ---------- */
+var soundTargetTouched = false;
+function midiSend(bytes){
+  if (!midiOutput) return;
+  try { midiOutput.send(bytes); } catch (e) { /* Gerät evtl. abgezogen */ }
+}
+function midiNoteOn(midi, vel){
+  midiOutHeld[midi] = (midiOutHeld[midi] || 0) + 1;
+  if (midiOutHeld[midi] > 1) return;
+  var v = Math.max(1, Math.min(127, Math.round((vel || 0.9) * 127)));
+  midiSend([0x90, midi, v]);
+}
+function midiNoteOff(midi){
+  if (!midiOutHeld[midi]) return;
+  midiOutHeld[midi]--;
+  if (midiOutHeld[midi] > 0) return;
+  delete midiOutHeld[midi];
+  midiSend([0x80, midi, 64]);
+}
+/* Stopp/Panik: alle ans Piano gesendeten Töne aus + All Notes Off (CC123) */
+function midiAllNotesOff(){
+  if (!midiOutput){ midiOutHeld = {}; return; }
+  Object.keys(midiOutHeld).forEach(function(m){ midiSend([0x80, +m, 64]); });
+  midiOutHeld = {};
+  if (midiPedalSent){ midiSend([0xB0, 64, 0]); midiPedalSent = false; }
+  midiSend([0xB0, 123, 0]);
+}
+var TARGET_HINTS = {
+  app: "🔊 <b>Nur App-Klang:</b> Abspielen und Bildschirmtasten klingen auf Handy/Tablet. " +
+    "Tasten am Casio erkennt die App (Nachspielen, Bildschirmtastatur leuchtet mit) und spielt sie " +
+    "zusätzlich mit App-Klang – das Casio selbst klingt dabei auch, außer „Local Control“ ist dort aus.",
+  midi: "🎹 <b>Nur MIDI-Piano:</b> Die App bleibt stumm. Abspielen, Vorhören, Notenblatt und " +
+    "Bildschirmtasten erklingen auf dem Casio – und beim Spielen auf dem Casio gibt es keinen Doppelklang.",
+  both: "🔊+🎹 <b>Beides:</b> App und Casio klingen gleichzeitig. Beim Spielen auf dem Casio kann " +
+    "das wie ein leichtes Echo wirken, weil beide Klänge minimal versetzt einsetzen."
+};
+function syncSoundTargetUI(){
+  document.querySelectorAll(".sound-target").forEach(function(b){
+    var on = b.dataset.target === soundTarget;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", on);
+  });
+  var chip = document.getElementById("btnSheetMidi");
+  if (chip) chip.textContent = soundTarget === "midi" ? "🎹 Piano"
+    : soundTarget === "both" ? "🔊+🎹" : "🔊 App";
+  var hint = document.getElementById("midiTargetHint");
+  if (hint){
+    hint.innerHTML = (soundTarget !== "app" && !midiOutput)
+      ? "🎹 <b>MIDI-Piano gewählt, aber noch kein Ausgang verbunden:</b> Bis das Casio verbunden ist, " +
+        "klingt Abspielen weiter in der App, damit es nicht stumm bleibt. Oben „MIDI verbinden“ antippen."
+      : TARGET_HINTS[soundTarget];
+  }
+}
+function setSoundTarget(t, fromUser){
+  soundTarget = t;
+  if (fromUser) soundTargetTouched = true;
+  syncSoundTargetUI();
+}
+document.querySelectorAll(".sound-target").forEach(function(b){
+  b.addEventListener("click", function(){ setSoundTarget(b.dataset.target, true); });
+});
+document.getElementById("btnSheetMidi").addEventListener("click", function(){
+  setSoundTarget(soundTarget === "app" ? "midi"
+    : soundTarget === "midi" ? "both" : "app", true);
+});
+function midiLabel(port){
+  return ((port.manufacturer ? port.manufacturer + " " : "") +
+    (port.name || "MIDI-Gerät")).trim();
+}
+function setMidiStatus(text, state){
+  document.getElementById("midiStatus").textContent = text;
+  var dot = document.getElementById("midiDot");
+  dot.className = "midi-dot" + (state ? " " + state : "");
+}
+function updateMidiDevices(){
+  if (!midiAccess) return;
+  var inputs = [], outputs = [];
+  midiAccess.inputs.forEach(function(p){ inputs.push(p); });
+  midiAccess.outputs.forEach(function(p){ outputs.push(p); });
+  var inSel = document.getElementById("midiInputSelect");
+  var outSel = document.getElementById("midiOutputSelect");
+  var prevIn = inSel.value, prevOut = outSel.value;
+  inSel.innerHTML = ""; outSel.innerHTML = "";
+  if (inputs.length){
+    var all = document.createElement("option");
+    all.value = ""; all.textContent = "Alle Eingänge (" + inputs.length + ")";
+    inSel.appendChild(all);
+    inputs.forEach(function(p){
+      var o = document.createElement("option");
+      o.value = p.id; o.textContent = midiLabel(p);
+      inSel.appendChild(o);
+      p.onmidimessage = onMidiMessage;
+    });
+    inSel.disabled = false;
+    inSel.value = inputs.some(function(p){ return p.id === prevIn; }) ? prevIn : "";
+  } else {
+    var noneIn = document.createElement("option");
+    noneIn.value = ""; noneIn.textContent = "Kein Eingang gefunden";
+    inSel.appendChild(noneIn); inSel.disabled = true;
+    if (midiPedal){ midiPedal = false; pedalReleased(); }
+  }
+  var prevOutputId = midiOutput ? midiOutput.id : null;
+  if (outputs.length){
+    outputs.forEach(function(p){
+      var o = document.createElement("option");
+      o.value = p.id; o.textContent = midiLabel(p);
+      outSel.appendChild(o);
+    });
+    outSel.disabled = false;
+    var chosen = outputs.filter(function(p){ return p.id === prevOut; })[0] ||
+      outputs.filter(function(p){ return /casio/i.test(midiLabel(p)); })[0] ||
+      outputs[0];
+    outSel.value = chosen.id;
+    midiOutput = chosen;
+  } else {
+    var noneOut = document.createElement("option");
+    noneOut.value = ""; noneOut.textContent = "Kein Ausgang gefunden";
+    outSel.appendChild(noneOut); outSel.disabled = true;
+    midiOutput = null;
+  }
+  if (!midiOutput || midiOutput.id !== prevOutputId){
+    midiOutHeld = {}; midiPedalSent = false;
+  }
+  midiConnected = inputs.length > 0 || outputs.length > 0;
+  document.getElementById("btnMidiTest").disabled = !midiOutput;
+  document.getElementById("btnMidiConnect").textContent = "🔄 Geräte erneut suchen";
+  if (inputs.length && outputs.length)
+    setMidiStatus("Verbunden: " + midiLabel(midiOutput), "on");
+  else if (inputs.length)
+    setMidiStatus("Eingang verbunden: " + midiLabel(inputs[0]) + " (kein Ausgang)", "on");
+  else if (outputs.length)
+    setMidiStatus("Ausgang verbunden: " + midiLabel(midiOutput) + " (kein Eingang)", "on");
+  else
+    setMidiStatus("Zugriff erlaubt, aber kein Gerät gefunden – Kabel/OTG prüfen", "err");
+  /* Beim ersten erkannten Piano gleich aufs Piano routen (App stumm,
+     kein Doppelklang) – außer der Klang wurde schon von Hand gewählt. */
+  if (midiConnected && !midiAutoRouted){
+    midiAutoRouted = true;
+    if (!soundTargetTouched) setSoundTarget("midi", false);
+    document.getElementById("midiActivity").textContent =
+      "Bereit! Spiel eine Taste am Casio – sie leuchtet unten mit. 🎹";
+  }
+  refreshPedalUI();
+  syncSoundTargetUI();
+}
+function onMidiMessage(e){
+  var sel = document.getElementById("midiInputSelect").value;
+  if (sel && e.target && e.target.id !== sel) return;
+  var d = e.data; if (!d || d.length < 2) return;
+  var cmd = d[0] & 0xF0, note = d[1], val = d.length > 2 ? d[2] : 0;
+  if (cmd === 0x90 && val > 0){
+    document.getElementById("midiActivity").textContent =
+      "🎹 " + midiName(note) + " · Anschlag " + val + " / 127";
+    /* Frei spielen: Bildschirmtastatur ggf. in die gespielte Oktave holen,
+       damit die Taste auch sichtbar mitleuchtet. */
+    if ((mode === "free" || mode === "midi") &&
+        (note < baseMidi || note > baseMidi + 24)){
+      var nb = baseMidi;
+      while (note < nb) nb -= 12;
+      while (note > nb + 24) nb += 12;
+      nb = Math.max(36, Math.min(72, nb));
+      if (nb !== baseMidi){
+        highlightStack = {}; keyDownCount = {};
+        for (var o = 0; o < OFFSETS; o++)
+          if (keyEls[o]) keyEls[o].classList.remove("down");
+        baseMidi = nb; refreshLabels();
+      }
+    }
+    var vel = 0.08 + 0.92 * Math.pow(val / 127, 1.35);
+    pressMidi(note, vel, { source: "midi", byUser: true });
+  } else if (cmd === 0x80 || (cmd === 0x90 && val === 0)){
+    releaseMidi(note, { byUser: true });
+  } else if (cmd === 0xB0 && note === 64){
+    midiPedal = val >= 64;
+    refreshPedalUI();
+    if (!midiPedal) pedalReleased();
+  }
+}
+function connectMidi(fromUser){
+  if (!navigator.requestMIDIAccess){
+    setMidiStatus("Web MIDI wird von diesem Browser nicht unterstützt", "err");
+    document.getElementById("midiActivity").textContent =
+      "Bitte Chrome auf Android verwenden – auf iPhone/iPad kann Safari kein Web MIDI.";
+    return;
+  }
+  if (fromUser) audio();   // AudioContext im Nutzer-Tap freischalten
+  var btn = document.getElementById("btnMidiConnect");
+  btn.disabled = true; btn.textContent = "⏳ Verbinde …";
+  navigator.requestMIDIAccess({ sysex: false }).then(function(access){
+    midiAccess = access;
+    access.onstatechange = updateMidiDevices;
+    btn.disabled = false;
+    updateMidiDevices();
+  }).catch(function(err){
+    btn.disabled = false;
+    btn.textContent = "🔌 MIDI verbinden";
+    setMidiStatus("MIDI-Zugriff nicht möglich", "err");
+    document.getElementById("midiActivity").textContent =
+      (err && (err.name === "NotAllowedError" || err.name === "SecurityError"))
+      ? "Zugriff abgelehnt: In Chrome unter Website-Einstellungen den MIDI-Zugriff " +
+        "für diese Seite erlauben und erneut verbinden. In der installierten App/PWA " +
+        "ggf. stattdessen im Chrome-Browser öffnen."
+      : "Verbindung fehlgeschlagen" + (err && err.message ? ": " + err.message : "") +
+        " – Kabel/OTG-Adapter prüfen und erneut versuchen.";
+  });
+}
+document.getElementById("btnMidiConnect").addEventListener("click", function(){
+  connectMidi(true);
+});
+document.getElementById("midiInputSelect").addEventListener("change", function(){
+  clearHeldNotes();
+});
+document.getElementById("midiOutputSelect").addEventListener("change", function(){
+  midiAllNotesOff();       // noch ans alte Gerät, bevor umgeschaltet wird
+  updateMidiDevices();
+});
+document.getElementById("btnMidiTest").addEventListener("click", function(){
+  if (!midiOutput) return;
+  [60, 64, 67, 72].forEach(function(midi, i){
+    setTimeout(function(){
+      midiNoteOn(midi, 0.85);
+      var off = midi - baseMidi;
+      if (off >= 0 && off < OFFSETS) flash(keyEls[off], "auto", 380);
+      setTimeout(function(){ midiNoteOff(midi); }, 420);
+    }, i * 190);
+  });
+  document.getElementById("midiActivity").textContent =
+    "Testtöne C–E–G–C ans Piano gesendet – am Casio hörbar?";
+});
+document.getElementById("btnMidiPanic").addEventListener("click", function(){
+  stopPlayback();
+  document.getElementById("midiActivity").textContent =
+    "Alle Töne gestoppt (All Notes Off ans Piano gesendet).";
+});
+function initMidiUI(){
+  syncSoundTargetUI();
+  refreshPedalUI();
+  if (window.isSecureContext === false){
+    setMidiStatus("MIDI braucht eine sichere Verbindung (https)", "err");
+    document.getElementById("btnMidiConnect").disabled = true;
+    document.getElementById("midiActivity").textContent =
+      "Diese Seite über https öffnen, dann geht Web MIDI in Chrome auf Android.";
+    return;
+  }
+  if (!navigator.requestMIDIAccess){
+    setMidiStatus("Web MIDI wird von diesem Browser nicht unterstützt", "err");
+    document.getElementById("btnMidiConnect").disabled = true;
+    document.getElementById("midiActivity").textContent =
+      "Bitte Chrome auf Android verwenden – auf iPhone/iPad kann Safari kein Web MIDI.";
+    return;
+  }
+  /* War der Zugriff schon einmal erlaubt, gleich automatisch verbinden
+     (kein erneutes Nachfragen, Piano wird sofort erkannt). */
+  try {
+    if (navigator.permissions && navigator.permissions.query){
+      navigator.permissions.query({ name: "midi" }).then(function(st){
+        if (st.state === "granted") connectMidi(false);
+      }).catch(function(){});
+    }
+  } catch (e) { /* dann eben per Button */ }
+}
+initMidiUI();
+
 /* ---------- Tabs ---------- */
 function setMode(next){
   if (next !== "sheet" && sheetFull) closeSheetFullscreen();
   mode = next; stopPlayback();
+  /* Nachspielen: Bildschirmtastatur auf C4–C6, damit goldene Taste und
+     echte Casio-Taste dieselbe Taste meinen. */
+  if (next === "learn" && baseMidi !== 60){ baseMidi = 60; refreshLabels(); }
   document.body.classList.toggle("sheet-mode", next === "sheet");
   document.body.classList.toggle("sources-mode", next === "sources");
   document.getElementById("tabFree").classList.toggle("on", next === "free");
   document.getElementById("tabLearn").classList.toggle("on", next === "learn");
   document.getElementById("tabSheet").classList.toggle("on", next === "sheet");
   document.getElementById("tabSources").classList.toggle("on", next === "sources");
+  document.getElementById("tabMidi").classList.toggle("on", next === "midi");
   document.getElementById("panelFree").classList.toggle("hidden", next !== "free");
   document.getElementById("panelLearn").classList.toggle("hidden", next !== "learn");
   document.getElementById("panelSheet").classList.toggle("hidden", next !== "sheet");
   document.getElementById("panelSources").classList.toggle("hidden", next !== "sources");
+  document.getElementById("panelMidi").classList.toggle("hidden", next !== "midi");
   if (next === "learn" && learn.active) showTarget(); else clearTarget();
   if (next === "sheet") renderSheet(false);
   if (next === "sources") renderPieceOverview();
+  if (next === "midi"){ syncSoundTargetUI(); refreshPedalUI(); }
 }
 document.getElementById("tabFree").addEventListener("click", function(){ setMode("free"); });
 document.getElementById("tabLearn").addEventListener("click", function(){ setMode("learn"); });
 document.getElementById("tabSheet").addEventListener("click", function(){ setMode("sheet"); });
 document.getElementById("tabSources").addEventListener("click", function(){ setMode("sources"); });
+document.getElementById("tabMidi").addEventListener("click", function(){ setMode("midi"); });
 
 buildKeys();
 buildDiffFilters();
