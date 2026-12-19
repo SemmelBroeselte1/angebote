@@ -83,10 +83,26 @@
   .learn-bar .wake-status{flex:1 1 240px; min-width:0;}
   .wake-row{display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:10px;}
   .wake-row .wake-status{flex:1 1 240px; min-width:0;}
-  .wake-help p{font-size:13.5px; line-height:1.55; margin:2px 0 8px 2px;}
-  .wake-help p b{color:var(--accent);}
   body.sheet-full .sheet-toolbar .wake-status{flex:1 1 100%; font-size:12px;}
-  @media (hover:none){ .kbhint{display:none;} }
+  /* Tastatur-Hinweis nur auf Geräten mit Maus/Trackpad */
+  .kbhint{display:none;}
+  @media (hover:hover) and (pointer:fine){ .kbhint{display:block;} }
+  /* Einklappbare Hilfetexte & kompakte Info-Boxen */
+  .help-details{margin-top:10px; border:1.5px dashed var(--panel-brd); border-radius:14px;
+    padding:2px 14px 6px; font-size:13.5px; line-height:1.55;}
+  .help-details summary{cursor:pointer; font-weight:800; color:var(--accent); padding:8px 2px;}
+  .help-details p{margin:2px 0 8px;}
+  .help-details p:last-child{margin-bottom:6px;}
+  .help-details b{color:var(--accent);}
+  .midi-card .help-details, .archive-card .help-details{margin-top:8px; background:var(--panel);}
+  .wake-central{flex:1 1 100%; margin-top:2px;}
+  /* Fokusmodus im Tab „Frei“: Steuerleiste einklappen, Tastatur bekommt Platz */
+  .focus-row{display:flex; justify-content:flex-end; margin-bottom:6px;}
+  body.free-focus #panelFree{padding:6px 10px;}
+  body.free-focus #panelFree .free-grid,
+  body.free-focus #panelFree .hint,
+  body.free-focus #panelFree .help-details{display:none;}
+  body.free-focus .focus-row{margin-bottom:0;}
 
   /* Nachspielen */
   .melodies{display:flex; gap:6px; flex-wrap:wrap;}
@@ -446,7 +462,6 @@
     color:var(--ink-soft); padding:0 2px;}
   .volume-state{font-size:13px; line-height:1.45; color:var(--ink-soft); font-weight:600;
     margin-top:8px !important;}
-  .volume-note{margin-top:8px !important;}
   @media (max-width:560px){
     .volume-value{font-size:30px; min-width:88px;}
     .volume-row{flex-wrap:wrap;}
@@ -575,9 +590,6 @@
     border-radius:12px; padding:9px 12px; min-height:44px;}
   .archive-empty{border:1.5px dashed var(--panel-brd); border-radius:14px;
     padding:16px; color:var(--ink-soft); font-weight:700; line-height:1.5;}
-  .archive-note{margin-top:10px; border:1.5px dashed var(--panel-brd);
-    border-radius:14px; padding:11px 14px; font-size:13.5px; line-height:1.55;}
-  .archive-note b{color:var(--accent);}
   @media (max-width:560px){
     .archive-inline{grid-template-columns:1fr 1fr;}
     .archive-card{padding:11px 12px;}
@@ -610,6 +622,10 @@
 <div class="stage">
   <!-- Frei spielen -->
   <section class="panel" id="panelFree">
+    <div class="focus-row">
+      <button class="chip" id="btnFocus" type="button" aria-pressed="false"
+        title="Steuerleiste ein-/ausklappen, damit die Klaviertastatur mehr Platz hat">⛶ Fokus: nur Tastatur</button>
+    </div>
     <div class="free-grid">
       <div class="lastnote">
         <div class="big" id="lastNote">♪</div>
@@ -641,11 +657,30 @@
           <span class="lbl">Bildschirm</span>
           <button class="chip wake-toggle" type="button" aria-pressed="false" title="Verhindert, dass der Bildschirm ausgeht und die Musik stoppt">☀️ Bildschirm wach halten</button>
           <span class="wake-status" role="status"></span>
+          <details class="help-details wake-central">
+            <summary>ℹ️ Bildschirm geht aus / Musik stoppt (Stromsparmodus)?</summary>
+            <p>Noten-Vollbild, Abspielen, Vorhören, Aufnahme-Abspielen und der MIDI-Spielmodus
+              halten den Bildschirm automatisch wach (Wake Lock), der Schalter oben auch sonst.
+              Der Status daneben zeigt, ob es geklappt hat; beim Stopp/Schließen wird die Sperre
+              wieder freigegeben.</p>
+            <p><b>Warnung im Status?</b> Dann hat das Gerät das Wach-Halten abgelehnt, meist wegen
+              Stromsparmodus oder fast leerem Akku – eine Webseite kann das nicht überstimmen.
+              Android: Stromsparmodus aus bzw. laden und <b>Einstellungen → Apps → Chrome (oder
+              installierte App) → Akku → „Nicht optimiert“/„Uneingeschränkt“</b> wählen, ggf.
+              Bildschirm-Timeout verlängern. iPhone/iPad: <b>Einstellungen → Anzeige &amp;
+              Helligkeit → Automatische Sperre</b> auf länger oder „Nie“ stellen und den
+              Stromsparmodus ausschalten.</p>
+          </details>
         </div>
       </div>
     </div>
-    <div class="hint">🎛 <b>Casio Digital Piano anschließen?</b> Oben auf <b>MIDI</b> tippen – dort verbinden, Instrument und Lautstärke fürs Casio wählen (Klavier, E-Piano, Orgel, Streicher, Chor … – auch bei defektem Drehschalter) und den Schalter <b>„Am Piano spielen mit App-Instrument“</b> einschalten: Dann klingt auch dein eigenes Spielen am Piano im gewählten Instrument.</div>
-    <div class="hint">☀️ <b>Bildschirm geht aus / Musik stoppt?</b> Aufnahme-Abspielen, Noten-Vollbild, Vorhören und MIDI-Spielmodus halten den Bildschirm automatisch wach, der Schalter oben auch sonst. Warnung im Status? Anleitung im Noten-Tab unter „☀️ Bildschirm geht aus …“ (Stromsparmodus/Akku-Optimierung).</div>
+    <details class="help-details">
+      <summary>🎛 Casio Digital Piano anschließen?</summary>
+      <p>Oben auf <b>MIDI</b> tippen: dort verbinden, Instrument und Lautstärke fürs Casio wählen
+        (auch bei defektem Drehschalter) und den Schalter <b>„Am Piano spielen mit
+        App-Instrument“</b> einschalten – dann klingt auch das eigene Spielen am Piano im
+        gewählten Instrument.</p>
+    </details>
     <div class="hint kbhint">Computertastatur: <b>A W S E D F T G Z H U J K</b> … spielt die Tasten von links nach rechts. Mehrere Tasten gleichzeitig = Akkord. Mit gedrückter Maustaste über die Tasten wischen geht auch!</div>
   </section>
 
@@ -664,6 +699,8 @@
         <input type="range" id="tempo" min="40" max="200" value="100" step="1">
         <span id="tempoVal">100</span>
       </label>
+      <button class="chip" id="btnCountIn" type="button" aria-pressed="false"
+        title="Vor dem Start 1–2–3–4 im gewählten Tempo vorzählen. Das Nachspielen wartet ohnehin immer auf die richtige Taste.">⏱ Vorzählen 1–2–3–4</button>
       <button class="chip wake-toggle" type="button" aria-pressed="false" title="Verhindert, dass der Bildschirm ausgeht und die Musik stoppt">☀️ Bildschirm wach halten</button>
       <span class="wake-status" role="status"></span>
     </div>
@@ -721,32 +758,16 @@
     </details>
     <div class="sheet-below">
       <button class="chip" id="btnCustom" type="button">＋ Eigenes Stück</button>
+      <button class="chip hidden" id="btnCustomDelete" type="button">🗑 Eigenes Stück löschen</button>
       <button class="chip" id="btnSheetImportMidi" type="button">📥 MIDI-Datei laden</button>
       <button class="chip" id="btnSheetArchive" type="button">💾 Aufnahmen &amp; Archiv</button>
     </div>
-    <details class="source-details wake-help">
-      <summary>☀️ Bildschirm geht aus oder Musik stoppt (Stromsparmodus)?</summary>
-      <p>Im <b>Vollbild</b> und beim <b>Abspielen</b> hält diese Seite den Bildschirm automatisch wach
-        (Wake Lock), ebenso beim Vorhören, beim Abspielen einer Aufnahme und im MIDI-Spielmodus.
-        Mit dem Schalter <b>„☀️ Bildschirm wach halten“</b> oben in der Steuerleiste geht das auch
-        sonst – der Status daneben zeigt, ob es geklappt hat. Beim Schließen/Stopp wird die
-        Sperre wieder freigegeben, damit der Akku nicht unnötig leer läuft.</p>
-      <p><b>Steht dort eine Warnung?</b> Dann hat Handy oder Browser das Wach-Halten abgelehnt –
-        meist wegen <b>Stromsparmodus oder fast leerem Akku</b>. Eine Webseite kann das nicht
-        überstimmen. Hilft dann: Stromsparmodus ausschalten bzw. Handy laden und unter Android
-        in den <b>Einstellungen → Apps → Chrome (oder die installierte App) → Akku →
-        „Nicht optimiert“ bzw. „Uneingeschränkt“</b> wählen (Bezeichnung je nach Hersteller);
-        zusätzlich ggf. das Bildschirm-Timeout länger stellen. Auf iPhone/iPad:
-        <b>Einstellungen → Anzeige &amp; Helligkeit → Automatische Sperre</b> auf länger oder
-        „Nie“ stellen und den Stromsparmodus ausschalten. Geht der Bildschirm trotzdem aus,
-        hält der Browser Ton und Timer an – Musik läuft dann erst nach dem Entsperren weiter.</p>
-    </details>
     <div class="custom-box hidden" id="customBox">
       <p><b>Eigenes Stück hinzufügen:</b> Noten als Text eingeben, z.&nbsp;B.
         <code>C4:1 D4:1 E4:1 F4:1 G4:2</code> – Tonname mit Oktave, dahinter nach dem Doppelpunkt die Länge
         (1 = Viertel, 0.5 = Achtel, 2 = Halbe, 4 = Ganze). Pause: <code>R:1</code>.
         Halbtöne deutsch: <code>Cis4</code>, <code>Es4</code>, <code>B4</code> (= B♭), <code>H4</code> (= H).
-        Das Stück erscheint dann hier im Notenblatt und im Nachspielen und bleibt erhalten, solange die Seite offen ist.</p>
+        Das Stück erscheint dann hier im Notenblatt und im Nachspielen und wird auf diesem Gerät gespeichert, bleibt also auch nach dem Neuladen erhalten. Löschen geht über „🗑 Eigenes Stück löschen“, wenn das Stück ausgewählt ist.</p>
       <input type="text" id="customTitle" placeholder="Titel, z. B. Mein Lied" maxlength="60">
       <textarea id="customNotes" placeholder="C4:1 D4:1 E4:2 …" spellcheck="false"></textarea>
       <div class="row">
@@ -755,7 +776,10 @@
       </div>
       <div class="custom-err" id="customErr"></div>
     </div>
-    <div class="hint">Zum Spielen am echten Klavier: <b>⛶ Vollbild</b> antippen und Handy quer drehen – dann sind die Noten am größten und der Bildschirm bleibt automatisch an (☀️-Status oben), damit Musik und Noten nicht im Stromsparmodus stoppen. Oben Violinschlüssel (rechte Hand), unten Bassschlüssel (linke Hand). Bei Stücken mit Originalsatz lässt sich oben zwischen „Vereinfacht“ und „Originalsatz“ (beide Hände wie in der Ausgabe) umschalten. Beim Abspielen läuft die aktuelle Note golden mit, eine Note antippen spielt sie einzeln.</div>
+    <details class="help-details">
+      <summary>ℹ️ Notenblatt: Vollbild, Hände &amp; Fassung</summary>
+      <p>Zum Spielen am echten Klavier: <b>⛶ Vollbild</b> antippen und Handy quer drehen – dann sind die Noten am größten und der Bildschirm bleibt automatisch an (☀️-Status oben), damit Musik und Noten nicht im Stromsparmodus stoppen. Oben Violinschlüssel (rechte Hand), unten Bassschlüssel (linke Hand). Bei Stücken mit Originalsatz lässt sich oben zwischen „Vereinfacht“ und „Originalsatz“ (beide Hände wie in der Ausgabe) umschalten. Beim Abspielen läuft die aktuelle Note golden mit, eine Note antippen spielt sie einzeln.</p>
+    </details>
   </section>
 
   <!-- MIDI: Casio Digital Piano -->
@@ -769,10 +793,9 @@
       <div class="playmode-head">
         <div class="playmode-text">
           <h3>🎹 Am Piano spielen mit App-Instrument</h3>
-          <p><b>Drehschalter für die Instrumentenwahl am Casio defekt?</b> Dann wähle das Instrument
-            hier in der App und schalte diesen Modus an: Deine Tastenanschläge und das Pedal gehen
-            über Handy/Tablet <b>sofort zurück ans Casio</b> und klingen dort im gewählten
-            App-Instrument – ganz ohne Drehschalter, die Anschlagstärke bleibt erhalten.</p>
+          <p>Instrument hier wählen, Schalter an: Tastenanschläge und Pedal gehen über
+            Handy/Tablet <b>sofort zurück ans Casio</b> und klingen dort im gewählten
+            App-Instrument – auch bei defektem Drehschalter, Anschlagstärke bleibt erhalten.</p>
         </div>
         <button class="playmode-switch" id="btnMidiPlayMode" type="button" role="switch"
           aria-checked="false" aria-label="Am Piano spielen mit App-Instrument">
@@ -786,12 +809,6 @@
       </div>
       <p class="playmode-status" id="midiPlayStatus" aria-live="polite"></p>
       <p class="playmode-summary" id="midiPlaySummary"></p>
-      <p>☀️ Solange der Spielmodus an ist, hält die Seite den <b>Bildschirm automatisch wach</b>,
-        damit das Handy nicht in den Stromsparmodus geht und deine Tasten nicht mehr ans Casio
-        zurückgeleitet werden. Lehnt das Handy das ab (Warnung oben), Stromsparmodus ausschalten
-        bzw. laden und unter Android <b>Einstellungen → Apps → Chrome (oder installierte App) →
-        Akku → „Nicht optimiert“/„Uneingeschränkt“</b> wählen – eine Webseite kann den
-        Stromsparmodus nicht überstimmen.</p>
       <div class="playmode-favs" role="group" aria-label="Instrument schnell wählen">
         <span class="lbl">Instrument schnell wählen</span>
         <button class="chip midi-fav" data-program="0" type="button" aria-pressed="false" aria-label="Favorit: Grand Piano">🎹 Grand Piano</button>
@@ -801,6 +818,8 @@
         <button class="chip midi-fav" data-program="52" type="button" aria-pressed="false" aria-label="Favorit: Chor">🎤 Chor</button>
         <span class="lbl">alle 128 unten</span>
       </div>
+      <details class="help-details">
+        <summary>ℹ️ Anleitung &amp; Hilfe: Doppelklang / Piano stumm</summary>
       <ol class="midi-steps playmode-steps">
         <li>Casio per USB-OTG verbinden (oben <b>„MIDI verbinden“</b>).</li>
         <li>Instrument wählen – Schnellwahl hier oder alle 128 unten in der Liste.</li>
@@ -815,8 +834,40 @@
         ausschalten</b> (Handbuch des Modells) – die App leitet deine Tasten dann trotzdem im
         App-Instrument zurück ans Piano. <b>Bleibt das Piano nach dem Ausschalten stumm?</b>
         Erneut verbinden und den Schalter einmal an- und ausschalten, sonst Local Control im
-        Menü einschalten oder das Piano neu starten. Nenn mir dein genaues Casio-Modell,
-        dann prüfe ich, wie es sich verhält.</p>
+        Menü einschalten oder das Piano neu starten. Weitere Hinweise zur Menüführung stehen
+        im Handbuch des jeweiligen Casio-Modells.</p>
+      </details>
+    </div>
+    <div class="midi-card volume-card">
+      <div class="volume-head">
+        <h3>🔊 Lautstärke am Casio</h3>
+        <p>Per MIDI ans Piano, ganz ohne Drehknopf: <b>Channel Volume (CC7) und
+          Expression (CC11)</b> auf Kanal&nbsp;1.</p>
+        <span class="volume-value"><span id="midiVolumeValue">80&nbsp;%</span><small>Lautstärke</small></span>
+      </div>
+      <div class="volume-row">
+        <button class="chip" id="btnMidiVolumeMute" type="button" aria-pressed="false">🔇 Stumm</button>
+        <div class="volume-slider">
+          <input type="range" id="midiVolumeSlider" min="0" max="100" step="1" value="80"
+            aria-label="Lautstärke am Casio in Prozent">
+          <div class="volume-ticks" aria-hidden="true"><span>0&nbsp;%</span><span>50&nbsp;%</span><span>100&nbsp;%</span></div>
+        </div>
+        <button class="chip" id="btnMidiVolumeMax" type="button" aria-pressed="false">🔊 Max</button>
+        <button class="chip" id="btnMidiVolumeTest" type="button" disabled>🎵 Testton</button>
+      </div>
+      <p class="volume-state" id="midiVolumeState" aria-live="polite"></p>
+      <details class="help-details">
+        <summary>ℹ️ Hinweis zur MIDI-Lautstärke</summary>
+        <p>Der Regler steuert die <b>MIDI-Lautstärke</b> des Pianos – also wie laut
+        die Töne aus dieser Seite (Abspielen, Vorhören, Notenblatt, Bildschirmtasten) am Casio erklingen.
+        Mit eingeschaltetem Spielmodus oben gilt er auch für dein <b>eigenes Spielen am Piano</b>,
+        weil deine Tasten dann über die App zurück ans Casio gehen.
+        Ist der defekte Knopf die <b>Master-Lautstärke der Lautsprecher</b>, kann MIDI sie je nach Modell
+        <b>nicht ersetzen</b> – steht sie z.&nbsp;B. fest auf leise oder laut, bleibt das die Obergrenze.
+        Dann hilft ggf. ein <b>Kopfhörer</b> oder der <b>Audioausgang</b> an einen externen
+        Lautsprecher/Verstärker mit eigener Lautstärke, sofern dieser Ausgang nicht ebenfalls
+        vom defekten Regler abhängt (modellabhängig).</p>
+      </details>
     </div>
     <div class="midi-grid">
       <div class="midi-card">
@@ -848,58 +899,34 @@
           – unten in der Instrumentenliste auswählen.</p>
         <p><b>Casio-Lautstärke:</b> <span id="midiVolumeSmall">80&nbsp;%</span>
           – unten mit dem großen Regler einstellen (auch ohne Drehknopf am Piano).</p>
-        <p>Das gilt fürs <b>Abspielen im Notenblatt</b>, <b>Vorhören beim Nachspielen</b>, Aufnahmen und die Bildschirmtasten.
-          Beim Spielen auf dem Casio prüft <b>Nachspielen</b> deine echten Anschläge (inkl. Anschlagstärke und Pedal),
-          und die Bildschirmtastatur leuchtet mit. Damit dein eigenes Spielen am Piano im
-          App-Instrument klingt, oben den Schalter <b>„Am Piano spielen mit App-Instrument“</b> einschalten.</p>
+        <details class="help-details">
+          <summary>ℹ️ Wofür gilt das Klangziel?</summary>
+          <p>Fürs <b>Abspielen im Notenblatt</b>, <b>Vorhören beim Nachspielen</b>, Aufnahmen und
+            die Bildschirmtasten. Beim Spielen auf dem Casio prüft <b>Nachspielen</b> die echten
+            Anschläge (inkl. Anschlagstärke und Pedal), die Bildschirmtastatur leuchtet mit.
+            Eigenes Spielen am Piano im App-Instrument: oben den Schalter
+            <b>„Am Piano spielen mit App-Instrument“</b> einschalten.</p>
+        </details>
       </div>
       <div class="midi-card">
-        <h3>Anschluss in 4 Schritten</h3>
+        <h3>Anschluss</h3>
+        <details class="help-details">
+          <summary>ℹ️ Anschluss in 4 Schritten</summary>
         <ol class="midi-steps">
           <li><b>Casio einschalten.</b> USB-Kabel in die Buchse <b>USB-to-Host</b> am Piano stecken (eckiger USB-B-Anschluss, meist auf der Rückseite) – nicht in „USB-to-Device“/Flash.</li>
           <li>Anderes Ende über einen <b>USB-OTG-Adapter</b> (USB-A auf USB-C) ans <b>Android-Tablet oder Smartphone</b> stecken. Ein reines Ladekabel reicht nicht, der Adapter muss OTG können.</li>
           <li>Diese Seite in <b>Chrome auf Android</b> öffnen (Web MIDI). Geht es in der installierten App/PWA nicht, die Seite stattdessen im Chrome-Browser öffnen. Auf iPhone/iPad unterstützt Safari kein Web MIDI.</li>
           <li>Oben <b>„MIDI verbinden“</b> antippen und den Zugriff erlauben. Das Casio sollte dann bei Eingang und Ausgang erscheinen.</li>
         </ol>
+        </details>
       </div>
-    </div>
-    <div class="midi-card volume-card">
-      <div class="volume-head">
-        <h3>🔊 Lautstärke am Casio</h3>
-        <p><b>Drehknopf am Casio defekt?</b> Instrument unten auf dieser Seite wählen und die
-          Lautstärke hier regeln – beides geht per MIDI ans Piano, ganz ohne den Knopf.
-          Der Regler sendet <b>Channel Volume (CC7) und Expression (CC11)</b> auf Kanal&nbsp;1.</p>
-        <span class="volume-value"><span id="midiVolumeValue">80&nbsp;%</span><small>Lautstärke</small></span>
-      </div>
-      <div class="volume-row">
-        <button class="chip" id="btnMidiVolumeMute" type="button" aria-pressed="false">🔇 Stumm</button>
-        <div class="volume-slider">
-          <input type="range" id="midiVolumeSlider" min="0" max="100" step="1" value="80"
-            aria-label="Lautstärke am Casio in Prozent">
-          <div class="volume-ticks" aria-hidden="true"><span>0&nbsp;%</span><span>50&nbsp;%</span><span>100&nbsp;%</span></div>
-        </div>
-        <button class="chip" id="btnMidiVolumeMax" type="button" aria-pressed="false">🔊 Max</button>
-        <button class="chip" id="btnMidiVolumeTest" type="button" disabled>🎵 Testton</button>
-      </div>
-      <p class="volume-state" id="midiVolumeState" aria-live="polite"></p>
-      <p class="volume-note">Ehrlich gesagt: Das steuert die <b>MIDI-Lautstärke</b> des Pianos – also wie laut
-        die Töne aus dieser Seite (Abspielen, Vorhören, Notenblatt, Bildschirmtasten) am Casio erklingen.
-        Mit eingeschaltetem Spielmodus oben gilt er auch für dein <b>eigenes Spielen am Piano</b>,
-        weil deine Tasten dann über die App zurück ans Casio gehen.
-        Ist der defekte Knopf die <b>Master-Lautstärke der Lautsprecher</b>, kann MIDI sie je nach Modell
-        <b>nicht ersetzen</b> – steht sie z.&nbsp;B. fest auf leise oder laut, bleibt das die Obergrenze.
-        Dann hilft ggf. ein <b>Kopfhörer</b> oder der <b>Audioausgang</b> an einen externen
-        Lautsprecher/Verstärker mit eigener Lautstärke, sofern dieser Ausgang nicht ebenfalls
-        vom defekten Regler abhängt (modellabhängig).</p>
     </div>
     <div class="midi-card instrument-card">
       <div class="instrument-head">
         <h3>🎹 Instrument fürs Casio wählen</h3>
-        <p>Die <b>128 General-MIDI-Instrumente</b>, die Casio Digital Pianos üblicherweise unterstützen.
-          Antippen sendet die Auswahl ans Piano (Program Change, Bank 0/0, Kanal 1) und spielt einen kurzen Testklang.
-          Ohne Verbindung wird die Auswahl gemerkt und beim Verbinden gesendet.
-          Mit dem Spielmodus oben klingt auch dein <b>eigenes Spielen am Piano</b> in diesem
-          Instrument – Wechsel wirkt sofort, auch mitten im Spielen.</p>
+        <p>Antippen sendet die Auswahl ans Piano (Program Change, Bank 0/0, Kanal 1) mit kurzem
+          Testklang; ohne Verbindung wird sie gemerkt und beim Verbinden gesendet. Mit dem
+          Spielmodus oben gilt sie auch fürs <b>eigene Spielen am Piano</b> – Wechsel wirkt sofort.</p>
       </div>
       <div class="instrument-current">
         <span class="lbl">Aktuelles Instrument</span>
@@ -921,14 +948,18 @@
       </div>
       <div class="instrument-cats" id="midiInstrumentCats" role="group" aria-label="Instrumenten-Gruppe filtern"></div>
       <div class="instrument-list" id="midiInstrumentList" aria-label="Liste der General-MIDI-Instrumente"></div>
-      <p style="margin-top:9px">Ehrlich gesagt: Das ist der <b>General-MIDI-Standard</b>, weil dein genaues Casio-Modell hier nicht bekannt ist.
+      <details class="help-details">
+        <summary>ℹ️ Hinweis zum General-MIDI-Standard</summary>
+        <p>Die Liste folgt dem <b>General-MIDI-Standard</b>.
         Die meisten Casio Digital Pianos verstehen diese Auswahl, aber je nach Modell kann ein Klang fehlen,
         anders heißen oder etwas anders klingen; zusätzliche Casio-eigene Klänge (z.&nbsp;B. spezielle Flügel-Varianten)
         stehen nicht in dieser Liste und lassen sich weiter direkt am Piano wählen.
         Änderst du den Klang am Casio selbst, zeigt die Seite weiter deine App-Auswahl – Testton und Abspielen senden sie dann erneut.</p>
+      </details>
     </div>
-    <div class="midi-warn" id="midiHelp">
-      <b>Kein Gerät gefunden?</b> Piano eingeschaltet? Kabel wirklich in <b>USB-to-Host</b>? OTG-Adapter dazwischen?
+    <details class="help-details" id="midiHelp">
+      <summary>🛠 Fehlerbehebung: kein Gerät, kein Ton, Doppelklang …</summary>
+      <p><b>Kein Gerät gefunden?</b> Piano eingeschaltet? Kabel wirklich in <b>USB-to-Host</b>? OTG-Adapter dazwischen?
       Dann Chrome-Seite neu laden und erneut „MIDI verbinden“ tippen. <b>Zugriff abgelehnt?</b> In Chrome unter
       Website-Einstellungen den MIDI-Zugriff für diese Seite erlauben. <b>Doppelklang</b> beim Spielen auf dem Casio? Spielmodus oben einschalten und Klang auf
       <b>„🎹 MIDI-Piano“</b> stellen (App bleibt stumm). Klingt trotzdem der alte Casio-Klang mit,
@@ -944,8 +975,8 @@
       dann ein Instrument antippen – der Testklang muss schon im neuen Klang kommen. Manche Modelle nehmen
       Program Change nur an, wenn „MIDI“/„Local Control“ im Casio-Menü nicht abgeschaltet ist (Handbuch des Modells).
       Abspielen, Vorhören und Notenblatt senden deine Instrumenten-Auswahl bei jedem Start erneut ans Casio.
-      Bluetooth-MIDI-Adapter erscheinen ggf. ebenfalls in der Liste, USB ist aber zuverlässiger.
-    </div>
+      Bluetooth-MIDI-Adapter erscheinen ggf. ebenfalls in der Liste, USB ist aber zuverlässiger.</p>
+    </details>
   </section>
 
 
@@ -956,12 +987,17 @@
       <button class="chip wake-toggle" type="button" aria-pressed="false" title="Verhindert, dass der Bildschirm ausgeht und die Musik stoppt">☀️ Bildschirm wach halten</button>
       <span class="wake-status" role="status"></span>
     </div>
-    <p class="archive-intro">Hier kannst du eine <b>Aufnahme benennen und im Browser speichern</b>,
-      später wieder laden, abspielen, als <b>MIDI-Datei exportieren</b> und ihre <b>Noten ansehen</b>.
-      Auch <b>andere MIDI-Dateien (.mid/.midi)</b> lassen sich laden: Spuren und Kanäle werden erkannt,
-      das Stück spielt in der App oder auf dem verbundenen MIDI-Piano – und <b>ja, die Noten werden
-      als Notenblatt angezeigt</b> (rechte und linke Hand, Takte nach Taktart und Tempo der Datei,
-      mit Zoom, Vollbild und goldener Mitlauf-Markierung).</p>
+    <p class="archive-intro">Aufnahme benennen und speichern, später laden, abspielen,
+      als <b>MIDI exportieren</b> und <b>Noten ansehen</b> – auch für geladene MIDI-Dateien.</p>
+    <details class="help-details">
+      <summary>ℹ️ Was kann das Archiv?</summary>
+      <p>Gespeicherte Aufnahmen lassen sich wieder laden, abspielen, umbenennen, löschen, als
+        MIDI-Datei exportieren und als Notenblatt ansehen. Auch <b>andere MIDI-Dateien
+        (.mid/.midi)</b> lassen sich laden: Spuren und Kanäle werden erkannt, das Stück spielt
+        in der App oder auf dem verbundenen MIDI-Piano, und die Noten werden als Notenblatt
+        angezeigt (rechte und linke Hand, Takte nach Taktart und Tempo der Datei, mit Zoom,
+        Vollbild und goldener Mitlauf-Markierung).</p>
+    </details>
     <div class="archive-grid">
       <div class="archive-card">
         <h3>🎙 Aktuelle Aufnahme</h3>
@@ -991,9 +1027,12 @@
           <button class="chip" id="btnArchiveExportCurrent" type="button" disabled>⬇ Als MIDI exportieren</button>
           <button class="chip" id="btnArchiveFree" type="button">🎹 Frei spielen / aufnehmen</button>
         </div>
-        <p>Tempo und Taktart bestimmen nur, wie die frei gespielte Aufnahme in Takte und
-          Notenwerte eingeteilt wird. Passt das Notenbild nicht zu deinem Spiel, hier
-          anpassen und die Noten erneut anzeigen.</p>
+        <details class="help-details">
+          <summary>ℹ️ Tempo &amp; Taktart für die Noten</summary>
+          <p>Beides bestimmt nur, wie die frei gespielte Aufnahme in Takte und Notenwerte
+            eingeteilt wird. Passt das Notenbild nicht zum Spiel, hier anpassen und die
+            Noten erneut anzeigen.</p>
+        </details>
       </div>
       <div class="archive-card">
         <h3>📥 Andere MIDI-Datei laden</h3>
@@ -1009,9 +1048,12 @@
           <button class="chip" id="btnImportSave" type="button" disabled>💾 Ins Archiv speichern</button>
           <button class="chip" id="btnImportExport" type="button" disabled>⬇ Als MIDI exportieren</button>
         </div>
-        <p>Beim Abspielen gilt das Klangziel aus dem MIDI-Tab: <b>App</b>, <b>MIDI-Piano</b>
-          oder <b>beides</b>. Ans Casio gehen die Kanäle und Instrumente der Datei;
-          in der App klingt alles im gewählten App-Klang (Klavier/Glockenspiel/Orgel).</p>
+        <details class="help-details">
+          <summary>ℹ️ Klangziel beim Abspielen</summary>
+          <p>Es gilt das Klangziel aus dem MIDI-Tab: <b>App</b>, <b>MIDI-Piano</b> oder
+            <b>beides</b>. Ans Casio gehen die Kanäle und Instrumente der Datei; in der App
+            klingt alles im gewählten App-Klang (Klavier/Glockenspiel/Orgel).</p>
+        </details>
       </div>
     </div>
     <div class="archive-card archive-library">
@@ -1022,19 +1064,23 @@
       <p class="archive-status" id="archiveStorageStatus" aria-live="polite"></p>
       <div class="archive-list" id="archiveList"></div>
     </div>
-    <div class="archive-note">
-      <b>Ehrlich gesagt:</b> Gespeichert wird <b>in diesem Browser auf diesem Gerät</b>
-      (IndexedDB, ersatzweise localStorage) – die Liste bleibt nach dem Neuladen erhalten,
-      ist aber nicht automatisch auf einem anderen Handy/Tablet da. Für ein Backup oder
-      ein anderes Gerät die Aufnahme als <b>MIDI-Datei exportieren</b> und dort wieder laden;
-      Browserdaten löschen entfernt auch das Archiv.
-      Die Notation aus Aufnahmen und MIDI-Dateien ist <b>rekonstruiert</b>: Eine MIDI-Datei
-      enthält Tonhöhe, Start und Dauer, aber kein fertiges Notenbild. Die App teilt die
-      Töne nach Spur bzw. Tonhöhe auf beide Hände, rundet Starts und Längen auf ein
-      Notenraster (Quantisierung, meist Sechzehntel) und setzt Pausen und Taktstriche
-      nach Taktart und Tempo. Das ist gut lesbar, kann aber von einem gedruckten
-      Originalsatz abweichen (z. B. Stimmführung, Bindebögen, Fingersatz stehen nicht in der Datei).
-    </div>
+    <details class="help-details">
+      <summary>ℹ️ Hinweis zum Speicherort</summary>
+      <p>Gespeichert wird <b>in diesem Browser auf diesem Gerät</b> (IndexedDB, ersatzweise
+        localStorage). Die Liste bleibt nach dem Neuladen erhalten, ist aber nicht automatisch
+        auf einem anderen Handy/Tablet verfügbar. Für Backup oder Gerätewechsel die Aufnahme
+        als <b>MIDI-Datei exportieren</b> und dort wieder laden; Browserdaten löschen entfernt
+        auch das Archiv.</p>
+    </details>
+    <details class="help-details">
+      <summary>ℹ️ Hinweis zur Noten-Rekonstruktion</summary>
+      <p>Die Notation aus Aufnahmen und MIDI-Dateien ist <b>rekonstruiert</b>: Eine MIDI-Datei
+        enthält Tonhöhe, Start und Dauer, aber kein fertiges Notenbild. Die App teilt die Töne
+        nach Spur bzw. Tonhöhe auf beide Hände, rundet Starts und Längen auf ein Notenraster
+        (Quantisierung, meist Sechzehntel) und setzt Pausen und Taktstriche nach Taktart und
+        Tempo. Das ist gut lesbar, kann aber von einem gedruckten Originalsatz abweichen
+        (z.&nbsp;B. stehen Stimmführung, Bindebögen und Fingersatz nicht in der Datei).</p>
+    </details>
   </section>
 
   <!-- Quellen & Erweiterung -->
@@ -7908,6 +7954,87 @@ var midiThruHeld = {};        // per Thru zurückgesendete, gehaltene Töne
 var midiThruPedal = false;    // Pedal per Thru ans Casio gesendet
 var midiLocalOffSent = false; // CC122 = 0 gesendet, noch nicht zurückgenommen
 var midiInputCount = 0;       // erkannte Eingänge (für Status/Thru)
+/* ---------- Persistenz (localStorage) ----------
+   Einstellungen und eigene Stücke bleiben auf diesem Gerät erhalten
+   und werden beim Start wieder geladen. Fehler (z. B. privater Modus)
+   werden still ignoriert – die App läuft dann mit den Standardwerten. */
+var SETTINGS_KEY = "klavier-settings-v1";
+var CUSTOM_PIECES_KEY = "klavier-custom-pieces-v1";
+var settingsHadTarget = false;
+var countInOn = false;
+function lsGet(key){ try { return localStorage.getItem(key); } catch (e){ return null; } }
+function lsSet(key, value){ try { localStorage.setItem(key, value); } catch (e){} }
+function saveSettings(){
+  lsSet(SETTINGS_KEY, JSON.stringify({
+    midiVolume: midiVolume, soundTarget: soundTarget, midiProgram: midiProgram,
+    baseMidi: freeBaseMidi, sound: sound, countIn: countInOn
+  }));
+}
+(function loadSettings(){
+  var raw = lsGet(SETTINGS_KEY);
+  if (!raw) return;
+  var st;
+  try { st = JSON.parse(raw); } catch (e){ return; }
+  if (!st || typeof st !== "object") return;
+  if (typeof st.midiVolume === "number" && isFinite(st.midiVolume))
+    midiVolume = Math.max(0, Math.min(100, Math.round(st.midiVolume)));
+  if (st.soundTarget === "app" || st.soundTarget === "midi" || st.soundTarget === "both"){
+    soundTarget = st.soundTarget; settingsHadTarget = true;
+  }
+  if (st.midiProgram === null) midiProgram = null;
+  else if (typeof st.midiProgram === "number" && st.midiProgram >= 0 && st.midiProgram <= 127)
+    midiProgram = Math.round(st.midiProgram);
+  if ([36, 48, 60, 72].indexOf(st.baseMidi) >= 0) baseMidi = st.baseMidi;
+  if (st.sound === "piano" || st.sound === "bell" || st.sound === "organ") sound = st.sound;
+  countInOn = !!st.countIn;
+})();
+var freeBaseMidi = baseMidi;   // gewählte Oktave im Tab „Frei“ (Nachspielen nutzt fest C4–C6)
+function applySettingsUI(){
+  document.querySelectorAll(".sound").forEach(function(b){
+    b.classList.toggle("on", b.dataset.sound === sound);
+  });
+  var ci = document.getElementById("btnCountIn");
+  if (ci){ ci.classList.toggle("on", countInOn); ci.setAttribute("aria-pressed", countInOn); }
+}
+/* Eigene Stücke: als {id, title, notes} gespeichert, beim Start als
+   normale Stücke wieder in PIECES eingehängt. */
+function makeCustomPiece(id, title, text){
+  return { id:id, title:title, composer:"Eigenes Stück", diff:1, tempo:100,
+    time:[4,4], key:"frei", flats:0, sharps:0, autoBass:true, bassPattern:"root",
+    source:"Selbst eingegeben", license:"–",
+    status:"Eigenes Stück, linke Hand aus Akkorden erzeugt",
+    info:"Selbst eingegeben. Die linke Hand spielt den Grundton jedes Takts.",
+    custom:true, notesText:text,
+    sections:[{name:"", notes:text, chords:[]}] };
+}
+function saveCustomPieces(){
+  lsSet(CUSTOM_PIECES_KEY, JSON.stringify(PIECES.filter(function(p){ return p.custom; })
+    .map(function(p){ return { id:p.id, title:p.title, notes:p.notesText }; })));
+}
+(function restoreCustomPieces(){
+  var raw = lsGet(CUSTOM_PIECES_KEY);
+  if (!raw) return;
+  var list;
+  try { list = JSON.parse(raw); } catch (e){ return; }
+  if (!Array.isArray(list)) return;
+  list.forEach(function(item){
+    if (!item || typeof item.title !== "string" || typeof item.notes !== "string") return;
+    try {
+      var notes = parseNotes(item.notes).filter(function(n){ return !n.rest; });
+      if (notes.length < 3) return;
+      if (notes.some(function(n){ return n.off < 0 || n.off > 24; })) return;
+    } catch (e){ return; }
+    var id = (typeof item.id === "string" && item.id) ? item.id : "custom-" + Date.now();
+    if (PIECES.some(function(p){ return p.id === id; })) return;
+    PIECES.push(makeCustomPiece(id, item.title.slice(0, 60) || "Mein Stück", item.notes));
+  });
+})();
+function updateCustomDeleteUI(){
+  var btn = document.getElementById("btnCustomDelete");
+  if (!btn) return;
+  var piece = PIECES[learn.melody];
+  btn.classList.toggle("hidden", !(piece && piece.custom));
+}
 var appHeld = {}, pedalHeld = {}, midiOutHeld = {};
 var keyDownCount = {}, highlightStack = {};
 
@@ -8342,7 +8469,7 @@ document.addEventListener("keyup", function(e){
 document.querySelectorAll(".sound").forEach(function(b){
   b.addEventListener("click", function(){
     document.querySelectorAll(".sound").forEach(function(x){ x.classList.remove("on"); });
-    b.classList.add("on"); sound = b.dataset.sound; audio();
+    b.classList.add("on"); sound = b.dataset.sound; saveSettings(); audio();
     pressNote(12, 0.85, false);
     setTimeout(function(){ releaseNote(12, false); }, 350);
   });
@@ -8364,7 +8491,7 @@ function shiftOctave(d){
   var next = baseMidi + d * 12;
   if (next < 36 || next > 72) return;
   clearHeldNotes();
-  baseMidi = next; refreshLabels();
+  baseMidi = next; freeBaseMidi = next; refreshLabels(); saveSettings();
 }
 document.getElementById("octDown").addEventListener("click", function(){ shiftOctave(-1); });
 document.getElementById("octUp").addEventListener("click", function(){ shiftOctave(1); });
@@ -8375,6 +8502,12 @@ document.getElementById("btnLabels").addEventListener("click", function(){
   this.setAttribute("aria-pressed", labelsOn);
 });
 document.getElementById("btnReload").addEventListener("click", function(){ location.reload(); });
+document.getElementById("btnFocus").addEventListener("click", function(){
+  var on = document.body.classList.toggle("free-focus");
+  this.classList.toggle("on", on);
+  this.setAttribute("aria-pressed", on);
+  this.textContent = on ? "⛶ Steuerleiste zeigen" : "⛶ Fokus: nur Tastatur";
+});
 
 /* ---------- Aufnahme ---------- */
 var btnRec = document.getElementById("btnRec"),
@@ -8639,6 +8772,7 @@ function selectMelody(i){
       : " Töne. Erst vorhören, im Notenblatt ansehen oder gleich nachspielen!"), "");
   document.getElementById("btnStart").textContent = "🎯 Nachspielen starten";
   renderSheet(true);
+  updateCustomDeleteUI();
 }
 function setStats(pos, total, points, errors, streak){
   document.getElementById("statPos").textContent = pos + " / " + total;
@@ -8661,8 +8795,37 @@ function showTarget(){
   if (learn.active && learn.idx < learn.list.length && keyEls[learn.list[learn.idx][0]])
     keyEls[learn.list[learn.idx][0]].classList.add("target");
 }
+function countInClick(accent){
+  audio();
+  var t = AC.currentTime;
+  var o = AC.createOscillator(), g = AC.createGain();
+  o.type = "sine"; o.frequency.value = accent ? 1568 : 1046;
+  g.gain.setValueAtTime(0.22, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.14);
+}
 function startLearn(){
   stopPlayback(); audio();
+  if (countInOn){
+    learn.active = false; clearTarget();
+    learn.list = currentLearnNotes();
+    setStats(0, learn.list.length, 0, 0, 0);
+    document.getElementById("btnStart").textContent = "↻ Von vorne";
+    var beat = Math.max(300, Math.min(1500, 60000 / (+tempoEl.value || 100)));
+    for (var i = 0; i < 4; i++){
+      (function(n){
+        timers.push(setTimeout(function(){
+          countInClick(n === 0);
+          setMsg("Vorzählen: " + (n + 1) + " …", "");
+        }, n * beat));
+      })(i);
+    }
+    timers.push(setTimeout(beginLearn, 4 * beat));
+    return;
+  }
+  beginLearn();
+}
+function beginLearn(){
   learn.active = true; learn.idx = 0; learn.errors = 0;
   learn.points = 0; learn.streak = 0; learn.errOnNote = 0;
   learn.startTime = performance.now();
@@ -8675,6 +8838,15 @@ function startLearn(){
   showTarget();
 }
 document.getElementById("btnStart").addEventListener("click", startLearn);
+document.getElementById("btnCountIn").addEventListener("click", function(){
+  countInOn = !countInOn;
+  this.classList.toggle("on", countInOn);
+  this.setAttribute("aria-pressed", countInOn);
+  saveSettings();
+  setMsg(countInOn
+    ? "Vorzählen an: Beim Start zählt es 1–2–3–4 im Tempo vor. Das Nachspielen wartet ohnehin immer auf die richtige Taste."
+    : "Vorzählen aus. Das Nachspielen wartet immer auf die richtige Taste.", "");
+});
 
 var PRAISE = ["Richtig! 🎵","Genau!","Toll!","Weiter so!","Klasse!","Perfekt!"];
 function learnPress(offset, midi){
@@ -9367,25 +9539,37 @@ document.getElementById("btnCustomAdd").addEventListener("click", function(){
     if (bad.length)
       throw new Error("Diese Töne liegen außerhalb der Tastatur C4–C6: " +
         bad.map(function(n){ return n.name; }).join(", ") + ". Bitte eine Oktave verschieben.");
-    PIECES.push({ id:"custom-" + Date.now(), title:title, composer:"Eigenes Stück", diff:1, tempo:100,
-      time:[4,4], key:"frei", flats:0, sharps:0, autoBass:true, bassPattern:"root",
-      source:"Selbst eingegeben", license:"–",
-      status:"Eigenes Stück, linke Hand aus Akkorden erzeugt",
-      info:"Selbst eingegeben. Die linke Hand spielt den Grundton jedes Takts.",
-      sections:[{name:"", notes:text, chords:[]}] });
+    PIECES.push(makeCustomPiece("custom-" + Date.now(), title, text));
+    saveCustomPieces();
     pieceSearch = ""; diffFilter = 0; buildDiffFilters();
     ["learnSearch","sheetSearch"].forEach(function(id){
       var el = document.getElementById(id); if (el) el.value = "";
     });
     selectMelody(PIECES.length - 1);
     err.className = "custom-err custom-ok";
-    err.textContent = "✓ „" + title + "“ ist jetzt im Notenblatt und im Nachspielen auswählbar.";
+    err.textContent = "✓ „" + title + "“ ist jetzt im Notenblatt und im Nachspielen auswählbar und auf diesem Gerät gespeichert.";
     document.getElementById("customBox").classList.add("hidden");
   } catch (e){
     err.textContent = e.message;
   }
 });
 
+
+document.getElementById("btnCustomDelete").addEventListener("click", function(){
+  var piece = PIECES[learn.melody];
+  if (!piece || !piece.custom) return;
+  var title = piece.title;
+  PIECES.splice(learn.melody, 1);
+  saveCustomPieces();
+  pieceSearch = ""; diffFilter = 0; buildDiffFilters();
+  ["learnSearch","sheetSearch"].forEach(function(id){
+    var el = document.getElementById(id); if (el) el.value = "";
+  });
+  selectMelody(0);
+  var err = document.getElementById("customErr");
+  err.className = "custom-err custom-ok";
+  err.textContent = "🗑 „" + title + "“ wurde gelöscht.";
+});
 
 /* ---------- Aufnahmen & MIDI-Dateien (Archiv) ----------
    Aufnahmen und importierte MIDI-Dateien werden als Notenliste
@@ -10813,7 +10997,7 @@ function initArchiveUI(){
 }
 
 /* ---------- MIDI (Web MIDI API, Casio Digital Piano) ---------- */
-var soundTargetTouched = false;
+var soundTargetTouched = !!settingsHadTarget;
 function midiSend(bytes){
   if (!midiOutput) return;
   try { midiOutput.send(bytes); } catch (e) { /* Gerät evtl. abgezogen */ }
@@ -10898,6 +11082,7 @@ function announceMidiVolume(){
 }
 function setMidiVolume(percent, announce){
   midiVolume = Math.max(0, Math.min(100, Math.round(percent)));
+  saveSettings();
   syncMidiVolumeUI();
   sendMidiVolume();          // bei jeder Änderung sofort ans Piano
   syncMidiPlayUI();          // Zusammenfassung im Spielmodus aktuell halten
@@ -11006,7 +11191,7 @@ function setPianoPlayMode(on, opts){
   var activity = document.getElementById("midiActivity");
   if (on){
     var defaulted = false;
-    if (midiProgram === null){ midiProgram = 0; defaulted = true; }
+    if (midiProgram === null){ midiProgram = 0; defaulted = true; saveSettings(); }
     /* App selbst stumm, damit nur das Casio im App-Instrument klingt */
     if (soundTarget !== "midi") setSoundTarget("midi", true);
     var sent = applyPianoPlayMode();
@@ -11434,6 +11619,7 @@ function renderMidiInstruments(){
 }
 function selectMidiInstrument(program){
   midiProgram = program;
+  saveSettings();
   /* Wer ein Casio-Instrument wählt, will es auch hören: Klangziel von
      „nur App“ auf „MIDI-Piano“ stellen („Beides“ bleibt bestehen). */
   if (soundTarget === "app") setSoundTarget("midi", true);
@@ -11459,6 +11645,7 @@ function selectMidiInstrument(program){
 }
 function clearMidiInstrument(){
   midiProgram = null;
+  saveSettings();
   /* „Am Casio gewählten Klang nutzen“ heißt: Spielmodus aus und
      Local Control wieder an, sonst bliebe das Piano stumm. */
   if (pianoPlayMode) setPianoPlayMode(false, { quiet:true });
@@ -11546,7 +11733,7 @@ function syncSoundTargetUI(){
 }
 function setSoundTarget(t, fromUser){
   soundTarget = t;
-  if (fromUser) soundTargetTouched = true;
+  if (fromUser){ soundTargetTouched = true; saveSettings(); }
   /* Klang geht jetzt ans Piano: eingestellte Lautstärke sicherheitshalber
      erneut senden (z. B. falls sie am Casio verstellt wurde). */
   if (t !== "app") sendMidiVolume();
@@ -11822,6 +12009,7 @@ function initMidiUI(){
     }
   } catch (e) { /* dann eben per Button */ }
 }
+applySettingsUI();
 initMidiUI();
 
 /* ---------- Tabs ---------- */
@@ -11831,6 +12019,7 @@ function setMode(next){
   /* Nachspielen: Bildschirmtastatur auf C4–C6, damit goldene Taste und
      echte Casio-Taste dieselbe Taste meinen. */
   if (next === "learn" && baseMidi !== 60){ baseMidi = 60; refreshLabels(); }
+  if (next === "free" && baseMidi !== freeBaseMidi){ baseMidi = freeBaseMidi; refreshLabels(); }
   document.body.classList.toggle("sheet-mode", next === "sheet");
   document.body.classList.toggle("archive-mode", next === "archive");
   document.body.classList.toggle("sources-mode", next === "sources");
