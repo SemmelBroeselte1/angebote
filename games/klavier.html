@@ -163,6 +163,39 @@
   @keyframes pop{from{transform:scale(0) rotate(-40deg);} to{transform:scale(1) rotate(0);}}
   .card .row{justify-content:center; margin-top:16px;}
 
+
+  /* Notenblatt-Ansicht */
+  .topbar{flex-wrap:wrap;}
+  body.sheet-mode .stage{flex:1; display:flex; min-height:0;}
+  body.sheet-mode .piano-wrap{display:none;}
+  body.sheet-mode #btnLabels{display:none;}
+  #panelSheet{flex:1; display:flex; flex-direction:column; min-height:0; width:100%;}
+  .piece-info{font-size:13px; color:var(--ink-soft); font-weight:600; margin-top:7px; line-height:1.35;}
+  .section-row{display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-top:8px;}
+  .section-row .lbl{font-size:12px; font-weight:800; color:var(--ink-soft); letter-spacing:.06em; text-transform:uppercase;}
+  .sheet-head h2{margin:10px 0 0; font-family:Georgia,"Times New Roman",serif; font-size:24px; line-height:1.15;}
+  .sheet-head .piece-info{margin-top:3px;}
+  .sheet-scroll{flex:1; min-height:180px; overflow:auto; margin-top:10px; border-radius:14px;
+    background:#fffdf4; border:1.5px solid var(--panel-brd); padding:8px 6px;
+    -webkit-overflow-scrolling:touch;}
+  .sheet-inner{margin:0 auto; min-width:300px;}
+  .sheet-inner svg{display:block; width:100%; height:auto;}
+  .sheet-note{cursor:pointer;}
+  .sheet-note.playing ellipse{fill:#f59e0b !important; stroke:#b45309 !important; stroke-width:2.5;}
+  .sheet-note.playing text{fill:#b45309 !important; font-weight:800;}
+  .sheet-select-wrap{display:flex; align-items:center; gap:8px; font-weight:800; font-size:13px; color:var(--ink-soft);}
+  .sheet-select-wrap select{flex:1; min-width:0; font:inherit; font-weight:700; color:var(--ink);
+    background:var(--chip); border:1.5px solid var(--panel-brd); border-radius:999px; padding:9px 14px; min-height:42px;}
+  #btnSheetPlay{min-width:172px;}
+  .zoomval{font-weight:800; min-width:52px; text-align:center; font-size:14px;}
+  .custom-box{margin-top:10px; border:1.5px dashed var(--panel-brd); border-radius:14px; padding:12px;}
+  .custom-box p{margin:0 0 8px; font-size:13.5px; color:var(--ink-soft); line-height:1.45;}
+  .custom-box code{background:var(--chip); border:1px solid var(--panel-brd); border-radius:6px; padding:1px 5px; font-size:12.5px;}
+  .custom-box input[type=text], .custom-box textarea{width:100%; font:inherit; color:var(--ink);
+    background:var(--chip); border:1.5px solid var(--panel-brd); border-radius:10px; padding:9px 11px; margin-bottom:8px;}
+  .custom-box textarea{min-height:74px; resize:vertical; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:14px;}
+  .custom-err{color:var(--bad); font-weight:700; font-size:13.5px; margin-top:8px; min-height:18px;}
+  .custom-ok{color:var(--good);}
   @media (max-width:560px){
     .topbar{gap:5px; padding:8px 8px 4px;}
     .tabs{padding:3px;}
@@ -184,6 +217,11 @@
     .bigbtn{padding:8px 14px; font-size:14px;}
     .stats{font-size:13px; gap:10px; margin-top:8px;}
     .message{font-size:14px;}
+    #panelSheet .hint{display:none;}
+    #btnLabels{display:none;}
+    .sheet-head h2{font-size:20px; margin-top:7px;}
+    #panelSheet .piece-info{font-size:12px;}
+    #panelSheet .learn-bar{margin-top:7px;}
   }
   @media (orientation:landscape) and (max-height:560px){
     .topbar{padding:6px 12px 2px;}
@@ -206,8 +244,9 @@
 
 <div class="topbar">
   <div class="tabs" role="tablist">
-    <button id="tabFree" class="on" type="button">🎹 Frei spielen</button>
+    <button id="tabFree" class="on" type="button">🎹 Frei</button>
     <button id="tabLearn" type="button">🎯 Nachspielen</button>
+    <button id="tabSheet" type="button">🎼 Noten</button>
   </div>
   <div class="spacer"></div>
   <button id="btnLabels" class="iconbtn on" type="button" aria-pressed="true">Noten</button>
@@ -250,12 +289,14 @@
 
   <!-- Nachspielen -->
   <section class="panel hidden" id="panelLearn">
-    <div class="melodies" id="melodyList"></div>
+    <label class="sheet-select-wrap">Stück <select id="learnPieceSelect" aria-label="Stück zum Nachspielen"></select></label>
+    <div class="piece-info" id="pieceInfoLearn"></div>
+    <div class="section-row" id="sectionRow"></div>
     <div class="learn-bar">
       <button class="bigbtn secondary" id="btnPreview" type="button">▶ Vorhören</button>
       <button class="bigbtn" id="btnStart" type="button">🎯 Nachspielen starten</button>
       <label class="tempo">Tempo
-        <input type="range" id="tempo" min="50" max="170" value="100" step="5">
+        <input type="range" id="tempo" min="40" max="200" value="100" step="1">
         <span id="tempoVal">100</span>
       </label>
     </div>
@@ -267,6 +308,45 @@
       <span>Serie <b id="statStreak">0</b> 🔥</span>
     </div>
     <div class="message" id="learnMsg">Melodie aussuchen, erst vorhören oder gleich losspielen – die nächste Taste leuchtet golden.</div>
+  </section>
+
+  <!-- Notenblatt -->
+  <section class="panel hidden" id="panelSheet">
+    <label class="sheet-select-wrap">Stück <select id="sheetPieceSelect" aria-label="Stück für das Notenblatt"></select></label>
+    <div class="sheet-head">
+      <h2 id="sheetTitle"></h2>
+      <div class="piece-info" id="sheetMeta"></div>
+    </div>
+    <div class="learn-bar">
+      <button class="bigbtn" id="btnSheetPlay" type="button">▶ Noten abspielen</button>
+      <label class="tempo">Tempo
+        <input type="range" id="sheetTempo" min="40" max="200" value="100" step="1">
+        <span id="sheetTempoVal">100</span>
+      </label>
+      <span class="row" style="gap:4px">
+        <button class="chip" id="zoomOut" type="button" aria-label="Noten kleiner">−</button>
+        <span class="zoomval" id="zoomVal">100%</span>
+        <button class="chip" id="zoomIn" type="button" aria-label="Noten größer">+</button>
+      </span>
+      <button class="chip on" id="btnSheetNames" type="button" aria-pressed="true">Notennamen</button>
+      <button class="chip" id="btnCustom" type="button">＋ Eigenes Stück</button>
+    </div>
+    <div class="custom-box hidden" id="customBox">
+      <p><b>Eigenes Stück hinzufügen:</b> Noten als Text eingeben, z.&nbsp;B.
+        <code>C4:1 D4:1 E4:1 F4:1 G4:2</code> – Tonname mit Oktave, dahinter nach dem Doppelpunkt die Länge
+        (1 = Viertel, 0.5 = Achtel, 2 = Halbe, 4 = Ganze). Pause: <code>R:1</code>.
+        Halbtöne deutsch: <code>Cis4</code>, <code>Es4</code>, <code>B4</code> (= B♭), <code>H4</code> (= H).
+        Das Stück erscheint dann hier im Notenblatt und im Nachspielen und bleibt erhalten, solange die Seite offen ist.</p>
+      <input type="text" id="customTitle" placeholder="Titel, z. B. Mein Lied" maxlength="60">
+      <textarea id="customNotes" placeholder="C4:1 D4:1 E4:2 …" spellcheck="false"></textarea>
+      <div class="row">
+        <button class="bigbtn" id="btnCustomAdd" type="button">Stück hinzufügen</button>
+        <button class="bigbtn secondary" id="btnCustomExample" type="button">Beispiel einsetzen</button>
+      </div>
+      <div class="custom-err" id="customErr"></div>
+    </div>
+    <div class="sheet-scroll" id="sheetScroll"><div class="sheet-inner" id="sheetInner"></div></div>
+    <div class="hint">Großes Notenblatt zum Mitlesen am echten Klavier: oben Violinschlüssel (rechte Hand), unten Bassschlüssel (linke Hand), darüber die Akkorde. Beim Abspielen läuft die aktuelle Note golden mit. Eine Note antippen spielt sie einzeln. Mit − / + zoomen, dann seitlich und nach unten scrollen.</div>
   </section>
 </div>
 
@@ -295,41 +375,242 @@
 var NAMES = ["C","Cis","D","Dis","E","F","Fis","G","Gis","A","Ais","H"];
 var WHITE = [0,2,4,5,7,9,11];           // Halbtöne der weißen Tasten in einer Oktave
 var OFFSETS = 25;                        // 2 Oktaven + C
-/* Melodien: [Halbton-Abstand zum Grund-C, Länge in Schlägen] */
-function seq(list){ return list.map(function(n){ return Array.isArray(n)? n : [n,1]; }); }
-var MELODIES = [
-  { name:"Alle meine Entchen", diff:1, tempo:105, notes:seq([
-    0,2,4,5,[7,2],[7,2], 9,9,9,9,[7,4], 9,9,9,9,[7,4],
-    5,5,5,5,[4,2],[4,2], 2,2,2,2,[0,4] ])},
-  { name:"Hänschen klein", diff:1, tempo:105, notes:seq([
-    7,4,[4,2], 5,2,[2,2], 0,2,4,5,7,7,[7,2],
-    7,4,[4,2], 5,2,[2,2], 0,4,7,7,[12,4] ])},
-  { name:"Bruder Jakob", diff:1, tempo:110, notes:seq([
-    12,14,16,12, 12,14,16,12, 16,17,[19,2], 16,17,[19,2],
-    [19,.5],[21,.5],[19,.5],[17,.5],16,12, [19,.5],[21,.5],[19,.5],[17,.5],16,12,
-    12,7,[12,2], 12,7,[12,2] ])},
-  { name:"Morgen kommt der Weihnachtsmann", diff:1, tempo:110, notes:seq([
-    0,0,7,7,9,9,[7,2], 5,5,4,4,2,2,[0,2],
-    7,7,5,5,4,4,[2,2], 7,7,5,5,4,4,[2,2],
-    0,0,7,7,9,9,[7,2], 5,5,4,4,2,2,[0,3] ])},
-  { name:"Stille Nacht", diff:2, tempo:80, notes:seq([
-    [7,1.5],[9,.5],7,[4,3], [7,1.5],[9,.5],7,[4,3],
-    [14,2],14,[11,3], [12,2],12,[7,3],
-    [9,2],9,[12,1.5],[11,.5],9,[7,1.5],[9,.5],7,[4,3],
-    [9,2],9,[12,1.5],[11,.5],9,[7,1.5],[9,.5],7,[4,3],
-    [14,2],14,[17,1.5],[14,.5],11,[12,1],[16,3],
-    [12,1.5],[7,.5],4,7,[5,1.5],[2,.5],[0,4] ])},
-  { name:"Happy Birthday", diff:2, tempo:105, notes:seq([
-    [7,.75],[7,.25],9,7,12,[11,2], [7,.75],[7,.25],9,7,14,[12,2],
-    [7,.75],[7,.25],19,16,12,11,[9,2], [17,.75],[17,.25],16,12,14,[12,3] ])},
-  { name:"Für Elise (Anfang)", diff:3, tempo:95, notes:seq([
-    [16,.5],[15,.5],[16,.5],[15,.5],[16,.5],[11,.5],[14,.5],[12,.5],
-    [9,1.5],[0,.5],[4,.5],[9,.5], [11,1.5],[4,.5],[8,.5],[11,.5],
-    [12,1.5],[4,.5],[16,.5],[15,.5],
-    [16,.5],[15,.5],[16,.5],[15,.5],[16,.5],[11,.5],[14,.5],[12,.5],
-    [9,1.5],[0,.5],[4,.5],[9,.5], [11,1.5],[4,.5],[12,.5],[11,.5],
-    [9,3] ])}
+/* ============================================================
+   STÜCKLISTE – hier kommen neue Stücke dazu!
+   Einfach einen weiteren Eintrag in PIECES einfügen; Nachspiel-
+   Modus und Notenblatt werden automatisch daraus gespeist.
+   Noten als Text: "C4:1 D4:0.5 E4:2" (Ton: Länge in Schlägen,
+   1 = Viertel; R:1 = Pause; Cis/Dis/Fis/Gis/Ais = Kreuze,
+   Des/Es/Ges/As/B = B-Töne, H = H). Optional pro Abschnitt:
+   bass: "C3:4 ..." für die linke Hand, sonst wird sie aus
+   chords (ein Akkord pro Takt) erzeugt. beatValue 0.5 heißt:
+   ein Schlag ist eine Achtel (Für Elise im 3/8-Takt).
+   ============================================================ */
+var LETTER_STEP = {C:0,D:1,E:2,F:3,G:4,A:5,H:6};
+var LETTER_SEMI = {C:0,D:2,E:4,F:5,G:7,A:9,H:11};
+function parseDur(s){
+  var v;
+  if (s.indexOf("/") > 0){ var p = s.split("/"); v = parseFloat(p[0]) / parseFloat(p[1]); }
+  else v = parseFloat(s.replace(",", "."));
+  if (!(v > 0)) throw new Error("Länge nicht verstanden: " + s);
+  return v;
+}
+function noteDisplayName(letter, acc, oct){
+  if (letter === "H" && acc === -1) return "B" + oct;
+  var base = letter;
+  if (acc === 1) base += "is";
+  if (acc === -1) base += (letter === "E" || letter === "A") ? "s" : "es";
+  return base + oct;
+}
+function parseNotes(str){
+  if (!str) return [];
+  return str.trim().split(/\s+/).filter(Boolean).map(function(tok){
+    var parts = tok.split(":"), head = parts[0];
+    var dur = parts.length > 1 ? parseDur(parts[1]) : 1;
+    if (/^(R|Pause|-)$/i.test(head)) return {off:null, dur:dur, rest:true, name:"Pause"};
+    var m = head.match(/^(Cis|Des|Dis|Es|Fis|Ges|Gis|As|Ais|Bb|Eb|Ab|Db|Gb|C#|D#|F#|G#|A#|C|D|E|F|G|A|H|B)(-?\d)?$/);
+    if (!m) throw new Error("Note nicht verstanden: „" + tok + "“");
+    var nm = m[1], oct = m[2] ? parseInt(m[2], 10) : 4, letter, acc = 0;
+    if (nm === "B" || nm === "Bb"){ letter = "H"; acc = -1; }
+    else if (nm === "H"){ letter = "H"; }
+    else if (nm === "Es"){ letter = "E"; acc = -1; }
+    else if (nm === "As"){ letter = "A"; acc = -1; }
+    else if (nm.length === 3 && nm[1] === "i"){ letter = nm[0]; acc = 1; }
+    else if (nm.length === 3){ letter = nm[0]; acc = -1; }
+    else if (nm.length === 2 && nm[1] === "b"){ letter = nm[0]; acc = -1; }
+    else if (nm.length === 2 && nm[1] === "#"){ letter = nm[0]; acc = 1; }
+    else letter = nm;
+    var midi = (oct + 1) * 12 + LETTER_SEMI[letter] + acc;
+    return {off:midi - 60, dur:dur, letter:letter, acc:acc, octave:oct,
+            name:noteDisplayName(letter, acc, oct), step:oct * 7 + LETTER_STEP[letter]};
+  });
+}
+function shiftNote(n, semi, stepShift, dur){
+  var step = n.step + stepShift, oct = Math.floor(step / 7);
+  var letter = "CDEFGAH".charAt(step - oct * 7);
+  var midi = 60 + n.off + semi;
+  var acc = midi - ((oct + 1) * 12 + LETTER_SEMI[letter]);
+  return {off:n.off + semi, dur:dur, letter:letter, acc:acc, octave:oct, step:step,
+          name:noteDisplayName(letter, acc, oct)};
+}
+function chordRootNote(ch){
+  var m = String(ch).match(/^(Cis|Des|Dis|Es|Fis|Ges|Gis|As|Ais|C|D|E|F|G|A|H|B)/);
+  if (!m) return null;
+  var n = parseNotes(m[1] + "2")[0];
+  if (n.off < -19) n = shiftNote(n, 12, 7, 1);   // tiefe Grundtöne eine Oktave höher
+  return n;
+}
+var FE_A = "E5:0.5 Dis5:0.5 E5:0.5 H4:0.5 D5:0.5 C5:0.5 " +
+  "A4:1.5 C4:0.5 E4:0.5 A4:0.5 H4:1.5 E4:0.5 Gis4:0.5 H4:0.5 C5:1.5 E4:0.5 E5:0.5 Dis5:0.5 " +
+  "E5:0.5 Dis5:0.5 E5:0.5 H4:0.5 D5:0.5 C5:0.5 A4:1.5 C4:0.5 E4:0.5 A4:0.5 H4:1.5 E4:0.5 C5:0.5 H4:0.5 " +
+  "A4:1.5 H4:0.5 C5:0.5 D5:0.5 E5:1.5 G4:0.5 F5:0.5 E5:0.5 D5:1.5 F4:0.5 E5:0.5 D5:0.5 " +
+  "C5:1.5 E4:0.5 D5:0.5 C5:0.5 H4:1.5 E4:0.5 E5:1 E5:1.5 E5:0.5 Dis5:0.5 E5:0.5 " +
+  "Dis5:1 E5:1 H4:1 D5:1 C5:1 A4:1 A4:3";
+var FE_A_CHORDS = ["Am","Am","E","Am","Am","Am","E","Am","C","G","C","E","E","E","Am","Am"];
+var PIECES = [
+  { id:"entchen", title:"Alle meine Entchen", composer:"Volkslied", diff:1, tempo:105,
+    time:[4,4], key:"C-Dur", flats:0, sharps:0,
+    sections:[{ name:"", chords:["C","C","F","C","F","C","F","C","G","C"],
+      notes:"C4 D4 E4 F4 G4:2 G4:2 A4 A4 A4 A4 G4:4 A4 A4 A4 A4 G4:4 F4 F4 F4 F4 E4:2 E4:2 D4 D4 D4 D4 C4:4" }]},
+  { id:"haenschen", title:"Hänschen klein", composer:"Volkslied", diff:1, tempo:105,
+    time:[4,4], key:"C-Dur", flats:0, sharps:0,
+    sections:[{ name:"", chords:["C","G","C","G","C","G","C","C"],
+      notes:"G4 E4 E4:2 F4 D4 D4:2 C4 D4 E4 F4 G4 G4 G4:2 G4 E4 E4:2 F4 D4 D4:2 C4 E4 G4 G4 C5:4" }]},
+  { id:"jakob", title:"Bruder Jakob", composer:"Volkslied", diff:1, tempo:110,
+    time:[4,4], key:"C-Dur", flats:0, sharps:0,
+    sections:[{ name:"", chords:["C","C","F","F","C","C","C","C"],
+      notes:"C5 D5 E5 C5 C5 D5 E5 C5 E5 F5 G5:2 E5 F5 G5:2 G5:0.5 A5:0.5 G5:0.5 F5:0.5 E5 C5 G5:0.5 A5:0.5 G5:0.5 F5:0.5 E5 C5 C5 G4 C5:2 C5 G4 C5:2" }]},
+  { id:"weihnachtsmann", title:"Morgen kommt der Weihnachtsmann", composer:"Weihnachtslied", diff:1, tempo:110,
+    time:[4,4], key:"C-Dur", flats:0, sharps:0,
+    sections:[{ name:"", chords:["C","C","F","C","C","G","C","G","C","C","F","C"],
+      notes:"C4 C4 G4 G4 A4 A4 G4:2 F4 F4 E4 E4 D4 D4 C4:2 G4 G4 F4 F4 E4 E4 D4:2 G4 G4 F4 F4 E4 E4 D4:2 C4 C4 G4 G4 A4 A4 G4:2 F4 F4 E4 E4 D4 D4 C4:2" }]},
+  { id:"stille-nacht", title:"Stille Nacht", composer:"Franz Gruber", diff:2, tempo:80,
+    time:[3,4], key:"C-Dur", flats:0, sharps:0,
+    sections:[{ name:"", chords:["C","C","C","C","G","G","C","C","F","C","C","C","F","C","C","C","G","G","C","C","F","C"],
+      notes:"G4:1.5 A4:0.5 G4 E4:3 G4:1.5 A4:0.5 G4 E4:3 D5:2 D5 H4:3 C5:2 C5 G4:3 " +
+        "A4:2 A4 C5:1.5 H4:0.5 A4 G4:1.5 A4:0.5 G4 E4:3 A4:2 A4 C5:1.5 H4:0.5 A4 G4:1.5 A4:0.5 G4 E4:3 " +
+        "D5:2 D5 F5:1.5 D5:0.5 H4 C5 E5:2 C5:1.5 G4:0.5 E4 G4 F4:1.5 D4:0.5 C4:3" }]},
+  { id:"birthday", title:"Happy Birthday", composer:"traditionell", diff:2, tempo:105,
+    time:[3,4], key:"C-Dur", flats:0, sharps:0, pickup:1,
+    sections:[{ name:"", chords:["G","C","G","G","C","C","F","C","C"],
+      notes:"G4:0.75 G4:0.25 A4 G4 C5 H4:2 G4:0.75 G4:0.25 A4 G4 D5 C5:2 G4:0.75 G4:0.25 " +
+        "G5 E5 C5 H4 A4:2 F5:0.75 F5:0.25 E5 C5 D5 C5:2" }]},
+  { id:"fuer-elise", title:"Für Elise (ganz)", composer:"Ludwig van Beethoven", diff:3, tempo:132,
+    time:[3,8], key:"a-Moll", flats:0, sharps:0, pickup:1, beatValue:0.5, bassPattern:"arp3",
+    info:"Ganze Form A–B–A–C–A im originalen 3/8-Takt. Linke Hand als einfache gebrochene Akkorde; die allerhöchsten Läufe sind für die Bildschirm-Tastatur eine Oktave tiefer gelegt.",
+    sections:[
+      { name:"A · Hauptteil", chords:[""].concat(FE_A_CHORDS),
+        notes:"E5:0.5 Dis5:0.5 " + FE_A },
+      { name:"B · F-Dur-Teil", chords:["F","B","F","B","F","E","F","G","C","G","C","G","C","G","C","G","E","E"],
+        notes:"F4:0.5 A4:0.5 C5:0.5 F5:1.5 B5:1.5 A5:0.5 G5:0.5 F5:0.5 E5:1.5 D5:0.5 C5:0.5 B4:0.5 " +
+          "A4:1.5 B4:0.5 A4:0.5 G4:0.5 A4:1 B4:1 C5:1 D5:1 Dis5:1 E5:1 E5:1 F5:1 A4:1 C5:1 D5:1 H4:1 " +
+          "C5:0.5 G5:0.5 G4:0.5 G5:0.5 A4:0.5 G5:0.5 H4:0.5 G5:0.5 C5:0.5 G5:0.5 D5:0.5 G5:0.5 " +
+          "E5:0.5 G5:0.5 C6:0.5 H5:0.5 A5:0.5 G5:0.5 F5:0.5 E5:0.5 D5:0.5 G5:0.5 F5:0.5 D5:0.5 " +
+          "C5:0.5 G5:0.5 G4:0.5 G5:0.5 A4:0.5 G5:0.5 H4:0.5 G5:0.5 C5:0.5 G5:0.5 D5:0.5 G5:0.5 " +
+          "E5:0.5 G5:0.5 C6:0.5 H5:0.5 A5:0.5 G5:0.5 F5:0.5 E5:0.5 D5:0.5 H4:0.5 C5:1 " +
+          "E5:1.5 H4:0.5 E5:0.5 Dis5:0.5 E5:1 Dis5:1 E5:1" },
+      { name:"A · Hauptteil", chords:FE_A_CHORDS, notes:FE_A },
+      { name:"C · Dramatischer Teil", chords:["Am","Am","Am","E","Am","B","F","E","Am","H","Am","E","Am","Am","E","Am"],
+        notes:"A4:1 C5:1 E5:1 A5:1.5 G5:0.5 F5:0.5 E5:0.5 D5:1.5 C5:0.5 H4:0.5 A4:0.5 Gis4:1.5 H4:0.5 E5:0.5 Dis5:0.5 " +
+          "A4:1 C5:1 E5:1 A5:1.5 B5:0.5 A5:0.5 G5:0.5 F5:1.5 E5:0.5 D5:0.5 C5:0.5 H4:1.5 A4:0.5 Gis4:0.5 A4:0.5 " +
+          "A4:3 H4:3 C5:1 H4:1 A4:1 Gis4:1 A4:2 " +
+          "A4:0.5 C5:0.5 E5:0.5 A5:0.5 C6:0.5 H5:0.5 A5:0.5 Gis5:0.5 G5:0.5 Fis5:0.5 F5:0.5 E5:0.5 " +
+          "Dis5:0.5 D5:0.5 Cis5:0.5 C5:0.5 H4:0.5 B4:0.5 A4:0.5 Gis4:0.5 A4:1 E5:1" },
+      { name:"A · Schluss", chords:FE_A_CHORDS, notes:FE_A }
+    ]},
+  { id:"landmann", title:"Fröhlicher Landmann", composer:"Robert Schumann, Album für die Jugend op. 68 Nr. 10", diff:2, tempo:112,
+    time:[4,4], key:"F-Dur", flats:1, sharps:0, pickup:1, bassPattern:"alberti",
+    info:"Frisch und munter. Im Original singt die Melodie zuerst in der linken Hand; hier steht sie in der rechten Hand mit einfacher Bass-Begleitung, damit man sie leicht nachspielen kann.",
+    sections:[
+      { name:"Teil 1", chords:["C","F","B","F","C","F","B","F","F"],
+        notes:"C4:1 F4:1.5 A4:0.5 C5:2 B4:1.5 D5:0.5 F5:1 D5:1 C5:1 A4:1 B4:1 G4:1 A4:1 G4:1 C5:2 " +
+          "F4:1.5 A4:0.5 C5:2 B4:1.5 D5:0.5 F5:1 D5:1 C5:1 A4:1 B4:1 G4:1 F4:2 C5:2" },
+      { name:"Teil 2", chords:["C","C","F","B","F","C","F","F"],
+        notes:"B4:1.5 C5:0.5 D5:1 B4:1 A4:1 G4:1 F4:1 E4:1 F4:1.5 A4:0.5 C5:1 F5:1 " +
+          "D5:1.5 C5:0.5 A4:1 B4:1 G4:1 C5:1 B4:1 A4:1 C5:2 A4:1 G4:1 F4:1.5 A4:0.5 C5:1 F5:1 F5:3 R:1" }
+    ]},
+  { id:"passacaglia", title:"Passacaglia", composer:"Georg Friedrich Händel / Johan Halvorsen", diff:3, tempo:84,
+    time:[4,4], key:"g-Moll", flats:2, sharps:0, bassPattern:"halfRoots",
+    info:"Thema und zwei Variationen in spielbarer Klavierfassung. Der Grundbass läuft immer gleich: g-Moll – c-Moll – F – B – Es – A vermindert – D – g-Moll.",
+    sections:[
+      { name:"Thema", chords:["Gm+Cm","F+B","Es+A°","D+Gm"],
+        notes:"D5:0.75 Es5:0.25 C5:0.75 D5:0.25 Es5:0.75 D5:0.25 Es5:0.75 C5:0.25 " +
+          "B4:0.75 C5:0.25 A4:0.75 B4:0.25 C5:0.75 B4:0.25 C5:0.75 A4:0.25 " +
+          "G4:0.75 A4:0.25 Fis4:0.75 G4:0.25 A4:0.75 G4:0.25 A4:0.75 Fis4:0.25 G5:2 D5:1 H4:1" },
+      { name:"Variation", chords:["Gm+Cm","F+B","Es+A°","D+Gm"],
+        notes:"G5:0.75 Fis5:0.25 Es5:0.75 D5:0.25 C5:0.75 D5:0.25 Es5:0.75 C5:0.25 " +
+          "B4:0.75 C5:0.25 D5:0.75 Es5:0.25 F5:0.75 Es5:0.25 D5:0.75 C5:0.25 " +
+          "B4:0.75 A4:0.25 G4:0.75 A4:0.25 B4:0.75 C5:0.25 D5:0.75 Fis5:0.25 G5:3 R:1" },
+      { name:"Arpeggio-Variation", chords:["Gm+Cm","F+B","Es+A°","D+Gm"],
+        notes:"G4:0.5 B4:0.5 D5:0.5 G5:0.5 Es5:0.5 C5:0.5 G4:0.5 Es4:0.5 " +
+          "F4:0.5 A4:0.5 C5:0.5 F5:0.5 D5:0.5 B4:0.5 F4:0.5 D4:0.5 " +
+          "Es4:0.5 G4:0.5 B4:0.5 Es5:0.5 C5:0.5 A4:0.5 Es4:0.5 C4:0.5 " +
+          "D4:0.5 Fis4:0.5 A4:0.5 D5:0.5 G5:2" }
+    ]}
 ];
+function pieceBarBeats(piece){ return piece.time[0] * 4 / piece.time[1] / (piece.beatValue || 1); }
+function pieceSectionNotes(piece, secIdx){
+  if (secIdx >= 0) return parseNotes(piece.sections[secIdx].notes);
+  var out = [];
+  piece.sections.forEach(function(sec){ out = out.concat(parseNotes(sec.notes)); });
+  return out;
+}
+function pieceMeta(piece){
+  return piece.composer + " · " + piece.key + " · " + piece.time[0] + "/" + piece.time[1] +
+    (piece.info ? " · " + piece.info : "");
+}
+/* Takte mit rechter + linker Hand fürs Notenblatt */
+function pieceBars(piece){
+  var barBeats = pieceBarBeats(piece), pickup = piece.pickup || 0;
+  var events = [], chords = [], t = 0, idx = 0;
+  piece.sections.forEach(function(sec, si){
+    parseNotes(sec.notes).forEach(function(n){
+      events.push({note:n, start:t, idx:idx++, section:si}); t += n.dur;
+    });
+    (sec.chords || []).forEach(function(c){ chords.push(c); });
+  });
+  var total = t, bars = [], barStart = 0, cap = pickup || barBeats, bi = 0;
+  while (barStart < total - 1e-6){
+    bars.push({start:barStart, cap:cap, rh:[], bass:[], chord:chords[bi] || "",
+               number:bi + 1, section:null});
+    barStart += cap; cap = barBeats; bi++;
+  }
+  if (!bars.length) bars.push({start:0, cap:barBeats, rh:[], bass:[], chord:"", number:1, section:null});
+  var seenSections = {};
+  events.forEach(function(ev){
+    var bar = bars[bars.length - 1];
+    for (var i = 0; i < bars.length; i++)
+      if (ev.start >= bars[i].start - 1e-6 && ev.start < bars[i].start + bars[i].cap - 1e-6){ bar = bars[i]; break; }
+    bar.rh.push({note:ev.note, startInBar:ev.start - bar.start, idx:ev.idx});
+    if (!seenSections[ev.section]){
+      seenSections[ev.section] = true;
+      bar.section = piece.sections[ev.section].name || null;
+    }
+  });
+  /* linke Hand: eigene Bass-Noten oder aus Akkorden erzeugt */
+  var bassEvents = [], bt = 0, bidx = 0, hasBass = piece.sections.some(function(s){ return s.bass; });
+  if (hasBass){
+    piece.sections.forEach(function(sec){
+      parseNotes(sec.bass || "").forEach(function(n){
+        bassEvents.push({note:n, start:bt, idx:bidx++}); bt += n.dur;
+      });
+    });
+  } else {
+    bars.forEach(function(bar){
+      var notes = [], chord = bar.chord;
+      if (!chord && piece.autoBass){
+        var first = bar.rh.filter(function(e){ return !e.note.rest; })[0];
+        if (first) notes = [shiftNote(first.note, -12, -7, bar.cap)];
+      } else if (chord){
+        var roots = chord.split("+").map(chordRootNote).filter(Boolean);
+        var pat = piece.bassPattern || "root", r = roots[0];
+        if (pat === "halfRoots" && roots.length > 1)
+          notes = roots.map(function(x){ return shiftNote(x, 0, 0, bar.cap / roots.length); });
+        else if (pat === "arp3" && bar.cap >= 3)
+          notes = [shiftNote(r,0,0,bar.cap/3), shiftNote(r,7,4,bar.cap/3), shiftNote(r,12,7,bar.cap/3)];
+        else if (pat === "alberti" && bar.cap >= 4)
+          notes = [shiftNote(r,0,0,1), shiftNote(r,7,4,1), shiftNote(r,12,7,1), shiftNote(r,7,4,1)];
+        else if (pat === "rootFifth" && bar.cap >= 2)
+          notes = [shiftNote(r,0,0,bar.cap/2), shiftNote(r,7,4,bar.cap/2)];
+        else notes = [shiftNote(r, 0, 0, bar.cap)];
+      }
+      var at = bar.start;
+      notes.forEach(function(n){ bassEvents.push({note:n, start:at, idx:bidx++}); at += n.dur; });
+    });
+  }
+  bassEvents.forEach(function(ev){
+    var bar = bars[bars.length - 1];
+    for (var i = 0; i < bars.length; i++)
+      if (ev.start >= bars[i].start - 1e-6 && ev.start < bars[i].start + bars[i].cap - 1e-6){ bar = bars[i]; break; }
+    bar.bass.push({note:ev.note, startInBar:ev.start - bar.start, idx:ev.idx});
+  });
+  return {bars:bars, total:total, bassEvents:bassEvents, events:events};
+}
+var MELODIES = PIECES.map(function(p){
+  return {name:p.title, diff:p.diff, tempo:p.tempo,
+          notes:pieceSectionNotes(p, -1).filter(function(n){ return !n.rest; })
+            .map(function(n){ return [n.off, n.dur]; })};
+});
 
 /* ---------- Zustand ---------- */
 var baseMidi = 60;                 // C4
@@ -337,7 +618,7 @@ var sound = "piano", pedal = false, labelsOn = true;
 var mode = "free";
 var keyEls = {};                   // offset -> Element
 var voices = {};                   // midi -> Stimme
-var learn = { melody:0, active:false, idx:0, errors:0, points:0, streak:0,
+var learn = { melody:0, section:-1, list:[], active:false, idx:0, errors:0, points:0, streak:0,
               errOnNote:0, startTime:0 };
 var timers = [];                   // Autoplay-/Playback-Timer
 var playing = null;                // "preview" | "rec" | null
@@ -639,35 +920,88 @@ function stopPlayback(){
   if (playing === "preview")
     document.getElementById("btnPreview").textContent = "▶ Vorhören";
   playing = null;
+  if (typeof sheetPlaying !== "undefined" && sheetPlaying){
+    sheetPlaying = false;
+    var sb = document.getElementById("btnSheetPlay");
+    if (sb) sb.textContent = "▶ Noten abspielen";
+    clearSheetHighlight();
+  }
   for (var o = 0; o < OFFSETS; o++)
     if (keyEls[o]) keyEls[o].classList.remove("auto", "down");
 }
 
 /* ---------- Nachspielen ---------- */
-var melodyList = document.getElementById("melodyList");
-MELODIES.forEach(function(m, i){
-  var b = document.createElement("button");
-  b.type = "button"; b.className = "chip" + (i === 0 ? " on" : "");
-  b.innerHTML = m.name + '<span class="diff">' +
-    "●".repeat(m.diff) + "○".repeat(3 - m.diff) + "</span>";
-  b.addEventListener("click", function(){ selectMelody(i); });
-  melodyList.appendChild(b);
+function rebuildPieceLists(){
+  ["learnPieceSelect", "sheetPieceSelect"].forEach(function(id){
+    var sel = document.getElementById(id);
+    if (!sel) return;
+    sel.innerHTML = "";
+    PIECES.forEach(function(piece, i){
+      var o = document.createElement("option");
+      o.value = i;
+      o.textContent = piece.title + " " + "●".repeat(piece.diff) + "○".repeat(Math.max(0, 3 - piece.diff));
+      sel.appendChild(o);
+    });
+    sel.value = learn.melody;
+  });
+}
+document.getElementById("learnPieceSelect").addEventListener("change", function(){
+  selectMelody(+this.value);
 });
+document.getElementById("sheetPieceSelect").addEventListener("change", function(){
+  selectMelody(+this.value);
+});
+function currentLearnNotes(){
+  return pieceSectionNotes(PIECES[learn.melody], learn.section)
+    .filter(function(n){ return !n.rest; })
+    .map(function(n){ return [n.off, n.dur]; });
+}
+function buildSectionRow(){
+  var row = document.getElementById("sectionRow");
+  var piece = PIECES[learn.melody];
+  row.innerHTML = "";
+  if (piece.sections.length < 2){ row.classList.add("hidden"); return; }
+  row.classList.remove("hidden");
+  var lbl = document.createElement("span"); lbl.className = "lbl"; lbl.textContent = "Abschnitt";
+  row.appendChild(lbl);
+  var opts = [{name:"Ganzes Stück", idx:-1}].concat(piece.sections.map(function(sec, i){
+    return {name:sec.name || ("Teil " + (i + 1)), idx:i};
+  }));
+  opts.forEach(function(o){
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "chip" + (learn.section === o.idx ? " on" : "");
+    b.textContent = o.name;
+    b.addEventListener("click", function(){
+      learn.section = o.idx; learn.active = false; stopPlayback(); clearTarget();
+      learn.list = currentLearnNotes();
+      buildSectionRow();
+      setStats(0, learn.list.length, 0, 0, 0);
+      setMsg("„" + piece.title + "“ – " + o.name + ", " + learn.list.length + " Töne. Bereit?", "");
+      document.getElementById("btnStart").textContent = "🎯 Nachspielen starten";
+    });
+    row.appendChild(b);
+  });
+}
 var tempoEl = document.getElementById("tempo");
 tempoEl.addEventListener("input", function(){
   document.getElementById("tempoVal").textContent = tempoEl.value;
 });
 function selectMelody(i){
-  learn.melody = i; learn.active = false; stopPlayback(); clearTarget();
-  Array.prototype.forEach.call(melodyList.children, function(c, j){
-    c.classList.toggle("on", j === i);
-  });
-  tempoEl.value = MELODIES[i].tempo;
-  document.getElementById("tempoVal").textContent = MELODIES[i].tempo;
-  setStats(0, MELODIES[i].notes.length, 0, 0, 0);
-  setMsg("„" + MELODIES[i].name + "“ – " + MELODIES[i].notes.length +
-    " Töne. Erst vorhören oder gleich nachspielen!", "");
+  learn.melody = i;
+  var piece = PIECES[i];
+  learn.section = piece.sections.length > 1 ? 0 : -1;
+  learn.active = false; stopPlayback(); clearTarget();
+  learn.list = currentLearnNotes();
+  rebuildPieceLists(); buildSectionRow();
+  tempoEl.value = piece.tempo;
+  document.getElementById("tempoVal").textContent = piece.tempo;
+  document.getElementById("pieceInfoLearn").textContent = pieceMeta(piece);
+  setStats(0, learn.list.length, 0, 0, 0);
+  var secName = learn.section >= 0 ? " (" + piece.sections[learn.section].name + ")" : "";
+  setMsg("„" + piece.title + "“" + secName + " – " + learn.list.length +
+    " Töne. Erst vorhören, im Notenblatt ansehen oder gleich nachspielen!", "");
   document.getElementById("btnStart").textContent = "🎯 Nachspielen starten";
+  renderSheet(true);
 }
 function setStats(pos, total, points, errors, streak){
   document.getElementById("statPos").textContent = pos + " / " + total;
@@ -687,18 +1021,18 @@ function clearTarget(){
 }
 function showTarget(){
   clearTarget();
-  var m = MELODIES[learn.melody];
-  if (learn.active && learn.idx < m.notes.length)
-    keyEls[m.notes[learn.idx][0]].classList.add("target");
+  if (learn.active && learn.idx < learn.list.length && keyEls[learn.list[learn.idx][0]])
+    keyEls[learn.list[learn.idx][0]].classList.add("target");
 }
 function startLearn(){
   stopPlayback(); audio();
   learn.active = true; learn.idx = 0; learn.errors = 0;
   learn.points = 0; learn.streak = 0; learn.errOnNote = 0;
   learn.startTime = performance.now();
-  setStats(0, MELODIES[learn.melody].notes.length, 0, 0, 0);
+  learn.list = currentLearnNotes();
+  setStats(0, learn.list.length, 0, 0, 0);
   setMsg("Los geht's! Spiel die golden leuchtende Taste: " +
-    NAMES[MELODIES[learn.melody].notes[0][0] % 12], "");
+    NAMES[((learn.list[0][0] % 12) + 12) % 12], "");
   document.getElementById("btnStart").textContent = "↻ Von vorne";
   showTarget();
 }
@@ -706,17 +1040,16 @@ document.getElementById("btnStart").addEventListener("click", startLearn);
 
 var PRAISE = ["Richtig! 🎵","Genau!","Toll!","Weiter so!","Klasse!","Perfekt!"];
 function learnPress(offset){
-  var m = MELODIES[learn.melody];
-  var want = m.notes[learn.idx][0];
+  var want = learn.list[learn.idx][0];
   if (offset === want){
     flash(keyEls[offset], "good", 350);
     particle(offset);
     learn.streak++; learn.errOnNote = 0;
     learn.points += 10 + (learn.streak % 5 === 0 ? 15 : 0);
     learn.idx++;
-    setStats(learn.idx, m.notes.length, learn.points, learn.errors, learn.streak);
-    if (learn.idx >= m.notes.length){ finishLearn(); return; }
-    var nextName = NAMES[m.notes[learn.idx][0] % 12];
+    setStats(learn.idx, learn.list.length, learn.points, learn.errors, learn.streak);
+    if (learn.idx >= learn.list.length){ finishLearn(); return; }
+    var nextName = NAMES[((learn.list[learn.idx][0] % 12) + 12) % 12];
     setMsg(PRAISE[Math.floor(Math.random() * PRAISE.length)] +
       " Nächster Ton: " + nextName, "good");
     showTarget();
@@ -724,23 +1057,23 @@ function learnPress(offset){
     flash(keyEls[offset], "bad", 400);
     learn.errors++; learn.streak = 0; learn.errOnNote++;
     learn.points = Math.max(0, learn.points - 3);
-    setStats(learn.idx, m.notes.length, learn.points, learn.errors, learn.streak);
+    setStats(learn.idx, learn.list.length, learn.points, learn.errors, learn.streak);
     var hint = learn.errOnNote >= 2
-      ? "Tipp: Gesucht ist " + NAMES[want % 12] + " – die goldene Taste!"
-      : "Das war " + NAMES[offset % 12] + " – gesucht ist die goldene Taste.";
+      ? "Tipp: Gesucht ist " + NAMES[((want % 12) + 12) % 12] + " – die goldene Taste!"
+      : "Das war " + NAMES[((offset % 12) + 12) % 12] + " – gesucht ist die goldene Taste.";
     setMsg("Knapp daneben! " + hint, "bad");
     showTarget();
   }
 }
 function finishLearn(){
   learn.active = false; clearTarget();
-  var m = MELODIES[learn.melody];
+  var m = PIECES[learn.melody];
   var secs = Math.round((performance.now() - learn.startTime) / 1000);
   var stars = learn.errors === 0 ? 3
-    : learn.errors <= Math.max(2, m.notes.length * 0.12) ? 2 : 1;
+    : learn.errors <= Math.max(2, learn.list.length * 0.12) ? 2 : 1;
   learn.points += stars * 50;
-  setStats(m.notes.length, m.notes.length, learn.points, learn.errors, learn.streak);
-  setMsg("🎉 „" + m.name + "“ geschafft! " + learn.points + " Punkte, " +
+  setStats(learn.list.length, learn.list.length, learn.points, learn.errors, learn.streak);
+  setMsg("🎉 „" + m.title + "“ geschafft! " + learn.points + " Punkte, " +
     learn.errors + (learn.errors === 1 ? " Fehler" : " Fehler") + ", " + secs + " Sekunden.", "good");
   document.getElementById("btnStart").textContent = "🎯 Nochmal spielen";
   var starsEl = document.getElementById("stars");
@@ -753,7 +1086,7 @@ function finishLearn(){
   document.getElementById("ovTitle").textContent =
     stars === 3 ? "Fehlerfrei – Bravo! 🌟" : stars === 2 ? "Sehr gut gespielt!" : "Geschafft!";
   document.getElementById("ovText").textContent =
-    "„" + m.name + "“ · " + learn.points + " Punkte · " + learn.errors +
+    "„" + m.title + "“ · " + learn.points + " Punkte · " + learn.errors +
     (learn.errors === 1 ? " Fehler" : " Fehler") + " · " + secs + " Sekunden";
   document.getElementById("overlay").classList.remove("hidden");
   // kleine Fanfare
@@ -775,39 +1108,356 @@ document.getElementById("ovClose").addEventListener("click", function(){
 document.getElementById("btnPreview").addEventListener("click", function(){
   if (playing === "preview"){ stopPlayback(); if (learn.active) showTarget(); return; }
   stopPlayback(); audio();
-  var m = MELODIES[learn.melody];
+  var notes = pieceSectionNotes(PIECES[learn.melody], learn.section);
   var beat = 60000 / (+tempoEl.value);
   playing = "preview";
   this.textContent = "⏹ Stopp";
   clearTarget();
   var t = 150;
-  m.notes.forEach(function(n){
-    (function(off, dur, at){
-      timers.push(setTimeout(function(){
-        pressNote(off, 0.9, false);
-        flash(keyEls[off], "auto", Math.min(600, dur * beat * 0.9));
-      }, at));
-      timers.push(setTimeout(function(){ releaseNote(off, false); },
-        at + Math.max(120, dur * beat * 0.85)));
-    })(n[0], n[1], t);
-    t += n[1] * beat;
+  notes.forEach(function(n){
+    (function(note, at){
+      if (!note.rest){
+        timers.push(setTimeout(function(){
+          if (note.off >= 0 && note.off < OFFSETS){
+            pressNote(note.off, 0.9, false);
+            flash(keyEls[note.off], "auto", Math.min(600, note.dur * beat * 0.9));
+          } else startVoice(60 + note.off, 0.9);
+        }, at));
+        timers.push(setTimeout(function(){
+          if (note.off >= 0 && note.off < OFFSETS) releaseNote(note.off, false);
+          else releaseVoice(60 + note.off);
+        }, at + Math.max(120, note.dur * beat * 0.85)));
+      }
+    })(n, t);
+    t += n.dur * beat;
   });
   timers.push(setTimeout(function(){
     stopPlayback(); if (learn.active) showTarget();
   }, t + 400));
 });
 
+
+/* ---------- Notenblatt ---------- */
+var sheetZoom = (window.innerWidth < 560 ? 145 : 100), sheetNames = true, sheetPlaying = false, lastSheet = null, sheetPieceKey = "";
+function escHtml(t){
+  return String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+function keyAccMap(piece){
+  var map = {}, i;
+  var flatOrder = ["H","E","A","D","G","C","F"], sharpOrder = ["F","C","G","D","A","E","H"];
+  for (i = 0; i < (piece.flats || 0); i++) map[flatOrder[i]] = -1;
+  for (i = 0; i < (piece.sharps || 0); i++) map[sharpOrder[i]] = 1;
+  return map;
+}
+function clearSheetHighlight(){
+  document.querySelectorAll("#sheetInner .playing").forEach(function(el){ el.classList.remove("playing"); });
+}
+function applyZoom(){
+  document.getElementById("sheetInner").style.width = sheetZoom + "%";
+  document.getElementById("zoomVal").textContent = sheetZoom + "%";
+}
+function renderSheet(resetScroll){
+  var piece = PIECES[learn.melody]; if (!piece) return;
+  document.getElementById("sheetTitle").textContent = piece.title;
+  document.getElementById("sheetMeta").textContent = pieceMeta(piece);
+  var key = learn.melody + ":" + piece.id;
+  if (key !== sheetPieceKey){
+    sheetPieceKey = key;
+    document.getElementById("sheetTempo").value = piece.tempo;
+    document.getElementById("sheetTempoVal").textContent = piece.tempo;
+    if (resetScroll) document.getElementById("sheetScroll").scrollTop = 0;
+  }
+  var data = pieceBars(piece); lastSheet = data;
+  var systems = [], cur = [], curW = 0;
+  data.bars.forEach(function(bar){
+    bar.weight = Math.max(bar.rh.length, bar.bass.length, 3);
+    if (cur.length && (curW + bar.weight > 16 || cur.length >= 4)){
+      systems.push(cur); cur = []; curW = 0;
+    }
+    cur.push(bar); curW += bar.weight;
+  });
+  if (cur.length) systems.push(cur);
+  var keyCount = Math.max(piece.flats || 0, piece.sharps || 0);
+  var margin = 76 + keyCount * 14;
+  document.getElementById("sheetInner").innerHTML = systems.map(function(sys, si){
+    return drawSystem(piece, sys, si, margin, data.bars);
+  }).join("");
+  applyZoom();
+  document.querySelectorAll("#sheetInner .sheet-note").forEach(function(el){
+    el.addEventListener("click", function(){
+      audio();
+      var midi = +el.getAttribute("data-midi");
+      startVoice(midi, 0.9);
+      el.classList.add("playing");
+      setTimeout(function(){ releaseVoice(midi); el.classList.remove("playing"); }, 650);
+    });
+  });
+}
+function drawSystem(piece, sys, si, margin, allBars){
+  var W = 920, H = sheetNames ? 200 : 176;
+  var trebleTop = 46, bassTop = 122, gap = 10, ink = "#2b2118";
+  var avail = W - margin - 14;
+  var totalW = sys.reduce(function(a, b){ return a + b.weight; }, 0);
+  var out = ['<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Notenblatt ' +
+    escHtml(piece.title) + '">'];
+  [trebleTop, bassTop].forEach(function(top){
+    for (var l = 0; l < 5; l++)
+      out.push('<line x1="8" x2="' + (W - 8) + '" y1="' + (top + l * gap) + '" y2="' + (top + l * gap) +
+        '" stroke="#6b5a44" stroke-width="1.1"/>');
+  });
+  out.push('<line x1="8" x2="8" y1="' + trebleTop + '" y2="' + (bassTop + 40) + '" stroke="' + ink + '" stroke-width="1.6"/>');
+  out.push('<text x="10" y="' + (trebleTop + 44) + '" font-size="54" fill="' + ink + '">𝄞</text>');
+  out.push('<text x="13" y="' + (bassTop + 34) + '" font-size="40" fill="' + ink + '">𝄢</text>');
+  /* Vorzeichen der Tonart */
+  var flatStepsT = [34,37,33,36,32,35,31], flatStepsB = [20,23,19,22,18,21,17];
+  var sharpStepsT = [38,35,32,36,33,37,34], sharpStepsB = [24,21,25,22,19,23,20];
+  var i, sym = (piece.flats ? "♭" : "♯");
+  var stepsT = piece.flats ? flatStepsT : sharpStepsT;
+  var stepsB = piece.flats ? flatStepsB : sharpStepsB;
+  for (i = 0; i < Math.max(piece.flats || 0, piece.sharps || 0); i++){
+    out.push('<text x="' + (46 + i * 14) + '" y="' + (trebleTop + (38 - stepsT[i]) * 5 + 7) +
+      '" font-size="22" fill="' + ink + '">' + sym + '</text>');
+    out.push('<text x="' + (46 + i * 14) + '" y="' + (bassTop + (26 - stepsB[i]) * 5 + 7) +
+      '" font-size="22" fill="' + ink + '">' + sym + '</text>');
+  }
+  if (si === 0){
+    var tx = 50 + Math.max(piece.flats || 0, piece.sharps || 0) * 14;
+    [trebleTop, bassTop].forEach(function(top){
+      out.push('<text x="' + tx + '" y="' + (top + 19) + '" font-size="21" font-weight="700" font-family="Georgia,serif" fill="' + ink + '">' + piece.time[0] + '</text>');
+      out.push('<text x="' + tx + '" y="' + (top + 39) + '" font-size="21" font-weight="700" font-family="Georgia,serif" fill="' + ink + '">' + piece.time[1] + '</text>');
+    });
+  }
+  out.push('<text x="10" y="18" font-size="11" font-weight="700" fill="#8a6d3f">Takt ' + sys[0].number + '</text>');
+  var x = margin;
+  sys.forEach(function(bar){
+    var barW = avail * bar.weight / totalW;
+    if (bar.section)
+      out.push('<text x="' + (x + 4) + '" y="16" font-size="14.5" font-weight="800" fill="#b45309">' +
+        escHtml(bar.section) + '</text>');
+    if (bar.chord)
+      out.push('<text x="' + (x + 6) + '" y="34" font-size="15" font-weight="800" fill="#92400e">' +
+        escHtml(bar.chord.split("+").join(" – ")) + '</text>');
+    out.push(drawStaffNotes(piece, bar.rh, x, barW, bar.cap, trebleTop, 38, 30, false));
+    out.push(drawStaffNotes(piece, bar.bass, x, barW, bar.cap, bassTop, 26, 18, true));
+    var endX = x + barW, isLast = bar === allBars[allBars.length - 1];
+    out.push('<line x1="' + endX + '" x2="' + endX + '" y1="' + trebleTop + '" y2="' + (bassTop + 40) +
+      '" stroke="' + ink + '" stroke-width="' + (isLast ? 3.4 : 1.2) + '"/>');
+    if (isLast)
+      out.push('<line x1="' + (endX - 6) + '" x2="' + (endX - 6) + '" y1="' + trebleTop + '" y2="' + (bassTop + 40) +
+        '" stroke="' + ink + '" stroke-width="1.2"/>');
+    x += barW;
+  });
+  out.push("</svg>");
+  return out.join("");
+}
+function drawStaffNotes(piece, events, barX, barW, cap, staffTop, topStep, bottomStep, isBass){
+  var ink = "#2b2118", keyMap = keyAccMap(piece);
+  var items = events.map(function(ev){
+    var n = ev.note;
+    var x = barX + 22 + Math.max(0, barW - 44) * (cap ? ev.startInBar / cap : 0);
+    if (n.rest) return {ev:ev, x:x, rest:true, dd:n.dur * (piece.beatValue || 1)};
+    var y = staffTop + (topStep - n.step) * 5;
+    var stemUp = isBass ? n.step < 22 : n.step < 34;
+    return {ev:ev, n:n, x:x, y:y, dd:n.dur * (piece.beatValue || 1), stemUp:stemUp,
+            stemX:x + (stemUp ? 7 : -7), stemY:y + (stemUp ? -34 : 34), beamed:false};
+  });
+  /* Balken für Achtel/Sechzehntel-Gruppen (nur rechte Hand) */
+  var groups = [];
+  if (!isBass){
+    var curG = [], curBeat = null;
+    items.concat([null]).forEach(function(it){
+      var ok = it && !it.rest && it.dd <= 0.75;
+      var beat = ok ? Math.floor(it.ev.startInBar * (piece.beatValue || 1) + 1e-6) : null;
+      if (ok && curG.length && beat === curBeat){ curG.push(it); return; }
+      if (curG.length > 1) groups.push(curG);
+      curG = ok ? [it] : []; curBeat = beat;
+    });
+    groups.forEach(function(g){
+      var avg = g.reduce(function(a, it){ return a + it.n.step; }, 0) / g.length;
+      var up = avg < 34;
+      g.forEach(function(it){
+        it.beamed = true; it.stemUp = up; it.stemX = it.x + (up ? 7 : -7);
+      });
+      var y1 = g[0].y + (up ? -34 : 34), y2 = g[g.length - 1].y + (up ? -34 : 34);
+      if (y2 - y1 > 10) y2 = y1 + 10; if (y1 - y2 > 10) y2 = y1 - 10;
+      var minY = Math.min.apply(null, g.map(function(it){ return it.y; }));
+      var maxY = Math.max.apply(null, g.map(function(it){ return it.y; }));
+      if (up){ y1 = Math.min(y1, minY - 26); y2 = Math.min(y2, minY - 26); }
+      else { y1 = Math.max(y1, maxY + 26); y2 = Math.max(y2, maxY + 26); }
+      g.forEach(function(it, i){
+        it.stemY = y1 + (y2 - y1) * (g.length > 1 ? i / (g.length - 1) : 0);
+      });
+      g.beamY1 = y1; g.beamY2 = y2; g.up = up;
+    });
+  }
+  var out = [];
+  items.forEach(function(it){
+    if (it.rest){
+      var rsym = it.dd >= 4 ? "𝄻" : it.dd >= 2 ? "𝄼" : it.dd >= 1 ? "𝄽" : it.dd >= 0.5 ? "𝄾" : "𝄿";
+      out.push('<text x="' + it.x + '" y="' + (staffTop + 30) + '" font-size="27" text-anchor="middle" fill="' + ink + '">' + rsym + '</text>');
+      return;
+    }
+    var n = it.n, g = [];
+    var attr = isBass ? 'data-bidx="' + it.ev.idx + '"' : 'data-idx="' + it.ev.idx + '"';
+    g.push('<g class="sheet-note" ' + attr + ' data-midi="' + (60 + n.off) + '">');
+    var st;
+    for (st = topStep + 2; st <= n.step; st += 2)
+      g.push('<line x1="' + (it.x - 11) + '" x2="' + (it.x + 11) + '" y1="' + (staffTop + (topStep - st) * 5) +
+        '" y2="' + (staffTop + (topStep - st) * 5) + '" stroke="' + ink + '" stroke-width="1.2"/>');
+    for (st = bottomStep - 2; st >= n.step; st -= 2)
+      g.push('<line x1="' + (it.x - 11) + '" x2="' + (it.x + 11) + '" y1="' + (staffTop + (topStep - st) * 5) +
+        '" y2="' + (staffTop + (topStep - st) * 5) + '" stroke="' + ink + '" stroke-width="1.2"/>');
+    if (n.acc !== (keyMap[n.letter] || 0)){
+      var asym = n.acc === 1 ? "♯" : n.acc === -1 ? "♭" : "♮";
+      g.push('<text x="' + (it.x - 19) + '" y="' + (it.y + 6) + '" font-size="19" fill="' + ink + '">' + asym + '</text>');
+    }
+    var hollow = it.dd >= 2;
+    g.push('<ellipse cx="' + it.x + '" cy="' + it.y + '" rx="7.6" ry="5.1" transform="rotate(-18 ' +
+      it.x + ' ' + it.y + ')" fill="' + (hollow ? "#fffdf4" : ink) + '" stroke="' + ink + '" stroke-width="1.6"/>');
+    if (it.dd < 4){
+      g.push('<line x1="' + it.stemX + '" x2="' + it.stemX + '" y1="' + it.y + '" y2="' + it.stemY +
+        '" stroke="' + ink + '" stroke-width="1.9"/>');
+      if (!it.beamed && it.dd <= 0.5){
+        var dir = it.stemUp ? 1 : -1;
+        g.push('<path d="M' + it.stemX + ' ' + it.stemY + ' q12 ' + (3 * dir) + ' 9 ' + (18 * dir) +
+          ' q-1 ' + (-11 * dir) + ' -9 ' + (-13 * dir) + ' Z" fill="' + ink + '"/>');
+        if (it.dd <= 0.25)
+          g.push('<path d="M' + it.stemX + ' ' + (it.stemY + 8 * dir) + ' q12 ' + (3 * dir) + ' 9 ' + (18 * dir) +
+            ' q-1 ' + (-11 * dir) + ' -9 ' + (-13 * dir) + ' Z" fill="' + ink + '"/>');
+      }
+    }
+    if ([3, 1.5, 0.75, 0.375].some(function(v){ return Math.abs(it.dd - v) < 0.01; }))
+      g.push('<circle cx="' + (it.x + 13) + '" cy="' + (it.y - 3) + '" r="2.1" fill="' + ink + '"/>');
+    if (!isBass && sheetNames)
+      g.push('<text x="' + it.x + '" y="190" font-size="11.5" font-weight="700" text-anchor="middle" fill="#8a6d3f">' +
+        escHtml(n.name) + '</text>');
+    g.push("</g>");
+    out.push(g.join(""));
+  });
+  groups.forEach(function(gr){
+    var x1 = gr[0].stemX, x2 = gr[gr.length - 1].stemX, th = gr.up ? 5 : -5;
+    out.push('<polygon points="' + x1 + ',' + gr.beamY1 + ' ' + x2 + ',' + gr.beamY2 + ' ' +
+      x2 + ',' + (gr.beamY2 + th) + ' ' + x1 + ',' + (gr.beamY1 + th) + '" fill="' + ink + '"/>');
+    gr.forEach(function(it, i){
+      if (it.dd <= 0.25){
+        var off = gr.up ? 8 : -8, len = (i < gr.length - 1 ? 13 : -13);
+        out.push('<polygon points="' + it.stemX + ',' + (it.stemY + off) + ' ' + (it.stemX + len) + ',' +
+          (it.stemY + off) + ' ' + (it.stemX + len) + ',' + (it.stemY + off + th) + ' ' +
+          it.stemX + ',' + (it.stemY + off + th) + '" fill="' + ink + '"/>');
+      }
+    });
+  });
+  return out.join("");
+}
+function highlightSheet(kind, idx){
+  document.querySelectorAll('#sheetInner [data-' + kind + '].playing').forEach(function(el){
+    el.classList.remove("playing");
+  });
+  var el = document.querySelector('#sheetInner [data-' + kind + '="' + idx + '"]');
+  if (!el) return;
+  el.classList.add("playing");
+  var box = document.getElementById("sheetScroll");
+  var br = box.getBoundingClientRect(), er = el.getBoundingClientRect();
+  if (er.top < br.top + 8 || er.bottom > br.bottom - 8)
+    el.scrollIntoView({block:"center", behavior:"smooth"});
+}
+function playSheet(){
+  if (sheetPlaying){ stopPlayback(); return; }
+  stopPlayback(); audio();
+  var piece = PIECES[learn.melody];
+  var data = lastSheet || pieceBars(piece); lastSheet = data;
+  var beat = 60000 / (+document.getElementById("sheetTempo").value);
+  sheetPlaying = true;
+  document.getElementById("btnSheetPlay").textContent = "⏹ Stopp";
+  clearSheetHighlight();
+  data.events.forEach(function(ev){
+    if (ev.note.rest) return;
+    timers.push(setTimeout(function(){
+      startVoice(60 + ev.note.off, 0.9);
+      highlightSheet("idx", ev.idx);
+    }, 150 + ev.start * beat));
+    timers.push(setTimeout(function(){ releaseVoice(60 + ev.note.off); },
+      150 + ev.start * beat + Math.max(130, ev.note.dur * beat * 0.88)));
+  });
+  data.bassEvents.forEach(function(ev){
+    if (ev.note.rest) return;
+    timers.push(setTimeout(function(){
+      startVoice(60 + ev.note.off, 0.55);
+      highlightSheet("bidx", ev.idx);
+    }, 150 + ev.start * beat));
+    timers.push(setTimeout(function(){ releaseVoice(60 + ev.note.off); },
+      150 + ev.start * beat + Math.max(130, ev.note.dur * beat * 0.88)));
+  });
+  timers.push(setTimeout(stopPlayback, 200 + data.total * beat + 600));
+}
+document.getElementById("btnSheetPlay").addEventListener("click", playSheet);
+document.getElementById("sheetTempo").addEventListener("input", function(){
+  document.getElementById("sheetTempoVal").textContent = this.value;
+});
+document.getElementById("zoomIn").addEventListener("click", function(){
+  sheetZoom = Math.min(230, sheetZoom + 15); applyZoom();
+});
+document.getElementById("zoomOut").addEventListener("click", function(){
+  sheetZoom = Math.max(55, sheetZoom - 15); applyZoom();
+});
+document.getElementById("btnSheetNames").addEventListener("click", function(){
+  sheetNames = !sheetNames;
+  this.classList.toggle("on", sheetNames);
+  this.setAttribute("aria-pressed", sheetNames);
+  renderSheet(false);
+});
+/* Eigenes Stück */
+document.getElementById("btnCustom").addEventListener("click", function(){
+  document.getElementById("customBox").classList.toggle("hidden");
+});
+document.getElementById("btnCustomExample").addEventListener("click", function(){
+  document.getElementById("customTitle").value = "Beispiel-Lied";
+  document.getElementById("customNotes").value =
+    "C4:1 D4:1 E4:1 F4:1 G4:2 G4:2 A4:1 A4:1 A4:1 A4:1 G4:4 F4:1 F4:1 F4:1 F4:1 E4:2 E4:2 D4:1 D4:1 D4:1 D4:1 C4:4";
+  document.getElementById("customErr").textContent = "";
+});
+document.getElementById("btnCustomAdd").addEventListener("click", function(){
+  var err = document.getElementById("customErr");
+  err.className = "custom-err"; err.textContent = "";
+  var title = document.getElementById("customTitle").value.trim() || "Mein Stück";
+  var text = document.getElementById("customNotes").value.trim();
+  try {
+    if (!text) throw new Error("Bitte erst Noten eingeben, z. B. C4:1 D4:1 E4:2");
+    var notes = parseNotes(text).filter(function(n){ return !n.rest; });
+    if (notes.length < 3) throw new Error("Mindestens 3 Töne eingeben.");
+    var bad = notes.filter(function(n){ return n.off < 0 || n.off > 24; });
+    if (bad.length)
+      throw new Error("Diese Töne liegen außerhalb der Tastatur C4–C6: " +
+        bad.map(function(n){ return n.name; }).join(", ") + ". Bitte eine Oktave verschieben.");
+    PIECES.push({ id:"custom-" + Date.now(), title:title, composer:"Eigenes Stück", diff:1, tempo:100,
+      time:[4,4], key:"frei", flats:0, sharps:0, autoBass:true, bassPattern:"root",
+      info:"Selbst eingegeben. Die linke Hand spielt den Grundton jedes Takts.",
+      sections:[{name:"", notes:text, chords:[]}] });
+    selectMelody(PIECES.length - 1);
+    err.className = "custom-err custom-ok";
+    err.textContent = "✓ „" + title + "“ ist jetzt im Notenblatt und im Nachspielen auswählbar.";
+    document.getElementById("customBox").classList.add("hidden");
+  } catch (e){
+    err.textContent = e.message;
+  }
+});
+
 /* ---------- Tabs ---------- */
 function setMode(next){
   mode = next; stopPlayback();
+  document.body.classList.toggle("sheet-mode", next === "sheet");
   document.getElementById("tabFree").classList.toggle("on", next === "free");
   document.getElementById("tabLearn").classList.toggle("on", next === "learn");
+  document.getElementById("tabSheet").classList.toggle("on", next === "sheet");
   document.getElementById("panelFree").classList.toggle("hidden", next !== "free");
   document.getElementById("panelLearn").classList.toggle("hidden", next !== "learn");
+  document.getElementById("panelSheet").classList.toggle("hidden", next !== "sheet");
   if (next === "learn" && learn.active) showTarget(); else clearTarget();
+  if (next === "sheet") renderSheet(false);
 }
 document.getElementById("tabFree").addEventListener("click", function(){ setMode("free"); });
 document.getElementById("tabLearn").addEventListener("click", function(){ setMode("learn"); });
+document.getElementById("tabSheet").addEventListener("click", function(){ setMode("sheet"); });
 
 buildKeys();
 selectMelody(0);
