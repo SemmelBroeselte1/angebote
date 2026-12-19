@@ -193,6 +193,12 @@
     font-size:13.5px; padding:7px 2px; list-style-position:outside;}
   .source-details .source-line{margin:0 0 4px 2px;}
   .sheet-below{display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:6px;}
+  .version-row{display:flex; gap:6px; align-items:center; margin-top:8px; flex-wrap:wrap;}
+  .version-row .lbl{font-size:12px; font-weight:800; color:var(--ink-soft);
+    letter-spacing:.06em; text-transform:uppercase;}
+  .version-row .chip{padding:7px 14px;}
+  body.sheet-full .version-row{display:none !important;}
+
   .sheet-scroll{flex:1; min-height:150px; overflow:auto; margin-top:8px; border-radius:14px;
     background:#fffdf4; border:1.5px solid var(--panel-brd); padding:6px 4px;
     -webkit-overflow-scrolling:touch;}
@@ -279,6 +285,8 @@
     /* Querformat: Noten bekommen die Höhe, Beiwerk wird klein */
     #panelSheet .filter-row{margin-bottom:4px;}
     #panelSheet .filter-row .chip{min-height:30px; padding:3px 10px;}
+    .version-row{margin-top:5px;}
+    .version-row .chip{min-height:32px; padding:4px 11px;}
     .sheet-head{margin-top:5px;}
     .sheet-head h2{font-size:16px;}
     .sheet-head .piece-info{display:none;}
@@ -407,6 +415,12 @@
       <label class="sheet-select-wrap">Stück <select id="sheetPieceSelect" aria-label="Stück für das Notenblatt"></select></label>
       <button id="btnFullscreen" type="button">⛶ Vollbild</button>
     </div>
+    <div class="version-row hidden" id="versionRow" role="group" aria-label="Fassung wählen">
+      <span class="lbl">Fassung</span>
+      <button class="chip on" id="btnVersionSimple" type="button" aria-pressed="true">Vereinfacht</button>
+      <button class="chip" id="btnVersionOriginal" type="button" aria-pressed="false">Originalsatz</button>
+      <span class="hint" id="versionHint" style="margin:0"></span>
+    </div>
     <div class="learn-bar sheet-toolbar">
       <span id="fsTitle"></span>
       <button class="bigbtn" id="btnSheetPlay" type="button">▶ Abspielen</button>
@@ -448,7 +462,7 @@
       </div>
       <div class="custom-err" id="customErr"></div>
     </div>
-    <div class="hint">Zum Spielen am echten Klavier: <b>⛶ Vollbild</b> antippen und Handy quer drehen – dann sind die Noten am größten. Oben Violinschlüssel (rechte Hand), unten Bassschlüssel (linke Hand), darüber die Akkorde. Beim Abspielen läuft die aktuelle Note golden mit, eine Note antippen spielt sie einzeln.</div>
+    <div class="hint">Zum Spielen am echten Klavier: <b>⛶ Vollbild</b> antippen und Handy quer drehen – dann sind die Noten am größten. Oben Violinschlüssel (rechte Hand), unten Bassschlüssel (linke Hand). Bei den Klassikern lässt sich oben zwischen „Vereinfacht“ und „Originalsatz“ (beide Hände wie in der Ausgabe) umschalten. Beim Abspielen läuft die aktuelle Note golden mit, eine Note antippen spielt sie einzeln.</div>
   </section>
 
   <!-- Quellen & Erweiterung -->
@@ -503,7 +517,7 @@
       <b>So erweitern wir:</b> Stück bei Mutopia oder OpenScore suchen (maschinenlesbar), sonst bei IMSLP
       die alte Ausgabe als Referenz nehmen. Dann Quelle, Lizenz, Schwierigkeitsgrad (Leicht / Mittel / Schwer)
       und Status im Stück vermerken – und ehrlich kennzeichnen, wenn unsere Fassung vereinfacht ist
-      oder die linke Hand aus Akkorden erzeugt wird, statt sie als Original auszugeben.
+      oder die linke Hand aus Akkorden erzeugt wird, statt sie als Original auszugeben. Für die drei Klassiker (Für Elise, Fröhlicher Landmann, Passacaglia) gibt es im Notenblatt zusätzlich den Originalsatz mit beiden Händen wie in der Ausgabe – umschaltbar über „Fassung: Vereinfacht / Originalsatz“.
     </div>
     <h3 class="sec">Unsere Stücke: Quelle, Lizenz, Status</h3>
     <div class="piece-overview" id="pieceOverview"></div>
@@ -566,27 +580,50 @@ function noteDisplayName(letter, acc, oct){
   if (acc === -1) base += (letter === "E" || letter === "A") ? "s" : "es";
   return base + oct;
 }
+function parsePitchName(nm, oct){
+  var letter, acc = 0;
+  if (nm === "B" || nm === "Bb"){ letter = "H"; acc = -1; }
+  else if (nm === "H"){ letter = "H"; }
+  else if (nm === "Es"){ letter = "E"; acc = -1; }
+  else if (nm === "As"){ letter = "A"; acc = -1; }
+  else if (nm.length === 3 && nm[1] === "i"){ letter = nm[0]; acc = 1; }
+  else if (nm.length === 3){ letter = nm[0]; acc = -1; }
+  else if (nm.length === 2 && nm[1] === "b"){ letter = nm[0]; acc = -1; }
+  else if (nm.length === 2 && nm[1] === "#"){ letter = nm[0]; acc = 1; }
+  else letter = nm;
+  var midi = (oct + 1) * 12 + LETTER_SEMI[letter] + acc;
+  return {off:midi - 60, letter:letter, acc:acc, octave:oct,
+          name:noteDisplayName(letter, acc, oct), step:oct * 7 + LETTER_STEP[letter]};
+}
+var PITCH_RE = /^(Cis|Des|Dis|Es|Fis|Ges|Gis|As|Ais|Bb|Eb|Ab|Db|Gb|C#|D#|F#|G#|A#|C|D|E|F|G|A|H|B)(-?\d)?$/;
+/* Noten-Text: "C4:1" einzeln, "[C4+E4+G4]:2" Akkord, "~F4:0.22" Vorschlag
+   (kleine Note vor dem Schlag, zählt nicht zur Taktlänge),
+   "^E5:0.5" im Basssystem im Violinschlüssel notiert. */
 function parseNotes(str){
   if (!str) return [];
   return str.trim().split(/\s+/).filter(Boolean).map(function(tok){
+    var grace = false, clefTreble = false;
+    while (tok.charAt(0) === "~" || tok.charAt(0) === "^"){
+      if (tok.charAt(0) === "~") grace = true; else clefTreble = true;
+      tok = tok.slice(1);
+    }
     var parts = tok.split(":"), head = parts[0];
     var dur = parts.length > 1 ? parseDur(parts[1]) : 1;
-    if (/^(R|Pause|-)$/i.test(head)) return {off:null, dur:dur, rest:true, name:"Pause"};
-    var m = head.match(/^(Cis|Des|Dis|Es|Fis|Ges|Gis|As|Ais|Bb|Eb|Ab|Db|Gb|C#|D#|F#|G#|A#|C|D|E|F|G|A|H|B)(-?\d)?$/);
-    if (!m) throw new Error("Note nicht verstanden: „" + tok + "“");
-    var nm = m[1], oct = m[2] ? parseInt(m[2], 10) : 4, letter, acc = 0;
-    if (nm === "B" || nm === "Bb"){ letter = "H"; acc = -1; }
-    else if (nm === "H"){ letter = "H"; }
-    else if (nm === "Es"){ letter = "E"; acc = -1; }
-    else if (nm === "As"){ letter = "A"; acc = -1; }
-    else if (nm.length === 3 && nm[1] === "i"){ letter = nm[0]; acc = 1; }
-    else if (nm.length === 3){ letter = nm[0]; acc = -1; }
-    else if (nm.length === 2 && nm[1] === "b"){ letter = nm[0]; acc = -1; }
-    else if (nm.length === 2 && nm[1] === "#"){ letter = nm[0]; acc = 1; }
-    else letter = nm;
-    var midi = (oct + 1) * 12 + LETTER_SEMI[letter] + acc;
-    return {off:midi - 60, dur:dur, letter:letter, acc:acc, octave:oct,
-            name:noteDisplayName(letter, acc, oct), step:oct * 7 + LETTER_STEP[letter]};
+    if (/^(R|Pause|-)$/i.test(head))
+      return {off:null, dur:dur, rest:true, name:"Pause", pitches:[],
+              grace:grace, clefTreble:clefTreble};
+    var names = head.charAt(0) === "["
+      ? head.replace(/^\[|\]$/g, "").split("+") : [head];
+    var pitches = names.map(function(nm){
+      var m = nm.match(PITCH_RE);
+      if (!m) throw new Error("Note nicht verstanden: \u201e" + tok + "\u201c");
+      return parsePitchName(m[1], m[2] ? parseInt(m[2], 10) : 4);
+    });
+    pitches.sort(function(a, b){ return a.step - b.step || a.acc - b.acc; });
+    var top = pitches[pitches.length - 1];
+    return {off:top.off, dur:dur, letter:top.letter, acc:top.acc, octave:top.octave,
+            name:top.name, step:top.step, pitches:pitches,
+            grace:grace, clefTreble:clefTreble};
   });
 }
 function shiftNote(n, semi, stepShift, dur){
@@ -594,8 +631,10 @@ function shiftNote(n, semi, stepShift, dur){
   var letter = "CDEFGAH".charAt(step - oct * 7);
   var midi = 60 + n.off + semi;
   var acc = midi - ((oct + 1) * 12 + LETTER_SEMI[letter]);
-  return {off:n.off + semi, dur:dur, letter:letter, acc:acc, octave:oct, step:step,
-          name:noteDisplayName(letter, acc, oct)};
+  var out = {off:n.off + semi, dur:dur, letter:letter, acc:acc, octave:oct, step:step,
+          name:noteDisplayName(letter, acc, oct), grace:false, clefTreble:false};
+  out.pitches = [out];
+  return out;
 }
 function chordRootNote(ch){
   var m = String(ch).match(/^(Cis|Des|Dis|Es|Fis|Ges|Gis|As|Ais|C|D|E|F|G|A|H|B)/);
@@ -742,6 +781,316 @@ var PIECES = [
           "D4:0.5 Fis4:0.5 A4:0.5 D5:0.5 G5:2" }
     ]}
 ];
+
+/* ============================================================
+   ORIGINALSÄTZE der Klassiker – beide Hände wie in der Ausgabe.
+   Pro Abschnitt: notes = rechte Hand Stimme 1, rh2 = rechte Hand
+   Stimme 2, bass = linke Hand Stimme 1, bass2 = linke Hand
+   Stimme 2 (rh2At/bass2At = Einsatz in Schlägen ab Abschnitts-
+   anfang), beats = Abschnittslänge. Akkorde in [eckigen Klammern],
+   ~ = Vorschlag, ^ = im Basssystem im Violinschlüssel.
+   ============================================================ */
+var ORIGINALS = {
+  "fuer-elise": {
+    tempo:144,
+    info:"Originalsatz komplett mit beiden Händen, Wiederholungen ausgeschrieben – keine Oktavierungen, keine erzeugte Begleitung.",
+    source:"Mutopia Project Nr. 931 (Notensatz Stelios Samelis nach Breitkopf & Härtel 1888, auch bei IMSLP)",
+    sourceUrl:"https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=931",
+    license:"Public Domain (vom Notensetzer freigegeben)",
+    status:"Originalsatz: beide Hände Note für Note wie in der Mutopia-Ausgabe, Wiederholungen ausgeschrieben. Dynamik, Pedal und Bindebögen sind nicht mitgezeichnet; Vorschläge stehen als kleine Noten vor dem Schlag, Notennamen zeigen bei Akkorden den obersten Ton.",
+    sections:[
+{ name:"A · Hauptteil (Wiederholungen ausgeschrieben)", beats:133,
+        notes:"E5:0.5 Dis5:0.5 E5:0.5 Dis5:0.5 E5:0.5 H4:0.5 D5:0.5 C5:0.5 A4:1 R:0.5 C4:0.5 E4:0.5 A4:0.5 H4:1 R:0.5 " +
+          "E4:0.5 Gis4:0.5 H4:0.5 C5:1 R:0.5 E4:0.5 E5:0.5 Dis5:0.5 E5:0.5 Dis5:0.5 E5:0.5 H4:0.5 D5:0.5 C5:0.5 A4:1 " +
+          "R:0.5 C4:0.5 E4:0.5 A4:0.5 H4:1 R:0.5 E4:0.5 C5:0.5 H4:0.5 A4:2 E5:0.5 Dis5:0.5 E5:0.5 Dis5:0.5 E5:0.5 " +
+          "H4:0.5 D5:0.5 C5:0.5 A4:1 R:0.5 C4:0.5 E4:0.5 A4:0.5 H4:1 R:0.5 E4:0.5 Gis4:0.5 H4:0.5 C5:1 R:0.5 E4:0.5 " +
+          "E5:0.5 Dis5:0.5 E5:0.5 Dis5:0.5 E5:0.5 H4:0.5 D5:0.5 C5:0.5 A4:1 R:0.5 C4:0.5 E4:0.5 A4:0.5 H4:1 R:0.5 " +
+          "E4:0.5 C5:0.5 H4:0.5 A4:1 R:0.5 H4:0.5 C5:0.5 D5:0.5 E5:1.5 G4:0.5 F5:0.5 E5:0.5 D5:1.5 F4:0.5 E5:0.5 D5:0.5 " +
+          "C5:1.5 E4:0.5 D5:0.5 C5:0.5 H4:1 R:0.5 E4:0.5 E5:0.5 R:0.5 R:0.5 E5:0.5 E6:0.5 R:0.5 R:0.5 Dis5:0.5 E5:1 " +
+          "R:0.5 Dis5:0.5 E5:0.5 Dis5:0.5 E5:0.5 Dis5:0.5 E5:0.5 H4:0.5 D5:0.5 C5:0.5 A4:1 R:0.5 C4:0.5 E4:0.5 A4:0.5 " +
+          "H4:1 R:0.5 E4:0.5 Gis4:0.5 H4:0.5 C5:1 R:0.5 E4:0.5 E5:0.5 Dis5:0.5 E5:0.5 Dis5:0.5 E5:0.5 H4:0.5 D5:0.5 " +
+          "C5:0.5 A4:1 R:0.5 C4:0.5 E4:0.5 A4:0.5 H4:1 R:0.5 E4:0.5 C5:0.5 H4:0.5 A4:1 R:0.5 H4:0.5 C5:0.5 D5:0.5 " +
+          "E5:1.5 G4:0.5 F5:0.5 E5:0.5 D5:1.5 F4:0.5 E5:0.5 D5:0.5 C5:1.5 E4:0.5 D5:0.5 C5:0.5 H4:1 R:0.5 E4:0.5 E5:0.5 " +
+          "R:0.5 R:0.5 E5:0.5 E6:0.5 R:0.5 R:0.5 Dis5:0.5 E5:1 R:0.5 Dis5:0.5 E5:0.5 Dis5:0.5 E5:0.5 Dis5:0.5 E5:0.5 " +
+          "H4:0.5 D5:0.5 C5:0.5 A4:1 R:0.5 C4:0.5 E4:0.5 A4:0.5 H4:1 R:0.5 E4:0.5 Gis4:0.5 H4:0.5 C5:1 R:0.5 E4:0.5 " +
+          "E5:0.5 Dis5:0.5 E5:0.5 Dis5:0.5 E5:0.5 H4:0.5 D5:0.5 C5:0.5 A4:1 R:0.5 C4:0.5 E4:0.5 A4:0.5 H4:1 R:0.5 " +
+          "E4:0.5 C5:0.5 H4:0.5 A4:1 R:0.5 [E4+C5]:0.5 [F4+C5]:0.5 [E4+G4+C5]:0.5 ",
+        bass:"R:1 R:3 A2:0.5 E3:0.5 A3:0.5 R:0.5 R:1 E2:0.5 E3:0.5 Gis3:0.5 R:0.5 R:1 A2:0.5 E3:0.5 A3:0.5 R:0.5 R:1 R:3 " +
+          "A2:0.5 E3:0.5 A3:0.5 R:0.5 R:1 E2:0.5 E3:0.5 Gis3:0.5 R:0.5 R:1 A2:0.5 E3:0.5 A3:0.5 R:0.5 R:1 R:3 A2:0.5 " +
+          "E3:0.5 A3:0.5 R:0.5 R:1 E2:0.5 E3:0.5 Gis3:0.5 R:0.5 R:1 A2:0.5 E3:0.5 A3:0.5 R:0.5 R:1 R:3 A2:0.5 E3:0.5 " +
+          "A3:0.5 R:0.5 R:1 E2:0.5 E3:0.5 Gis3:0.5 R:0.5 R:1 A2:0.5 E3:0.5 A3:0.5 R:0.5 R:1 C3:0.5 G3:0.5 C4:0.5 R:0.5 " +
+          "R:1 G2:0.5 G3:0.5 H3:0.5 R:0.5 R:1 A2:0.5 E3:0.5 A3:0.5 R:0.5 R:1 E2:0.5 E3:0.5 E4:0.5 R:0.5 R:0.5 ^E4:0.5 " +
+          "^E5:0.5 ^R:0.5 ^R:0.5 ^Dis5:0.5 ^E5:0.5 ^R:0.5 ^R:0.5 ^Dis5:0.5 ^E5:0.5 ^R:0.5 ^R:1 ^R:3 A2:0.5 E3:0.5 " +
+          "A3:0.5 R:0.5 R:1 E2:0.5 E3:0.5 Gis3:0.5 R:0.5 R:1 A2:0.5 E3:0.5 A3:0.5 R:0.5 R:1 R:3 A2:0.5 E3:0.5 A3:0.5 " +
+          "R:0.5 R:1 E2:0.5 E3:0.5 Gis3:0.5 R:0.5 R:1 A2:0.5 E3:0.5 A3:0.5 R:0.5 R:1 C3:0.5 G3:0.5 C4:0.5 R:0.5 R:1 " +
+          "G2:0.5 G3:0.5 H3:0.5 R:0.5 R:1 A2:0.5 E3:0.5 A3:0.5 R:0.5 R:1 E2:0.5 E3:0.5 E4:0.5 R:0.5 R:0.5 ^E4:0.5 " +
+          "^E5:0.5 ^R:0.5 ^R:0.5 ^Dis5:0.5 ^E5:0.5 ^R:0.5 ^R:0.5 ^Dis5:0.5 ^E5:0.5 ^R:0.5 ^R:1 ^R:3 A2:0.5 E3:0.5 " +
+          "A3:0.5 R:0.5 R:1 E2:0.5 E3:0.5 Gis3:0.5 R:0.5 R:1 A2:0.5 E3:0.5 A3:0.5 R:0.5 R:1 R:3 A2:0.5 E3:0.5 A3:0.5 " +
+          "R:0.5 R:1 E2:0.5 E3:0.5 Gis3:0.5 R:0.5 R:1 A2:0.5 E3:0.5 A3:0.5 [B3+C4]:0.5 [A3+C4]:0.5 [G3+B3+C4]:0.5 ",
+      },
+      { name:"B · F-Dur-Teil", beats:48,
+        notes:"~F4:11/50 ~A4:11/50 C5:2 F5:0.75 E5:0.25 E5:1 D5:1 B5:0.75 A5:0.25 A5:0.5 G5:0.5 F5:0.5 E5:0.5 D5:0.5 C5:0.5 " +
+          "B4:1 A4:1 ~B4:11/50 A4:0.25 G4:0.25 A4:0.25 B4:0.25 C5:2 D5:0.5 Dis5:0.5 E5:1.5 E5:0.5 F5:0.5 A4:0.5 C5:2 " +
+          "D5:0.75 H4:0.25 C5:0.25 G5:0.25 G4:0.25 G5:0.25 A4:0.25 G5:0.25 H4:0.25 G5:0.25 C5:0.25 G5:0.25 D5:0.25 " +
+          "G5:0.25 E5:0.25 G5:0.25 C6:0.25 H5:0.25 A5:0.25 G5:0.25 F5:0.25 E5:0.25 D5:0.25 G5:0.25 F5:0.25 D5:0.25 " +
+          "C5:0.25 G5:0.25 G4:0.25 G5:0.25 A4:0.25 G5:0.25 H4:0.25 G5:0.25 C5:0.25 G5:0.25 D5:0.25 G5:0.25 E5:0.25 " +
+          "G5:0.25 C6:0.25 H5:0.25 A5:0.25 G5:0.25 F5:0.25 E5:0.25 D5:0.25 G5:0.25 F5:0.25 D5:0.25 E5:0.25 F5:0.25 " +
+          "E5:0.25 Dis5:0.25 E5:0.25 H4:0.25 E5:0.25 Dis5:0.25 E5:0.25 H4:0.25 E5:0.25 Dis5:0.25 E5:1.5 H4:0.5 E5:0.5 " +
+          "Dis5:0.5 E5:1.5 H4:0.5 E5:0.5 Dis5:0.5 E5:0.5 Dis5:0.5 E5:0.5 Dis5:0.5 E5:0.5 Dis5:0.5 E5:0.5 Dis5:0.5 " +
+          "E5:0.5 H4:0.5 D5:0.5 C5:0.5 ",
+        bass:"F3:0.5 A3:0.5 C4:0.5 A3:0.5 C4:0.5 A3:0.5 F3:0.5 B3:0.5 D4:0.5 B3:0.5 D4:0.5 B3:0.5 F3:0.5 E4:0.5 " +
+          "[F3+G3+B3]:0.5 E4:0.5 [F3+G3+B3]:0.5 E4:0.5 F3:0.5 A3:0.5 C4:0.5 A3:0.5 C4:0.5 A3:0.5 F3:0.5 A3:0.5 C4:0.5 " +
+          "A3:0.5 C4:0.5 A3:0.5 E3:0.5 A3:0.5 C4:0.5 A3:0.5 [D3+D4]:0.5 F3:0.5 G3:0.5 E4:0.5 G3:0.5 E4:0.5 G3:0.5 " +
+          "F4:0.5 ^[C4+E4]:1 ^R:0.5 ^[F4+G4]:0.5 ^[E4+G4]:0.5 ^[D4+F4+G4]:0.5 ^[C4+E4+G4]:1 [F3+A3]:1 [G3+H3]:1 ^C4:1 " +
+          "^R:0.5 ^[F4+G4]:0.5 ^[E4+G4]:0.5 ^[D4+F4+G4]:0.5 ^[C4+E4+G4]:1 [F3+A3]:1 [G3+H3]:1 [Gis3+H3]:1 R:1 R:1 R:3 " +
+          "R:3 R:3 R:3 ",
+      },
+      { name:"A · Hauptteil", beats:63,
+        notes:"A4:1 R:0.5 C4:0.5 E4:0.5 A4:0.5 H4:1 R:0.5 E4:0.5 Gis4:0.5 H4:0.5 C5:1 R:0.5 E4:0.5 E5:0.5 Dis5:0.5 E5:0.5 " +
+          "Dis5:0.5 E5:0.5 H4:0.5 D5:0.5 C5:0.5 A4:1 R:0.5 C4:0.5 E4:0.5 A4:0.5 H4:1 R:0.5 E4:0.5 C5:0.5 H4:0.5 A4:1 " +
+          "R:0.5 H4:0.5 C5:0.5 D5:0.5 E5:1.5 G4:0.5 F5:0.5 E5:0.5 D5:1.5 F4:0.5 E5:0.5 D5:0.5 C5:1.5 E4:0.5 D5:0.5 " +
+          "C5:0.5 H4:1 R:0.5 E4:0.5 E5:0.5 R:0.5 R:0.5 E5:0.5 E6:0.5 R:0.5 R:0.5 Dis5:0.5 E5:0.5 R:0.5 R:0.5 Dis5:0.5 " +
+          "E5:0.5 Dis5:0.5 E5:0.5 Dis5:0.5 E5:0.5 H4:0.5 D5:0.5 C5:0.5 A4:1 R:0.5 C4:0.5 E4:0.5 A4:0.5 H4:1 R:0.5 " +
+          "E4:0.5 Gis4:0.5 H4:0.5 C5:1 R:0.5 E4:0.5 E5:0.5 Dis5:0.5 E5:0.5 Dis5:0.5 E5:0.5 H4:0.5 D5:0.5 C5:0.5 A4:1 " +
+          "R:0.5 C4:0.5 E4:0.5 A4:0.5 H4:1 R:0.5 E4:0.5 C5:0.5 H4:0.5 A4:1 R:1 R:1 ",
+        bass:"A2:0.5 E3:0.5 A3:0.5 R:0.5 R:1 E2:0.5 E3:0.5 Gis3:0.5 R:0.5 R:1 A2:0.5 E3:0.5 A3:0.5 R:0.5 R:1 R:3 A2:0.5 " +
+          "E3:0.5 A3:0.5 R:0.5 R:1 E2:0.5 E3:0.5 Gis3:0.5 R:0.5 R:1 A2:0.5 E3:0.5 A3:0.5 R:0.5 R:1 C3:0.5 G3:0.5 C4:0.5 " +
+          "R:0.5 R:1 G2:0.5 G3:0.5 H3:0.5 R:0.5 R:1 A2:0.5 E3:0.5 A3:0.5 R:0.5 R:1 E2:0.5 E3:0.5 E4:0.5 R:0.5 R:0.5 " +
+          "^E4:0.5 ^E5:0.5 ^R:0.5 ^R:0.5 ^Dis5:0.5 ^E5:0.5 ^R:0.5 ^R:0.5 ^Dis5:0.5 ^E5:0.5 ^R:0.5 ^R:1 ^R:3 A2:0.5 " +
+          "E3:0.5 A3:0.5 R:0.5 R:1 E2:0.5 E3:0.5 Gis3:0.5 R:0.5 R:1 A2:0.5 E3:0.5 A3:0.5 R:0.5 R:1 R:3 A2:0.5 E3:0.5 " +
+          "A3:0.5 R:0.5 R:1 E2:0.5 E3:0.5 Gis3:0.5 R:0.5 R:1 A2:0.5 A2:0.5 A2:0.5 A2:0.5 A2:0.5 A2:0.5 ",
+      },
+      { name:"C · Dramatischer Teil", beats:66,
+        notes:"[E4+G4+B4+Cis5]:3 [F4+A4+D5]:2 [Cis5+E5]:0.5 [D5+F5]:0.5 [Gis4+D5+F5]:2 [Gis4+D5+F5]:1 [A4+C5+E5]:3 " +
+          "[F4+D5]:2 [E4+C5]:0.5 [D4+H4]:0.5 [C4+Fis4+A4]:2 [C4+A4]:1 [C4+A4]:1 [E4+C5]:1 [D4+H4]:1 [C4+A4]:3 " +
+          "[E4+G4+B4+Cis5]:3 [F4+A4+D5]:2 [Cis5+E5]:0.5 [D5+F5]:0.5 [D5+F5]:2 [D5+F5]:1 [D5+F5]:3 [G4+Es5]:2 " +
+          "[F4+D5]:0.5 [Es4+C5]:0.5 [D4+F4+B4]:2 [D4+F4+A4]:1 [D4+F4+Gis4]:2 [D4+F4+Gis4]:1 [C4+E4+A4]:2 R:1 [E4+H4]:1 " +
+          "R:1 R:1 A3:1/3 C4:1/3 E4:1/3 A4:1/3 C5:1/3 E5:1/3 D5:1/3 C5:1/3 H4:1/3 A4:1/3 C5:1/3 E5:1/3 A5:1/3 C6:1/3 " +
+          "E6:1/3 D6:1/3 C6:1/3 H5:1/3 A5:1/3 C6:1/3 E6:1/3 A6:1/3 C7:1/3 E7:1/3 D7:1/3 C7:1/3 H6:1/3 B6:1/3 A6:1/3 " +
+          "Gis6:1/3 G6:1/3 Fis6:1/3 F6:1/3 E6:1/3 Dis6:1/3 D6:1/3 Cis6:1/3 C6:1/3 H5:1/3 B5:1/3 A5:1/3 Gis5:1/3 G5:1/3 " +
+          "Fis5:1/3 F5:1/3 ",
+        bass:"A2:0.5 A2:0.5 A2:0.5 A2:0.5 A2:0.5 A2:0.5 A2:0.5 A2:0.5 A2:0.5 A2:0.5 A2:0.5 A2:0.5 A2:0.5 A2:0.5 A2:0.5 " +
+          "A2:0.5 A2:0.5 A2:0.5 A2:0.5 A2:0.5 A2:0.5 A2:0.5 A2:0.5 A2:0.5 [D2+A2]:0.5 [D2+A2]:0.5 [D2+A2]:0.5 " +
+          "[D2+A2]:0.5 [D2+A2]:0.5 [D2+A2]:0.5 [Dis2+A2]:0.5 [Dis2+A2]:0.5 [Dis2+A2]:0.5 [Dis2+A2]:0.5 [Dis2+A2]:0.5 " +
+          "[Dis2+A2]:0.5 [E2+A2]:0.5 [E2+A2]:0.5 [E2+A2]:0.5 [E2+A2]:0.5 [E2+Gis2]:0.5 [E2+Gis2]:0.5 [A1+A2]:0.5 A2:0.5 " +
+          "A2:0.5 A2:0.5 A2:0.5 A2:0.5 A2:0.5 A2:0.5 A2:0.5 A2:0.5 A2:0.5 A2:0.5 A2:0.5 A2:0.5 A2:0.5 A2:0.5 A2:0.5 " +
+          "A2:0.5 A2:0.5 A2:0.5 A2:0.5 A2:0.5 A2:0.5 A2:0.5 B2:0.5 B2:0.5 B2:0.5 B2:0.5 B2:0.5 B2:0.5 B2:0.5 B2:0.5 " +
+          "B2:0.5 B2:0.5 B2:0.5 B2:0.5 B2:0.5 B2:0.5 B2:0.5 B2:0.5 B2:0.5 B2:0.5 H2:0.5 H2:0.5 H2:0.5 H2:0.5 H2:0.5 " +
+          "H2:0.5 C3:2 R:1 [E3+Gis3]:1 R:1 R:1 A1:1 R:1 [A3+C4+E4]:1 [A3+C4+E4]:1 R:1 [A3+C4+E4]:1 [A3+C4+E4]:1 R:1 " +
+          "[A3+C4+E4]:1 [A3+C4+E4]:1 R:1 R:1 R:3 ",
+      },
+      { name:"A · Schluss", beats:65,
+        notes:"E5:0.5 Dis5:0.5 E5:0.5 H4:0.5 D5:0.5 C5:0.5 A4:1 R:0.5 C4:0.5 E4:0.5 A4:0.5 H4:1 R:0.5 E4:0.5 Gis4:0.5 " +
+          "H4:0.5 C5:1 R:0.5 E4:0.5 E5:0.5 Dis5:0.5 E5:0.5 Dis5:0.5 E5:0.5 H4:0.5 D5:0.5 C5:0.5 A4:1 R:0.5 C4:0.5 " +
+          "E4:0.5 A4:0.5 H4:1 R:0.5 E4:0.5 C5:0.5 H4:0.5 A4:1 R:0.5 H4:0.5 C5:0.5 D5:0.5 E5:1.5 G4:0.5 F5:0.5 E5:0.5 " +
+          "D5:1.5 F4:0.5 E5:0.5 D5:0.5 C5:1.5 E4:0.5 D5:0.5 C5:0.5 H4:1 R:0.5 E4:0.5 E5:0.5 R:0.5 R:0.5 E5:0.5 E6:0.5 " +
+          "R:0.5 R:0.5 Dis5:0.5 E5:0.5 R:0.5 R:0.5 Dis5:0.5 E5:0.5 Dis5:0.5 E5:0.5 Dis5:0.5 E5:0.5 H4:0.5 D5:0.5 C5:0.5 " +
+          "A4:1 R:0.5 C4:0.5 E4:0.5 A4:0.5 H4:1 R:0.5 E4:0.5 Gis4:0.5 H4:0.5 C5:1 R:0.5 E4:0.5 E5:0.5 Dis5:0.5 E5:0.5 " +
+          "Dis5:0.5 E5:0.5 H4:0.5 D5:0.5 C5:0.5 A4:1 R:0.5 C4:0.5 E4:0.5 A4:0.5 H4:1 R:0.5 E4:0.5 C5:0.5 H4:0.5 A4:1 " +
+          "R:1 ",
+        bass:"R:3 A2:0.5 E3:0.5 A3:0.5 R:0.5 R:1 E2:0.5 E3:0.5 Gis3:0.5 R:0.5 R:1 A2:0.5 E3:0.5 A3:0.5 R:0.5 R:1 R:3 " +
+          "A2:0.5 E3:0.5 A3:0.5 R:0.5 R:1 E2:0.5 E3:0.5 Gis3:0.5 R:0.5 R:1 A2:0.5 E3:0.5 A3:0.5 R:0.5 R:1 C3:0.5 G3:0.5 " +
+          "C4:0.5 R:0.5 R:1 G2:0.5 G3:0.5 H3:0.5 R:0.5 R:1 A2:0.5 E3:0.5 A3:0.5 R:0.5 R:1 E2:0.5 E3:0.5 E4:0.5 R:0.5 " +
+          "R:0.5 ^E4:0.5 ^E5:0.5 ^R:0.5 ^R:0.5 ^Dis5:0.5 ^E5:0.5 ^R:0.5 ^R:0.5 ^Dis5:0.5 ^E5:0.5 ^R:0.5 ^R:1 ^R:3 " +
+          "A2:0.5 E3:0.5 A3:0.5 R:0.5 R:1 E2:0.5 E3:0.5 Gis3:0.5 R:0.5 R:1 A2:0.5 E3:0.5 A3:0.5 R:0.5 R:1 R:3 A2:0.5 " +
+          "E3:0.5 A3:0.5 R:0.5 R:1 E2:0.5 E3:0.5 Gis3:0.5 R:0.5 R:1 [A1+A2]:1 R:1 ",
+      },
+    ]},
+  "landmann": {
+    tempo:104,
+    info:"Originalsatz komplett: Die Melodie singt zuerst in der linken Hand, rechts kommen die Akkordschläge; im Mittelteil wandert die Melodie in die rechte Hand.",
+    source:"Mutopia Project Nr. 659 (Notensatz Philippe Hézaine nach der Peters-Ausgabe)",
+    sourceUrl:"https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=659",
+    license:"CC BY-SA 2.5 (Notensatz Philippe Hézaine / Mutopia Project)",
+    status:"Originalsatz: beide Hände wie in der Mutopia-Ausgabe, Melodie zuerst links, im Mittelteil rechts mit zweiter Stimme. Dynamik, Akzente und Phrasierungsbögen sind nicht mitgezeichnet; Notennamen zeigen bei Akkorden den obersten Ton.",
+    sections:[
+{ name:"Hauptteil · Melodie links", beats:32,
+        notes:"R:0.5 R:0.5 [C4+F4+A4]:0.5 [C4+F4+A4]:0.5 R:0.5 R:0.5 [F4+A4+C5]:0.5 [F4+A4+C5]:0.5 R:0.5 R:0.5 " +
+          "[F4+B4+D5]:0.5 [B4+D5]:0.5 R:0.5 R:0.5 [F4+A4+C5]:0.5 [F4+A4+C5]:0.5 R:0.5 R:0.5 [B3+C4+E4]:0.5 [B3+C4+E4]:1 " +
+          "R:0.5 [C4+F4+A4]:0.5 [C4+F4+A4]:1 R:0.5 [C4+G4]:0.5 R:0.5 [F4+G4+H4]:0.5 R:0.5 [E4+G4+C5]:0.5 [E4+G4+C5]:1 " +
+          "R:0.5 [C4+F4+A4]:0.5 [C4+F4+A4]:0.5 R:0.5 R:0.5 [F4+A4+C5]:0.5 [F4+A4+C5]:0.5 R:0.5 R:0.5 [F4+B4+D5]:0.5 " +
+          "[B4+D5]:0.5 R:0.5 R:0.5 [F4+A4+C5]:0.5 [F4+A4+C5]:0.5 R:0.5 R:0.5 [E4+B4+C5]:0.5 [E4+B4+C5]:1 R:0.5 " +
+          "[C4+F4+A4]:0.5 [C4+F4+A4]:1 R:0.5 [C4+G4]:0.5 R:0.5 [F4+G4+H4]:0.5 R:0.5 [E4+G4+C5]:0.5 [E4+G4+C5]:0.5 ",
+        bass:"C3:0.5 F3:1.5 A3:0.5 C4:1.5 F3:0.5 B3:0.5 D4:0.5 F4:0.5 D4:0.5 C4:1.5 A3:0.5 B3:0.5 G3:0.5 C3:0.5 B3:0.5 " +
+          "A3:0.5 F3:0.5 C3:0.5 A3:0.5 E3:1 D3:1 C3:1 R:0.5 C3:0.5 F3:1.5 A3:0.5 C4:1.5 F3:0.5 B3:0.5 D4:0.5 F4:0.5 " +
+          "D4:0.5 C4:1.5 A3:0.5 B3:0.5 G3:0.5 C3:0.5 B3:0.5 A3:0.5 F3:0.5 C3:0.5 A3:0.5 E3:1 D3:1 C3:1 R:0.5 ",
+      },
+      { name:"Mittelteil · Melodie rechts", beats:24,
+        notes:"C4:0.5 B4:1.5 A4:0.5 G4:1.5 C4:0.5 B4:0.5 A4:0.5 G4:0.5 F4:0.5 G4:1.5 C4:0.5 F4:1.5 A4:0.5 C5:1.5 F4:0.5 " +
+          "B4:0.5 D5:0.5 F5:0.5 D5:0.5 C5:1.5 R:0.5 R:0.5 [E4+B4+C5]:0.5 [E4+B4+C5]:1 R:0.5 [C4+F4+A4]:0.5 " +
+          "[C4+F4+A4]:0.5 [C4+F4+A4]:0.5 R:0.5 [D4+G4]:0.5 R:0.5 [B3+C4]:0.5 R:0.5 [A3+C4+F4]:0.5 [A3+C4+F4]:0.5 ",
+        rh2:"R:0.5 R:0.5 [C4+E4]:0.5 [C4+E4]:0.5 R:0.5 R:0.5 [B3+C4]:0.5 [B3+C4]:0.5 R:0.5 R:0.5 C4:0.5 C4:0.5 H3:0.5 " +
+          "R:0.5 C4:0.5 C4:0.5 R:0.5 R:0.5 [A3+C4]:0.5 [A3+C4]:0.5 R:0.5 R:0.5 [F4+A4]:0.5 [F4+A4]:0.5 R:0.5 R:0.5 " +
+          "[F4+B4]:0.5 R:0.5 [F4+B4]:0.5 R:0.5 [F4+A4]:0.5 [F4+A4]:0.5 R:0.5 ",
+        bass:"C3:0.5 G3:1.5 F3:0.5 E3:1.5 C3:0.5 G3:0.5 F3:0.5 E3:0.5 D3:0.5 E3:1.5 C3:0.5 F3:1.5 A3:0.5 C4:1.5 F3:0.5 " +
+          "B3:0.5 D4:0.5 F4:0.5 D4:0.5 C4:1.5 A3:0.5 B3:0.5 G3:0.5 C3:0.5 B3:0.5 A3:0.5 F3:0.5 C3:0.5 A3:0.5 G3:1 E3:1 " +
+          "F3:1 R:0.5 ",
+        bass2:"B2:1 C3:1 F3:1 ", bass2At:20.5,
+      },
+      { name:"Mittelteil & Schluss", beats:24.5,
+        notes:"C4:0.5 B4:1.5 A4:0.5 G4:1.5 C4:0.5 B4:0.5 A4:0.5 G4:0.5 F4:0.5 G4:1.5 C4:0.5 F4:1.5 A4:0.5 C5:1.5 F4:0.5 " +
+          "B4:0.5 D5:0.5 F5:0.5 D5:0.5 C5:1.5 R:0.5 R:0.5 [E4+B4+C5]:0.5 [E4+B4+C5]:1 R:0.5 [C4+F4+A4]:0.5 " +
+          "[C4+F4+A4]:0.5 [C4+F4+A4]:0.5 R:0.5 [D4+G4]:0.5 R:0.5 [B3+C4]:0.5 R:0.5 [A3+C4+F4]:0.5 [A3+C4+F4]:0.5 R:0.5 ",
+        rh2:"R:0.5 [C4+E4]:0.5 [C4+E4]:0.5 R:0.5 R:0.5 [B3+C4]:0.5 [B3+C4]:0.5 R:0.5 R:0.5 C4:0.5 C4:0.5 H3:0.5 R:0.5 " +
+          "C4:0.5 C4:0.5 R:0.5 R:0.5 [A3+C4]:0.5 [A3+C4]:0.5 R:0.5 R:0.5 [F4+A4]:0.5 [F4+A4]:0.5 R:0.5 R:0.5 " +
+          "[F4+B4]:0.5 R:0.5 [F4+B4]:0.5 R:0.5 [F4+A4]:0.5 [F4+A4]:0.5 R:0.5 ", rh2At:0.5,
+        bass:"C3:0.5 G3:1.5 F3:0.5 E3:1.5 C3:0.5 G3:0.5 F3:0.5 E3:0.5 D3:0.5 E3:1.5 C3:0.5 F3:1.5 A3:0.5 C4:1.5 F3:0.5 " +
+          "B3:0.5 D4:0.5 F4:0.5 D4:0.5 C4:1.5 A3:0.5 B3:0.5 G3:0.5 C3:0.5 B3:0.5 A3:0.5 F3:0.5 C3:0.5 A3:0.5 G3:1 E3:1 " +
+          "F3:1 R:1 ",
+        bass2:"B2:1 C3:1 F3:1 ", bass2At:20.5,
+      },
+    ]},
+  "passacaglia": {
+    tempo:76, composer:"Georg Friedrich Händel, HWV 432",
+    info:"Händels Original komplett: Thema und alle 15 Variationen, je 4 Takte über derselben Akkordfolge – nicht die Halvorsen-Fassung für Violine und Viola.",
+    source:"Georg Friedrich Händel, Suite g-Moll HWV 432, VI. Passacaille (1720); Ausgabe Friedrich Chrysander, Georg Friedrich Händels Werke Band 2 (Leipzig 1858), Scan bei IMSLP",
+    sourceUrl:"https://imslp.org/wiki/Suite%20in%20G%20minor,%20HWV%20432%20(Handel,%20George%20Frideric)",
+    license:"Public Domain (Komposition und Chrysander-Ausgabe von 1858 gemeinfrei)",
+    status:"Originalsatz von Händel (nicht Halvorsen): Thema und alle 15 Variationen mit beiden Händen. Die Wiederholungszeichen der Ausgabe sind nicht ausgeschrieben, jede Variation steht einmal da; die in der Ausgabe geteilten Takte 35/36 sind als ein 4/4-Takt zusammengefasst. Verzierungen und Dynamik sind nicht mitgezeichnet; Notennamen zeigen bei Akkorden den obersten Ton.",
+    sections:[
+{ name:"Thema", beats:16,
+        notes:"D5:0.75 Es5:0.25 C5:0.75 D5:0.25 Es5:0.75 Es5:0.25 D5:0.75 Es5:0.25 C5:0.75 F5:0.25 Es5:0.75 F5:0.25 D5:0.75 " +
+          "D5:0.25 C5:0.75 D5:0.25 B4:0.75 B4:0.25 A4:0.75 B4:0.25 C5:0.75 C5:0.25 B4:0.75 C5:0.25 A4:0.75 D5:0.25 " +
+          "C5:0.75 D5:0.25 B4:0.5 A4:0.5 G4:1 ",
+        rh2:"B4:0.75 C5:0.25 A4:0.75 B4:0.25 C5:0.75 C5:0.25 B4:0.75 C5:0.25 A4:0.75 A4:0.25 G4:0.75 A4:0.25 B4:0.75 " +
+          "B4:0.25 A4:0.75 B4:0.25 G4:0.75 G4:0.25 Fis4:0.75 G4:0.25 A4:0.75 A4:0.25 G4:0.75 A4:0.25 Fis4:0.75 " +
+          "Fis4:0.25 E4:0.75 Fis4:0.25 G4:1 ",
+        bass:"D4:2 C4:2 C4:2 [F3+B3]:2 B3:2 A3:2 D3:1 D2:1 G2:2 ",
+        bass2:"[G3+B3]:2 [Es3+G3]:2 [F3+A3]:2 [B2+D3]:2 [Es3+G3]:2 [C3+Es3]:2 ",
+      },
+      { name:"Variation 1", beats:16,
+        notes:"[B4+D5]:1.5 D5:0.5 [C5+Es5]:1.5 D5:0.5 C5:1.5 C5:0.5 [B4+D5]:1.5 C5:0.5 B4:1.5 B4:0.5 C5:1.5 B4:0.5 A4:1 " +
+          "D5:1 B4:0.75 A4:0.25 G4:1 ",
+        rh2:"G4:1.5 B4:0.5 G4:1.5 B4:0.5 A4:1.5 A4:0.5 F4:1.5 A4:0.5 G4:1.5 G4:0.5 A4:1.5 G4:0.5 Fis4:1 ",
+        bass:"[G2+G3]:0.5 [F2+F3]:0.5 [Es2+Es3]:0.5 [D2+D3]:0.5 [C2+C3]:0.5 [D2+D3]:0.5 [Es2+Es3]:0.5 [C2+C3]:0.5 " +
+          "[F2+F3]:0.5 [Es2+Es3]:0.5 [D2+D3]:0.5 [C2+C3]:0.5 [B1+B2]:0.5 [C2+C3]:0.5 [D2+D3]:0.5 [B1+B2]:0.5 " +
+          "[Es3+Es4]:0.5 [D3+D4]:0.5 [C3+C4]:0.5 [B2+B3]:0.5 [A2+A3]:0.5 [B2+B3]:0.5 [C3+C4]:0.5 [A2+A3]:0.5 " +
+          "[D3+D4]:0.5 [C3+C4]:0.5 [B2+B3]:0.5 [A2+A3]:0.5 G3:0.5 D3:0.5 B2:0.5 D3:0.5 ",
+        bass2:"G2:0.5 ", bass2At:14,
+      },
+      { name:"Variation 2", beats:16,
+        notes:"B4:0.5 D5:0.5 G5:0.5 F5:0.5 Es5:0.5 D5:0.5 C5:0.5 B4:0.5 A4:0.5 C5:0.5 F5:0.5 Es5:0.5 D5:0.5 C5:0.5 B4:0.5 " +
+          "A4:0.5 G4:0.5 B4:0.5 Es5:0.5 D5:0.5 C5:0.5 B4:0.5 A4:0.5 G4:0.5 Fis4:0.5 A4:0.5 D5:0.5 C5:0.5 B4:0.5 A4:0.5 " +
+          "G4:1 ",
+        bass:"G3:1 B3:1 C4:1 Es3:1 F3:1 A3:1 B3:1 D3:1 Es3:1 G3:1 A3:1 C3:1 D3:1 Fis3:1 G3:1 G2:1 ",
+      },
+      { name:"Variation 3", beats:16,
+        notes:"G4:1 B4:1 C5:1 Es4:1 F4:1 A4:1 B4:1 D4:1 Es4:1 G4:1 A4:1 C4:1 D4:1 Fis4:1 G4:1 G3:1 ",
+        bass:"B2:0.5 D3:0.5 G3:0.5 F3:0.5 Es3:0.5 D3:0.5 C3:0.5 B2:0.5 A2:0.5 C3:0.5 F3:0.5 Es3:0.5 D3:0.5 C3:0.5 B2:0.5 " +
+          "A2:0.5 G2:0.5 B2:0.5 Es3:0.5 D3:0.5 C3:0.5 B2:0.5 A2:0.5 G2:0.5 Fis2:0.5 A2:0.5 D3:0.5 C3:0.5 B2:0.5 A2:0.5 " +
+          "G2:1 ",
+      },
+      { name:"Variation 4", beats:16,
+        notes:"B4:0.5 D5:0.5 G5:0.5 F5:0.5 Es5:0.5 D5:0.5 C5:0.5 B4:0.5 A4:0.5 C5:0.5 F5:0.5 Es5:0.5 D5:0.5 C5:0.5 B4:0.5 " +
+          "A4:0.5 G4:0.5 B4:0.5 Es5:0.5 D5:0.5 C5:0.5 B4:0.5 A4:0.5 G4:0.5 Fis4:1 D5:1 B4:0.75 A4:0.25 G4:1 ",
+        bass:"G2:0.5 G3:0.5 A3:0.5 B3:0.5 C2:0.5 C3:0.5 D3:0.5 Es3:0.5 F2:0.5 F3:0.5 G3:0.5 A3:0.5 B2:0.5 B3:0.5 C4:0.5 " +
+          "D4:0.5 Es2:0.5 Es3:0.5 F3:0.5 G3:0.5 A2:0.5 A3:0.5 B3:0.5 C4:0.5 D4:0.5 D3:0.5 E3:0.5 Fis3:0.5 G3:0.5 B2:0.5 " +
+          "C3:0.5 D3:0.5 ",
+      },
+      { name:"Variation 5", beats:16,
+        notes:"R:1/3 D5:1/3 C5:1/3 B4:1/3 C5:1/3 D5:1/3 Es5:1/3 F5:1/3 G5:1/3 C5:1/3 D5:1/3 Es5:1/3 A4:1/3 B4:1/3 C5:1/3 " +
+          "F4:1/3 F5:1/3 Es5:1/3 D5:1/3 Es5:1/3 F5:1/3 B4:1/3 C5:1/3 D5:1/3 G4:1/3 A4:1/3 B4:1/3 Es4:1/3 F4:1/3 G4:1/3 " +
+          "C4:1/3 D4:1/3 Es4:1/3 A3:1/3 B3:1/3 C4:1/3 R:4 ",
+        bass:"[B2+D3+G3]:2 [Es3+G3]:2 A3:2 [F3+B3]:2 [G3+B3]:2 G3:2 Fis3:1/3 G3:1/3 A3:1/3 D3:1/3 D4:1/3 C4:1/3 B3:1/3 " +
+          "C4:1/3 D4:1/3 G3:1 ",
+        bass2:"G2:2 C3:2 F3:2 B2:2 Es3:2 A2:1 C3:1 D3:1 D2:1 G2:1 B2:1/3 C3:1/3 D3:1/3 ",
+      },
+      { name:"Variation 6", beats:16,
+        notes:"[B4+D5]:2 [C5+Es5+G5]:2 [A4+C5]:2 [B4+D5]:2 G4:1 C5:1 [A4+C5]:1 B4:1 A4:2 B4:2 ",
+        rh2:"G4:2 G4:2 F4:2 F4:2 Es4:2 Fis4:1 [D4+G4]:1 [Es4+G4]:1 Fis4:1 G4:2 ",
+        bass:"G2:1/3 D4:1/3 C4:1/3 B3:1/3 C4:1/3 D4:1/3 Es3:1/3 F3:1/3 G3:1/3 C3:1/3 D3:1/3 Es3:1/3 A2:1/3 B2:1/3 C3:1/3 " +
+          "F2:1/3 F3:1/3 Es3:1/3 D3:1/3 Es3:1/3 F3:1/3 B2:1/3 C3:1/3 D3:1/3 Es3:1/3 F3:1/3 G3:1/3 C3:1/3 D3:1/3 Es3:1/3 " +
+          "D3:1/3 E3:1/3 Fis3:1/3 G3:1/3 A3:1/3 B3:1/3 C4:1/3 B3:1/3 A3:1/3 D4:1/3 C4:1/3 D4:1/3 B3:1/3 C4:1/3 D4:1/3 " +
+          "G3:1/3 A3:1/3 B3:1/3 ",
+      },
+      { name:"Variation 7", beats:16,
+        notes:"G5:0.75 F5:0.25 Es5:0.75 D5:0.25 C5:0.75 B4:0.25 A4:0.75 G4:0.25 F5:0.75 Es5:0.25 D5:0.75 C5:0.25 B4:0.75 " +
+          "A4:0.25 G4:0.75 F4:0.25 Es5:0.75 D5:0.25 C5:0.75 B4:0.25 A4:0.75 G4:0.25 Fis4:0.75 G4:0.25 D4:0.75 A4:0.25 " +
+          "D5:0.75 C5:0.25 B4:0.75 A4:0.25 G4:0.75 D5:0.25 ",
+        bass:"[B3+D4]:2 [G3+C4]:2 [A3+C4]:2 [F3+B3]:2 [G3+B3]:2 [Es3+A3]:2 [Fis3+A3]:2 [B2+D3+G3]:2 ",
+        bass2:"G3:2 Es3:2 F3:2 D3:2 Es3:2 C3:2 D3:2 G2:2 ",
+      },
+      { name:"Variation 8", beats:16,
+        notes:"G5:0.25 F5:0.25 Es5:0.25 D5:0.25 C5:0.25 B4:0.25 A4:0.25 G4:0.25 G5:0.25 F5:0.25 Es5:0.25 D5:0.25 C5:0.25 " +
+          "B4:0.25 A4:0.25 G4:0.25 F5:0.25 Es5:0.25 D5:0.25 C5:0.25 B4:0.25 A4:0.25 G4:0.25 F4:0.25 F5:0.25 Es5:0.25 " +
+          "D5:0.25 C5:0.25 B4:0.25 A4:0.25 G4:0.25 F4:0.25 Es5:0.25 D5:0.25 C5:0.25 B4:0.25 A4:0.25 G4:0.25 F4:0.25 " +
+          "Es4:0.25 Es5:0.25 D5:0.25 C5:0.25 B4:0.25 A4:0.25 G4:0.25 Fis4:0.25 G4:0.25 D5:0.25 C5:0.25 B4:0.25 A4:0.25 " +
+          "G4:0.25 Fis4:0.25 E4:0.25 D4:0.25 D5:0.25 C5:0.25 B4:0.25 A4:0.25 G4:0.25 Fis4:0.25 E4:0.25 D4:0.25 ",
+        bass:"[B3+D4]:2 [G3+C4]:2 [A3+C4]:2 [F3+B3]:2 [G3+B3]:2 [Es3+A3]:2 [Fis3+A3]:2 [B2+D3+G3]:2 ",
+        bass2:"G3:2 Es3:2 F3:2 D3:2 Es3:2 C3:2 D3:2 G2:2 ",
+      },
+      { name:"Variation 9", beats:16,
+        notes:"[B4+D5]:2 [C5+Es5]:2 [A4+C5]:2 [B4+D5]:2 [A4+C5+Es5]:2 [A4+D5]:1 B4:1 A4:2 [D4+G4]:2 ",
+        rh2:"G4:2 G4:2 F4:2 F4:2 G4:2 Fis4:1 [D4+G4]:1 [Es4+G4]:1 [D4+Fis4]:1 B3:2 ",
+        bass:"G2:0.25 A2:0.25 B2:0.25 C3:0.25 D3:0.25 E3:0.25 Fis3:0.25 G3:0.25 C3:0.25 D3:0.25 Es3:0.25 F3:0.25 G3:0.25 " +
+          "A3:0.25 B3:0.25 C4:0.25 F2:0.25 G2:0.25 A2:0.25 B2:0.25 C3:0.25 D3:0.25 Es3:0.25 F3:0.25 B2:0.25 C3:0.25 " +
+          "D3:0.25 Es3:0.25 F3:0.25 G3:0.25 A3:0.25 B3:0.25 C3:0.25 D3:0.25 Es3:0.25 F3:0.25 G3:0.25 A3:0.25 B3:0.25 " +
+          "C4:0.25 D4:0.5 Fis3:0.5 G3:0.5 B2:0.5 C3:0.5 A2:0.5 D3:0.5 D2:0.5 G2:0.5 B2:0.5 C3:0.5 D3:0.5 ",
+      },
+      { name:"Variation 10", beats:16,
+        notes:"R:0.25 B5:0.25 A5:0.25 B5:0.25 G5:0.25 B5:0.25 F5:0.25 B5:0.25 Es5:0.25 B5:0.25 D5:0.25 B5:0.25 C5:0.25 " +
+          "B5:0.25 B4:0.25 B5:0.25 A4:0.25 A5:0.25 G5:0.25 A5:0.25 F5:0.25 A5:0.25 Es5:0.25 A5:0.25 D5:0.25 A5:0.25 " +
+          "C5:0.25 A5:0.25 B4:0.25 A5:0.25 A4:0.25 A5:0.25 G4:0.25 G5:0.25 F5:0.25 G5:0.25 Es5:0.25 G5:0.25 D5:0.25 " +
+          "G5:0.25 C5:0.25 G5:0.25 B4:0.25 G5:0.25 A4:0.25 G5:0.25 G4:0.25 G5:0.25 A4:0.25 G5:0.25 Fis5:0.25 E5:0.25 " +
+          "Fis5:0.25 G5:0.25 E5:0.25 Fis5:0.25 G5:0.25 D5:0.25 C5:0.25 D5:0.25 B4:0.25 C5:0.25 A4:0.25 B4:0.25 ",
+        rh2:"G4:0.5 ",
+        bass:"[B3+D4]:2 [G3+C4]:2 [A3+C4]:2 [F3+B3]:2 [G3+B3]:2 [C3+A3]:2 D3:1 D2:1 G2:1 G1:1 ",
+        bass2:"G3:2 C3:2 F3:2 B2:2 Es3:2 A2:2 ",
+      },
+      { name:"Variation 11", beats:16,
+        notes:"G4:0.25 D5:0.25 B4:0.25 D5:0.25 G4:0.25 D5:0.25 B4:0.25 D5:0.25 G4:0.25 Des5:0.25 B4:0.25 Des5:0.25 G4:0.25 " +
+          "Des5:0.25 B4:0.25 Des5:0.25 F4:0.25 C5:0.25 A4:0.25 C5:0.25 F4:0.25 C5:0.25 A4:0.25 C5:0.25 F4:0.25 H4:0.25 " +
+          "Gis4:0.25 H4:0.25 F4:0.25 H4:0.25 Gis4:0.25 H4:0.25 E4:0.25 B4:0.25 G4:0.25 B4:0.25 E4:0.25 B4:0.25 G4:0.25 " +
+          "B4:0.25 D4:0.25 A4:0.25 Fis4:0.25 A4:0.25 D4:0.25 B4:0.25 G4:0.25 B4:0.25 Es4:0.25 A4:0.25 G4:0.25 A4:0.25 " +
+          "D4:0.25 A4:0.25 Fis4:0.25 A4:0.25 B4:0.25 G4:0.25 F4:0.25 Es4:0.25 D4:0.25 ",
+        bass:"[B3+D4]:2 [G3+B3]:2 [F3+A3]:2 [F3+Gis3]:2 [E3+G3]:2 [D3+Fis3]:1 [D3+G3]:1 [C2+C3]:1 [D2+D3]:1 [G2+G3]:1 R:1 ",
+        bass2:"G3:2 E3:2 Es3:2 D3:2 Cis3:2 C3:1 B2:1 R:3.25 C4:0.25 B3:0.25 A3:0.25 ",
+      },
+      { name:"Variation 12", beats:16,
+        notes:"D5:0.25 B5:0.25 G5:0.25 B5:0.25 D5:0.25 B5:0.25 G5:0.25 B5:0.25 Cis5:0.25 B5:0.25 G5:0.25 B5:0.25 Cis5:0.25 " +
+          "B5:0.25 G5:0.25 B5:0.25 C5:0.25 A5:0.25 F5:0.25 A5:0.25 C5:0.25 A5:0.25 F5:0.25 A5:0.25 H4:0.25 As5:0.25 " +
+          "F5:0.25 As5:0.25 H4:0.25 As5:0.25 F5:0.25 As5:0.25 B4:0.25 G5:0.25 E5:0.25 G5:0.25 B4:0.25 G5:0.25 E5:0.25 " +
+          "G5:0.25 A4:0.25 Fis5:0.25 D5:0.25 Fis5:0.25 B4:0.25 G5:0.25 D5:0.25 G5:0.25 A4:0.25 G5:0.25 Es5:0.25 G5:0.25 " +
+          "A4:0.25 Fis5:0.25 C5:0.25 Fis5:0.25 G5:0.25 D5:0.25 C5:0.25 D5:0.25 B4:0.25 C5:0.25 A4:0.25 B4:0.25 ",
+        bass:"[B3+D4]:2 [G3+B3]:2 [F3+A3]:2 [F3+H3]:2 [E3+B3]:2 A3:1 G3:1 [Es3+A3]:1 A3:1 [B2+D3+G3]:2 ",
+        bass2:"G3:2 E3:2 Es3:2 D3:2 Cis3:2 C3:1 B2:1 C3:1 D3:1 G2:2 ",
+      },
+      { name:"Variation 13", beats:16,
+        notes:"[B4+D5]:2 [C5+Es5]:2 [A4+C5]:2 [B4+D5]:2 [G4+A4+C5]:2 [Fis4+A4+C5]:1 [G4+B4]:1 A4:2 B4:2 ",
+        rh2:"G4:2 G4:2 F4:2 F4:2 Es4:2 D4:1 D4:1 [Es4+G4]:1 [D4+Fis4]:1 [D4+G4]:2 ",
+        bass:"G2:0.25 B2:0.25 D3:0.25 G3:0.25 G2:0.25 B2:0.25 D3:0.25 G3:0.25 C3:0.25 Es3:0.25 G3:0.25 C4:0.25 C3:0.25 " +
+          "Es3:0.25 G3:0.25 C4:0.25 F2:0.25 A2:0.25 C3:0.25 F3:0.25 F2:0.25 A2:0.25 C3:0.25 F3:0.25 B2:0.25 D3:0.25 " +
+          "F3:0.25 B3:0.25 B2:0.25 D3:0.25 F3:0.25 B3:0.25 C3:0.25 Es3:0.25 G3:0.25 C4:0.25 C3:0.25 Es3:0.25 G3:0.25 " +
+          "C4:0.25 D3:0.5 Fis3:0.5 G3:0.5 B2:0.5 C3:0.5 A2:0.5 D3:0.5 D2:0.5 G2:0.25 G3:0.25 Fis3:0.25 G3:0.25 D3:0.25 " +
+          "G3:0.25 B2:0.25 D3:0.25 ",
+      },
+      { name:"Variation 14", beats:16,
+        notes:"D4:0.25 G4:0.25 B4:0.25 D5:0.25 D4:0.25 G4:0.25 B4:0.25 D5:0.25 Es4:0.25 G4:0.25 B4:0.25 Es5:0.25 Es4:0.25 " +
+          "G4:0.25 B4:0.25 Es5:0.25 F4:0.25 A4:0.25 C5:0.25 Es5:0.25 F4:0.25 A4:0.25 C5:0.25 Es5:0.25 D4:0.25 F4:0.25 " +
+          "B4:0.25 D5:0.25 D4:0.25 F4:0.25 B4:0.25 D5:0.25 G4:0.25 B4:0.25 Es5:0.25 G5:0.25 G4:0.25 B4:0.25 Es5:0.25 " +
+          "G5:0.25 A4:0.25 C5:0.25 Es5:0.25 G5:0.25 A4:0.25 C5:0.25 Es5:0.25 G5:0.25 A4:0.25 C5:0.25 D5:0.25 Fis5:0.25 " +
+          "A4:0.25 C5:0.25 D5:0.25 Fis5:0.25 G4:0.25 B4:0.25 D5:0.25 G5:0.25 G4:0.25 B4:0.25 D5:0.25 G5:0.25 ",
+        bass:"[D3+G3]:2 [Es3+G3]:2 [C3+F3]:2 [D3+F3]:2 G3:2 [Es3+A3]:2 [Fis3+A3]:2 [B2+D3+G3]:2 ",
+        bass2:"G2:2 C3:2 F2:2 B2:2 Es3:2 C3:2 D3:2 G2:2 ",
+      },
+      { name:"Variation 15", beats:16,
+        notes:"D4:0.25 G4:0.25 B4:0.25 D5:0.25 D4:0.25 G4:0.25 B4:0.25 D5:0.25 Es4:0.25 G4:0.25 B4:0.25 Es5:0.25 Es4:0.25 " +
+          "G4:0.25 B4:0.25 Es5:0.25 F4:0.25 A4:0.25 C5:0.25 Es5:0.25 F4:0.25 A4:0.25 C5:0.25 Es5:0.25 D4:0.25 F4:0.25 " +
+          "B4:0.25 D5:0.25 D4:0.25 F4:0.25 B4:0.25 D5:0.25 G4:0.25 B4:0.25 Es5:0.25 G5:0.25 G4:0.25 B4:0.25 Es5:0.25 " +
+          "G5:0.25 A4:0.25 C5:0.25 Es5:0.25 G5:0.25 A4:0.25 C5:0.25 Es5:0.25 G5:0.25 G4:0.25 B4:0.25 D5:0.25 G5:0.25 " +
+          "A4:0.25 C5:0.25 D5:0.25 Fis5:0.25 [B4+D5+G5]:2 ",
+        rh2:"G4:2 ", rh2At:14,
+        bass:"B2:0.25 D3:0.25 G3:0.25 B3:0.25 B2:0.25 D3:0.25 G3:0.25 B3:0.25 C3:0.25 Es3:0.25 G3:0.25 C4:0.25 C3:0.25 " +
+          "Es3:0.25 G3:0.25 C4:0.25 A2:0.25 C3:0.25 Es3:0.25 F3:0.25 A2:0.25 C3:0.25 Es3:0.25 F3:0.25 B2:0.25 D3:0.25 " +
+          "F3:0.25 B3:0.25 B2:0.25 D3:0.25 F3:0.25 B3:0.25 Es3:0.25 G3:0.25 B3:0.25 Es4:0.25 Es3:0.25 G3:0.25 B3:0.25 " +
+          "Es4:0.25 C3:0.25 Es3:0.25 G3:0.25 C4:0.25 C3:0.25 Es3:0.25 G3:0.25 C4:0.25 D3:0.25 G3:0.25 B3:0.25 D4:0.25 " +
+          "D3:0.5 D2:0.5 [B2+D3+G3]:2 ",
+        bass2:"G2:2 ", bass2At:14,
+      },
+    ]}
+};
+PIECES.forEach(function(p){ if (ORIGINALS[p.id]) p.original = ORIGINALS[p.id]; });
+
 function pieceBarBeats(piece){ return piece.time[0] * 4 / piece.time[1] / (piece.beatValue || 1); }
 function pieceSectionNotes(piece, secIdx){
   if (secIdx >= 0) return parseNotes(piece.sections[secIdx].notes);
@@ -751,39 +1100,90 @@ function pieceSectionNotes(piece, secIdx){
 }
 var DIFF_LABELS = {1:"Leicht", 2:"Mittel", 3:"Schwer"};
 function diffLabel(piece){ return DIFF_LABELS[piece.diff] || "Leicht"; }
-function pieceMeta(piece){
-  return piece.composer + " · " + piece.key + " · " + piece.time[0] + "/" + piece.time[1] +
+function sheetVersionOf(piece){
+  return piece.original && sheetVersion === "original" ? "original" : "simple";
+}
+function pieceMeta(piece, version){
+  var info = version === "original" && piece.original ? piece.original.info : piece.info;
+  var composer = version === "original" && piece.original && piece.original.composer
+    ? piece.original.composer : piece.composer;
+  return composer + " · " + piece.key + " · " + piece.time[0] + "/" + piece.time[1] +
     " · Schwierigkeit: " + diffLabel(piece) + " " +
     "●".repeat(piece.diff) + "○".repeat(Math.max(0, 3 - piece.diff)) +
-    (piece.info ? " · " + piece.info : "");
+    (info ? " · " + info : "");
 }
-function pieceSourceHtml(piece){
-  var html = "<b>Quelle:</b> " + escHtml(piece.source || "–") +
-    (piece.sourceUrl ? ' <a href="' + escHtml(piece.sourceUrl) +
+function pieceSourceHtml(piece, version, withLabel){
+  var src = version === "original" && piece.original ? piece.original : piece;
+  var html = "";
+  if (withLabel && piece.original)
+    html += "<b>Fassung:</b> " + (version === "original"
+      ? "Originalsatz (beide Hände wie in der Ausgabe)"
+      : "Vereinfacht (Melodie, linke Hand aus Akkorden erzeugt)") + "<br>";
+  html += "<b>Quelle:</b> " + escHtml(src.source || "–") +
+    (src.sourceUrl ? ' <a href="' + escHtml(src.sourceUrl) +
       '" target="_blank" rel="noopener">Quelle öffnen ↗</a>' : "") +
-    "<br><b>Lizenz:</b> " + escHtml(piece.license || "–") +
-    "<br><b>Status:</b> " + escHtml(piece.status || "–");
+    "<br><b>Lizenz:</b> " + escHtml(src.license || "–") +
+    "<br><b>Status:</b> " + escHtml(src.status || "–");
   return html;
 }
 function renderPieceOverview(){
   var box = document.getElementById("pieceOverview");
   if (!box) return;
   box.innerHTML = PIECES.map(function(piece){
-    return '<div class="ov-row"><span class="ov-title">' + escHtml(piece.title) + "</span> " +
+    var html = '<div class="ov-row"><span class="ov-title">' + escHtml(piece.title) + "</span> " +
       '<span class="ov-diff">' + diffLabel(piece) + " " +
-      "●".repeat(piece.diff) + "○".repeat(Math.max(0, 3 - piece.diff)) + "</span><br>" +
-      pieceSourceHtml(piece) + "</div>";
+      "●".repeat(piece.diff) + "○".repeat(Math.max(0, 3 - piece.diff)) + "</span><br>";
+    if (piece.original){
+      html += "<b>Vereinfachte Fassung:</b><br>" + pieceSourceHtml(piece, "simple") +
+        "<br><b>Originalsatz:</b><br>" + pieceSourceHtml(piece, "original");
+    } else {
+      html += pieceSourceHtml(piece, "simple");
+    }
+    return html + "</div>";
   }).join("");
 }
-/* Takte mit rechter + linker Hand fürs Notenblatt */
-function pieceBars(piece){
+/* Takte mit rechter + linker Hand fürs Notenblatt.
+   version "original": beide Hände und beide Stimmen wie in der Ausgabe,
+   keine erzeugte Begleitung. version "simple": Melodie + linke Hand
+   aus Akkorden (oder eigenen Bass-Noten). */
+function pieceBars(piece, version){
+  var orig = version === "original" && !!piece.original;
+  var src = orig ? piece.original : piece;
   var barBeats = pieceBarBeats(piece), pickup = piece.pickup || 0;
-  var events = [], chords = [], t = 0, idx = 0;
-  piece.sections.forEach(function(sec, si){
-    parseNotes(sec.notes).forEach(function(n){
-      events.push({note:n, start:t, idx:idx++, section:si}); t += n.dur;
+  var events = [], bassEvents = [], chords = [], sectionStarts = [];
+  var t = 0, hasBass = false;
+  function addVoice(sec, field, list, voice, secStart){
+    if (!sec[field]) return 0;
+    var clock = secStart + (sec[field + "At"] || 0), pendingGrace = [];
+    parseNotes(sec[field]).forEach(function(n){
+      var ev = {note:n, start:clock, voice:voice, idx:0};
+      if (n.grace){
+        pendingGrace.push(ev);
+      } else {
+        var graceTotal = pendingGrace.reduce(function(a, g){ return a + g.note.dur; }, 0);
+        var at = clock - graceTotal;
+        pendingGrace.forEach(function(g){
+          g.start = at; g.graceFor = clock; at += g.note.dur; list.push(g);
+        });
+        pendingGrace = [];
+        list.push(ev);
+        clock += n.dur;
+      }
     });
+    pendingGrace.forEach(function(g){ g.start = clock; g.graceFor = clock; list.push(g); });
+    return clock - secStart;
+  }
+  src.sections.forEach(function(sec){
+    var secStart = t;
+    sectionStarts.push({start:secStart, name:sec.name || null});
+    var dur = sec.beats || 0;
+    dur = Math.max(dur, addVoice(sec, "notes", events, 1, secStart));
+    dur = Math.max(dur, addVoice(sec, "rh2", events, 2, secStart));
+    if (sec.bass || sec.bass2) hasBass = true;
+    dur = Math.max(dur, addVoice(sec, "bass", bassEvents, 1, secStart));
+    dur = Math.max(dur, addVoice(sec, "bass2", bassEvents, 2, secStart));
     (sec.chords || []).forEach(function(c){ chords.push(c); });
+    t = secStart + dur;
   });
   var total = t, bars = [], barStart = 0, cap = pickup || barBeats, bi = 0;
   while (barStart < total - 1e-6){
@@ -792,26 +1192,24 @@ function pieceBars(piece){
     barStart += cap; cap = barBeats; bi++;
   }
   if (!bars.length) bars.push({start:0, cap:barBeats, rh:[], bass:[], chord:"", number:1, section:null});
-  var seenSections = {};
-  events.forEach(function(ev){
-    var bar = bars[bars.length - 1];
+  function barFor(time){
     for (var i = 0; i < bars.length; i++)
-      if (ev.start >= bars[i].start - 1e-6 && ev.start < bars[i].start + bars[i].cap - 1e-6){ bar = bars[i]; break; }
-    bar.rh.push({note:ev.note, startInBar:ev.start - bar.start, idx:ev.idx});
-    if (!seenSections[ev.section]){
-      seenSections[ev.section] = true;
-      bar.section = piece.sections[ev.section].name || null;
-    }
+      if (time >= bars[i].start - 1e-6 && time < bars[i].start + bars[i].cap - 1e-6)
+        return bars[i];
+    return bars[bars.length - 1];
+  }
+  sectionStarts.forEach(function(s){
+    if (s.name) barFor(s.start).section = s.name;
   });
-  /* linke Hand: eigene Bass-Noten oder aus Akkorden erzeugt */
-  var bassEvents = [], bt = 0, bidx = 0, hasBass = piece.sections.some(function(s){ return s.bass; });
-  if (hasBass){
-    piece.sections.forEach(function(sec){
-      parseNotes(sec.bass || "").forEach(function(n){
-        bassEvents.push({note:n, start:bt, idx:bidx++}); bt += n.dur;
-      });
-    });
-  } else {
+  events.sort(function(a, b){ return a.start - b.start || a.voice - b.voice; });
+  events.forEach(function(ev, i){
+    ev.idx = i;
+    var bar = barFor(ev.graceFor != null ? ev.graceFor : ev.start);
+    ev.startInBar = ev.start - bar.start;
+    bar.rh.push(ev);
+  });
+  /* linke Hand erzeugen, wenn keine eigenen Bass-Noten da sind */
+  if (!hasBass){
     bars.forEach(function(bar){
       var notes = [], chord = bar.chord;
       if (!chord && piece.autoBass){
@@ -831,16 +1229,21 @@ function pieceBars(piece){
         else notes = [shiftNote(r, 0, 0, bar.cap)];
       }
       var at = bar.start;
-      notes.forEach(function(n){ bassEvents.push({note:n, start:at, idx:bidx++}); at += n.dur; });
+      notes.forEach(function(n){
+        bassEvents.push({note:n, start:at, voice:1, idx:0}); at += n.dur;
+      });
     });
   }
-  bassEvents.forEach(function(ev){
-    var bar = bars[bars.length - 1];
-    for (var i = 0; i < bars.length; i++)
-      if (ev.start >= bars[i].start - 1e-6 && ev.start < bars[i].start + bars[i].cap - 1e-6){ bar = bars[i]; break; }
-    bar.bass.push({note:ev.note, startInBar:ev.start - bar.start, idx:ev.idx});
+  bassEvents.sort(function(a, b){ return a.start - b.start || a.voice - b.voice; });
+  bassEvents.forEach(function(ev, i){
+    ev.idx = i;
+    var bar = barFor(ev.graceFor != null ? ev.graceFor : ev.start);
+    ev.startInBar = ev.start - bar.start;
+    bar.bass.push(ev);
   });
-  return {bars:bars, total:total, bassEvents:bassEvents, events:events};
+  return {bars:bars, total:total, bassEvents:bassEvents, events:events, original:orig,
+          rhTwoVoices:events.some(function(e){ return e.voice === 2; }),
+          bassTwoVoices:bassEvents.some(function(e){ return e.voice === 2; })};
 }
 var MELODIES = PIECES.map(function(p){
   return {name:p.title, diff:p.diff, tempo:p.tempo,
@@ -859,6 +1262,7 @@ var learn = { melody:0, section:-1, list:[], active:false, idx:0, errors:0, poin
 var timers = [];                   // Autoplay-/Playback-Timer
 var playing = null;                // "preview" | "rec" | null
 var rec = { recording:false, events:[], t0:0 };
+var sheetVersion = "simple";   // "simple" | "original" (nur Klassiker)
 
 /* ---------- Audio ---------- */
 var AC = null, master = null;
@@ -1261,8 +1665,9 @@ function selectMelody(i){
   tempoEl.value = piece.tempo;
   document.getElementById("tempoVal").textContent = piece.tempo;
   document.getElementById("pieceInfoLearn").textContent = pieceMeta(piece);
-  document.getElementById("pieceSourceLearn").innerHTML = pieceSourceHtml(piece);
-  document.getElementById("pieceSourceSheet").innerHTML = pieceSourceHtml(piece);
+  document.getElementById("pieceSourceLearn").innerHTML = pieceSourceHtml(piece, "simple");
+  document.getElementById("pieceSourceSheet").innerHTML =
+    pieceSourceHtml(piece, sheetVersionOf(piece), true);
   renderPieceOverview();
   setStats(0, learn.list.length, 0, 0, 0);
   var secName = learn.section >= 0 ? " (" + piece.sections[learn.section].name + ")" : "";
@@ -1435,24 +1840,41 @@ function applyZoom(){
 }
 function renderSheet(resetScroll){
   var piece = PIECES[learn.melody]; if (!piece) return;
-  document.getElementById("sheetTitle").textContent = piece.title;
-  document.getElementById("fsTitle").textContent = piece.title;
-  document.getElementById("sheetMeta").textContent = pieceMeta(piece);
+  var version = sheetVersionOf(piece), orig = version === "original";
+  document.getElementById("sheetTitle").textContent =
+    piece.title + (orig ? " – Originalsatz" : "");
+  document.getElementById("fsTitle").textContent =
+    piece.title + (orig ? " · Originalsatz" : "");
+  document.getElementById("sheetMeta").textContent = pieceMeta(piece, version);
+  document.getElementById("pieceSourceSheet").innerHTML =
+    pieceSourceHtml(piece, version, true);
+  var vRow = document.getElementById("versionRow");
+  vRow.classList.toggle("hidden", !piece.original);
+  document.getElementById("btnVersionSimple").classList.toggle("on", !orig);
+  document.getElementById("btnVersionSimple").setAttribute("aria-pressed", !orig);
+  document.getElementById("btnVersionOriginal").classList.toggle("on", orig);
+  document.getElementById("btnVersionOriginal").setAttribute("aria-pressed", orig);
+  document.getElementById("versionHint").textContent = orig
+    ? "Beide Hände wie in der Ausgabe"
+    : "Melodie + erzeugte linke Hand";
   var box = document.getElementById("sheetScroll");
   var scrollRatio = 0;
   if (!resetScroll && box.scrollHeight > box.clientHeight)
     scrollRatio = box.scrollTop / (box.scrollHeight - box.clientHeight);
-  var key = learn.melody + ":" + piece.id;
+  var key = learn.melody + ":" + piece.id + ":" + version;
   if (key !== sheetPieceKey){
     sheetPieceKey = key;
-    document.getElementById("sheetTempo").value = piece.tempo;
-    document.getElementById("sheetTempoVal").textContent = piece.tempo;
+    var tempo = orig && piece.original.tempo ? piece.original.tempo : piece.tempo;
+    document.getElementById("sheetTempo").value = tempo;
+    document.getElementById("sheetTempoVal").textContent = tempo;
   }
   var layout = sheetLayout(); sheetLayoutW = layout.W;
-  var data = pieceBars(piece); lastSheet = data;
+  var data = pieceBars(piece, version); lastSheet = data;
   var systems = [], cur = [], curW = 0;
   data.bars.forEach(function(bar){
-    bar.weight = Math.max(bar.rh.length, bar.bass.length, 3);
+    bar.weight = Math.max(
+      new Set(bar.rh.map(function(e){ return Math.round(e.startInBar * 24); })).size,
+      new Set(bar.bass.map(function(e){ return Math.round(e.startInBar * 24); })).size, 3);
     if (cur.length && (curW + bar.weight > layout.maxWeight || cur.length >= layout.maxBars)){
       systems.push(cur); cur = []; curW = 0;
     }
@@ -1462,7 +1884,7 @@ function renderSheet(resetScroll){
   var keyCount = Math.max(piece.flats || 0, piece.sharps || 0);
   var margin = layout.margin + keyCount * 14;
   document.getElementById("sheetInner").innerHTML = systems.map(function(sys, si){
-    return drawSystem(piece, sys, si, margin, data.bars, layout.W);
+    return drawSystem(piece, sys, si, margin, data.bars, layout.W, data);
   }).join("");
   applyZoom();
   box.scrollTop = resetScroll ? 0 :
@@ -1470,17 +1892,35 @@ function renderSheet(resetScroll){
   document.querySelectorAll("#sheetInner .sheet-note").forEach(function(el){
     el.addEventListener("click", function(){
       audio();
-      var midi = +el.getAttribute("data-midi");
-      startVoice(midi, 0.9);
+      var midis = el.getAttribute("data-midis").split(",").map(Number);
+      midis.forEach(function(midi){ startVoice(midi, 0.9 / Math.sqrt(midis.length)); });
       el.classList.add("playing");
-      setTimeout(function(){ releaseVoice(midi); el.classList.remove("playing"); }, 650);
+      setTimeout(function(){
+        midis.forEach(releaseVoice); el.classList.remove("playing");
+      }, 650);
     });
   });
 }
-function drawSystem(piece, sys, si, margin, allBars, W){
+function drawSystem(piece, sys, si, margin, allBars, W, data){
   W = W || 920;
-  var H = sheetNames ? 214 : 190;
-  var trebleTop = 48, bassTop = 130, gap = 11, ink = "#2b2118";
+  data = data || {};
+  /* Platz für sehr hohe rechte Hand (Für Elise Triolenlauf bis E7)
+     und sehr tiefe linke Hand (Passacaglia bis G1) */
+  var maxRhStep = -99, minBassStep = 99;
+  sys.forEach(function(bar){
+    bar.rh.forEach(function(e){
+      (e.note.pitches || []).forEach(function(p){ maxRhStep = Math.max(maxRhStep, p.step); });
+    });
+    bar.bass.forEach(function(e){
+      if (!e.note.clefTreble)
+        (e.note.pitches || []).forEach(function(p){ minBassStep = Math.min(minBassStep, p.step); });
+    });
+  });
+  var extraTop = Math.max(0, maxRhStep - 39) * 5.5;
+  var extraBottom = Math.max(0, 16 - minBassStep) * 5.5;
+  var trebleTop = 48 + extraTop, bassTop = trebleTop + 82, gap = 11, ink = "#2b2118";
+  var H = (sheetNames ? 214 : 190) + extraTop + extraBottom;
+  var namesY = H - 9;
   var avail = W - margin - 14;
   var totalW = sys.reduce(function(a, b){ return a + b.weight; }, 0);
   var out = ['<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Notenblatt ' +
@@ -1520,10 +1960,16 @@ function drawSystem(piece, sys, si, margin, allBars, W){
       out.push('<text x="' + (x + 4) + '" y="17" font-size="15.5" font-weight="800" fill="#b45309">' +
         escHtml(bar.section) + '</text>');
     if (bar.chord)
-      out.push('<text x="' + (x + 6) + '" y="37" font-size="16.5" font-weight="800" fill="#92400e">' +
+      out.push('<text x="' + (x + 6) + '" y="' + (trebleTop - 11) + '" font-size="16.5" font-weight="800" fill="#92400e">' +
         escHtml(bar.chord.split("+").join(" – ")) + '</text>');
-    out.push(drawStaffNotes(piece, bar.rh, x, barW, bar.cap, trebleTop, 38, 30, false));
-    out.push(drawStaffNotes(piece, bar.bass, x, barW, bar.cap, bassTop, 26, 18, true));
+    /* Zwei Stimmen nur in Takten, in denen die zweite Stimme vorkommt;
+       sonst Halsrichtung nach Tonhöhe wie üblich. */
+    out.push(drawStaffNotes(piece, bar.rh, x, barW, bar.cap, trebleTop, 38, 30, false,
+      {twoVoices:bar.rh.some(function(e){ return e.voice === 2; }),
+       original:!!data.original, namesY:namesY}));
+    out.push(drawStaffNotes(piece, bar.bass, x, barW, bar.cap, bassTop, 26, 18, true,
+      {twoVoices:bar.bass.some(function(e){ return e.voice === 2; }),
+       original:!!data.original, namesY:namesY}));
     var endX = x + barW, isLast = bar === allBars[allBars.length - 1];
     out.push('<line x1="' + endX + '" x2="' + endX + '" y1="' + trebleTop + '" y2="' + (bassTop + 44) +
       '" stroke="' + ink + '" stroke-width="' + (isLast ? 3.4 : 1.2) + '"/>');
@@ -1535,38 +1981,62 @@ function drawSystem(piece, sys, si, margin, allBars, W){
   out.push("</svg>");
   return out.join("");
 }
-function drawStaffNotes(piece, events, barX, barW, cap, staffTop, topStep, bottomStep, isBass){
+function drawStaffNotes(piece, events, barX, barW, cap, staffTop, topStep, bottomStep, isBass, opts){
+  opts = opts || {};
   var ink = "#2b2118", keyMap = keyAccMap(piece);
+  var clefShown = false;
   var items = events.map(function(ev){
     var n = ev.note;
     var x = barX + 22 + Math.max(0, barW - 44) * (cap ? ev.startInBar / cap : 0);
-    if (n.rest) return {ev:ev, x:x, rest:true, dd:n.dur * (piece.beatValue || 1)};
-    var y = staffTop + (topStep - n.step) * 5.5;
-    var stemUp = isBass ? n.step < 22 : n.step < 34;
-    return {ev:ev, n:n, x:x, y:y, dd:n.dur * (piece.beatValue || 1), stemUp:stemUp,
-            stemX:x + (stemUp ? 7.8 : -7.8), stemY:y + (stemUp ? -38 : 38), beamed:false};
+    if (n.grace) x = Math.max(barX + 10, x);
+    if (n.rest) return {ev:ev, x:x, rest:true, dd:n.dur * (piece.beatValue || 1),
+                        voice:ev.voice || 1};
+    var treblePos = isBass && n.clefTreble;
+    var effTop = treblePos ? 38 : topStep, effBottom = treblePos ? 30 : bottomStep;
+    var pitches = n.pitches && n.pitches.length ? n.pitches : [n];
+    var ys = pitches.map(function(p){ return staffTop + (effTop - p.step) * 5.5; });
+    var avgStep = pitches.reduce(function(a, p){ return a + p.step; }, 0) / pitches.length;
+    var stemUp = opts.twoVoices ? (ev.voice || 1) === 1
+      : (isBass && !treblePos ? avgStep < 22 : avgStep < 34);
+    var stemLen = n.grace ? 27 : 38;
+    var it = {ev:ev, n:n, pitches:pitches, x:x, ys:ys, effTop:effTop, effBottom:effBottom,
+            dd:n.dur * (piece.beatValue || 1), stemUp:stemUp, voice:ev.voice || 1,
+            grace:!!n.grace, treblePos:treblePos, beamed:false,
+            stemX:x + (stemUp ? 7.8 : -7.8),
+            stemY:(stemUp ? Math.min.apply(null, ys) - stemLen
+                          : Math.max.apply(null, ys) + stemLen)};
+    if (treblePos && !clefShown){ it.clefFirst = true; clefShown = true; }
+    return it;
   });
-  /* Balken für Achtel/Sechzehntel-Gruppen (nur rechte Hand) */
+  /* Balken für Achtel/Sechzehntel-Gruppen, pro Stimme getrennt.
+     Im Originalsatz auch in der linken Hand. */
   var groups = [];
-  if (!isBass){
-    var curG = [], curBeat = null;
-    items.concat([null]).forEach(function(it){
-      var ok = it && !it.rest && it.dd <= 0.75;
-      var beat = ok ? Math.floor(it.ev.startInBar * (piece.beatValue || 1) + 1e-6) : null;
-      if (ok && curG.length && beat === curBeat){ curG.push(it); return; }
-      if (curG.length > 1) groups.push(curG);
-      curG = ok ? [it] : []; curBeat = beat;
+  if (opts.original || !isBass){
+    [1, 2].forEach(function(voice){
+      var curG = [], curBeat = null;
+      items.filter(function(it){ return it.voice === voice; }).concat([null])
+      .forEach(function(it){
+        var ok = it && !it.rest && !it.grace && it.dd <= 0.75;
+        var beat = ok ? Math.floor(it.ev.startInBar * (piece.beatValue || 1) + 1e-6) : null;
+        if (ok && curG.length && beat === curBeat){ curG.push(it); return; }
+        if (curG.length > 1) groups.push(curG);
+        curG = ok ? [it] : []; curBeat = beat;
+      });
     });
     groups.forEach(function(g){
-      var avg = g.reduce(function(a, it){ return a + it.n.step; }, 0) / g.length;
-      var up = avg < 34;
+      var up = opts.twoVoices ? g[0].voice === 1
+        : g.reduce(function(a, it){
+            return a + it.pitches.reduce(function(s, p){ return s + p.step; }, 0) / it.pitches.length;
+          }, 0) / g.length < (isBass && !g[0].treblePos ? 22 : 34);
       g.forEach(function(it){
         it.beamed = true; it.stemUp = up; it.stemX = it.x + (up ? 7.8 : -7.8);
       });
-      var y1 = g[0].y + (up ? -38 : 38), y2 = g[g.length - 1].y + (up ? -38 : 38);
+      var y1 = (up ? Math.min.apply(null, g[0].ys) : Math.max.apply(null, g[0].ys)) + (up ? -38 : 38);
+      var y2 = (up ? Math.min.apply(null, g[g.length - 1].ys)
+                   : Math.max.apply(null, g[g.length - 1].ys)) + (up ? -38 : 38);
       if (y2 - y1 > 10) y2 = y1 + 10; if (y1 - y2 > 10) y2 = y1 - 10;
-      var minY = Math.min.apply(null, g.map(function(it){ return it.y; }));
-      var maxY = Math.max.apply(null, g.map(function(it){ return it.y; }));
+      var minY = Math.min.apply(null, g.map(function(it){ return Math.min.apply(null, it.ys); }));
+      var maxY = Math.max.apply(null, g.map(function(it){ return Math.max.apply(null, it.ys); }));
       if (up){ y1 = Math.min(y1, minY - 30); y2 = Math.min(y2, minY - 30); }
       else { y1 = Math.max(y1, maxY + 30); y2 = Math.max(y2, maxY + 30); }
       g.forEach(function(it, i){
@@ -1579,43 +2049,66 @@ function drawStaffNotes(piece, events, barX, barW, cap, staffTop, topStep, botto
   items.forEach(function(it){
     if (it.rest){
       var rsym = it.dd >= 4 ? "𝄻" : it.dd >= 2 ? "𝄼" : it.dd >= 1 ? "𝄽" : it.dd >= 0.5 ? "𝄾" : "𝄿";
-      out.push('<text x="' + it.x + '" y="' + (staffTop + 33) + '" font-size="29" text-anchor="middle" fill="' + ink + '">' + rsym + '</text>');
+      var ry = staffTop + 33 + (opts.twoVoices && it.voice === 2 ? (isBass ? -13 : 15) : 0);
+      out.push('<text x="' + it.x + '" y="' + ry + '" font-size="' +
+        (opts.twoVoices ? 24 : 29) + '" text-anchor="middle" fill="' + ink + '">' + rsym + '</text>');
       return;
     }
     var n = it.n, g = [];
     var attr = isBass ? 'data-bidx="' + it.ev.idx + '"' : 'data-idx="' + it.ev.idx + '"';
-    g.push('<g class="sheet-note" ' + attr + ' data-midi="' + (60 + n.off) + '">');
-    var st;
-    for (st = topStep + 2; st <= n.step; st += 2)
-      g.push('<line x1="' + (it.x - 12) + '" x2="' + (it.x + 12) + '" y1="' + (staffTop + (topStep - st) * 5.5) +
-        '" y2="' + (staffTop + (topStep - st) * 5.5) + '" stroke="' + ink + '" stroke-width="1.2"/>');
-    for (st = bottomStep - 2; st >= n.step; st -= 2)
-      g.push('<line x1="' + (it.x - 12) + '" x2="' + (it.x + 12) + '" y1="' + (staffTop + (topStep - st) * 5.5) +
-        '" y2="' + (staffTop + (topStep - st) * 5.5) + '" stroke="' + ink + '" stroke-width="1.2"/>');
-    if (n.acc !== (keyMap[n.letter] || 0)){
-      var asym = n.acc === 1 ? "♯" : n.acc === -1 ? "♭" : "♮";
-      g.push('<text x="' + (it.x - 21) + '" y="' + (it.y + 7) + '" font-size="21" fill="' + ink + '">' + asym + '</text>');
-    }
-    var hollow = it.dd >= 2;
-    g.push('<ellipse cx="' + it.x + '" cy="' + it.y + '" rx="8.4" ry="5.7" transform="rotate(-18 ' +
-      it.x + ' ' + it.y + ')" fill="' + (hollow ? "#fffdf4" : ink) + '" stroke="' + ink + '" stroke-width="1.6"/>');
-    if (it.dd < 4){
-      g.push('<line x1="' + it.stemX + '" x2="' + it.stemX + '" y1="' + it.y + '" y2="' + it.stemY +
-        '" stroke="' + ink + '" stroke-width="1.9"/>');
-      if (!it.beamed && it.dd <= 0.5){
+    g.push('<g class="sheet-note" ' + attr + ' data-midis="' +
+      it.pitches.map(function(p){ return 60 + p.off; }).join(",") + '">');
+    if (it.clefFirst)
+      g.push('<text x="' + (it.x - 27) + '" y="' + (staffTop + 36) +
+        '" font-size="32" fill="' + ink + '">𝄞</text>');
+    /* Notenkopf-Versatz bei Sekunden im Akkord */
+    var offsets = it.pitches.map(function(){ return 0; });
+    for (var i = 1; i < it.pitches.length; i++)
+      if (it.pitches[i].step - it.pitches[i - 1].step === 1 && offsets[i - 1] === 0)
+        offsets[i] = it.stemUp ? 10 : -10;
+    var accStagger = 0;
+    it.pitches.forEach(function(p, i){
+      var px = it.x + offsets[i], py = it.ys[i], st;
+      for (st = it.effTop + 2; st <= p.step; st += 2)
+        g.push('<line x1="' + (px - 12) + '" x2="' + (px + 12) + '" y1="' +
+          (staffTop + (it.effTop - st) * 5.5) + '" y2="' + (staffTop + (it.effTop - st) * 5.5) +
+          '" stroke="' + ink + '" stroke-width="1.2"/>');
+      for (st = it.effBottom - 2; st >= p.step; st -= 2)
+        g.push('<line x1="' + (px - 12) + '" x2="' + (px + 12) + '" y1="' +
+          (staffTop + (it.effTop - st) * 5.5) + '" y2="' + (staffTop + (it.effTop - st) * 5.5) +
+          '" stroke="' + ink + '" stroke-width="1.2"/>');
+      if (p.acc !== (keyMap[p.letter] || 0)){
+        var asym = p.acc === 1 ? "♯" : p.acc === -1 ? "♭" : "♮";
+        g.push('<text x="' + (px - 21 - accStagger * 11) + '" y="' + (py + 7) +
+          '" font-size="21" fill="' + ink + '">' + asym + '</text>');
+        accStagger = accStagger ? 0 : 1;
+      }
+      var hollow = it.dd >= 2 && !it.grace;
+      g.push('<ellipse cx="' + px + '" cy="' + py + '" rx="' + (it.grace ? 6.2 : 8.4) +
+        '" ry="' + (it.grace ? 4.4 : 5.7) + '" transform="rotate(-18 ' + px + ' ' + py +
+        ')" fill="' + (hollow ? "#fffdf4" : ink) + '" stroke="' + ink + '" stroke-width="1.6"/>');
+    });
+    if (it.dd < 4 || it.grace){
+      var stemFar = it.stemUp ? Math.max.apply(null, it.ys) : Math.min.apply(null, it.ys);
+      g.push('<line x1="' + it.stemX + '" x2="' + it.stemX + '" y1="' + stemFar +
+        '" y2="' + it.stemY + '" stroke="' + ink + '" stroke-width="1.9"/>');
+      if (!it.beamed && (it.dd <= 0.5 || it.grace)){
         var dir = it.stemUp ? 1 : -1;
         g.push('<path d="M' + it.stemX + ' ' + it.stemY + ' q12 ' + (3 * dir) + ' 9 ' + (18 * dir) +
           ' q-1 ' + (-11 * dir) + ' -9 ' + (-13 * dir) + ' Z" fill="' + ink + '"/>');
-        if (it.dd <= 0.25)
-          g.push('<path d="M' + it.stemX + ' ' + (it.stemY + 8 * dir) + ' q12 ' + (3 * dir) + ' 9 ' + (18 * dir) +
-            ' q-1 ' + (-11 * dir) + ' -9 ' + (-13 * dir) + ' Z" fill="' + ink + '"/>');
+        if (it.dd <= 0.25 && !it.grace)
+          g.push('<path d="M' + it.stemX + ' ' + (it.stemY + 8 * dir) + ' q12 ' + (3 * dir) +
+            ' 9 ' + (18 * dir) + ' q-1 ' + (-11 * dir) + ' -9 ' + (-13 * dir) +
+            ' Z" fill="' + ink + '"/>');
       }
     }
-    if ([3, 1.5, 0.75, 0.375].some(function(v){ return Math.abs(it.dd - v) < 0.01; }))
-      g.push('<circle cx="' + (it.x + 14) + '" cy="' + (it.y - 3) + '" r="2.4" fill="' + ink + '"/>');
-    if (!isBass && sheetNames)
-      g.push('<text x="' + it.x + '" y="205" font-size="13.5" font-weight="700" text-anchor="middle" fill="#8a6d3f">' +
-        escHtml(n.name) + '</text>');
+    if (!it.grace && [3, 1.5, 0.75, 0.375].some(function(v){ return Math.abs(it.dd - v) < 0.01; }))
+      g.push('<circle cx="' + (it.x + 14) + '" cy="' + (Math.min.apply(null, it.ys) - 3) +
+        '" r="2.4" fill="' + ink + '"/>');
+    if (!isBass && sheetNames && !it.grace)
+      g.push('<text x="' + it.x + '" y="' + (opts.namesY || 205) +
+        '" font-size="13.5" font-weight="700" text-anchor="middle" fill="#8a6d3f">' +
+        escHtml(n.name + (it.pitches.length > 1 ? "+" : "")) + '</text>');
     g.push("</g>");
     out.push(g.join(""));
   });
@@ -1658,28 +2151,37 @@ function playSheet(){
   if (sheetPlaying){ stopPlayback(); return; }
   stopPlayback(); audio();
   var piece = PIECES[learn.melody];
-  var data = lastSheet || pieceBars(piece); lastSheet = data;
+  var data = lastSheet || pieceBars(piece, sheetVersionOf(piece)); lastSheet = data;
   var beat = 60000 / (+document.getElementById("sheetTempo").value);
   sheetPlaying = true;
   document.getElementById("btnSheetPlay").textContent = "⏹ Stopp";
   clearSheetHighlight();
-  data.events.forEach(function(ev){
-    if (ev.note.rest) return;
-    timers.push(setTimeout(function(){
-      startVoice(60 + ev.note.off, 0.9);
-      highlightSheet("idx", ev.idx);
-    }, 150 + ev.start * beat));
-    timers.push(setTimeout(function(){ releaseVoice(60 + ev.note.off); },
-      150 + ev.start * beat + Math.max(130, ev.note.dur * beat * 0.88)));
-  });
-  data.bassEvents.forEach(function(ev){
-    if (ev.note.rest) return;
-    timers.push(setTimeout(function(){
-      startVoice(60 + ev.note.off, 0.55);
-      highlightSheet("bidx", ev.idx);
-    }, 150 + ev.start * beat));
-    timers.push(setTimeout(function(){ releaseVoice(60 + ev.note.off); },
-      150 + ev.start * beat + Math.max(130, ev.note.dur * beat * 0.88)));
+  /* Alle Töne beider Hände sammeln; gleiche Tonhöhe zum gleichen
+     Zeitpunkt (Unisono beider Stimmen) nur einmal spielen. */
+  var plays = {};
+  function collect(list, kind, vel){
+    list.forEach(function(ev){
+      if (ev.note.rest) return;
+      timers.push(setTimeout(function(){ highlightSheet(kind, ev.idx); },
+        150 + ev.start * beat));
+      var pitches = ev.note.pitches && ev.note.pitches.length ? ev.note.pitches : [ev.note];
+      pitches.forEach(function(p){
+        var key = Math.round(ev.start * 48) + ":" + p.off;
+        var dur = Math.max(130, ev.note.dur * beat * 0.88);
+        if (!plays[key] || plays[key].dur < dur)
+          plays[key] = {start:ev.start, dur:dur, midi:60 + p.off,
+                        vel:vel / Math.sqrt(pitches.length)};
+      });
+    });
+  }
+  collect(data.events, "idx", 0.9);
+  collect(data.bassEvents, "bidx", data.original ? 0.74 : 0.55);
+  Object.keys(plays).forEach(function(key){
+    var pl = plays[key];
+    timers.push(setTimeout(function(){ startVoice(pl.midi, pl.vel); },
+      150 + pl.start * beat));
+    timers.push(setTimeout(function(){ releaseVoice(pl.midi); },
+      150 + pl.start * beat + pl.dur));
   });
   timers.push(setTimeout(stopPlayback, 200 + data.total * beat + 600));
 }
@@ -1748,6 +2250,19 @@ document.getElementById("btnSheetNames").addEventListener("click", function(){
   this.classList.toggle("on", sheetNames);
   this.setAttribute("aria-pressed", sheetNames);
   renderSheet(false);
+});
+/* Fassung: Vereinfacht / Originalsatz (nur Klassiker) */
+function setSheetVersion(v){
+  if (sheetVersion === v) return;
+  sheetVersion = v;
+  stopPlayback();
+  renderSheet(true);
+}
+document.getElementById("btnVersionSimple").addEventListener("click", function(){
+  setSheetVersion("simple");
+});
+document.getElementById("btnVersionOriginal").addEventListener("click", function(){
+  setSheetVersion("original");
 });
 /* Eigenes Stück */
 document.getElementById("btnCustom").addEventListener("click", function(){
