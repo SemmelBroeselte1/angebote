@@ -76,6 +76,16 @@
   .recording .rec-dot{animation:blink 1s infinite;}
   @keyframes blink{50%{opacity:.25;}}
   .hint{font-size:12.5px; color:var(--ink-soft); margin-top:8px;}
+  /* Bildschirm wach halten (Wake Lock gegen Stromspar-/Bildschirm-aus) */
+  .wake-status{font-size:12.5px; font-weight:800; color:var(--good); line-height:1.4;}
+  .wake-status:empty{display:none;}
+  .wake-status.warn{color:var(--bad);}
+  .learn-bar .wake-status{flex:1 1 240px; min-width:0;}
+  .wake-row{display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:10px;}
+  .wake-row .wake-status{flex:1 1 240px; min-width:0;}
+  .wake-help p{font-size:13.5px; line-height:1.55; margin:2px 0 8px 2px;}
+  .wake-help p b{color:var(--accent);}
+  body.sheet-full .sheet-toolbar .wake-status{flex:1 1 100%; font-size:12px;}
   @media (hover:none){ .kbhint{display:none;} }
 
   /* Nachspielen */
@@ -563,9 +573,15 @@
           <button class="chip" id="btnDelRec" type="button" disabled>Löschen</button>
           <span class="hint" id="recInfo" style="margin:0"></span>
         </div>
+        <div class="row">
+          <span class="lbl">Bildschirm</span>
+          <button class="chip wake-toggle" type="button" aria-pressed="false" title="Verhindert, dass der Bildschirm ausgeht und die Musik stoppt">☀️ Bildschirm wach halten</button>
+          <span class="wake-status" role="status"></span>
+        </div>
       </div>
     </div>
     <div class="hint">🎛 <b>Casio Digital Piano anschließen?</b> Oben auf <b>MIDI</b> tippen – dort verbinden, Instrument und Lautstärke fürs Casio wählen (Klavier, E-Piano, Orgel, Streicher, Chor … – auch bei defektem Drehschalter) und den Schalter <b>„Am Piano spielen mit App-Instrument“</b> einschalten: Dann klingt auch dein eigenes Spielen am Piano im gewählten Instrument.</div>
+    <div class="hint">☀️ <b>Bildschirm geht aus / Musik stoppt?</b> Aufnahme-Abspielen, Noten-Vollbild, Vorhören und MIDI-Spielmodus halten den Bildschirm automatisch wach, der Schalter oben auch sonst. Warnung im Status? Anleitung im Noten-Tab unter „☀️ Bildschirm geht aus …“ (Stromsparmodus/Akku-Optimierung).</div>
     <div class="hint kbhint">Computertastatur: <b>A W S E D F T G Z H U J K</b> … spielt die Tasten von links nach rechts. Mehrere Tasten gleichzeitig = Akkord. Mit gedrückter Maustaste über die Tasten wischen geht auch!</div>
   </section>
 
@@ -584,6 +600,8 @@
         <input type="range" id="tempo" min="40" max="200" value="100" step="1">
         <span id="tempoVal">100</span>
       </label>
+      <button class="chip wake-toggle" type="button" aria-pressed="false" title="Verhindert, dass der Bildschirm ausgeht und die Musik stoppt">☀️ Bildschirm wach halten</button>
+      <span class="wake-status" role="status"></span>
     </div>
     <div class="progress"><div id="progFill"></div></div>
     <div class="stats">
@@ -623,7 +641,9 @@
       </span>
       <button class="chip on" id="btnSheetNames" type="button" aria-pressed="true">Notennamen</button>
       <button class="chip" id="btnSheetMidi" type="button" title="Klangziel umschalten: App, MIDI-Piano oder beides (verbinden im MIDI-Tab)">🔊 App</button>
+      <button class="chip wake-toggle" type="button" aria-pressed="false" title="Verhindert, dass der Bildschirm ausgeht und die Musik stoppt">☀️ Bildschirm wach halten</button>
       <button class="chip hidden" id="btnCloseFullscreen" type="button">✕ Schließen</button>
+      <span class="wake-status" role="status"></span>
     </div>
     <div class="section-chips hidden" id="sectionChips" aria-label="Abschnitt im Notenblatt anspringen"></div>
     <div class="sheet-scroll" id="sheetScroll"><div class="sheet-inner" id="sheetInner"></div></div>
@@ -638,6 +658,23 @@
     <div class="sheet-below">
       <button class="chip" id="btnCustom" type="button">＋ Eigenes Stück</button>
     </div>
+    <details class="source-details wake-help">
+      <summary>☀️ Bildschirm geht aus oder Musik stoppt (Stromsparmodus)?</summary>
+      <p>Im <b>Vollbild</b> und beim <b>Abspielen</b> hält diese Seite den Bildschirm automatisch wach
+        (Wake Lock), ebenso beim Vorhören, beim Abspielen einer Aufnahme und im MIDI-Spielmodus.
+        Mit dem Schalter <b>„☀️ Bildschirm wach halten“</b> oben in der Steuerleiste geht das auch
+        sonst – der Status daneben zeigt, ob es geklappt hat. Beim Schließen/Stopp wird die
+        Sperre wieder freigegeben, damit der Akku nicht unnötig leer läuft.</p>
+      <p><b>Steht dort eine Warnung?</b> Dann hat Handy oder Browser das Wach-Halten abgelehnt –
+        meist wegen <b>Stromsparmodus oder fast leerem Akku</b>. Eine Webseite kann das nicht
+        überstimmen. Hilft dann: Stromsparmodus ausschalten bzw. Handy laden und unter Android
+        in den <b>Einstellungen → Apps → Chrome (oder die installierte App) → Akku →
+        „Nicht optimiert“ bzw. „Uneingeschränkt“</b> wählen (Bezeichnung je nach Hersteller);
+        zusätzlich ggf. das Bildschirm-Timeout länger stellen. Auf iPhone/iPad:
+        <b>Einstellungen → Anzeige &amp; Helligkeit → Automatische Sperre</b> auf länger oder
+        „Nie“ stellen und den Stromsparmodus ausschalten. Geht der Bildschirm trotzdem aus,
+        hält der Browser Ton und Timer an – Musik läuft dann erst nach dem Entsperren weiter.</p>
+    </details>
     <div class="custom-box hidden" id="customBox">
       <p><b>Eigenes Stück hinzufügen:</b> Noten als Text eingeben, z.&nbsp;B.
         <code>C4:1 D4:1 E4:1 F4:1 G4:2</code> – Tonname mit Oktave, dahinter nach dem Doppelpunkt die Länge
@@ -652,7 +689,7 @@
       </div>
       <div class="custom-err" id="customErr"></div>
     </div>
-    <div class="hint">Zum Spielen am echten Klavier: <b>⛶ Vollbild</b> antippen und Handy quer drehen – dann sind die Noten am größten. Oben Violinschlüssel (rechte Hand), unten Bassschlüssel (linke Hand). Bei Stücken mit Originalsatz lässt sich oben zwischen „Vereinfacht“ und „Originalsatz“ (beide Hände wie in der Ausgabe) umschalten. Beim Abspielen läuft die aktuelle Note golden mit, eine Note antippen spielt sie einzeln.</div>
+    <div class="hint">Zum Spielen am echten Klavier: <b>⛶ Vollbild</b> antippen und Handy quer drehen – dann sind die Noten am größten und der Bildschirm bleibt automatisch an (☀️-Status oben), damit Musik und Noten nicht im Stromsparmodus stoppen. Oben Violinschlüssel (rechte Hand), unten Bassschlüssel (linke Hand). Bei Stücken mit Originalsatz lässt sich oben zwischen „Vereinfacht“ und „Originalsatz“ (beide Hände wie in der Ausgabe) umschalten. Beim Abspielen läuft die aktuelle Note golden mit, eine Note antippen spielt sie einzeln.</div>
   </section>
 
   <!-- MIDI: Casio Digital Piano -->
@@ -677,8 +714,18 @@
           <span id="midiPlayState">Aus</span>
         </button>
       </div>
+      <div class="wake-row">
+        <button class="chip wake-toggle" type="button" aria-pressed="false" title="Verhindert, dass der Bildschirm ausgeht und die Musik stoppt">☀️ Bildschirm wach halten</button>
+        <span class="wake-status" role="status"></span>
+      </div>
       <p class="playmode-status" id="midiPlayStatus" aria-live="polite"></p>
       <p class="playmode-summary" id="midiPlaySummary"></p>
+      <p>☀️ Solange der Spielmodus an ist, hält die Seite den <b>Bildschirm automatisch wach</b>,
+        damit das Handy nicht in den Stromsparmodus geht und deine Tasten nicht mehr ans Casio
+        zurückgeleitet werden. Lehnt das Handy das ab (Warnung oben), Stromsparmodus ausschalten
+        bzw. laden und unter Android <b>Einstellungen → Apps → Chrome (oder installierte App) →
+        Akku → „Nicht optimiert“/„Uneingeschränkt“</b> wählen – eine Webseite kann den
+        Stromsparmodus nicht überstimmen.</p>
       <div class="playmode-favs" role="group" aria-label="Instrument schnell wählen">
         <span class="lbl">Instrument schnell wählen</span>
         <button class="chip midi-fav" data-program="0" type="button" aria-pressed="false" aria-label="Favorit: Grand Piano">🎹 Grand Piano</button>
@@ -838,6 +885,10 @@
   <!-- Quellen & Erweiterung -->
   <section class="panel hidden" id="panelSources">
     <h2>Quellen &amp; Erweiterung</h2>
+    <div class="wake-row" style="margin:0 0 10px">
+      <button class="chip wake-toggle" type="button" aria-pressed="false" title="Verhindert, dass der Bildschirm ausgeht und die Musik stoppt">☀️ Bildschirm wach halten</button>
+      <span class="wake-status" role="status"></span>
+    </div>
     <p class="src-intro">Woher neue Stücke kommen können – und worauf man bei den Rechten achten muss.
       Kurz gesagt: <b>Eine gemeinfreie Komposition heißt nicht, dass jede Ausgabe frei ist.</b>
       Ein moderner Notensatz oder ein neues Arrangement kann eigene Rechte haben.
@@ -7698,6 +7749,130 @@ var midiInputCount = 0;       // erkannte Eingänge (für Status/Thru)
 var appHeld = {}, pedalHeld = {}, midiOutHeld = {};
 var keyDownCount = {}, highlightStack = {};
 
+/* ---------- Bildschirm wach halten (Wake Lock) ----------
+   Verhindert, dass das Handy in den Stromspar-/Bildschirm-aus-Modus
+   geht und Musik/Timer/MIDI-Thru stoppen. Gründe (reasons):
+   manual = Schalter „Bildschirm wach halten“, fullscreen = Noten-
+   Vollbild, playback = Abspielen/Vorhören/Aufnahme-Wiedergabe,
+   recording = Aufnahme läuft, midi = Spielmodus „Am Piano spielen“.
+   Solange ein Grund aktiv ist, wird navigator.wakeLock.request
+   ('screen') gehalten; danach freigegeben. Das System gibt die
+   Sperre beim Verstecken der Seite selbst frei – beim Zurückkehren
+   (visibilitychange) wird sie erneut angefordert. Lehnt Handy/
+   Browser ab (Stromsparmodus, Akku fast leer, kein Support), steht
+   das ehrlich im Status statt still zu scheitern. */
+var wakeReasons = {};
+var wakeManual = false;
+var wakeSentinel = null, wakeRequesting = false;
+var wakeDenied = false, wakeUnsupported = false, wakeLastTry = 0;
+var WAKE_LABELS = { manual:"Schalter an", fullscreen:"Vollbild",
+  playback:"Abspielen", recording:"Aufnahme", midi:"MIDI-Spielmodus" };
+function wakeWanted(){
+  return Object.keys(wakeReasons).some(function(k){ return wakeReasons[k]; });
+}
+function wakeReasonText(){
+  return Object.keys(WAKE_LABELS).filter(function(k){ return wakeReasons[k]; })
+    .map(function(k){ return WAKE_LABELS[k]; }).join(" · ");
+}
+function updateWakeUI(){
+  document.querySelectorAll(".wake-toggle").forEach(function(b){
+    b.classList.toggle("on", wakeManual);
+    b.setAttribute("aria-pressed", wakeManual);
+  });
+  var text = "", warn = false;
+  if (wakeWanted()){
+    if (wakeSentinel)
+      text = "☀️ Bildschirm bleibt an (" + wakeReasonText() + ") – Musik läuft weiter.";
+    else if (wakeUnsupported){
+      warn = true;
+      text = "⚠️ Dieser Browser unterstützt „Bildschirm wach halten“ nicht – " +
+        "Automatische Sperre in den Einstellungen länger stellen (Hinweis im Noten-Tab).";
+    } else if (wakeDenied){
+      warn = true;
+      text = "⚠️ Wach halten wurde vom Handy/Browser abgelehnt (oft Stromsparmodus " +
+        "oder Akku fast leer) – Bildschirm kann ausgehen und die Musik stoppen. " +
+        "Stromsparmodus aus / laden und Akku-Optimierung für Chrome bzw. die App " +
+        "ausnehmen (Anleitung im Noten-Tab).";
+    } else if (document.visibilityState !== "visible")
+      text = "☀️ Wach halten wird beim Zurückkehren zur Seite erneut angefordert.";
+    else
+      text = "☀️ Bildschirm wird wach gehalten …";
+  }
+  document.querySelectorAll(".wake-status").forEach(function(el){
+    if (el.textContent !== text) el.textContent = text;
+    el.classList.toggle("warn", warn);
+  });
+}
+function wakeRelease(){
+  var s = wakeSentinel; wakeSentinel = null;
+  if (s){ try { var r = s.release(); if (r && r.catch) r.catch(function(){}); } catch (e) {} }
+}
+function wakeSync(){
+  if (!wakeWanted()){ wakeRelease(); wakeDenied = false; updateWakeUI(); return; }
+  if (!navigator.wakeLock || !navigator.wakeLock.request){
+    wakeUnsupported = true; updateWakeUI(); return;
+  }
+  wakeUnsupported = false;
+  if (document.visibilityState !== "visible"){ updateWakeUI(); return; }
+  if (wakeSentinel || wakeRequesting){ updateWakeUI(); return; }
+  wakeRequesting = true; wakeLastTry = Date.now();
+  updateWakeUI();
+  navigator.wakeLock.request("screen").then(function(sentinel){
+    wakeRequesting = false;
+    if (!wakeWanted()){
+      try { sentinel.release(); } catch (e) {}
+      updateWakeUI(); return;
+    }
+    wakeSentinel = sentinel; wakeDenied = false;
+    sentinel.addEventListener("release", function(){
+      if (wakeSentinel === sentinel) wakeSentinel = null;
+      /* Vom System beendet (Seite versteckt / Stromsparen): nicht in
+         einer Schleife sofort neu anfordern – visibilitychange oder
+         der nächste Tipp (pointerdown unten) fordert erneut an. */
+      updateWakeUI();
+    });
+    updateWakeUI();
+  }).catch(function(){
+    wakeRequesting = false; wakeSentinel = null; wakeDenied = true;
+    updateWakeUI();
+  });
+}
+function wakeSetReason(name, on){
+  on = !!on;
+  if (!!wakeReasons[name] === on){ if (on) wakeSync(); else updateWakeUI(); return; }
+  wakeReasons[name] = on;
+  if (on) wakeDenied = false;   // neuer Grund = neuer Versuch
+  wakeSync();
+}
+document.querySelectorAll(".wake-toggle").forEach(function(b){
+  b.addEventListener("click", function(){
+    wakeManual = !wakeManual;
+    wakeSetReason("manual", wakeManual);
+  });
+});
+document.addEventListener("visibilitychange", function(){
+  if (document.visibilityState === "visible"){
+    /* Sperre wurde beim Verstecken vom System freigegeben: erneut
+       anfordern und ggf. angehaltenen Ton wieder freischalten. */
+    if (wakeWanted()){ wakeDenied = false; wakeSync(); }
+    if ((playing || (typeof sheetPlaying !== "undefined" && sheetPlaying)) &&
+        typeof AC !== "undefined" && AC && AC.state === "suspended"){
+      try { AC.resume(); } catch (e) {}
+    }
+  } else updateWakeUI();
+});
+window.addEventListener("pagehide", wakeRelease);
+window.addEventListener("pageshow", function(){ if (wakeWanted()) wakeSync(); });
+/* Nach Ablehnung/System-Freigabe beim nächsten Tipp erneut versuchen
+   (gedrosselt, damit Stromsparmodus nicht bei jedem Tipp genervt wird). */
+document.addEventListener("pointerdown", function(){
+  if (wakeWanted() && !wakeSentinel && !wakeRequesting && !wakeUnsupported &&
+      document.visibilityState === "visible" && Date.now() - wakeLastTry > 3000){
+    wakeDenied = false; wakeSync();
+  }
+}, true);
+updateWakeUI();
+
 /* ---------- Audio ---------- */
 var AC = null, master = null;
 function audio(){
@@ -8033,12 +8208,14 @@ btnRec.addEventListener("click", function(){
   audio(); stopPlayback();
   if (!rec.recording){
     rec.recording = true; rec.events = []; rec.t0 = performance.now();
+    wakeSetReason("recording", true);
     btnRec.innerHTML = '<span class="rec-dot"></span>Stopp';
     document.getElementById("recRow").classList.add("recording");
     recInfo.textContent = "läuft … spiel los!";
     btnPlayRec.disabled = true; btnDelRec.disabled = true;
   } else {
     rec.recording = false;
+    wakeSetReason("recording", false);
     btnRec.innerHTML = '<span class="rec-dot"></span>Aufnehmen';
     document.getElementById("recRow").classList.remove("recording");
     var n = rec.events.filter(function(e){ return e.on; }).length;
@@ -8049,6 +8226,7 @@ btnRec.addEventListener("click", function(){
 btnPlayRec.addEventListener("click", function(){
   if (playing === "rec"){ stopPlayback(); return; }
   stopPlayback(); audio(); playing = "rec";
+  wakeSetReason("playback", true);
   /* Gewähltes Casio-Instrument erneut senden, kurz warten, bis es geladen ist */
   var lead = ensureMidiProgram() ? 150 : 0;
   btnPlayRec.textContent = "⏹ Stopp";
@@ -8081,6 +8259,7 @@ function clearHeldNotes(){
   midiAllNotesOff();
 }
 function stopPlayback(){
+  wakeSetReason("playback", false);
   timers.forEach(clearTimeout); timers = [];
   if (sheetSched){ clearInterval(sheetSched); sheetSched = null; }
   if (playing === "rec") btnPlayRec.textContent = "▶ Abspielen";
@@ -8358,6 +8537,7 @@ document.getElementById("btnPreview").addEventListener("click", function(){
   var notes = pieceSectionNotes(PIECES[learn.melody], learn.section);
   var beat = 60000 / (+tempoEl.value);
   playing = "preview";
+  wakeSetReason("playback", true);
   this.textContent = "⏹ Stopp";
   clearTarget();
   var t = 150;
@@ -8775,6 +8955,7 @@ function playSheet(){
   var data = lastSheet || pieceBars(piece, sheetVersionOf(piece)); lastSheet = data;
   var beat = 60000 / (+document.getElementById("sheetTempo").value);
   sheetPlaying = true;
+  wakeSetReason("playback", true);
   document.getElementById("btnSheetPlay").textContent = "⏹ Stopp";
   clearSheetHighlight();
   /* Alle Töne beider Hände sammeln; gleiche Tonhöhe zum gleichen
@@ -8839,6 +9020,7 @@ document.getElementById("zoomOut").addEventListener("click", function(){
 var sheetFull = false;
 function setSheetFull(on){
   sheetFull = on;
+  wakeSetReason("fullscreen", on);
   document.body.classList.toggle("sheet-full", on);
   document.getElementById("btnCloseFullscreen").classList.toggle("hidden", !on);
   /* erst nach dem Layoutwechsel neu zeichnen (größere Zeilen im Querformat) */
@@ -9133,8 +9315,9 @@ function midiThruPedalSend(rawVal){
 }
 function setPianoPlayMode(on, opts){
   opts = opts || {};
-  if (on === pianoPlayMode){ syncMidiPlayUI(); return; }
+  if (on === pianoPlayMode){ wakeSetReason("midi", on); syncMidiPlayUI(); return; }
   pianoPlayMode = on;
+  wakeSetReason("midi", on);
   var activity = document.getElementById("midiActivity");
   if (on){
     var defaulted = false;
