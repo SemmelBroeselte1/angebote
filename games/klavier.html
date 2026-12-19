@@ -363,6 +363,45 @@
   .midi-warn{border:1.5px dashed var(--panel-brd); border-radius:14px; padding:11px 14px;
     margin-top:10px; font-size:13.5px; line-height:1.55;}
   .midi-warn b{color:var(--accent);}
+  /* Spielmodus: am Piano mit App-Instrument spielen (MIDI-Thru) */
+  .playmode-card{margin-top:10px; border:2px solid var(--accent2);}
+  .playmode-card.on{border-color:var(--good);}
+  .playmode-head{display:flex; gap:12px 18px; align-items:flex-start; flex-wrap:wrap;}
+  .playmode-text{flex:1 1 300px; min-width:0;}
+  .playmode-text h3{margin:0 0 8px; font-size:20px; font-family:Georgia,"Times New Roman",serif;}
+  .playmode-switch{display:flex; align-items:center; gap:12px; flex:none;
+    min-height:64px; padding:10px 18px 10px 12px; border-radius:999px;
+    border:2px solid var(--panel-brd); background:var(--panel); color:var(--ink);
+    font-weight:900; font-size:18px;}
+  .playmode-switch:active{transform:scale(.98);}
+  .playmode-switch:focus-visible{outline:3px solid var(--accent2); outline-offset:2px;}
+  .playmode-track{position:relative; flex:none; width:78px; height:44px;
+    border-radius:999px; background:var(--chip); border:2px solid var(--panel-brd);
+    transition:background .2s;}
+  .playmode-knob{position:absolute; top:3px; left:3px; width:34px; height:34px;
+    border-radius:50%; background:var(--ink-soft); box-shadow:0 2px 6px rgba(0,0,0,.35);
+    transition:left .2s, background .2s;}
+  .playmode-switch.on{border-color:var(--good);}
+  .playmode-switch.on .playmode-track{background:var(--good); border-color:transparent;}
+  .playmode-switch.on .playmode-knob{left:37px; background:#fff;}
+  .playmode-status{font-weight:800; font-size:15px; line-height:1.5; margin-top:10px !important;}
+  .playmode-card.on .playmode-status{color:var(--good);}
+  .playmode-summary{font-size:13.5px; color:var(--ink-soft); font-weight:700;}
+  .playmode-favs{display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-top:10px;}
+  .playmode-favs .lbl{font-size:12px; font-weight:800; color:var(--ink-soft);
+    letter-spacing:.06em; text-transform:uppercase;}
+  .playmode-steps{display:grid; gap:4px 22px; margin-top:10px;
+    grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));}
+  .playmode-warn{border:1.5px dashed var(--panel-brd); background:var(--panel);
+    border-radius:14px; padding:11px 14px; margin-top:10px !important;}
+  .playmode-warn b{color:var(--accent);}
+  @media (max-width:560px){
+    .playmode-switch{flex:1 1 100%; justify-content:center; min-height:68px;}
+    .playmode-text h3{font-size:19px;}
+  }
+  @media (prefers-reduced-motion: reduce){
+    .playmode-track,.playmode-knob{transition:none;}
+  }
   /* Lautstärke per MIDI (CC7/CC11) – Ersatz für defekten Drehknopf */
   .volume-card{margin-top:10px;}
   .volume-head{display:flex; gap:8px 14px; align-items:flex-start; flex-wrap:wrap;}
@@ -526,7 +565,7 @@
         </div>
       </div>
     </div>
-    <div class="hint">🎛 <b>Casio Digital Piano anschließen?</b> Oben auf <b>MIDI</b> tippen – dort verbinden, Instrument und Lautstärke fürs Casio wählen (Klavier, E-Piano, Orgel, Streicher, Chor … – auch bei defektem Drehknopf), Klangziel einstellen (App / MIDI-Piano / beides) und mit echten Tasten spielen.</div>
+    <div class="hint">🎛 <b>Casio Digital Piano anschließen?</b> Oben auf <b>MIDI</b> tippen – dort verbinden, Instrument und Lautstärke fürs Casio wählen (Klavier, E-Piano, Orgel, Streicher, Chor … – auch bei defektem Drehschalter) und den Schalter <b>„Am Piano spielen mit App-Instrument“</b> einschalten: Dann klingt auch dein eigenes Spielen am Piano im gewählten Instrument.</div>
     <div class="hint kbhint">Computertastatur: <b>A W S E D F T G Z H U J K</b> … spielt die Tasten von links nach rechts. Mehrere Tasten gleichzeitig = Akkord. Mit gedrückter Maustaste über die Tasten wischen geht auch!</div>
   </section>
 
@@ -623,6 +662,49 @@
       <span class="midi-status"><span class="midi-dot" id="midiDot"></span><span id="midiStatus">Nicht verbunden</span></span>
       <button class="bigbtn" id="btnMidiConnect" type="button">🔌 MIDI verbinden</button>
     </div>
+    <div class="midi-card playmode-card" id="midiPlayCard">
+      <div class="playmode-head">
+        <div class="playmode-text">
+          <h3>🎹 Am Piano spielen mit App-Instrument</h3>
+          <p><b>Drehschalter für die Instrumentenwahl am Casio defekt?</b> Dann wähle das Instrument
+            hier in der App und schalte diesen Modus an: Deine Tastenanschläge und das Pedal gehen
+            über Handy/Tablet <b>sofort zurück ans Casio</b> und klingen dort im gewählten
+            App-Instrument – ganz ohne Drehschalter, die Anschlagstärke bleibt erhalten.</p>
+        </div>
+        <button class="playmode-switch" id="btnMidiPlayMode" type="button" role="switch"
+          aria-checked="false" aria-label="Am Piano spielen mit App-Instrument">
+          <span class="playmode-track" aria-hidden="true"><span class="playmode-knob"></span></span>
+          <span id="midiPlayState">Aus</span>
+        </button>
+      </div>
+      <p class="playmode-status" id="midiPlayStatus" aria-live="polite"></p>
+      <p class="playmode-summary" id="midiPlaySummary"></p>
+      <div class="playmode-favs" role="group" aria-label="Instrument schnell wählen">
+        <span class="lbl">Instrument schnell wählen</span>
+        <button class="chip midi-fav" data-program="0" type="button" aria-pressed="false" aria-label="Favorit: Grand Piano">🎹 Grand Piano</button>
+        <button class="chip midi-fav" data-program="4" type="button" aria-pressed="false" aria-label="Favorit: E-Piano">🎛 E-Piano</button>
+        <button class="chip midi-fav" data-program="19" type="button" aria-pressed="false" aria-label="Favorit: Orgel (Kirchenorgel)">⛪ Orgel</button>
+        <button class="chip midi-fav" data-program="48" type="button" aria-pressed="false" aria-label="Favorit: Streicher (Streichorchester)">🎻 Streicher</button>
+        <button class="chip midi-fav" data-program="52" type="button" aria-pressed="false" aria-label="Favorit: Chor">🎤 Chor</button>
+        <span class="lbl">alle 128 unten</span>
+      </div>
+      <ol class="midi-steps playmode-steps">
+        <li>Casio per USB-OTG verbinden (oben <b>„MIDI verbinden“</b>).</li>
+        <li>Instrument wählen – Schnellwahl hier oder alle 128 unten in der Liste.</li>
+        <li>Schalter hier <b>an</b> und am Piano spielen. Instrument und Lautstärke (Regler unten)
+          kannst du jederzeit wechseln, der Klang am Piano ändert sich sofort mit.</li>
+        <li>Schalter <b>aus</b>: Alle Töne stoppen und das Casio klingt wieder direkt
+          mit seinem eigenen, am Piano gewählten Klang.</li>
+      </ol>
+      <p class="playmode-warn"><b>Hörst du einen Doppelklang</b> (alter Casio-Klang und
+        App-Instrument gleichzeitig)? Dann ignoriert dein Modell vermutlich den Befehl
+        „Local Control aus“ (CC122). In dem Fall <b>„Local Control“ im Casio-Menü von Hand
+        ausschalten</b> (Handbuch des Modells) – die App leitet deine Tasten dann trotzdem im
+        App-Instrument zurück ans Piano. <b>Bleibt das Piano nach dem Ausschalten stumm?</b>
+        Erneut verbinden und den Schalter einmal an- und ausschalten, sonst Local Control im
+        Menü einschalten oder das Piano neu starten. Nenn mir dein genaues Casio-Modell,
+        dann prüfe ich, wie es sich verhält.</p>
+    </div>
     <div class="midi-grid">
       <div class="midi-card">
         <h3>Geräte</h3>
@@ -655,7 +737,8 @@
           – unten mit dem großen Regler einstellen (auch ohne Drehknopf am Piano).</p>
         <p>Das gilt fürs <b>Abspielen im Notenblatt</b>, <b>Vorhören beim Nachspielen</b>, Aufnahmen und die Bildschirmtasten.
           Beim Spielen auf dem Casio prüft <b>Nachspielen</b> deine echten Anschläge (inkl. Anschlagstärke und Pedal),
-          und die Bildschirmtastatur leuchtet mit.</p>
+          und die Bildschirmtastatur leuchtet mit. Damit dein eigenes Spielen am Piano im
+          App-Instrument klingt, oben den Schalter <b>„Am Piano spielen mit App-Instrument“</b> einschalten.</p>
       </div>
       <div class="midi-card">
         <h3>Anschluss in 4 Schritten</h3>
@@ -688,7 +771,8 @@
       <p class="volume-state" id="midiVolumeState" aria-live="polite"></p>
       <p class="volume-note">Ehrlich gesagt: Das steuert die <b>MIDI-Lautstärke</b> des Pianos – also wie laut
         die Töne aus dieser Seite (Abspielen, Vorhören, Notenblatt, Bildschirmtasten) am Casio erklingen.
-        Ob auch dein eigenes Spielen auf den Casio-Tasten darauf reagiert, hängt vom Modell ab.
+        Mit eingeschaltetem Spielmodus oben gilt er auch für dein <b>eigenes Spielen am Piano</b>,
+        weil deine Tasten dann über die App zurück ans Casio gehen.
         Ist der defekte Knopf die <b>Master-Lautstärke der Lautsprecher</b>, kann MIDI sie je nach Modell
         <b>nicht ersetzen</b> – steht sie z.&nbsp;B. fest auf leise oder laut, bleibt das die Obergrenze.
         Dann hilft ggf. ein <b>Kopfhörer</b> oder der <b>Audioausgang</b> an einen externen
@@ -700,7 +784,9 @@
         <h3>🎹 Instrument fürs Casio wählen</h3>
         <p>Die <b>128 General-MIDI-Instrumente</b>, die Casio Digital Pianos üblicherweise unterstützen.
           Antippen sendet die Auswahl ans Piano (Program Change, Bank 0/0, Kanal 1) und spielt einen kurzen Testklang.
-          Ohne Verbindung wird die Auswahl gemerkt und beim Verbinden gesendet.</p>
+          Ohne Verbindung wird die Auswahl gemerkt und beim Verbinden gesendet.
+          Mit dem Spielmodus oben klingt auch dein <b>eigenes Spielen am Piano</b> in diesem
+          Instrument – Wechsel wirkt sofort, auch mitten im Spielen.</p>
       </div>
       <div class="instrument-current">
         <span class="lbl">Aktuelles Instrument</span>
@@ -731,8 +817,11 @@
     <div class="midi-warn" id="midiHelp">
       <b>Kein Gerät gefunden?</b> Piano eingeschaltet? Kabel wirklich in <b>USB-to-Host</b>? OTG-Adapter dazwischen?
       Dann Chrome-Seite neu laden und erneut „MIDI verbinden“ tippen. <b>Zugriff abgelehnt?</b> In Chrome unter
-      Website-Einstellungen den MIDI-Zugriff für diese Seite erlauben. <b>Doppelklang</b> beim Spielen auf dem Casio?
-      Klang auf <b>„🎹 MIDI-Piano“</b> stellen (App bleibt stumm) – oder am Casio „Local Control“ ausschalten.
+      Website-Einstellungen den MIDI-Zugriff für diese Seite erlauben. <b>Doppelklang</b> beim Spielen auf dem Casio? Spielmodus oben einschalten und Klang auf
+      <b>„🎹 MIDI-Piano“</b> stellen (App bleibt stumm). Klingt trotzdem der alte Casio-Klang mit,
+      ignoriert das Modell „Local Control aus“ (CC122) – dann Local Control im Casio-Menü von
+      Hand ausschalten (Handbuch). <b>Piano stumm nach Spielmodus aus?</b> Erneut verbinden und
+      Schalter einmal an/aus, sonst Local Control im Menü einschalten oder Piano neu starten.
       <b>Kein Ton am Casio beim Abspielen?</b> Klang darf nicht auf „App“ stehen, Ausgang muss das Casio sein,
       Lautstärke am Piano prüfen und oben den <b>Lautstärke-Regler</b> nicht auf 0&nbsp;% stehen lassen.
       <b>Lautstärke-Regler wirkt nicht?</b> Er steuert per MIDI (CC7/CC11) die Töne aus dieser Seite;
@@ -4990,6 +5079,18 @@ var midiProgram = null;
    diese Sitzung, wird ohne Verbindung gemerkt und beim Verbinden,
    Ausgang-Wechsel und Abspielen erneut gesendet. */
 var midiVolume = 80;
+/* Spielmodus „Am Piano spielen mit App-Instrument“ (MIDI-Thru):
+   Eingehende Tasten/Pedal vom Casio werden sofort ans Casio zurück-
+   gesendet (Kanal 1, Anschlagstärke unverändert), damit das eigene
+   Spielen im App-Instrument klingt – Ersatz für den defekten
+   Drehschalter der Instrumentenwahl. Dazu Local Control (CC122) aus,
+   damit der alte Casio-Klang nicht mitklingt; beim Ausschalten
+   All Notes Off + Local Control wieder an. */
+var pianoPlayMode = false;
+var midiThruHeld = {};        // per Thru zurückgesendete, gehaltene Töne
+var midiThruPedal = false;    // Pedal per Thru ans Casio gesendet
+var midiLocalOffSent = false; // CC122 = 0 gesendet, noch nicht zurückgenommen
+var midiInputCount = 0;       // erkannte Eingänge (für Status/Thru)
 var appHeld = {}, pedalHeld = {}, midiOutHeld = {};
 var keyDownCount = {}, highlightStack = {};
 
@@ -5207,7 +5308,10 @@ function releaseMidi(midi, opts){
     appHeld[midi]--;
     if (appHeld[midi] <= 0){ delete appHeld[midi]; releaseVoice(midi); }
   }
-  if (midiOutHeld[midi]) midiNoteOff(midi);
+  /* opts.skipMidiOut: eingehende Casio-Note-Offs laufen über den
+     Thru-Zähler (oder gar nicht ans Piano) und dürfen keine Töne vom
+     Abspielen/Bildschirm mit abschalten. */
+  if (!opts.skipMidiOut && midiOutHeld[midi]) midiNoteOff(midi);
   var stack = highlightStack[midi];
   if (stack && stack.length){
     var off = stack.pop();
@@ -6243,21 +6347,34 @@ function midiSend(bytes){
   if (!midiOutput) return;
   try { midiOutput.send(bytes); } catch (e) { /* Gerät evtl. abgezogen */ }
 }
-function midiNoteOn(midi, vel){
+/* Referenzzähler: Derselbe Ton kann gleichzeitig vom Abspielen,
+   Bildschirm und per Thru vom Casio gehalten werden – Note Off geht
+   erst raus, wenn alle losgelassen haben. Raw = Velocity 0–127
+   unverändert (Thru erhält die echte Anschlagstärke). */
+function midiNoteOnRaw(midi, rawVel){
   midiOutHeld[midi] = (midiOutHeld[midi] || 0) + 1;
   if (midiOutHeld[midi] > 1) return;
-  var v = Math.max(1, Math.min(127, Math.round((vel || 0.9) * 127)));
+  var v = Math.max(1, Math.min(127, Math.round(rawVel)));
   midiSend([0x90, midi, v]);
 }
-function midiNoteOff(midi){
+function midiNoteOn(midi, vel){
+  midiNoteOnRaw(midi, (vel || 0.9) * 127);
+}
+function midiNoteOffRaw(midi, rawVel){
   if (!midiOutHeld[midi]) return;
   midiOutHeld[midi]--;
   if (midiOutHeld[midi] > 0) return;
   delete midiOutHeld[midi];
-  midiSend([0x80, midi, 64]);
+  var v = rawVel === undefined ? 64
+    : Math.max(0, Math.min(127, Math.round(rawVel)));
+  midiSend([0x80, midi, v]);
+}
+function midiNoteOff(midi){
+  midiNoteOffRaw(midi, 64);
 }
 /* Stopp/Panik: alle ans Piano gesendeten Töne aus + All Notes Off (CC123) */
 function midiAllNotesOff(){
+  midiThruHeld = {};   // alle Thru-Töne sind damit aus, Releases laufen ins Leere
   if (!midiOutput){ midiOutHeld = {}; return; }
   Object.keys(midiOutHeld).forEach(function(m){ midiSend([0x80, +m, 64]); });
   midiOutHeld = {};
@@ -6312,6 +6429,7 @@ function setMidiVolume(percent, announce){
   midiVolume = Math.max(0, Math.min(100, Math.round(percent)));
   syncMidiVolumeUI();
   sendMidiVolume();          // bei jeder Änderung sofort ans Piano
+  syncMidiPlayUI();          // Zusammenfassung im Spielmodus aktuell halten
   if (announce) announceMidiVolume();
 }
 /* Testtöne C–E–G–C ans Piano, vorher Instrument und Lautstärke erneut
@@ -6359,6 +6477,151 @@ function initMidiVolumeUI(){
     testBtn.addEventListener("click", playMidiTestNotes);
   }
   syncMidiVolumeUI();
+}
+/* ---------- Spielmodus: am Piano mit App-Instrument (MIDI-Thru) ----------
+   An: Program Change + Lautstärke ans Casio, Local Control (CC122)
+   aus (falls das Modell es unterstützt) und eingehende Tasten/Pedal
+   sofort ans Casio zurückleiten – so klingt das eigene Spielen
+   sicher im App-Instrument, ohne Drehschalter. Aus: All Notes Off,
+   Pedal zurücksetzen, Local Control wieder an. Ohne Verbindung
+   bleibt der Modus vorgemerkt und wird beim Verbinden angewendet. */
+function sendMidiLocalControl(on){
+  if (!midiOutput) return false;
+  midiSend([0xB0, 122, on ? 127 : 0]);   // Local Control, Kanal 1
+  midiLocalOffSent = !on;
+  return true;
+}
+/* Instrument, Lautstärke und Local Control ans (neue) Casio senden.
+   Local Control nur aus, wenn auch ein Eingang da ist – sonst kämen
+   keine Tasten zurück und das Piano bliebe stumm. */
+function applyPianoPlayMode(){
+  if (!pianoPlayMode || !midiOutput) return false;
+  sendMidiProgram();       // inkl. All Notes Off, Bank 0/0, Program Change
+  sendMidiVolume();        // nach dem Program Change erneut setzen
+  if (midiInputCount > 0){
+    sendMidiLocalControl(false);
+    /* Pedalstand ans Casio angleichen, falls es schon gedrückt ist */
+    midiSend([0xB0, 64, midiPedal ? 127 : 0]);
+    midiThruPedal = midiPedal;
+  }
+  return true;
+}
+/* Thru-Echo: echte Taste/Pedal vom Casio sofort zurück ans Casio,
+   Kanal 1 (dort liegt das App-Instrument), Velocity unverändert. */
+function midiThruNoteOn(note, rawVel){
+  if (!pianoPlayMode || !midiOutput) return false;
+  midiThruHeld[note] = (midiThruHeld[note] || 0) + 1;
+  midiNoteOnRaw(note, rawVel);
+  return true;
+}
+function midiThruNoteOff(note, rawVel){
+  if (!midiThruHeld[note]) return false;
+  midiThruHeld[note]--;
+  if (!midiThruHeld[note]) delete midiThruHeld[note];
+  midiNoteOffRaw(note, rawVel);
+  return true;
+}
+function midiThruPedalSend(rawVal){
+  if (!pianoPlayMode || !midiOutput) return false;
+  midiSend([0xB0, 64, rawVal]);          // Pedalwert unverändert (auch Halbpedal)
+  midiThruPedal = rawVal > 0;
+  return true;
+}
+function setPianoPlayMode(on, opts){
+  opts = opts || {};
+  if (on === pianoPlayMode){ syncMidiPlayUI(); return; }
+  pianoPlayMode = on;
+  var activity = document.getElementById("midiActivity");
+  if (on){
+    var defaulted = false;
+    if (midiProgram === null){ midiProgram = 0; defaulted = true; }
+    /* App selbst stumm, damit nur das Casio im App-Instrument klingt */
+    if (soundTarget !== "midi") setSoundTarget("midi", true);
+    var sent = applyPianoPlayMode();
+    if (activity && !opts.quiet) activity.textContent = sent
+      ? "🎹 Spielmodus an: Spiel am Piano – es klingt jetzt im App-Instrument Nr. " +
+        (midiProgram + 1) + " · " + gmName(midiProgram) +
+        (midiInputCount > 0 ? "." : ", sobald auch ein Eingang verbunden ist.")
+      : "🎹 Spielmodus vorgemerkt: Sobald das Casio verbunden ist, sendet die App " +
+        "Instrument Nr. " + (midiProgram + 1) + " · " + gmName(midiProgram) +
+        " und Lautstärke ans Piano und leitet deine Tasten zurück.";
+    if (defaulted && activity && !opts.quiet) activity.textContent +=
+      " (Grand Piano als Start – unten oder per Schnellwahl wechseln.)";
+  } else {
+    midiAllNotesOff();
+    if (midiThruPedal && midiOutput) midiSend([0xB0, 64, 0]);
+    midiThruPedal = false;
+    var restored = sendMidiLocalControl(true);
+    if (activity && !opts.quiet) activity.textContent = restored
+      ? "Spielmodus aus: Alle Töne gestoppt, Local Control wieder an – " +
+        "das Casio klingt wieder direkt mit seinem eigenen Klang."
+      : midiLocalOffSent
+        ? "Spielmodus aus, aber kein Casio verbunden: Local Control wird beim nächsten " +
+          "Verbinden wieder eingeschaltet. Bleibt das Piano stumm, Piano neu starten " +
+          "oder Local Control im Menü einschalten."
+        : "Spielmodus aus.";
+  }
+  syncMidiPlayUI();
+  syncMidiInstrumentUI();
+  syncSoundTargetUI();
+}
+function syncMidiPlayUI(){
+  var btn = document.getElementById("btnMidiPlayMode");
+  if (!btn) return;
+  var card = document.getElementById("midiPlayCard");
+  var state = document.getElementById("midiPlayState");
+  var status = document.getElementById("midiPlayStatus");
+  var summary = document.getElementById("midiPlaySummary");
+  btn.classList.toggle("on", pianoPlayMode);
+  btn.setAttribute("aria-checked", pianoPlayMode);
+  if (card) card.classList.toggle("on", pianoPlayMode);
+  if (state) state.textContent = pianoPlayMode ? "An" : "Aus";
+  var instText = midiProgram !== null
+    ? "Nr. " + (midiProgram + 1) + " · " + gmName(midiProgram)
+    : "noch keins gewählt (beim Einschalten startet Grand Piano)";
+  var text;
+  if (!pianoPlayMode){
+    text = "Aus: Das Casio klingt direkt mit dem am Piano gewählten Klang. " +
+      "Instrument und Lautstärke hier gelten dann fürs Abspielen aus der App.";
+    if (midiLocalOffSent && !midiOutput) text +=
+      " ⚠️ Local Control ist noch nicht wieder eingeschaltet (keine Verbindung) – " +
+      "die App stellt es beim nächsten Verbinden zurück; bleibt das Piano stumm, " +
+      "Piano neu starten oder Local Control im Menü einschalten.";
+  } else if (!midiOutput){
+    text = "⏳ An, wartet auf Verbindung: Sobald das Casio verbunden ist, sendet die App " +
+      "Instrument " + instText + " und die Lautstärke ans Piano, schaltet Local Control " +
+      "aus und leitet deine Tasten und das Pedal zurück ans Casio.";
+  } else if (!midiInputCount){
+    text = "⚠️ An, aber kein Eingang gefunden: Instrument " + instText + " und Lautstärke " +
+      "sind ans " + midiLabel(midiOutput) + " gesendet, aber deine Tasten können noch " +
+      "nicht zurückgeleitet werden. Local Control bleibt vorerst an, damit das Piano " +
+      "nicht stumm bleibt – Eingang/Kabel (USB-to-Host, OTG) prüfen.";
+  } else {
+    text = "✅ Aktiv an " + midiLabel(midiOutput) + ": Du spielst am Piano im " +
+      "App-Instrument " + instText + ". Tasten und Pedal gehen über die App zurück " +
+      "ans Casio (Anschlagstärke bleibt erhalten), Local Control ist aus (CC122)" +
+      (soundTarget === "midi" ? " und die App selbst ist stumm."
+        : ". Hinweis: Das Klangziel steht nicht auf „MIDI-Piano“, die App klingt zusätzlich mit.");
+  }
+  /* Nur bei echter Änderung setzen, damit aria-live nicht bei jedem
+     Lautstärke-Schritt erneut vorliest. */
+  if (status && status.textContent !== text) status.textContent = text;
+  if (summary){
+    var sum = "Instrument: " + instText + " · Lautstärke: " + midiVolume +
+      " % (großer Regler unten) · Kanal 1";
+    if (summary.textContent !== sum) summary.textContent = sum;
+  }
+}
+function initMidiPlayUI(){
+  var btn = document.getElementById("btnMidiPlayMode");
+  if (btn && !btn.dataset.wired){
+    btn.dataset.wired = "1";
+    btn.addEventListener("click", function(){
+      audio();   // AudioContext im Nutzer-Tap freischalten
+      setPianoPlayMode(!pianoPlayMode);
+    });
+  }
+  syncMidiPlayUI();
 }
 /* ---------- Instrumenten-Auswahl fürs Casio (General MIDI) ----------
    128 GM-Instrumente (Program 0–127, Anzeige Nr. 1–128), die Casio
@@ -6585,6 +6848,9 @@ function ensureMidiProgram(){
   if (soundTarget === "app") return false;
   var sent = sendMidiProgram();
   sendMidiVolume();   // nach dem Program Change, falls er Regler zurücksetzt
+  /* Spielmodus: Local Control sicherheitshalber erneut aus, falls es
+     am Piano zwischendurch von Hand wieder eingeschaltet wurde. */
+  if (pianoPlayMode && midiInputCount > 0) sendMidiLocalControl(false);
   return sent;
 }
 /* Kurzer Testklang (C–E–G-Akkord) im gewählten Instrument, direkt ans
@@ -6625,8 +6891,10 @@ function syncMidiInstrumentUI(){
     nameEl.appendChild(small);
     if (smallEl) smallEl.textContent = "Nr. " + (midiProgram + 1) + " · " + inst[0];
     if (stateEl) stateEl.textContent = midiOutput
-      ? "Gesendet an " + midiLabel(midiOutput) + ". Abspielen, Vorhören und Notenblatt " +
-        "nutzen dieses Instrument, wenn der Klang auf „MIDI-Piano“ oder „Beides“ steht."
+      ? "Gesendet an " + midiLabel(midiOutput) + ". " + (pianoPlayMode
+        ? "Spielmodus an: Auch dein eigenes Spielen am Piano klingt in diesem Instrument."
+        : "Abspielen, Vorhören und Notenblatt nutzen dieses Instrument, wenn der Klang " +
+          "auf „MIDI-Piano“ oder „Beides“ steht.")
       : "Auswahl gemerkt – wird beim Verbinden automatisch ans Casio gesendet.";
     if (clearBtn) clearBtn.disabled = false;
   }
@@ -6702,24 +6970,33 @@ function selectMidiInstrument(program){
   if (midiOutput){
     sendMidiProgram();
     sendMidiVolume();   // Lautstärke nach Klangwechsel erneut setzen
+    if (pianoPlayMode && midiInputCount > 0) sendMidiLocalControl(false);
     var busy = playing || (typeof sheetPlaying !== "undefined" && sheetPlaying);
     if (!busy) playMidiTestChord();
     if (activity) activity.textContent =
       "🎹 Instrument ans Casio gesendet: Nr. " + (program + 1) + " · " + gmName(program) +
-      (busy ? " – ab jetzt klingt das Abspielen so." : " – Testklang C–E–G hörbar?");
+      (pianoPlayMode ? " – ab jetzt spielst du am Piano in diesem Klang."
+        : busy ? " – ab jetzt klingt das Abspielen so." : " – Testklang C–E–G hörbar?");
   } else if (activity){
     activity.textContent =
       "🎹 Instrument gemerkt: Nr. " + (program + 1) + " · " + gmName(program) +
       " – wird beim Verbinden ans Casio gesendet.";
   }
   syncMidiInstrumentUI();
+  syncMidiPlayUI();
 }
 function clearMidiInstrument(){
   midiProgram = null;
+  /* „Am Casio gewählten Klang nutzen“ heißt: Spielmodus aus und
+     Local Control wieder an, sonst bliebe das Piano stumm. */
+  if (pianoPlayMode) setPianoPlayMode(false, { quiet:true });
   syncMidiInstrumentUI();
+  syncMidiPlayUI();
   var activity = document.getElementById("midiActivity");
   if (activity) activity.textContent =
-    "App-Auswahl aufgehoben – es gilt wieder der direkt am Casio gewählte Klang.";
+    "App-Auswahl aufgehoben – es gilt wieder der direkt am Casio gewählte Klang" +
+    (midiLocalOffSent ? " (Local Control wird beim nächsten Verbinden wieder eingeschaltet)."
+      : ".");
 }
 function initMidiInstrumentUI(){
   var cats = document.getElementById("midiInstrumentCats");
@@ -6764,9 +7041,11 @@ function initMidiInstrumentUI(){
 var TARGET_HINTS = {
   app: "🔊 <b>Nur App-Klang:</b> Abspielen und Bildschirmtasten klingen auf Handy/Tablet. " +
     "Tasten am Casio erkennt die App (Nachspielen, Bildschirmtastatur leuchtet mit) und spielt sie " +
-    "zusätzlich mit App-Klang – das Casio selbst klingt dabei auch, außer „Local Control“ ist dort aus.",
+    "zusätzlich mit App-Klang – das Casio selbst klingt dabei auch, außer der Spielmodus oben " +
+    "ist an (dann leitet die App deine Tasten im App-Instrument zurück ans Casio).",
   midi: "🎹 <b>Nur MIDI-Piano:</b> Die App bleibt stumm. Abspielen, Vorhören, Notenblatt und " +
-    "Bildschirmtasten erklingen auf dem Casio – und beim Spielen auf dem Casio gibt es keinen Doppelklang.",
+    "Bildschirmtasten erklingen auf dem Casio. Mit Spielmodus oben klingt auch dein eigenes " +
+    "Spielen am Piano im App-Instrument, ohne Doppelklang.",
   both: "🔊+🎹 <b>Beides:</b> App und Casio klingen gleichzeitig. Beim Spielen auf dem Casio kann " +
     "das wie ein leichtes Echo wirken, weil beide Klänge minimal versetzt einsetzen."
 };
@@ -6800,6 +7079,7 @@ function setSoundTarget(t, fromUser){
      erneut senden (z. B. falls sie am Casio verstellt wurde). */
   if (t !== "app") sendMidiVolume();
   syncSoundTargetUI();
+  syncMidiPlayUI();
 }
 document.querySelectorAll(".sound-target").forEach(function(b){
   b.addEventListener("click", function(){ setSoundTarget(b.dataset.target, true); });
@@ -6820,6 +7100,7 @@ function setMidiStatus(text, state){
 function updateMidiDevices(){
   if (!midiAccess) return;
   var inputs = [], outputs = [];
+  var prevInputCount = midiInputCount;
   midiAccess.inputs.forEach(function(p){ inputs.push(p); });
   midiAccess.outputs.forEach(function(p){ outputs.push(p); });
   var inSel = document.getElementById("midiInputSelect");
@@ -6863,14 +7144,38 @@ function updateMidiDevices(){
     outSel.appendChild(noneOut); outSel.disabled = true;
     midiOutput = null;
   }
+  midiInputCount = inputs.length;
   if (!midiOutput || midiOutput.id !== prevOutputId){
     midiOutHeld = {}; midiPedalSent = false;
+    midiThruHeld = {}; midiThruPedal = false;
   }
   /* Gemerkte Instrumenten-Auswahl und Lautstärke an einen neu
-     verbundenen Ausgang senden (Lautstärke nach dem Program Change) */
+     verbundenen Ausgang senden (Lautstärke nach dem Program Change).
+     Spielmodus: zusätzlich Local Control aus, damit das eigene
+     Spielen im App-Instrument klingt. Spielmodus aus, aber Local
+     Control wurde früher ausgeschaltet: hier wieder einschalten,
+     damit das Piano nicht stumm bleibt. */
   if (midiOutput && midiOutput.id !== prevOutputId){
-    if (midiProgram !== null) sendMidiProgram();
-    sendMidiVolume();
+    if (pianoPlayMode && inputs.length) applyPianoPlayMode();
+    else {
+      if (midiProgram !== null) sendMidiProgram();
+      sendMidiVolume();
+      if (!pianoPlayMode && midiLocalOffSent) sendMidiLocalControl(true);
+    }
+  } else if (midiOutput && pianoPlayMode){
+    /* Gleicher Ausgang, Eingang ist neu dazu oder weggefallen */
+    if (inputs.length && !midiLocalOffSent) applyPianoPlayMode();
+    else if (!inputs.length && midiLocalOffSent){
+      midiAllNotesOff();
+      if (midiThruPedal) midiSend([0xB0, 64, 0]);
+      midiThruPedal = false;
+      sendMidiLocalControl(true);   // Piano nicht stumm zurücklassen
+    }
+  } else if (midiOutput && !pianoPlayMode && midiLocalOffSent){
+    sendMidiLocalControl(true);
+  }
+  if (!inputs.length && prevInputCount && midiPedal){
+    midiPedal = false; pedalReleased();
   }
   midiConnected = inputs.length > 0 || outputs.length > 0;
   document.getElementById("btnMidiTest").disabled = !midiOutput;
@@ -6890,6 +7195,10 @@ function updateMidiDevices(){
     if (!soundTargetTouched) setSoundTarget("midi", false);
     document.getElementById("midiActivity").textContent =
       "Bereit! Spiel eine Taste am Casio – sie leuchtet unten mit. 🎹" +
+      (pianoPlayMode && inputs.length && outputs.length
+        ? " Spielmodus aktiv: Du spielst im App-Instrument Nr. " +
+          (midiProgram + 1) + " · " + gmName(midiProgram) + "."
+        : "") +
       (midiProgram !== null
         ? " Instrument Nr. " + (midiProgram + 1) + " · " + gmName(midiProgram) +
           " und Lautstärke " + midiVolume + " % wurden ans Casio gesendet."
@@ -6900,6 +7209,7 @@ function updateMidiDevices(){
   syncSoundTargetUI();
   syncMidiInstrumentUI();
   syncMidiVolumeUI();
+  syncMidiPlayUI();
 }
 function onMidiMessage(e){
   var sel = document.getElementById("midiInputSelect").value;
@@ -6907,8 +7217,12 @@ function onMidiMessage(e){
   var d = e.data; if (!d || d.length < 2) return;
   var cmd = d[0] & 0xF0, note = d[1], val = d.length > 2 ? d[2] : 0;
   if (cmd === 0x90 && val > 0){
+    /* Spielmodus: Taste sofort im App-Instrument ans Casio zurück
+       (vor allem anderen, für möglichst wenig Verzögerung). */
+    var thru = midiThruNoteOn(note, val);
     document.getElementById("midiActivity").textContent =
-      "🎹 " + midiName(note) + " · Anschlag " + val + " / 127";
+      "🎹 " + midiName(note) + " · Anschlag " + val + " / 127" +
+      (thru ? " · im App-Instrument ans Casio zurück" : "");
     /* Frei spielen: Bildschirmtastatur ggf. in die gespielte Oktave holen,
        damit die Taste auch sichtbar mitleuchtet. */
     if ((mode === "free" || mode === "midi") &&
@@ -6927,8 +7241,10 @@ function onMidiMessage(e){
     var vel = 0.08 + 0.92 * Math.pow(val / 127, 1.35);
     pressMidi(note, vel, { source: "midi", byUser: true });
   } else if (cmd === 0x80 || (cmd === 0x90 && val === 0)){
-    releaseMidi(note, { byUser: true });
+    midiThruNoteOff(note, val);   // nur Töne abschalten, die per Thru an sind
+    releaseMidi(note, { byUser: true, skipMidiOut: true });
   } else if (cmd === 0xB0 && note === 64){
+    midiThruPedalSend(val);       // Pedal im Spielmodus ans Casio zurück
     midiPedal = val >= 64;
     refreshPedalUI();
     if (!midiPedal) pedalReleased();
@@ -6953,9 +7269,14 @@ function connectMidi(fromUser){
        sicherheitshalber noch einmal senden, falls am Casio etwas
        verstellt wurde (auch wenn es derselbe Ausgang wie vorher ist). */
     if (fromUser && midiOutput){
-      if (midiProgram !== null) sendMidiProgram();
-      sendMidiVolume();
+      if (pianoPlayMode && midiInputCount > 0) applyPianoPlayMode();
+      else {
+        if (midiProgram !== null) sendMidiProgram();
+        sendMidiVolume();
+        if (!pianoPlayMode && midiLocalOffSent) sendMidiLocalControl(true);
+      }
       syncMidiVolumeUI();
+      syncMidiPlayUI();
     }
   }).catch(function(err){
     btn.disabled = false;
@@ -6975,20 +7296,31 @@ document.getElementById("btnMidiConnect").addEventListener("click", function(){
 });
 document.getElementById("midiInputSelect").addEventListener("change", function(){
   clearHeldNotes();
+  if (midiThruPedal && midiOutput) midiSend([0xB0, 64, 0]);
+  midiThruPedal = false;
 });
 document.getElementById("midiOutputSelect").addEventListener("change", function(){
   midiAllNotesOff();       // noch ans alte Gerät, bevor umgeschaltet wird
+  if (midiThruPedal && midiOutput) midiSend([0xB0, 64, 0]);
+  midiThruPedal = false;
+  /* Altes Gerät nicht mit Local Control aus zurücklassen; ans neue
+     Gerät wendet updateMidiDevices den Spielmodus erneut an. */
+  if (midiLocalOffSent) sendMidiLocalControl(true);
   updateMidiDevices();
 });
 document.getElementById("btnMidiTest").addEventListener("click", playMidiTestNotes);
 document.getElementById("btnMidiPanic").addEventListener("click", function(){
   stopPlayback();
+  if (midiThruPedal && midiOutput) midiSend([0xB0, 64, 0]);
+  midiThruPedal = false;
   document.getElementById("midiActivity").textContent =
-    "Alle Töne gestoppt (All Notes Off ans Piano gesendet).";
+    "Alle Töne gestoppt (All Notes Off ans Piano gesendet)." +
+    (pianoPlayMode ? " Spielmodus bleibt an – einfach weiter spielen." : "");
 });
 function initMidiUI(){
   initMidiVolumeUI();
   initMidiInstrumentUI();
+  initMidiPlayUI();
   syncSoundTargetUI();
   refreshPedalUI();
   if (window.isSecureContext === false){
@@ -7039,7 +7371,7 @@ function setMode(next){
   if (next === "learn" && learn.active) showTarget(); else clearTarget();
   if (next === "sheet") renderSheet(false);
   if (next === "sources") renderPieceOverview();
-  if (next === "midi"){ syncSoundTargetUI(); syncMidiInstrumentUI(); syncMidiVolumeUI(); refreshPedalUI(); }
+  if (next === "midi"){ syncSoundTargetUI(); syncMidiInstrumentUI(); syncMidiVolumeUI(); syncMidiPlayUI(); refreshPedalUI(); }
 }
 document.getElementById("tabFree").addEventListener("click", function(){ setMode("free"); });
 document.getElementById("tabLearn").addEventListener("click", function(){ setMode("learn"); });
