@@ -210,7 +210,7 @@
     background:radial-gradient(120% 90% at 50% 0%, var(--bg1), var(--bg2));}
   #panelSheet:fullscreen{border:0; border-radius:0; padding:10px 12px;
     background:radial-gradient(120% 90% at 50% 0%, var(--bg1), var(--bg2));}
-  body.sheet-full #panelSheet .filter-row, body.sheet-full .sheet-toprow,
+  body.sheet-full #panelSheet .filter-row, body.sheet-full #panelSheet .piece-search, body.sheet-full .sheet-toprow,
   body.sheet-full .sheet-head, body.sheet-full .source-details,
   body.sheet-full .sheet-below, body.sheet-full #customBox,
   body.sheet-full #panelSheet .hint{display:none !important;}
@@ -302,6 +302,11 @@
   .filter-row .lbl{font-size:12px; font-weight:800; color:var(--ink-soft);
     letter-spacing:.06em; text-transform:uppercase;}
   .filter-row .chip{padding:6px 12px; font-size:13.5px;}
+  .piece-search{display:flex; gap:8px; align-items:center; margin-bottom:6px;}
+  .piece-search input{flex:1; min-width:0; font:inherit; font-weight:700; color:var(--ink);
+    background:var(--chip); border:1.5px solid var(--panel-brd); border-radius:999px;
+    padding:6px 14px; min-height:36px;}
+  .piece-count{font-size:12.5px; font-weight:800; color:var(--ink-soft); white-space:nowrap;}
   .source-line{font-size:12.5px; color:var(--ink-soft); font-weight:600;
     margin-top:5px; line-height:1.45;}
   .source-line a{color:var(--accent); font-weight:800;}
@@ -386,6 +391,7 @@
   <!-- Nachspielen -->
   <section class="panel hidden" id="panelLearn">
     <div class="filter-row diff-filter" aria-label="Schwierigkeit filtern"></div>
+    <div class="piece-search"><input type="search" id="learnSearch" placeholder="🔎 Stück oder Komponist suchen …" aria-label="Stück suchen"><span class="piece-count" id="learnCount"></span></div>
     <label class="sheet-select-wrap">Stück <select id="learnPieceSelect" aria-label="Stück zum Nachspielen"></select></label>
     <div class="piece-info" id="pieceInfoLearn"></div>
     <div class="source-line" id="pieceSourceLearn"></div>
@@ -411,6 +417,7 @@
   <!-- Notenblatt -->
   <section class="panel hidden" id="panelSheet">
     <div class="filter-row diff-filter" aria-label="Schwierigkeit filtern"></div>
+    <div class="piece-search"><input type="search" id="sheetSearch" placeholder="🔎 Stück oder Komponist suchen …" aria-label="Stück suchen"><span class="piece-count" id="sheetCount"></span></div>
     <div class="sheet-toprow">
       <label class="sheet-select-wrap">Stück <select id="sheetPieceSelect" aria-label="Stück für das Notenblatt"></select></label>
       <button id="btnFullscreen" type="button">⛶ Vollbild</button>
@@ -462,7 +469,7 @@
       </div>
       <div class="custom-err" id="customErr"></div>
     </div>
-    <div class="hint">Zum Spielen am echten Klavier: <b>⛶ Vollbild</b> antippen und Handy quer drehen – dann sind die Noten am größten. Oben Violinschlüssel (rechte Hand), unten Bassschlüssel (linke Hand). Bei den Klassikern lässt sich oben zwischen „Vereinfacht“ und „Originalsatz“ (beide Hände wie in der Ausgabe) umschalten. Beim Abspielen läuft die aktuelle Note golden mit, eine Note antippen spielt sie einzeln.</div>
+    <div class="hint">Zum Spielen am echten Klavier: <b>⛶ Vollbild</b> antippen und Handy quer drehen – dann sind die Noten am größten. Oben Violinschlüssel (rechte Hand), unten Bassschlüssel (linke Hand). Bei Stücken mit Originalsatz lässt sich oben zwischen „Vereinfacht“ und „Originalsatz“ (beide Hände wie in der Ausgabe) umschalten. Beim Abspielen läuft die aktuelle Note golden mit, eine Note antippen spielt sie einzeln.</div>
   </section>
 
   <!-- Quellen & Erweiterung -->
@@ -517,7 +524,7 @@
       <b>So erweitern wir:</b> Stück bei Mutopia oder OpenScore suchen (maschinenlesbar), sonst bei IMSLP
       die alte Ausgabe als Referenz nehmen. Dann Quelle, Lizenz, Schwierigkeitsgrad (Leicht / Mittel / Schwer)
       und Status im Stück vermerken – und ehrlich kennzeichnen, wenn unsere Fassung vereinfacht ist
-      oder die linke Hand aus Akkorden erzeugt wird, statt sie als Original auszugeben. Für die drei Klassiker (Für Elise, Fröhlicher Landmann, Passacaglia) gibt es im Notenblatt zusätzlich den Originalsatz mit beiden Händen wie in der Ausgabe – umschaltbar über „Fassung: Vereinfacht / Originalsatz“.
+      oder die linke Hand aus Akkorden erzeugt wird, statt sie als Original auszugeben. Für Stücke mit Originalsatz (u. a. Für Elise, Fröhlicher Landmann, Passacaglia, Bruder Jakob als Kanon, Canon in D, Gymnopédie Nr. 1, Mondscheinsonate, Präludium in C-Dur und Invention Nr. 1) gibt es im Notenblatt zusätzlich den Originalsatz mit beiden Händen wie in der Ausgabe – umschaltbar über „Fassung: Vereinfacht / Originalsatz“. Wo der Originalsatz nur ein Ausschnitt ist, steht das ehrlich im Status. Alle übrigen Stücke sind vereinfachte Fassungen mit erzeugter linker Hand.
     </div>
     <h3 class="sec">Unsere Stücke: Quelle, Lizenz, Status</h3>
     <div class="piece-overview" id="pieceOverview"></div>
@@ -779,7 +786,214 @@ var PIECES = [
           "F4:0.5 A4:0.5 C5:0.5 F5:0.5 D5:0.5 B4:0.5 F4:0.5 D4:0.5 " +
           "Es4:0.5 G4:0.5 B4:0.5 Es5:0.5 C5:0.5 A4:0.5 Es4:0.5 C4:0.5 " +
           "D4:0.5 Fis4:0.5 A4:0.5 D5:0.5 G5:2" }
-    ]}
+    ]},
+  { id:"ode", title:"Ode an die Freude", composer:"Ludwig van Beethoven, 9. Sinfonie op. 125", diff:1, tempo:108,
+    time:[4,4], key:"C-Dur (Original D-Dur)", flats:0, sharps:0, bassPattern:"rootFifth",
+    source:"Mutopia Project Nr. 528 (Notensatz Peter Chubb)",
+    license:"Public Domain (Notensatz Peter Chubb / Mutopia Project)",
+    status:"Vereinfacht: Melodie vollständig, von D-Dur nach C-Dur transponiert, linke Hand aus Akkorden erzeugt – kein Originalsatz",
+    info:"Das berühmte Freuden-Thema aus dem Finale der 9. Sinfonie, hier in C-Dur.",
+    sections:[
+      { name:"Hauptteil", chords:["C","G","C","G","C","G","C","C"],
+        notes:"E5 E5 F5 G5 G5 F5 E5 D5 C5 C5 D5 E5 E5:1.5 D5:0.5 D5:2 " +
+          "E5 E5 F5 G5 G5 F5 E5 D5 C5 C5 D5 E5 D5:1.5 C5:0.5 C5:2" },
+      { name:"Mittelteil & Schluss", chords:["G","C","G","C","C","G","C","C"],
+        notes:"D5 D5 E5 C5 D5 E5:0.5 F5:0.5 E5 C5 D5 E5:0.5 F5:0.5 E5 D5 C5 D5 G4:2 " +
+          "E5 E5 F5 G5 G5 F5 E5 D5 C5 C5 D5 E5 D5:1.5 C5:0.5 C5:2" }
+    ]},
+  { id:"jakob-kanon", title:"Bruder Jakob (Kanon)", composer:"Volkslied (traditionell)", diff:1, tempo:110,
+    time:[4,4], key:"C-Dur", flats:0, sharps:0, bassPattern:"rootFifth",
+    source:"Traditionelle Melodie (Frère Jacques), keine bestimmte Ausgabe übernommen",
+    license:"Gemeinfrei",
+    status:"Melodie originalgetreu; im Originalsatz setzen die vier Kanon-Stimmen alle zwei Takte versetzt ein",
+    info:"Ein Kanon: Alle singen dieselbe Melodie, aber versetzt. Im Originalsatz siehst du alle vier Einsätze.",
+    sections:[{ name:"Melodie", chords:["C","C","F","F","C","C","C","C"],
+      notes:"C5 D5 E5 C5 C5 D5 E5 C5 E5 F5 G5:2 E5 F5 G5:2 G5:0.5 A5:0.5 G5:0.5 F5:0.5 E5 C5 G5:0.5 A5:0.5 G5:0.5 F5:0.5 E5 C5 C5 G4 C5:2 C5 G4 C5:2" }]},
+  { id:"fuchs", title:"Fuchs, du hast die Gans gestohlen", composer:"Volkslied, Text Ernst Anschütz (1824)", diff:1, tempo:104,
+    time:[4,4], key:"C-Dur", flats:0, sharps:0, bassPattern:"rootFifth",
+    source:"Überlieferte Melodie (1824 gedruckt), keine bestimmte Ausgabe übernommen",
+    license:"Gemeinfrei", status:"Melodie originalgetreu in C-Dur, linke Hand aus Akkorden erzeugt",
+    info:"Fuchs, du hast die Gans gestohlen, gib sie wieder her!",
+    sections:[{ name:"", chords:["C","C","F","C","F","C","G","C","G","C","G","C","G","C"],
+      notes:"C4 D4 E4 F4 G4 G4 G4 G4 A4 F4 C5 A4 G4:4 A4 F4 C5 A4 G4:4 " +
+        "G4 F4 F4 F4 F4 E4 E4 E4 E4 D4 D4 G4 E4:4 G4 F4 F4 F4 F4 E4 E4 E4 E4 D4 D4 E4 C4:4" }]},
+  { id:"kuckuck", title:"Kuckuck, Kuckuck, ruft's aus dem Wald", composer:"Volkslied, Text Hoffmann von Fallersleben", diff:1, tempo:112,
+    time:[3,4], key:"C-Dur", flats:0, sharps:0, bassPattern:"root",
+    source:"Überlieferte Melodie (1842 gedruckt), keine bestimmte Ausgabe übernommen",
+    license:"Gemeinfrei", status:"Melodie originalgetreu in C-Dur, linke Hand aus Akkorden erzeugt",
+    info:"Der Kuckucksruf ist der Sprung von G hinunter zu E.",
+    sections:[{ name:"", chords:["C","C","G","C","G","F","C","C","C","C","G","C"],
+      notes:"G4 E4 R G4 E4 R D4 C4 D4 C4:2 R D4 D4 E4 F4:2 D4 E4 E4 F4 G4:2 E4 " +
+        "G4:2 E4 G4:2 E4 F4 E4 D4 C4:2 R" }]},
+  { id:"jingle-bells", title:"Jingle Bells (Refrain)", composer:"James Lord Pierpont (1857)", diff:1, tempo:116,
+    time:[4,4], key:"C-Dur", flats:0, sharps:0, bassPattern:"rootFifth",
+    source:"Übliche Fassung des Refrains, keine bestimmte Ausgabe übernommen",
+    license:"Gemeinfrei", status:"Refrain-Melodie originalgetreu in C-Dur, linke Hand aus Akkorden erzeugt",
+    info:"Der Refrain mit den Schlittenglocken – nur fünf Töne von C bis G.",
+    sections:[{ name:"Refrain", chords:["C","C","C","C","F","C","G","G","C","C","C","C","F","C","G","C"],
+      notes:"E4 E4 E4:2 E4 E4 E4:2 E4 G4 C4:1.5 D4:0.5 E4:4 " +
+        "F4 F4 F4:1.5 F4:0.5 F4 E4 E4:0.5 E4:0.5 E4 E4 D4 D4 E4 D4:2 G4:2 " +
+        "E4 E4 E4:2 E4 E4 E4:2 E4 G4 C4:1.5 D4:0.5 E4:4 " +
+        "F4 F4 F4:1.5 F4:0.5 F4 E4 E4:0.5 E4:0.5 E4 G4 G4 F4 D4 C4:4" }]},
+  { id:"menuett-g", title:"Menuett in G-Dur", composer:"Christian Petzold, Notenbuch für Anna Magdalena Bach (BWV Anh. 114)", diff:2, tempo:104,
+    time:[3,4], key:"G-Dur", flats:0, sharps:1, bassPattern:"rootFifth",
+    source:"Mutopia Project (Notensatz Allen Garvin), alte Ausgaben bei IMSLP",
+    license:"Public Domain (Notensatz Allen Garvin / Mutopia Project)",
+    status:"Vereinfacht: erster Teil, Melodie originalgetreu, linke Hand aus Akkorden erzeugt – kein Originalsatz",
+    info:"Der berühmte Menuett-Anfang aus dem Notenbuch für Anna Magdalena Bach.",
+    sections:[{ name:"Erster Teil", chords:["G","G","C","G","C","G","D","G"],
+      notes:"D5 G4:0.5 A4:0.5 H4:0.5 C5:0.5 D5 G4 G4 E5 C5:0.5 D5:0.5 E5:0.5 Fis5:0.5 G5 G4 G4 " +
+        "C5 D5:0.5 C5:0.5 H4:0.5 A4:0.5 H4:0.5 C5:0.5 D5:0.5 G4:0.5 H4:0.5 A4:0.5 " +
+        "H4:0.5 C5:0.5 H4:0.5 A4:0.5 G4:0.5 A4:0.5 H4 G4:2" }]},
+  { id:"tuerkischer-marsch", title:"Türkischer Marsch", composer:"Wolfgang Amadeus Mozart, Klaviersonate KV 331", diff:2, tempo:116,
+    time:[2,4], key:"a-Moll", flats:0, sharps:0, bassPattern:"rootFifth",
+    source:"Mutopia Project Nr. 108 (Notensatz Rune Zedeler und Chris Sawer)",
+    license:"Public Domain (Notensatz Rune Zedeler / Chris Sawer, Mutopia Project)",
+    status:"Vereinfacht: Hauptthemen als Ausschnitt, Sechzehntel zu Achteln geglättet, linke Hand aus Akkorden erzeugt – kein Originalsatz",
+    info:"Das Rondo alla Turca – der bekannte Anfang und das Oktav-Thema.",
+    sections:[
+      { name:"Anfang", chords:["Am","Am","Am","E","Am","Am","E","E"],
+        notes:"H4:0.5 A4:0.5 Gis4:0.5 A4:0.5 C5 R:0.5 D5:0.5 C5:0.5 H4:0.5 A4:0.5 Gis4:0.5 " +
+          "A4:0.5 E5 R:0.5 F5:0.5 E5:0.5 Dis5:0.5 E5:0.5 H4:0.5 A4:0.5 Gis4:0.5 A4:0.5 " +
+          "H4:0.5 A4:0.5 Gis4:0.5 Fis4:0.5 E4:2" },
+      { name:"Oktav-Thema", chords:["Am","F","C","E","Am","E","Am"],
+        notes:"A4:0.5 C5:0.5 D5:0.5 E5:0.5 F5 E5:0.5 D5:0.5 C5 H4:0.5 A4:0.5 Gis4:0.5 A4:0.5 " +
+          "H4 A4:0.5 Gis4:0.5 Fis4 E4:0.5 Dis4:0.5 E4 A4:2" }
+    ]},
+  { id:"canon-d", title:"Canon in D", composer:"Johann Pachelbel", diff:2, tempo:76,
+    time:[4,4], key:"D-Dur", flats:0, sharps:2, bassPattern:"halfRoots",
+    source:"Mutopia Project Nr. 2047 (Notensatz Michael Fischer v. Mollard)",
+    license:"CC BY 4.0 (Notensatz Michael Fischer v. Mollard / Mutopia Project)",
+    status:"Vereinfacht: erste Geigenstimme über dem Grundbass D–A–H–Fis–G–D–G–A; im Originalsatz stehen beide Originalstimmen",
+    info:"Der Grundbass läuft immer gleich: D – A – H – Fis – G – D – G – A.",
+    sections:[
+      { name:"Thema", chords:["D+A","H+Fis","G+D","G+A"],
+        notes:"Fis5:2 E5:2 D5:2 Cis5:2 H4:2 A4:2 H4:2 Cis5:2" },
+      { name:"Variation", chords:["D+A","H+Fis","G+D","G+A"],
+        notes:"D5 Fis5 A5 G5 Fis5 D5 Fis5 E5 D5 Cis5 H4 A4 G4 Fis4 G4 E4" }
+    ]},
+  { id:"gnossienne", title:"Gnossienne Nr. 1", composer:"Erik Satie", diff:2, tempo:72,
+    time:[4,4], key:"f-Moll", flats:4, sharps:0, bassPattern:"root",
+    source:"Mutopia Project Nr. 2035 (Notensatz Knute Snortum)",
+    license:"CC BY-SA 4.0 (Notensatz Knute Snortum / Mutopia Project)",
+    status:"Vereinfacht: Hauptthema als Ausschnitt; Satie schrieb ohne Taktstriche, hier in 4/4 eingeteilt, linke Hand aus Akkorden erzeugt – kein Originalsatz",
+    info:"Schwebende Melodie über wenigen Akkorden – langsam und frei spielen.",
+    sections:[{ name:"Hauptthema", chords:["Fm","Fm","Des","As","Fm","C"],
+      notes:"As4:2 G4 As4 B4:2 C5:2 Des5:2 C5 B4 As4:2 G4:2 F4:2 Es4 Des4 C4:4" }]},
+  { id:"gymnopedie", title:"Gymnopédie Nr. 1", composer:"Erik Satie", diff:2, tempo:66,
+    time:[3,4], key:"G-Dur / D-Dur", flats:0, sharps:1, bassPattern:"root",
+    source:"Mutopia Project Nr. 37",
+    sourceUrl:"https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=37",
+    license:"Public Domain (Mutopia Project)",
+    status:"Vereinfacht: Melodie über den zwei schwebenden Akkorden G-Dur⁷ und D-Dur⁷, linke Hand aus Akkorden erzeugt; im Originalsatz stehen Einleitung und Thema mit beiden Händen",
+    info:"Zwei Akkorde im Wechsel, darüber eine langsame Melodie.",
+    sections:[{ name:"Thema", chords:["G","D","G","D","G","D","G","D"],
+      notes:"Fis5:3 A5:2 G5 Fis5:3 Cis5:2 H4 Cis5:3 A4:3 H4:2 Cis5 D5:3" }]},
+  { id:"mondschein", title:"Mondscheinsonate, 1. Satz", composer:"Ludwig van Beethoven, Klaviersonate op. 27 Nr. 2", diff:2, tempo:60,
+    time:[4,4], key:"cis-Moll", flats:0, sharps:4, bassPattern:"root",
+    source:"Mutopia Project (Notensatz Stewart Holmes), alte Ausgaben bei IMSLP",
+    license:"CC BY-SA 2.5 (Notensatz Stewart Holmes / Mutopia Project)",
+    status:"Vereinfacht: Triolen-Anfang als Achtel und Melodie als Ausschnitt; im Originalsatz stehen die ersten Takte mit echten Triolen",
+    info:"Die berühmten Triolen über tiefen Basstönen – wie Mondlicht auf Wasser.",
+    sections:[
+      { name:"Triolen-Anfang", chords:["Cis","Cis","Cis"],
+        notes:"Gis4:0.5 Cis5:0.5 E5:0.5 Gis4:0.5 Cis5:0.5 E5:0.5 Gis4:0.5 Cis5:0.5 " +
+          "E5:0.5 Gis4:0.5 Cis5:0.5 E5:0.5 Gis4:0.5 Cis5:0.5 E5:0.5 Gis4:0.5 Cis5:0.5 E5:0.5 " +
+          "Gis4:0.5 Cis5:0.5 E5:0.5 Gis4:0.5 Cis5:0.5 E5:0.5" },
+      { name:"Melodie", chords:["Cis","Cis","As","Cis"],
+        notes:"Gis5:3 R Gis5:3 R E5:2 Dis5:2 Cis5:4" }
+    ]},
+  { id:"nocturne-es", title:"Nocturne in Es-Dur", composer:"Frédéric Chopin, op. 9 Nr. 2", diff:2, tempo:72,
+    time:[4,4], key:"Es-Dur", flats:3, sharps:0, bassPattern:"alberti",
+    source:"Mutopia Project Nr. 1590 (Notensatz Renato Biolcati Rinaldi)",
+    license:"CC BY-SA 3.0 (Notensatz Renato Biolcati Rinaldi / Mutopia Project)",
+    status:"Vereinfacht: Hauptthema als Ausschnitt, Verzierungen weggelassen, aus 12/8 in 4/4 geglättet, linke Hand aus Akkorden erzeugt – kein Originalsatz",
+    info:"Eine singende Melodie wie in einer Opern-Arie, über wiegender Begleitung.",
+    sections:[{ name:"Hauptthema", chords:["Es","Es","As","Es","Es","Es","As","Es"],
+      notes:"G5:2 F5 Es5 D5:2 Es5:2 B4 C5 D5 Es5 Es5:4 " +
+        "G5:2 F5 Es5 D5:2 Es5:2 B4 C5 D5 Es5 Es5:2 R:2" }]},
+  { id:"walzer-amoll", title:"Walzer in a-Moll", composer:"Frédéric Chopin, B. 150", diff:2, tempo:132,
+    time:[3,4], key:"a-Moll", flats:0, sharps:0, bassPattern:"root",
+    source:"Alte Ausgaben bei IMSLP, Notensätze bei Mutopia Project",
+    license:"Komposition gemeinfrei",
+    status:"Vereinfacht: Hauptthema als Ausschnitt, Melodie originalgetreu, linke Hand aus Akkorden erzeugt – kein Originalsatz",
+    info:"Ein melancholischer Walzer – eins, zwei, drei, eins, zwei, drei.",
+    sections:[
+      { name:"Hauptthema", chords:["Am","E","Am","E","Am","E","E","Am"],
+        notes:"E5 D5 C5 H4 C5 D5 E5:2 A4 A4:3 E5 D5 C5 H4 C5 D5 E5:2 Gis4 A4:3" },
+      { name:"Mittelteil", chords:["C","G","C","G","Am","E","E","Am"],
+        notes:"C5:2 H4 A4:2 Gis4 A4:2 H4 C5:2 D5 E5:3 D5:2 C5 H4:2 A4 Gis4 A4:2" }
+    ]},
+  { id:"traeumerei", title:"Träumerei", composer:"Robert Schumann, Kinderszenen op. 15 Nr. 7", diff:2, tempo:72,
+    time:[4,4], key:"F-Dur", flats:1, sharps:0, pickup:1, bassPattern:"rootFifth",
+    source:"Mutopia Project Nr. 504 (Notensatz Ying-Chun Liu)",
+    license:"Public Domain (Notensatz Ying-Chun Liu / Mutopia Project)",
+    status:"Vereinfacht: Anfang als Ausschnitt, Melodie auf die Oberstimme reduziert, linke Hand aus Akkorden erzeugt – kein Originalsatz",
+    info:"Das berühmteste Stück aus den Kinderszenen – die Melodie steigt immer höher.",
+    sections:[{ name:"Anfang", chords:["F","F","C","F","B"],
+      notes:"C5 F5:3 E5:0.5 D5:0.5 D5 G5:2 F5:0.5 E5:0.5 E5 A5:2 G5:0.5 F5:0.5 F5 B4:2 A4:0.5 G4:0.5" }]},
+  { id:"wiegenlied", title:"Wiegenlied", composer:"Johannes Brahms, op. 49 Nr. 4", diff:2, tempo:84,
+    time:[3,4], key:"Es-Dur", flats:3, sharps:0, bassPattern:"root",
+    source:"Mutopia Project (Notensatz Diego Guillen)",
+    license:"Public Domain (Notensatz Diego Guillen / Mutopia Project)",
+    status:"Vereinfacht: Melodie originalgetreu, linke Hand aus Akkorden erzeugt – kein Originalsatz",
+    info:"Guten Abend, gut' Nacht – das bekannteste Wiegenlied der Welt.",
+    sections:[{ name:"", chords:["Es","Es","Es","Es","As","Es","As","Es","Es","Es","Es","Es","As","Es","As","Es"],
+      notes:"G4 G4 B4 G4:3 G4 G4 B4 G4:3 G4 C5 B4 As4:2 G4 As4 B4 C5 C5:3 " +
+        "G4 G4 B4 G4:3 G4 G4 B4 G4:3 G4 C5 B4 As4:2 G4 As4 B4 C5 Es5:3" }]},
+  { id:"pracludium-c", title:"Präludium in C-Dur", composer:"Johann Sebastian Bach, Wohltemperiertes Klavier I, BWV 846", diff:3, tempo:92,
+    time:[4,4], key:"C-Dur", flats:0, sharps:0, bassPattern:"root",
+    source:"Mutopia Project Nr. 5 (Notensatz Tobias Erbsland)",
+    sourceUrl:"https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=5",
+    license:"Public Domain (Notensatz Tobias Erbsland / Mutopia Project)",
+    status:"Vereinfacht: Arpeggio-Anfang als Achtel; im Originalsatz stehen die ersten Takte als Sechzehntel mit beiden Händen",
+    info:"Gebrochene Akkorde, die wie Wellen laufen – Bachs berühmtestes Präludium.",
+    sections:[{ name:"Anfang", chords:["C","C","C","F"],
+      notes:"C4:0.5 E4:0.5 G4:0.5 C5:0.5 E5:0.5 G4:0.5 C5:0.5 E5:0.5 " +
+        "C4:0.5 E4:0.5 G4:0.5 H4:0.5 E5:0.5 G4:0.5 H4:0.5 E5:0.5 " +
+        "C4:0.5 E4:0.5 G4:0.5 B4:0.5 E5:0.5 G4:0.5 B4:0.5 E5:0.5 " +
+        "C4:0.5 F4:0.5 A4:0.5 C5:0.5 F5:0.5 A4:0.5 C5:0.5 F5:0.5" }]},
+  { id:"invention-1", title:"Invention Nr. 1", composer:"Johann Sebastian Bach, BWV 772", diff:3, tempo:100,
+    time:[4,4], key:"C-Dur", flats:0, sharps:0, bassPattern:"rootFifth",
+    source:"Mutopia Project (Notensatz Jeff Covey)",
+    license:"CC BY-SA 3.0 (Notensatz Jeff Covey / Mutopia Project)",
+    status:"Vereinfacht: das Motiv und seine Wanderung durch die Tonarten; im Originalsatz stehen die ersten Takte mit beiden Händen",
+    info:"Ein kurzes Motiv, das von Hand zu Hand wandert und immer wiederkehrt.",
+    sections:[{ name:"Motiv", chords:["C","C"],
+      notes:"R:0.25 C5:0.25 D5:0.25 E5:0.25 F5:0.25 D5:0.25 E5:0.25 C5:0.25 " +
+        "R:0.25 G4:0.25 A4:0.25 H4:0.25 C5:0.25 A4:0.25 H4:0.25 G4:0.25 " +
+        "R:0.25 E5:0.25 F5:0.25 G5:0.25 A5:0.25 F5:0.25 G5:0.25 E5:0.25 " +
+        "R:0.25 C5:0.25 D5:0.25 E5:0.25 F5:0.25 D5:0.25 E5:0.25 C5:0.25"}]},
+  { id:"arabesque", title:"Arabesque Nr. 1", composer:"Claude Debussy, L. 66", diff:3, tempo:96,
+    time:[4,4], key:"E-Dur", flats:0, sharps:4, bassPattern:"alberti",
+    source:"Mutopia Project Nr. 1777 (Notensatz Keith OHara nach Durand 1904)",
+    sourceUrl:"https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=1777",
+    license:"Public Domain (Notensatz Keith OHara / Mutopia Project)",
+    status:"Vereinfacht: Anfang als Ausschnitt, Triolen zu Achteln geglättet, linke Hand aus Akkorden erzeugt – kein Originalsatz",
+    info:"Fließende Triolen wie Wasser – Debussys erste Arabesque.",
+    sections:[
+      { name:"Anfang", chords:["E","A","E","H","E"],
+        notes:"H5:0.5 Gis5:0.5 Fis5:0.5 E5:0.5 Dis5:0.5 Cis5:0.5 H4:0.5 A4:0.5 Gis4:2 Fis4:2 E4:4 " +
+          "Gis4:0.5 H4:0.5 E5:0.5 Gis5:0.5 H5:2 Gis5 Fis5 E5:2" }
+    ]},
+  { id:"clair-de-lune", title:"Clair de Lune", composer:"Claude Debussy, Suite bergamasque, L. 75", diff:3, tempo:66,
+    time:[3,4], key:"Des-Dur", flats:5, sharps:0, bassPattern:"root",
+    source:"Mutopia Project Nr. 1778 (Notensatz Keith OHara nach Fromont 1905)",
+    sourceUrl:"https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=1778",
+    license:"Public Domain (Notensatz Keith OHara / Mutopia Project)",
+    status:"Vereinfacht: Anfang als Ausschnitt, Terzen auf die Oberstimme reduziert, aus 9/8 in 3/4 geglättet, linke Hand aus Akkorden erzeugt – kein Originalsatz",
+    info:"Mondlicht in Tönen – der berühmte Anfang der Suite bergamasque.",
+    sections:[{ name:"Anfang", chords:["Des","As","Des","As","Des"],
+      notes:"F5:2 Es5 Des5:2 C5 B4:2 As4 B4:2 Des5 Des5:3" }]},
+  { id:"liebestraeume", title:"Liebesträume Nr. 3", composer:"Franz Liszt, S. 541", diff:3, tempo:72,
+    time:[4,4], key:"As-Dur", flats:4, sharps:0, bassPattern:"alberti",
+    source:"Alte Ausgaben bei IMSLP; Komposition gemeinfrei",
+    license:"Komposition gemeinfrei",
+    status:"Vereinfacht: Hauptthema als Ausschnitt, Melodie auf die Oberstimme reduziert, linke Hand aus Akkorden erzeugt – kein Originalsatz",
+    info:"O lieb, so lang du lieben kannst – Liszts berühmteste Melodie.",
+    sections:[{ name:"Hauptthema", chords:["As","Es","Des","As","As","Es","Des","Es"],
+      notes:"C5 Es5 As5:2 G5 F5 Es5:2 Des5 C5 B4:2 As4:4 " +
+        "C5 Es5 As5:2 B5 As5 G5:2 F5 Es5 Des5:2 Es5:4" }]}
 ];
 
 /* ============================================================
@@ -1087,6 +1301,82 @@ var ORIGINALS = {
           "D3:0.5 D2:0.5 [B2+D3+G3]:2 ",
         bass2:"G2:2 ", bass2At:14,
       },
+    ]},
+  "jakob-kanon": {
+    tempo:110,
+    info:"Alle vier Kanon-Stimmen: Jede setzt zwei Takte nach der vorherigen ein, bis alle gleichzeitig singen.",
+    source:"Traditionelle Melodie (Frère Jacques), keine bestimmte Ausgabe übernommen",
+    license:"Gemeinfrei",
+    status:"Kanon-Satz: dieselbe Melodie in vier Stimmen, Einsätze alle zwei Takte versetzt (rechte Hand zwei Stimmen, linke Hand zwei Stimmen).",
+    sections:[
+      { name:"Vier Stimmen, Einsätze alle 2 Takte", beats:56,
+        notes:"C5 D5 E5 C5 C5 D5 E5 C5 E5 F5 G5:2 E5 F5 G5:2 G5:0.5 A5:0.5 G5:0.5 F5:0.5 E5 C5 G5:0.5 A5:0.5 G5:0.5 F5:0.5 E5 C5 C5 G4 C5:2 C5 G4 C5:2",
+        rh2:"C4 D4 E4 C4 C4 D4 E4 C4 E4 F4 G4:2 E4 F4 G4:2 G4:0.5 A4:0.5 G4:0.5 F4:0.5 E4 C4 G4:0.5 A4:0.5 G4:0.5 F4:0.5 E4 C4 C4 G3 C4:2 C4 G3 C4:2", rh2At:8,
+        bass:"C4 D4 E4 C4 C4 D4 E4 C4 E4 F4 G4:2 E4 F4 G4:2 G4:0.5 A4:0.5 G4:0.5 F4:0.5 E4 C4 G4:0.5 A4:0.5 G4:0.5 F4:0.5 E4 C4 C4 G3 C4:2 C4 G3 C4:2", bassAt:16,
+        bass2:"C3 D3 E3 C3 C3 D3 E3 C3 E3 F3 G3:2 E3 F3 G3:2 G3:0.5 A3:0.5 G3:0.5 F3:0.5 E3 C3 G3:0.5 A3:0.5 G3:0.5 F3:0.5 E3 C3 C3 G2 C3:2 C3 G2 C3:2", bass2At:24 }
+    ]},
+  "canon-d": {
+    tempo:76,
+    info:"Die Originalstimmen: oben die erste Geige, unten der Grundbass, der sich immer wiederholt.",
+    source:"Mutopia Project Nr. 2047 (Notensatz Michael Fischer v. Mollard)",
+    license:"CC BY 4.0 (Notensatz Michael Fischer v. Mollard / Mutopia Project)",
+    status:"Originalstimmen als Ausschnitt: erste Geigenstimme und Grundbass wie in der Ausgabe, auf Klavier übertragen (Pachelbel schrieb für drei Geigen und Basso continuo, keinen Klaviersatz). Die weiteren Geigenstimmen und späteren Variationen fehlen.",
+    sections:[
+      { name:"Thema & Variation über dem Grundbass", beats:32,
+        notes:"Fis5:2 E5:2 D5:2 Cis5:2 H4:2 A4:2 H4:2 Cis5:2 " +
+          "D5 Fis5 A5 G5 Fis5 D5 Fis5 E5 D5 Cis5 H4 A4 G4 Fis4 G4 E4",
+        bass:"D3:2 A2:2 H2:2 Fis2:2 G2:2 D3:2 G2:2 A2:2 D3:2 A2:2 H2:2 Fis2:2 G2:2 D3:2 G2:2 A2:2" }
+    ]},
+  "gymnopedie": {
+    tempo:66,
+    info:"Einleitung und Thema mit beiden Händen: links der Basston, rechts die schwebenden Akkorde und die Melodie.",
+    source:"Mutopia Project Nr. 37",
+    sourceUrl:"https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=37",
+    license:"Public Domain (Mutopia Project)",
+    status:"Originalsatz als Ausschnitt (Einleitung und erstes Thema): Akkordfolge und Melodie wie in der Ausgabe, Akkordlagen leicht vereinfacht, Dynamik nicht mitgezeichnet.",
+    sections:[
+      { name:"Einleitung & Thema", beats:36,
+        notes:"R:12 Fis5:3 A5:2 G5 Fis5:3 Cis5:2 H4 Cis5:3 A4:3 H4:2 Cis5 D5:3",
+        rh2:("R [H3+D4+Fis4]:2 R [A3+Cis4+Fis4]:2 ").repeat(6),
+        bass:("G2:3 D3:3 ").repeat(6) }
+    ]},
+  "mondschein": {
+    tempo:60,
+    info:"Die ersten Takte mit echten Triolen und tiefen Oktaven in der linken Hand.",
+    source:"Mutopia Project (Notensatz Stewart Holmes), alte Ausgaben bei IMSLP",
+    license:"CC BY-SA 2.5 (Notensatz Stewart Holmes / Mutopia Project)",
+    status:"Originalsatz als Ausschnitt (erste vier Takte): Triolen und Bassoktaven wie in der Ausgabe. Der Rest des Satzes und die Melodie ab Takt 5 fehlen hier; Pedal und Dynamik sind nicht mitgezeichnet.",
+    sections:[
+      { name:"Erste vier Takte", beats:16,
+        notes:("Gis4:1/3 Cis5:1/3 E5:1/3 ").repeat(16),
+        bass:("[Cis2+Cis3]:4 ").repeat(4) }
+    ]},
+  "pracludium-c": {
+    tempo:92,
+    info:"Die ersten vier Takte als Sechzehntel-Arpeggien, auf beide Hände verteilt wie in der Ausgabe.",
+    source:"Mutopia Project Nr. 5 (Notensatz Tobias Erbsland)",
+    sourceUrl:"https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=5",
+    license:"Public Domain (Notensatz Tobias Erbsland / Mutopia Project)",
+    status:"Originalsatz als Ausschnitt (erste vier Takte): Arpeggio-Noten wie in der Ausgabe. Die übrigen Takte fehlen hier.",
+    sections:[
+      { name:"Erste vier Takte", beats:16,
+        notes:("R:0.5 G4:0.25 C5:0.25 E5:0.25 G4:0.25 C5:0.25 E5:0.25 ").repeat(2) +
+          ("R:0.5 G4:0.25 H4:0.25 E5:0.25 G4:0.25 H4:0.25 E5:0.25 ").repeat(2) +
+          ("R:0.5 G4:0.25 B4:0.25 E5:0.25 G4:0.25 B4:0.25 E5:0.25 ").repeat(2) +
+          ("R:0.5 A4:0.25 C5:0.25 F5:0.25 A4:0.25 C5:0.25 F5:0.25 ").repeat(2),
+        bass:("C3:0.25 E3:0.25 R:1.5 ").repeat(6) + ("C3:0.25 F3:0.25 R:1.5 ").repeat(2) }
+    ]},
+  "invention-1": {
+    tempo:100,
+    info:"Der erste Takt: Die rechte Hand stellt das Motiv vor, die linke antwortet eine Oktave tiefer.",
+    source:"Mutopia Project (Notensatz Jeff Covey)",
+    license:"CC BY-SA 3.0 (Notensatz Jeff Covey / Mutopia Project)",
+    status:"Originalsatz als Ausschnitt (erster Takt): beide Stimmen wie in der Ausgabe. Der Rest der Invention fehlt hier.",
+    sections:[
+      { name:"Erster Takt", beats:4,
+        notes:"R:0.25 C5:0.25 D5:0.25 E5:0.25 F5:0.25 D5:0.25 E5:0.25 C5:0.25 " +
+          "R:0.25 G4:0.25 A4:0.25 H4:0.25 C5:0.25 A4:0.25 H4:0.25 G4:0.25",
+        bass:"R:2 R:0.25 C4:0.25 D4:0.25 E4:0.25 F4:0.25 D4:0.25 E4:0.25 C4:0.25" }
     ]}
 };
 PIECES.forEach(function(p){ if (ORIGINALS[p.id]) p.original = ORIGINALS[p.id]; });
@@ -1262,7 +1552,7 @@ var learn = { melody:0, section:-1, list:[], active:false, idx:0, errors:0, poin
 var timers = [];                   // Autoplay-/Playback-Timer
 var playing = null;                // "preview" | "rec" | null
 var rec = { recording:false, events:[], t0:0 };
-var sheetVersion = "simple";   // "simple" | "original" (nur Klassiker)
+var sheetVersion = "simple";   // "simple" | "original" (wo vorhanden)
 
 /* ---------- Audio ---------- */
 var AC = null, master = null;
@@ -1587,8 +1877,8 @@ function buildDiffFilters(){
       b.addEventListener("click", function(){
         diffFilter = opt[0];
         buildDiffFilters();
-        if (diffFilter && PIECES[learn.melody].diff !== diffFilter){
-          var first = PIECES.findIndex(function(pc){ return pc.diff === diffFilter; });
+        if (!pieceMatches(PIECES[learn.melody])){
+          var first = PIECES.findIndex(pieceMatches);
           if (first >= 0){ selectMelody(first); return; }
         }
         rebuildPieceLists();
@@ -1597,22 +1887,62 @@ function buildDiffFilters(){
     });
   });
 }
+var pieceSearch = "";
+function pieceMatches(piece){
+  if (diffFilter && piece.diff !== diffFilter) return false;
+  if (!pieceSearch) return true;
+  var q = pieceSearch.toLowerCase();
+  return (piece.title + " " + piece.composer).toLowerCase().indexOf(q) >= 0;
+}
 function rebuildPieceLists(){
-  ["learnPieceSelect", "sheetPieceSelect"].forEach(function(id){
-    var sel = document.getElementById(id);
+  var matches = PIECES.filter(pieceMatches).length;
+  [["learnPieceSelect","learnCount"],["sheetPieceSelect","sheetCount"]].forEach(function(pair){
+    var sel = document.getElementById(pair[0]);
     if (!sel) return;
     sel.innerHTML = "";
-    PIECES.forEach(function(piece, i){
-      if (diffFilter && piece.diff !== diffFilter) return;
-      var o = document.createElement("option");
-      o.value = i;
-      o.textContent = piece.title + " · " + diffLabel(piece) + " " +
-        "●".repeat(piece.diff) + "○".repeat(Math.max(0, 3 - piece.diff));
-      sel.appendChild(o);
+    if (!matches){
+      var none = document.createElement("option");
+      none.value = learn.melody; none.textContent = "Kein Stück gefunden";
+      sel.appendChild(none);
+    }
+    [1,2,3].forEach(function(diff){
+      var group = null;
+      PIECES.forEach(function(piece, i){
+        if (piece.diff !== diff || !pieceMatches(piece)) return;
+        if (!group){
+          group = document.createElement("optgroup");
+          group.label = DIFF_LABELS[diff];
+          sel.appendChild(group);
+        }
+        var o = document.createElement("option");
+        o.value = i;
+        o.textContent = piece.title + " · " + diffLabel(piece) + " " +
+          "●".repeat(piece.diff) + "○".repeat(Math.max(0, 3 - piece.diff)) +
+          (piece.original ? " · Originalsatz" : "");
+        group.appendChild(o);
+      });
     });
     sel.value = learn.melody;
+    var count = document.getElementById(pair[1]);
+    if (count) count.textContent = matches + (matches === 1 ? " Stück" : " Stücke");
   });
 }
+["learnSearch","sheetSearch"].forEach(function(id){
+  var input = document.getElementById(id);
+  if (!input) return;
+  input.addEventListener("input", function(){
+    pieceSearch = input.value.trim();
+    ["learnSearch","sheetSearch"].forEach(function(other){
+      var el = document.getElementById(other);
+      if (el && el !== input) el.value = input.value;
+    });
+    if (!pieceMatches(PIECES[learn.melody])){
+      var first = PIECES.findIndex(pieceMatches);
+      if (first >= 0){ selectMelody(first); return; }
+    }
+    rebuildPieceLists();
+  });
+});
 document.getElementById("learnPieceSelect").addEventListener("change", function(){
   selectMelody(+this.value);
 });
@@ -2251,7 +2581,7 @@ document.getElementById("btnSheetNames").addEventListener("click", function(){
   this.setAttribute("aria-pressed", sheetNames);
   renderSheet(false);
 });
-/* Fassung: Vereinfacht / Originalsatz (nur Klassiker) */
+/* Fassung: Vereinfacht / Originalsatz (wo vorhanden) */
 function setSheetVersion(v){
   if (sheetVersion === v) return;
   sheetVersion = v;
@@ -2293,6 +2623,10 @@ document.getElementById("btnCustomAdd").addEventListener("click", function(){
       status:"Eigenes Stück, linke Hand aus Akkorden erzeugt",
       info:"Selbst eingegeben. Die linke Hand spielt den Grundton jedes Takts.",
       sections:[{name:"", notes:text, chords:[]}] });
+    pieceSearch = ""; diffFilter = 0; buildDiffFilters();
+    ["learnSearch","sheetSearch"].forEach(function(id){
+      var el = document.getElementById(id); if (el) el.value = "";
+    });
     selectMelody(PIECES.length - 1);
     err.className = "custom-err custom-ok";
     err.textContent = "✓ „" + title + "“ ist jetzt im Notenblatt und im Nachspielen auswählbar.";
