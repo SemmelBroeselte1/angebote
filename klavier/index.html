@@ -1636,7 +1636,8 @@
       <b>Vollbild-Visualizer</b>: Notenblatt mit Mitlauf-Cursor oben, fallende
       Balken in der Mitte, Klaviatur unten – <b>gold ▼ = rechte Hand</b>,
       <b>blau ◆ = linke Hand</b>. Oder <b>🔮 Marble</b>: eine leuchtende
-      Kugel mit Neon-Schweif springt von Ton zu Ton auf leuchtende Pads.
+      Kugel mit Neon-Schweif fällt immer weiter nach unten – von Pad zu Pad,
+      die Kamera scrollt mit, kommende Pads warten unten.
       Querformat ist am schönsten.</p>
     <label class="sheet-select-wrap">Stück
       <select id="vizPieceSelect" aria-label="Stück für den Visualizer"></select>
@@ -1704,9 +1705,11 @@
         Fortschrittsbalken antippen/ziehen zum Springen, <b>←/→</b> springt 5 Sekunden.
         Die Kopfzeile blendet sich beim Abspielen von selbst aus und kommt bei
         Berührung zurück. <b>✕ Schließen</b> (oder Esc) geht zurück zur Auswahl.
-        Bei <b>🔮 Marble</b> landet die große goldene Kugel (rechte Hand ▼)
-        exakt zum Tonstart auf dem Pad über ihrer Taste, die kleinere blaue
-        Kugel (linke Hand ◆) springt unten mit. Die Tasten unten lassen sich
+        Bei <b>🔮 Marble</b> fällt die große goldene Kugel (rechte Hand ▼)
+        immer weiter nach unten, von Pad zu Pad – die Kamera scrollt mit,
+        kommende Pads erscheinen unten, vergangene verschwinden oben. Die
+        Landung ist exakt zum Tonstart auf dem Pad über ihrer Taste, die
+        kleinere blaue Kugel (linke Hand ◆) fällt daneben mit abwärts. Die Tasten unten lassen sich
         zum Mitspielen antippen. Ist das Casio per
         MIDI verbunden und als Klangziel gewählt, spielt es mit.</p>
     </details>
@@ -14466,6 +14469,7 @@ var viz = {
   systems:[], barGeom:{}, cursorEl:null, sheetNoteEls:{idx:{},bidx:{}},
   hiKeys:{}, keyState:{}, keyEls:{}, pointerKeys:{},
   marbleTrails:{rh:[], lh:[]}, marbleLastPos:null,
+  marbleCamSpeed:0, marbleCamDepthPrev:null,
   cw:0, ch:0, dragging:false, lastHeadMove:0,
   reduced: !!(window.matchMedia &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches)
@@ -14572,7 +14576,8 @@ function vizPrepare(index){
     (data.original || data.dynamic) ? 0.74 : 0.55);
   notes.sort(function(a, b){ return a.start - b.start || a.midi - b.midi; });
   notes.forEach(function(n, i){ n.id = i; });
-  /* 🔮 Marble: eine Kugel pro Hand springt von Anschlag zu Anschlag.
+  /* 🔮 Marble: eine Kugel pro Hand fällt von Anschlag zu Anschlag
+     immer weiter nach unten (Tiefe je Anschlag, s. unten).
      Rechte Hand = höchster Ton je Anschlag (Melodie), linke Hand =
      tiefster Ton je Anschlag (Grundton). Akkorde = eine Landung. */
   function marbleSeq(hand, highest){
@@ -14595,6 +14600,38 @@ function vizPrepare(index){
   if (!marbleRh.length && marbleLh.length){
     marbleRh = marbleLh; marbleLh = [];
   }
+  /* 🔮 Marble-Welt: Jeder Anschlag (beide Hände) bekommt eine
+     immer größere Tiefe – die Pads liegen gestaffelt untereinander
+     und die Kamera scrollt mit der fallenden Kugel nach unten.
+     Der Tiefenschritt wächst mit dem Abstand zum vorigen Anschlag
+     (in Schlägen), hat aber ein Minimum, damit auch schnelle Töne
+     sichtbar tiefer liegen. Gleiche Anschlagzeit = gleiche Tiefe. */
+  var marbleOnsets = [], onsetSeen = {};
+  [marbleRh, marbleLh].forEach(function(seq){
+    seq.forEach(function(n){
+      var k = Math.round(n.start * 200);
+      if (!onsetSeen[k]){ onsetSeen[k] = true; marbleOnsets.push(n.start); }
+    });
+  });
+  marbleOnsets.sort(function(a, b){ return a - b; });
+  var marbleKnots = [], depthAcc = 0;
+  marbleOnsets.forEach(function(start, i){
+    if (i > 0){
+      var beats = Math.max(0,
+        secToBeat(start) - secToBeat(marbleOnsets[i - 1]));
+      depthAcc += Math.max(0.46, Math.min(1.3, 0.38 + beats * 0.42));
+    }
+    marbleKnots.push({start:start, depth:depthAcc});
+  });
+  var depthByOnset = {};
+  marbleKnots.forEach(function(k){
+    depthByOnset[Math.round(k.start * 200)] = k.depth;
+  });
+  [marbleRh, marbleLh].forEach(function(seq){
+    seq.forEach(function(n){
+      n.depth = depthByOnset[Math.round(n.start * 200)] || 0;
+    });
+  });
   highlights.sort(function(a, b){ return a.start - b.start; });
   var totalSec = Math.max(beatToSec(data.total || 0),
     notes.reduce(function(m, n){ return Math.max(m, n.end); }, 0));
@@ -14633,7 +14670,7 @@ function vizPrepare(index){
   }
   var prep = {piece:piece, version:version, data:data, bpm:bpm,
     notes:notes, visualCount:visual.length, highlights:highlights,
-    marbleRh:marbleRh, marbleLh:marbleLh,
+    marbleRh:marbleRh, marbleLh:marbleLh, marbleKnots:marbleKnots,
     totalSec:totalSec, beatToSec:beatToSec, secToBeat:secToBeat,
     low:low, high:high, geom:geom, whiteCount:whiteCount,
     maxDur:notes.reduce(function(mx, n){
@@ -14781,7 +14818,7 @@ function vizSetView(view){
   viz.marbleTrails = {rh:[], lh:[]}; viz.marbleLastPos = null;
   vizEl("vizCanvas").setAttribute("aria-label",
     view === "marble"
-      ? "Marble: leuchtende Kugel springt synchron zur Melodie auf Pads"
+      ? "Marble: leuchtende Kugel fällt immer weiter nach unten, von Pad zu Pad"
       : "Fallende Notenbalken");
   vizEl("vizStage").dataset.view = view;
   document.querySelectorAll(".viz-view-chip").forEach(function(b){
@@ -15198,9 +15235,13 @@ function vizSpawnParticles(note){
   var count = Math.min(12, 24 - alive);      // max. ~24 pro Taste
   if (count <= 0 || viz.particles.length > 260) return;
   var cx = (g.x + g.w / 2) * viz.cw;
-  var startY = viz.view === "marble"
-    ? viz.ch * (note.hand === "rh" ? VIZ_MARBLE_RH_Y : VIZ_MARBLE_LH_Y) - 4
-    : viz.ch - 2;
+  var startY = viz.ch - 2;
+  if (viz.view === "marble"){
+    /* Funken am Pad, auf dem die Kugel gerade landet (Kamera-Tiefe) */
+    startY = vizMarbleAnchorY(viz.cw, viz.ch) +
+      (vizMarbleDepthAtTime(note.start) - vizMarbleCamDepth(vizPos())) *
+      vizMarbleScale(viz.ch) - 4;
+  }
   for (var i = 0; i < count; i++){
     viz.particles.push({
       midi:note.midi, hand:note.hand,
@@ -15219,15 +15260,6 @@ function vizSpawnParticles(note){
   }
 }
 
-/* ----- 🔮 Marble: Kugel mit Neon-Schweif springt auf Pads -----
-   Wie in den Marble-Music-Videos: dunkle Bühne, leuchtende Pads an
-   der X-Position der Taste, die Kugel landet exakt zum Tonstart.
-   Rechte Hand große goldene Kugel ▼ auf der oberen Pad-Reihe,
-   linke Hand kleinere blaue Kugel ◆ auf Pads unten. Die Position
-   kommt allein aus vizPos() (Audio-Uhr) – Pause/Springen/Tempo
-   wirken darum exakt wie bei den Balken. */
-var VIZ_MARBLE_RH_Y = 0.72;   // Pad-Reihe rechte Hand (Anteil Höhe)
-var VIZ_MARBLE_LH_Y = 0.93;   // Pad-Reihe linke Hand, unten
 function vizDrawParticles(ctx, dt){
   if (!viz.particles.length) return;
   ctx.save();
@@ -15241,6 +15273,8 @@ function vizDrawParticles(ctx, dt){
     }
     p.x += p.vx * dt;
     p.y += p.vy * dt;
+    /* Marble: Kamera fällt weiter – Funken ziehen nach oben weg */
+    if (viz.view === "marble") p.y -= (viz.marbleCamSpeed || 0) * dt;
     p.vy += 260 * dt;
     var a = 1 - p.life / p.ttl;
     ctx.fillStyle = "rgba(" + (p.rgb ||
@@ -15253,61 +15287,136 @@ function vizDrawParticles(ctx, dt){
   });
   ctx.restore();
 }
+/* ----- 🔮 Marble: Kugel fällt immer weiter nach unten -----
+   Wie in den Marble-Music-Videos: Die Pads liegen in einer Welt
+   immer tiefer gestaffelt untereinander (Tiefe je Anschlag aus
+   vizPrepare, X-Position = Tonhöhe) und die Kamera scrollt
+   vertikal mit der fallenden Kugel nach unten. Kommende Pads
+   erscheinen unten, vergangene verschwinden oben – kein
+   Hin-und-her auf gleicher Höhe. Die Kugel prallt von einem Pad
+   ab und fällt beschleunigt aufs nächste, Landung exakt zum
+   Tonstart. Rechte Hand große goldene Kugel ▼, linke Hand
+   kleinere blaue Kugel ◆ – beide fallen in derselben Welt
+   abwärts. Position allein aus vizPos() (Audio-Uhr), darum
+   wirken Pause/Springen/Tempo exakt wie bei den Balken. */
+function vizMarbleScale(H){ return Math.max(56, Math.min(165, H * 0.26)); }
+function vizMarbleAnchorY(W, H){ return H * (W > H ? 0.38 : 0.32); }
+/* Kamera-Tiefe zur Stückzeit pos: linear zwischen den Anschlag-
+   Knoten (gleichmäßiges Absinken), Einflug vor dem ersten Ton,
+   langsamer Auslauf nach dem letzten. Die landende Kugel ist
+   dadurch immer auf Ankerhöhe, Pads ziehen von unten nach oben
+   durchs Bild – so liest sich das Fallen. */
+function vizMarbleCamDepth(pos){
+  var knots = viz.prep && viz.prep.marbleKnots;
+  if (!knots || !knots.length) return 0;
+  var first = knots[0], last = knots[knots.length - 1];
+  var rate = viz.rate || 1;
+  if (pos <= first.start){
+    var dur = Math.max(0.4, first.start + VIZ_LEAD * rate);
+    var t = Math.max(0, Math.min(1, (pos + VIZ_LEAD * rate) / dur));
+    return first.depth - 1.15 * (1 - Math.pow(t, 1.6));
+  }
+  if (pos >= last.start)
+    return last.depth + Math.min(0.9, (pos - last.start) * 0.45);
+  var idx = vizUpperBound(knots, pos, "start");
+  var a = knots[idx - 1], b = knots[idx];
+  var f = (pos - a.start) / Math.max(1e-6, b.start - a.start);
+  return a.depth + (b.depth - a.depth) * f;
+}
+/* Welt-Tiefe einer Anschlagzeit (für Partikel am Pad) */
+function vizMarbleDepthAtTime(t){
+  var knots = viz.prep && viz.prep.marbleKnots;
+  if (!knots || !knots.length) return 0;
+  if (t <= knots[0].start) return knots[0].depth;
+  var last = knots[knots.length - 1];
+  if (t >= last.start) return last.depth;
+  var idx = vizUpperBound(knots, t, "start");
+  var a = knots[idx - 1], b = knots[idx];
+  var f = (t - a.start) / Math.max(1e-6, b.start - a.start);
+  return a.depth + (b.depth - a.depth) * f;
+}
 function vizMarbleX(midi, W){
   var g = viz.prep.geom[midi];
   return g ? (g.x + g.w / 2) * W : W / 2;
 }
-/* Kugel-Position zum Zeitpunkt pos: Physik-Bogen (Parabel) vom
-   letzten zum nächsten Anschlag. Lange Pausen/gehaltene Töne:
-   Kugel ruht auf dem Pad und fliegt erst die letzten ~0,95 s
-   (Echtzeit) zum nächsten Pad – Landung immer exakt zum Tonstart. */
-function vizMarbleBall(seq, pos, padY, r, W, H){
+/* Kugel-Position zum Zeitpunkt pos in Welt-Koordinaten:
+   depth = Welt-Tiefe, yOff = Abprall/Fall in Pixeln (negativ =
+   über dem Pad). Bildschirm-Y entsteht erst mit der Kamera. */
+function vizMarbleBall(seq, pos, r, W, H, camDepth, anchorY, S, isMain){
   if (!seq.length) return null;
   var idx = vizUpperBound(seq, pos, "start");
   var prev = seq[idx - 1] || null, next = seq[idx] || null;
   var rate = viz.rate || 1;
   function clampX(x){ return Math.max(r + 2, Math.min(W - r - 2, x)); }
+  function make(x, depth, yOff, extra){
+    var b = {x:clampX(x), depth:depth, yOff:yOff || 0,
+      y:anchorY + (depth - camDepth) * S - r + (yOff || 0),
+      prev:prev, next:next, idx:idx,
+      squash:0, stretch:0, flying:false, alpha:1};
+    if (extra) for (var k in extra) b[k] = extra[k];
+    return b;
+  }
   if (!prev && next){
-    /* Einflug von oben links auf das erste Pad */
-    var flight0 = VIZ_LEAD * rate;
-    var t0 = Math.max(0, Math.min(1, 1 - (next.start - pos) / flight0));
+    /* Einflug: Kugel fällt von oben aufs erste Pad, das ihr von
+       unten entgegenkommt. Die zweite Hand taucht erst kurz vor
+       ihrem ersten Ton auf. */
+    var until = (next.start - pos) / rate;
+    if (!isMain && until > VIZ_LEAD) return null;
+    var dur = isMain ? Math.max(0.4, next.start + VIZ_LEAD * rate)
+                     : VIZ_LEAD * rate;
+    var t = Math.max(0, Math.min(1, 1 - (next.start - pos) / dur));
+    var e = t * t * (3 - 2 * t);
     var nx = vizMarbleX(next.midi, W);
-    return {x:clampX(nx - W * 0.22 + W * 0.22 * t0),
-      y:r + 4 + (padY - 2 * r - 4) * t0 * t0,
-      squash:t0 > 0.93 ? (t0 - 0.93) / 0.07 : 0,
-      prev:null, next:next, idx:idx, flying:t0 < 1};
+    var targetY = anchorY - r - (1 - t * t) * H * 0.26;
+    return make(nx - W * 0.16 * (1 - e), next.depth,
+      targetY - (anchorY + (next.depth - camDepth) * S - r),
+      {flying:true, t:t,
+       squash:t > 0.94 ? (t - 0.94) / 0.06 : 0,
+       alpha:isMain ? 1 : Math.min(1, t * 3)});
   }
   if (!next){
-    /* Nach dem letzten Ton: kleiner Rückprall, dann Ruhe auf dem Pad */
     var age = (pos - prev.start) / rate;
-    var hop = age < 0.55
-      ? Math.sin(age / 0.55 * Math.PI) * r * 0.4 * (1 - age / 0.55) : 0;
-    return {x:clampX(vizMarbleX(prev.midi, W)), y:padY - r - hop,
-      squash:age < 0.09 ? 1 - age / 0.09 : 0,
-      prev:prev, next:null, idx:idx, flying:false};
+    var knots = viz.prep.marbleKnots || [];
+    var isFinal = !knots.length ||
+      prev.start >= knots[knots.length - 1].start - 1e-6;
+    var bounce = -Math.sin(Math.PI * Math.min(1, age / 0.4)) * r * 0.45;
+    if (isFinal){
+      /* Nach dem letzten Ton fällt die Kugel einfach weiter
+         nach unten, Richtung Klaviatur. */
+      var fallAge = Math.max(0, age - 0.22);
+      var fall = Math.min(H * 0.85, fallAge * fallAge * H * 0.55);
+      return make(vizMarbleX(prev.midi, W), prev.depth, bounce + fall,
+        {flying:age > 0.22, squash:age < 0.09 ? 1 - age / 0.09 : 0});
+    }
+    /* Diese Hand ist fertig, die andere spielt weiter: Kugel
+       bleibt auf ihrem letzten Pad und verschwindet mit ihm
+       nach oben aus dem Bild. */
+    var rest = make(vizMarbleX(prev.midi, W), prev.depth, bounce,
+      {squash:age < 0.09 ? 1 - age / 0.09 : 0});
+    if (rest.y < -r * 2.5) return null;
+    rest.alpha = Math.max(0, Math.min(1, (rest.y + r * 2) / (H * 0.25)));
+    return rest;
   }
-  var interval = next.start - prev.start;
-  var flight = Math.min(interval, 0.95 * rate);
-  var flightStart = next.start - flight;
-  var px = clampX(vizMarbleX(prev.midi, W));
-  var qx = clampX(vizMarbleX(next.midi, W));
-  if (pos < flightStart){
-    var ageP = (pos - prev.start) / rate;
-    return {x:px, y:padY - r,
-      squash:ageP < 0.09 ? 1 - ageP / 0.09 : 0,
-      prev:prev, next:next, idx:idx, flying:false,
-      flightStart:flightStart, flight:flight};
-  }
-  var t = flight > 0 ? Math.max(0, Math.min(1, (pos - flightStart) / flight)) : 1;
-  var dist = Math.abs(qx - px);
-  var arc = 26 + dist * 0.32 + (flight / rate) * 64;
-  arc = Math.max(24, Math.min(arc, padY - r - 10, H * 0.58));
-  var squash = t > 0.92 ? (t - 0.92) / 0.08 : 0;
-  return {x:px + (qx - px) * t,
-    y:padY - r - 4 * arc * t * (1 - t),
-    squash:squash, stretch:Math.sin(Math.PI * t),
-    prev:prev, next:next, idx:idx, flying:true,
-    flightStart:flightStart, flight:flight, arc:arc, t:t};
+  /* Flug von Pad zu Pad: Abprall nach oben, dann beschleunigter
+     Fall aufs tiefere nächste Pad – Landung exakt zum Tonstart. */
+  var interval = Math.max(1e-6, next.start - prev.start);
+  var t2 = Math.max(0, Math.min(1, (pos - prev.start) / interval));
+  var flightReal = interval / rate, ageReal = (pos - prev.start) / rate;
+  var px = vizMarbleX(prev.midi, W), qx = vizMarbleX(next.midi, W);
+  var ex = t2 * t2 * (3 - 2 * t2);
+  var depth = prev.depth + (next.depth - prev.depth) * Math.pow(t2, 1.15);
+  var dropPx = (next.depth - prev.depth) * S;
+  var bouncePx = Math.min(dropPx * 0.24, 14 + flightReal * 50, H * 0.20);
+  if (flightReal < 0.14) bouncePx *= flightReal / 0.14;
+  var bounceDur = Math.min(flightReal, 0.6);
+  var phase = bounceDur > 0 ? Math.min(1, ageReal / bounceDur) : 1;
+  var yOff = -bouncePx * Math.sin(Math.PI * phase);
+  var squash = t2 > 0.93 ? (t2 - 0.93) / 0.07
+    : (ageReal < 0.09 ? 1 - ageReal / 0.09 : 0);
+  return make(px + (qx - px) * ex, depth, yOff,
+    {flying:true, t:t2, squash:squash,
+     stretch:Math.sin(Math.PI *
+       Math.max(0, Math.min(1, (t2 - 0.35) / 0.65)))});
 }
 function vizMarblePad(ctx, x, y, w, hand, glow, alpha){
   var h = Math.max(10, w * 0.34), rh = hand === "rh";
@@ -15360,24 +15469,29 @@ function vizMarblePad(ctx, x, y, w, hand, glow, alpha){
   }
   ctx.restore();
 }
-function vizMarbleTrail(ctx, trail, r, hand){
+
+/* Neon-Schweif in Welt-Koordinaten: Während die Kamera weiter
+   sinkt, ziehen alte Schweif-Punkte nach oben weg – der lange
+   blau-pinke Strahl über der Kugel wie im Video. */
+function vizMarbleTrail(ctx, trail, r, camDepth, anchorY, S){
   if (trail.length < 2) return;
   var now = performance.now();
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
   ctx.lineCap = "round"; ctx.lineJoin = "round";
-  /* Zwei Neon-Stränge (blau + pink) wie der Schweif im Video */
   [[-r * 0.28, "56,189,248"], [r * 0.28, "236,72,153"]].forEach(function(strand){
     for (var i = 1; i < trail.length; i++){
       var a = trail[i - 1], b = trail[i];
-      var age = (now - b.t) / 480;
+      var age = (now - b.t) / 700;
       if (age >= 1) continue;
       var fade = 1 - age;
       ctx.strokeStyle = "rgba(" + strand[1] + "," + (0.75 * fade) + ")";
       ctx.lineWidth = Math.max(1, r * 0.55 * fade);
       ctx.beginPath();
-      ctx.moveTo(a.x + strand[0] * fade, a.y);
-      ctx.lineTo(b.x + strand[0] * fade, b.y);
+      ctx.moveTo(a.x + strand[0] * fade,
+        anchorY + (a.depth - camDepth) * S + a.yOff);
+      ctx.lineTo(b.x + strand[0] * fade,
+        anchorY + (b.depth - camDepth) * S + b.yOff);
       ctx.stroke();
     }
   });
@@ -15439,6 +15553,7 @@ function vizMarbleOrb(ctx, ball, r, hand){
   ctx.fill();
   ctx.restore();
 }
+
 function vizDrawMarble(pos, dt){
   var canvas = vizEl("vizCanvas");
   if (!viz.cw || !viz.ch) vizResize();
@@ -15447,90 +15562,112 @@ function vizDrawMarble(pos, dt){
   if (!W || !H || !prep) return;
   /* Sprung erkannt (Springen/Neustart): Schweif nicht quer ziehen */
   if (viz.marbleLastPos !== null &&
-      Math.abs(pos - viz.marbleLastPos) > 0.6 * (viz.rate || 1))
+      Math.abs(pos - viz.marbleLastPos) > 0.6 * (viz.rate || 1)){
     viz.marbleTrails = {rh:[], lh:[]};
+    viz.marbleCamDepthPrev = null; viz.marbleCamSpeed = 0;
+  }
   viz.marbleLastPos = pos;
-  /* Fast schwarze Bühne mit warmem Schein in der Mitte */
+  var S = vizMarbleScale(H);
+  var anchorY = vizMarbleAnchorY(W, H);
+  var camDepth = vizMarbleCamDepth(pos);
+  /* Kamera-Geschwindigkeit (px/s) für den Partikel-Drift */
+  if (viz.marbleCamDepthPrev !== null && dt > 0 && viz.playing){
+    var spd = (camDepth - viz.marbleCamDepthPrev) / dt * S;
+    viz.marbleCamSpeed = Math.max(0, Math.min(600,
+      (viz.marbleCamSpeed || 0) * 0.6 + spd * 0.4));
+  } else if (!viz.playing) viz.marbleCamSpeed = 0;
+  viz.marbleCamDepthPrev = camDepth;
+  /* Fast schwarze Bühne mit warmem Schein um die Kugel */
   ctx.fillStyle = "#05030a";
   ctx.fillRect(0, 0, W, H);
-  var glowBg = ctx.createRadialGradient(W / 2, H * 0.62, 10,
-    W / 2, H * 0.62, Math.max(W, H) * 0.75);
+  var glowBg = ctx.createRadialGradient(W / 2, anchorY, 10,
+    W / 2, anchorY, Math.max(W, H) * 0.75);
   glowBg.addColorStop(0, "rgba(120,72,20,0.30)");
   glowBg.addColorStop(0.5, "rgba(76,29,149,0.16)");
   glowBg.addColorStop(1, "rgba(0,0,0,0)");
   ctx.fillStyle = glowBg;
   ctx.fillRect(0, 0, W, H);
-  /* Ruhige Sterne (fest verteilt, kein Flackern bei Pause) */
+  /* Sterne ziehen nach oben vorbei (Parallax) – die Kamera sinkt */
   ctx.fillStyle = "rgba(255,255,255,0.5)";
-  for (var si = 0; si < 70; si++){
+  for (var si = 0; si < 90; si++){
     var sx = ((Math.sin(si * 127.1) * 43758.5453) % 1 + 1) % 1;
     var sy = ((Math.sin(si * 311.7) * 12543.123) % 1 + 1) % 1;
+    var starY = ((sy * H - camDepth * S * 0.35) % H + H) % H;
     ctx.globalAlpha = 0.10 + 0.30 * (((si * 37) % 10) / 10);
-    ctx.fillRect(sx * W, sy * H * 0.85, 1.6, 1.6);
+    ctx.fillRect(sx * W, starY, 1.6, 1.6);
   }
   ctx.globalAlpha = 1;
+  /* Schwache Tiefen-Linien scrollen mit der Welt nach oben */
+  ctx.strokeStyle = "rgba(167,139,250,0.07)";
+  ctx.lineWidth = 1;
+  var lineDepth = Math.ceil(camDepth - anchorY / S);
+  for (; ; lineDepth++){
+    var lineY = anchorY + (lineDepth - camDepth) * S;
+    if (lineY > H) break;
+    ctx.beginPath(); ctx.moveTo(0, lineY); ctx.lineTo(W, lineY); ctx.stroke();
+  }
   var keyW = W / Math.max(1, prep.whiteCount);
-  var rRh = Math.max(13, Math.min(27, Math.min(W, H) * 0.048, keyW * 0.85));
+  var rRh = Math.max(14, Math.min(28, Math.min(W, H) * 0.055, keyW * 0.9));
   var rLh = rRh * 0.62;
-  var padRhY = H * VIZ_MARBLE_RH_Y, padLhY = H * VIZ_MARBLE_LH_Y;
   var lanes = [
-    {seq:prep.marbleRh || [], hand:"rh", padY:padRhY, r:rRh,
+    {seq:prep.marbleRh || [], hand:"rh", r:rRh, isMain:true,
      padW:Math.max(34, Math.min(78, keyW * 1.7))},
-    {seq:prep.marbleLh || [], hand:"bass", padY:padLhY, r:rLh,
+    {seq:prep.marbleLh || [], hand:"bass", r:rLh, isMain:false,
      padW:Math.max(26, Math.min(56, keyW * 1.35))}
   ];
-  /* Schwache Spur-Linien + C-Markierungen zur Orientierung */
-  lanes.forEach(function(lane){
-    if (!lane.seq.length) return;
-    ctx.strokeStyle = lane.hand === "rh"
-      ? "rgba(245,158,11,0.14)" : "rgba(96,165,250,0.14)";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(0, lane.padY + lane.padW * 0.20);
-    ctx.lineTo(W, lane.padY + lane.padW * 0.20);
-    ctx.stroke();
-  });
   var balls = lanes.map(function(lane){
-    return vizMarbleBall(lane.seq, pos, lane.padY, lane.r, W, H);
+    return vizMarbleBall(lane.seq, pos, lane.r, W, H,
+      camDepth, anchorY, S, lane.isMain);
   });
-  /* Kommende Pads (fern zuerst), Aufprall-Ringe und Neon-Strahl */
+  /* Pads im sichtbaren Tiefenfenster: kommende unten, vergangene
+     oben auslaufend. Fernste (tiefste) zuerst zeichnen. */
+  var minDepth = camDepth - (anchorY + 90) / S;
+  var maxDepth = camDepth + (H - anchorY + 90) / S;
   lanes.forEach(function(lane, li){
     var seq = lane.seq, ball = balls[li];
-    if (!seq.length || !ball) return;
-    var from = Math.max(0, ball.idx - 1);
-    var to = from;
-    while (to < seq.length && to - from < 16 &&
-           seq[to].start <= pos + VIZ_LEAD * (viz.rate || 1)) to++;
-    for (var i = to - 1; i >= from; i--){
-      var n = seq[i], x = vizMarbleX(n.midi, W);
-      var until = (n.start - pos) / (viz.rate || 1);   // Echtzeit bis Landung
+    if (!seq.length) return;
+    var from = Math.max(0, vizUpperBound(seq, minDepth, "depth") - 1);
+    var visible = [];
+    for (var i = from; i < seq.length && seq[i].depth <= maxDepth &&
+         visible.length < 28; i++) visible.push(i);
+    for (var vi = visible.length - 1; vi >= 0; vi--){
+      var n = seq[visible[vi]];
+      var x = vizMarbleX(n.midi, W);
+      var padY = anchorY + (n.depth - camDepth) * S;
+      var until = (n.start - pos) / (viz.rate || 1);
       var since = -until;
-      var isCurrent = ball.prev === n;
-      var isNext = ball.next === n;
+      var isCurrent = !!(ball && ball.prev === n);
+      var isNext = !!(ball && ball.next === n);
       var alpha, glow;
       if (isCurrent){
         glow = Math.max(0.25, 1 - since / 0.55);
         alpha = 1;
       } else if (since > 0){
-        glow = 0; alpha = Math.max(0, 0.75 - since * 0.9);
+        /* Vergangenes Pad: steigt nach oben und verblasst */
+        glow = 0;
+        alpha = Math.max(0, Math.min(0.8, (padY + 60) / 150));
         if (alpha <= 0.02) continue;
       } else {
+        /* Kommendes Pad unten: je näher, desto heller */
         glow = isNext ? Math.max(0.15, 1 - until / 1.1) : 0;
-        alpha = Math.max(0.32, Math.min(0.92, 1.05 - until / VIZ_LEAD));
+        var fracDown = Math.max(0, Math.min(1,
+          (padY - anchorY) / Math.max(1, H - anchorY)));
+        alpha = Math.max(0.34, 1 - fracDown * 0.58);
+        if (isNext) alpha = Math.max(alpha, 0.92);
       }
       /* Neon-Strahl über dem gerade getroffenen Pad */
       if (isCurrent && since >= 0 && since < 0.6 && !viz.reduced){
         var beamA = (1 - since / 0.6) * 0.30;
-        var beam = ctx.createLinearGradient(0, lane.padY - H * 0.42, 0, lane.padY);
+        var beam = ctx.createLinearGradient(0, padY - H * 0.5, 0, padY);
         beam.addColorStop(0, "rgba(56,189,248,0)");
         beam.addColorStop(1, lane.hand === "rh"
           ? "rgba(250,204,21," + beamA + ")"
           : "rgba(236,72,153," + beamA + ")");
         ctx.fillStyle = beam;
-        ctx.fillRect(x - lane.padW * 0.22, lane.padY - H * 0.42,
-          lane.padW * 0.44, H * 0.42);
+        ctx.fillRect(x - lane.padW * 0.22, padY - H * 0.5,
+          lane.padW * 0.44, H * 0.5);
       }
-      vizMarblePad(ctx, x, lane.padY, lane.padW, lane.hand, glow, alpha);
+      vizMarblePad(ctx, x, padY, lane.padW, lane.hand, glow, alpha);
       /* Aufprall-Ring, der sich vom Pad ausweitet */
       if (isCurrent && since >= 0 && since < 0.45 && !viz.reduced){
         ctx.save();
@@ -15540,46 +15677,51 @@ function vizDrawMarble(pos, dt){
           : "rgba(147,197,253," + (0.8 * (1 - since / 0.45)) + ")";
         ctx.lineWidth = 2.4;
         ctx.beginPath();
-        ctx.ellipse(x, lane.padY, lane.padW * (0.55 + since * 1.5),
+        ctx.ellipse(x, padY, lane.padW * (0.55 + since * 1.5),
           lane.padW * (0.20 + since * 0.55), 0, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
       }
-      /* Tonname am aktuellen/nächsten Pad */
-      if ((isCurrent || isNext) && lane.padW >= 30){
-        ctx.fillStyle = isCurrent
-          ? "rgba(255,251,235,0.95)" : "rgba(245,236,215,0.55)";
-        ctx.font = "800 11px system-ui, sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText(midiName(n.midi), x,
-          Math.min(H - 3, lane.padY + lane.padW * 0.34 + 13));
+      /* Tonname am aktuellen und den nächsten Pads */
+      var ahead = ball ? visible[vi] - ball.idx : 99;
+      if (lane.padW >= 30 && (isCurrent || isNext ||
+          (until > 0 && until < VIZ_LEAD && ahead >= 0 && ahead < 3))){
+        var labelY = padY + lane.padW * 0.34 + 13;
+        if (labelY < H - 3){
+          ctx.fillStyle = isCurrent
+            ? "rgba(255,251,235,0.95)"
+            : "rgba(245,236,215," + (isNext ? 0.75 : 0.42) + ")";
+          ctx.font = "800 " + (isCurrent || isNext ? 11 : 10) +
+            "px system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(midiName(n.midi), x, labelY);
+        }
       }
     }
-    /* Gestrichelte Flugbahn-Vorschau zum nächsten Pad */
-    if (ball.next && ball.prev && !viz.reduced){
-      var px = vizMarbleX(ball.prev.midi, W);
-      var qx = vizMarbleX(ball.next.midi, W);
-      var dist = Math.abs(qx - px);
-      var arc = Math.max(24, Math.min(
-        26 + dist * 0.32 + ((ball.flight || 0.5) / (viz.rate || 1)) * 64,
-        lane.padY - lane.r - 10, H * 0.58));
+    /* Gestrichelte Flugbahn-Vorschau: Abprall und Fall aufs
+       tiefere nächste Pad, in aktueller Kamera-Lage */
+    if (ball && ball.prev && ball.next && !viz.reduced){
       ctx.save();
       ctx.strokeStyle = lane.hand === "rh"
         ? "rgba(253,224,71,0.20)" : "rgba(147,197,253,0.20)";
       ctx.lineWidth = 1.6;
       ctx.setLineDash([3, 7]);
       ctx.beginPath();
-      for (var sIdx = 0; sIdx <= 24; sIdx++){
-        var tt = sIdx / 24;
-        var xx = px + (qx - px) * tt;
-        var yy = lane.padY - lane.r - 4 * arc * tt * (1 - tt);
-        if (sIdx === 0) ctx.moveTo(xx, yy); else ctx.lineTo(xx, yy);
+      for (var sIdx = 0; sIdx <= 20; sIdx++){
+        var tt = sIdx / 20;
+        var hyp = vizMarbleBall(seq,
+          ball.prev.start + (ball.next.start - ball.prev.start) *
+            Math.min(tt, 0.999),
+          lane.r, W, H, camDepth, anchorY, S, lane.isMain);
+        if (!hyp) continue;
+        if (sIdx === 0) ctx.moveTo(hyp.x, hyp.y);
+        else ctx.lineTo(hyp.x, hyp.y);
       }
       ctx.stroke();
       ctx.restore();
     }
   });
-  /* Schweif fortschreiben (nur beim Abspielen, max. ~28 Punkte) */
+  /* Schweif fortschreiben (nur beim Abspielen, Welt-Koordinaten) */
   var nowMs = performance.now();
   lanes.forEach(function(lane, li){
     var ball = balls[li];
@@ -15588,16 +15730,26 @@ function vizDrawMarble(pos, dt){
     var trail = viz.marbleTrails[key];
     if (viz.playing && !viz.reduced){
       var last = trail[trail.length - 1];
-      if (!last || Math.hypot(ball.x - last.x, ball.y - last.y) > 2.5)
-        trail.push({x:ball.x, y:ball.y, t:nowMs});
-      while (trail.length > 28 || (trail.length && nowMs - trail[0].t > 520))
+      if (!last || Math.hypot(ball.x - last.x,
+            (ball.depth - last.depth) * S + (ball.yOff - lane.r) - last.yOff) > 2.5)
+        trail.push({x:ball.x, depth:ball.depth,
+          yOff:ball.yOff - lane.r, t:nowMs});
+      while (trail.length > 36 ||
+             (trail.length && nowMs - trail[0].t > 720))
         trail.shift();
     }
-    vizMarbleTrail(ctx, trail, lane.r, lane.hand);
+    vizMarbleTrail(ctx, trail, lane.r, camDepth, anchorY, S);
   });
-  /* Kugeln zuletzt: linke kleiner unten, rechte groß darüber */
-  if (balls[1]) vizMarbleOrb(ctx, balls[1], rLh, "bass");
-  if (balls[0]) vizMarbleOrb(ctx, balls[0], rRh, "rh");
+  /* Kugeln zuletzt: linke kleiner, rechte groß darüber */
+  [1, 0].forEach(function(li){
+    var ball = balls[li];
+    if (!ball || ball.alpha <= 0.01) return;
+    if (ball.y < -lanes[li].r * 3 || ball.y > H + lanes[li].r * 3) return;
+    ctx.save();
+    ctx.globalAlpha = ball.alpha;
+    vizMarbleOrb(ctx, ball, lanes[li].r, lanes[li].hand);
+    ctx.restore();
+  });
   vizDrawParticles(ctx, dt);
 }
 
