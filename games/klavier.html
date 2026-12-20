@@ -550,18 +550,19 @@
     .instrument-cats .chip{padding:6px 10px; font-size:13px;}
   }
   @media (max-width:560px){
-    /* Sechs Tabs + Neu-laden müssen aufs Handy passen */
+    /* Sieben Tabs + Neu-laden müssen aufs Handy passen */
     .topbar{gap:4px;}
     .tabs{gap:2px; padding:3px; flex:1 1 auto; min-width:0;}
-    .tabs button{flex:1 1 0; min-width:0; padding:7px 1px; font-size:11px;
+    .tabs button{flex:1 1 0; min-width:0; padding:7px 1px; font-size:10px;
       letter-spacing:-.02em; overflow:hidden;}
     .tabs .tab-ico{display:none;}
-    .tabs button:nth-child(1){flex-grow:.62;}
-    .tabs button:nth-child(2){flex-grow:1.62;}
-    .tabs button:nth-child(3){flex-grow:.84;}
-    .tabs button:nth-child(4){flex-grow:.92;}
-    .tabs button:nth-child(5){flex-grow:1.04;}
-    .tabs button:nth-child(6){flex-grow:.68;}
+    .tabs button:nth-child(1){flex-grow:.47;}
+    .tabs button:nth-child(2){flex-grow:1.68;}
+    .tabs button:nth-child(3){flex-grow:.74;}
+    .tabs button:nth-child(4){flex-grow:.8;}
+    .tabs button:nth-child(5){flex-grow:1.08;}
+    .tabs button:nth-child(6){flex-grow:.66;}
+    .tabs button:nth-child(7){flex-grow:1.22;}
     /* Notennamen-Schalter kompakt statt versteckt */
     #btnLabels{display:block; font-size:0; padding:7px 9px;}
     #btnLabels::after{content:"Aa"; font-size:13px; font-weight:800;}
@@ -801,6 +802,146 @@
     #panelLearn .learn-bar .wake-status{grid-column:1 / -1;}
     #panelLearn .bigbtn{padding:8px 6px;}
   }
+
+  /* ===== 🎬 Visualizer: Auswahl im Tab, Bühne im Vollbild ===== */
+  body.viz-mode .stage{flex:1; overflow-y:auto; min-height:0;}
+  body.viz-mode .piano-wrap{display:none;}
+  body.viz-mode #btnLabels{display:none;}
+  #panelViz h2{font-family:Georgia,"Times New Roman",serif; font-size:22px; margin:2px 0 4px;}
+  #panelViz .viz-intro{font-size:14.5px; line-height:1.5; margin:0 0 10px; color:var(--ink-soft); font-weight:600;}
+  #panelViz .viz-intro b{color:var(--accent);}
+  .viz-setup-grid{display:grid; grid-template-columns:1fr; gap:10px; margin-top:10px;}
+  @media (min-width:760px){ .viz-setup-grid{grid-template-columns:1fr 1fr;} }
+  .viz-card{background:var(--chip); border:1.5px solid var(--panel-brd); border-radius:14px; padding:11px 12px; min-width:0;}
+  .viz-card h3{margin:0 0 8px; font-size:15.5px; font-family:Georgia,"Times New Roman",serif;}
+  .viz-row{display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:8px;}
+  .viz-row .lbl{font-size:12px; font-weight:800; color:var(--ink-soft); letter-spacing:.06em; text-transform:uppercase;}
+  .viz-tempo{display:flex; align-items:center; gap:8px; font-size:13px; font-weight:700; color:var(--ink-soft); flex:1; min-width:190px;}
+  .viz-tempo input[type=range]{flex:1; min-width:80px; accent-color:var(--accent); height:36px;}
+  .viz-tempo b{color:var(--accent); min-width:44px; text-align:right;}
+  #vizStart{display:block; width:100%; margin-top:12px; padding:16px 20px; font-size:17px;}
+  #vizFileStatus{margin-top:8px;}
+  .viz-status-err{color:var(--bad) !important;}
+  #panelViz .hand-legend{margin-top:10px;}
+
+  /* Vollbild-Bühne: immer dunkel wie ein Klavier-Video, unabhängig
+     vom Hell/Dunkel-Modus der App. Kopfzeile / Notenblatt / fallende
+     Balken / Klaviatur stehen sauber untereinander; Canvas und
+     Klaviatur sind gleich breit, damit jeder Balken exakt auf seiner
+     Taste landet. */
+  #vizStage{position:fixed; inset:0; z-index:80; display:none; flex-direction:column;
+    background:radial-gradient(120% 80% at 50% 0%, #2a2140, #14101f 55%, #0b0814);
+    color:#f5ecd7; overflow:hidden;
+    padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));}
+  #vizStage.open{display:flex;}
+  #vizStage:fullscreen{padding-bottom:0;}
+  .viz-head{display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px;
+    padding:8px 10px; background:rgba(16,12,28,.82); border-bottom:1px solid rgba(245,158,11,.25);}
+  #vizStage.head-hidden .viz-head{display:none;}
+  .viz-btn{border:1.5px solid rgba(245,236,215,.35); background:rgba(255,248,236,.08);
+    color:#f5ecd7; border-radius:999px; padding:7px 13px; font-weight:800; font-size:14px;
+    min-height:40px; white-space:nowrap;}
+  .viz-btn:active{transform:scale(.96);}
+  .viz-btn.on{background:#f59e0b; color:#2a1c05; border-color:transparent;}
+  #vizPlay{background:#f59e0b; color:#2a1c05; border-color:transparent; min-width:104px;}
+  .viz-title-wrap{flex:1 1 190px; min-width:150px; display:flex; flex-direction:column; gap:1px;}
+  #vizTitle{font-family:Georgia,"Times New Roman",serif; font-weight:800; font-size:16px;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .viz-progress-row{display:flex; align-items:center; gap:8px;}
+  #vizProgress{flex:1; min-width:70px; accent-color:#f59e0b; height:28px; cursor:pointer;}
+  #vizTime{font-size:12.5px; font-weight:700; color:#d8c9a8; white-space:nowrap;
+    font-variant-numeric:tabular-nums;}
+  .viz-head .viz-tempo{flex:0 1 auto; min-width:0; color:#d8c9a8;}
+  .viz-head .viz-tempo input[type=range]{width:82px; flex:none; accent-color:#f59e0b;}
+  .viz-head .viz-tempo b{color:#fbbf24; min-width:40px;}
+  .viz-head .hear-label{color:#d8c9a8;}
+  .viz-head .mini-select{background:rgba(255,248,236,.1); color:#f5ecd7;
+    border-color:rgba(245,236,215,.35); max-width:128px;}
+  .viz-head .mini-select option{color:#241a33;}
+  .viz-view{display:flex; gap:4px;}
+  .viz-view .viz-btn{padding:7px 10px; font-size:13px;}
+  .viz-legend{display:flex; gap:10px; align-items:center; font-size:13px; font-weight:800; white-space:nowrap;}
+  .viz-legend .sw{display:inline-block; width:19px; height:19px; border-radius:5px;
+    vertical-align:-5px; margin-right:5px; text-align:center; font-size:11px;
+    line-height:17px; border:1.5px solid;}
+  .viz-legend .sw-rh{background:linear-gradient(180deg,#ffd95e,#f5b921); border-color:#b45309; color:#92400e;}
+  .viz-legend .sw-lh{background:linear-gradient(180deg,#93c5fd,#2563eb); border-color:#1e40af; color:#eff6ff;}
+  #vizWakeChip{opacity:.45;}
+  #vizWakeChip.on{opacity:1; background:rgba(245,158,11,.22); border-color:#f59e0b;}
+  #vizShowHead{position:absolute; top:8px; right:10px; z-index:5; display:none;
+    background:rgba(16,12,28,.75);}
+  #vizStage.head-hidden #vizShowHead{display:block;}
+  .viz-sheet-wrap{flex:0 0 30%; min-height:0; padding:8px 10px 2px; display:flex;}
+  #vizSheet{flex:1; min-height:0; background:#fffdf4; border-radius:14px; overflow:hidden;
+    display:flex; align-items:center; justify-content:center;
+    box-shadow:0 8px 24px rgba(0,0,0,.45);}
+  #vizSheet svg{display:block; width:100%; height:100%;}
+  /* Hand-Farben im Notenblatt: rechts gold ▼, links blau ◆;
+     klingende Noten leuchten stärker, Cursor läuft synchron mit. */
+  #vizSheet .sheet-note{cursor:default;}
+  #vizSheet .sheet-note[data-idx] ellipse{fill:#e8a33d; stroke:#92400e;}
+  #vizSheet .sheet-note[data-bidx] ellipse{fill:#5b8def; stroke:#1e3a8a;}
+  #vizSheet .sheet-note.playing ellipse{fill:#fbbf24 !important; stroke:#78350f !important; stroke-width:3;}
+  #vizSheet .sheet-note.playing-lh ellipse{fill:#60a5fa !important; stroke:#172554 !important; stroke-width:3;}
+  .viz-canvas-wrap{flex:1 1 auto; min-height:0; position:relative;}
+  #vizCanvas{position:absolute; inset:0; width:100%; height:100%; display:block;}
+  #vizKeys{flex:0 0 21%; min-height:78px; max-height:200px; position:relative;
+    border-top:5px solid #991b1b; background:linear-gradient(180deg,#3d2b1c,#241708);
+    touch-action:none; user-select:none; -webkit-user-select:none;}
+  .viz-key{position:absolute; top:0; padding:0; border:0; font:inherit; cursor:pointer;}
+  .viz-key.white{height:100%; z-index:1;
+    background:linear-gradient(180deg,#fffdf6 0%,#f7efdd 78%,#e9dcc0 100%);
+    border-right:1px solid #c9b48c; border-bottom:3px solid #b39b6d; border-radius:0 0 6px 6px;}
+  .viz-key.black{height:62%; z-index:2; border-radius:0 0 5px 5px;
+    background:linear-gradient(180deg,#4a4a52 0%,#17171c 18%,#050507 100%);
+    box-shadow:0 6px 8px rgba(0,0,0,.45);}
+  .viz-key .viz-nm{position:absolute; left:0; right:0; bottom:5px; text-align:center;
+    font-weight:800; pointer-events:none; color:#8a6d3f; font-size:clamp(9px,1.4vw,13px);}
+  .viz-key.black .viz-nm{color:#cfc4ae; font-size:clamp(7px,1vw,10px); bottom:4px;}
+  .viz-key.on-rh.white{background:linear-gradient(180deg,#fff3c4,#ffd95e 70%,#f5b921);}
+  .viz-key.on-rh.black{background:linear-gradient(180deg,#f5b921,#b45309 60%,#7c3a06);}
+  .viz-key.on-lh.white{background:linear-gradient(180deg,#dbeafe,#93c5fd 55%,#3b82f6);}
+  .viz-key.on-lh.black{background:linear-gradient(180deg,#60a5fa,#2563eb 60%,#1e3a8a);}
+  .viz-key.on-both.white{background:linear-gradient(90deg,#ffd95e 50%,#93c5fd 50%);}
+  .viz-key.on-both.black{background:linear-gradient(90deg,#d97706 50%,#2563eb 50%);}
+  .viz-key.on-pointer.white{background:linear-gradient(180deg,#ffe9b8,#f6cf7d 80%,#eab54f);}
+  .viz-key.on-pointer.black{background:linear-gradient(180deg,#8a6a2f,#5c431a 30%,#3a2a0e);}
+  .viz-key.on-rh::after,.viz-key.on-lh::after,.viz-key.on-both::after{
+    position:absolute; top:3px; left:0; right:0; text-align:center;
+    font-size:13px; pointer-events:none;}
+  .viz-key.on-rh::after{content:"▼"; color:#92400e;}
+  .viz-key.on-lh::after{content:"◆"; color:#1e40af;}
+  .viz-key.on-both::after{content:"▼◆"; color:#3a2a18; font-size:10px;}
+  .viz-key.black.on-rh::after,.viz-key.black.on-lh::after{color:#fff7e8;}
+  /* Ansicht-Umschalter */
+  #vizStage[data-view="bars"] .viz-sheet-wrap{display:none;}
+  #vizStage[data-view="sheet"] .viz-canvas-wrap{display:none;}
+  #vizStage[data-view="sheet"] .viz-sheet-wrap{flex:1 1 auto; padding-bottom:8px;
+    align-items:center;}
+  #vizStage[data-view="sheet"] #vizSheet{flex:none; width:100%; height:auto;
+    max-height:100%;}
+  #vizStage[data-view="sheet"] #vizSheet svg{height:auto; max-height:100%;}
+  @media (orientation:landscape) and (max-height:560px){
+    .viz-head{gap:4px 6px; padding:5px 8px;}
+    .viz-btn{min-height:34px; padding:5px 9px; font-size:13px;}
+    #vizPlay{min-width:88px;}
+    #vizTitle{font-size:14px;}
+    .viz-title-wrap{flex-basis:150px; min-width:120px;}
+    .viz-head .viz-tempo input[type=range]{width:58px;}
+    .viz-head .mini-select{max-width:104px; min-height:34px; font-size:12.5px;}
+    .viz-view .viz-btn{font-size:0; padding:5px 8px;}
+    .viz-view .viz-btn::before{content:attr(data-short); font-size:13px;}
+    .viz-legend .viz-leg-long{display:none;}
+    .viz-sheet-wrap{flex-basis:29%; padding-top:5px;}
+    #vizKeys{flex-basis:20%; min-height:64px;}
+  }
+  @media (max-width:560px){
+    .viz-head{gap:5px 6px; padding:7px 8px;}
+    .viz-btn{padding:6px 10px; font-size:13px;}
+    #vizPlay{min-width:92px;}
+    .viz-head .viz-tempo input[type=range]{width:64px;}
+    .viz-view .viz-btn{padding:6px 8px; font-size:12.5px;}
+  }
 </style>
 </head>
 <body>
@@ -813,6 +954,7 @@
     <button id="tabArchive" type="button"><span class="tab-ico">💾 </span>Archiv</button>
     <button id="tabSources" type="button"><span class="tab-ico">📚 </span>Quellen</button>
     <button id="tabMidi" type="button"><span class="tab-ico">🎛 </span>MIDI</button>
+    <button id="tabViz" type="button"><span class="tab-ico">🎬 </span>Visualizer</button>
   </div>
   <div class="spacer"></div>
   <button id="btnLabels" class="iconbtn on" type="button" aria-pressed="true" title="Notennamen auf den Tasten ein/aus">Noten</button>
@@ -1481,6 +1623,83 @@
     <h3 class="sec">Unsere Stücke: Quelle, Lizenz, Status</h3>
     <div class="piece-overview" id="pieceOverview"></div>
   </section>
+
+  <!-- 🎬 Visualizer: Auswahl, dann Vollbild wie ein Klavier-Video -->
+  <section class="panel hidden" id="panelViz">
+    <h2>🎬 Visualizer</h2>
+    <p class="viz-intro">Stück oder MIDI-Datei wählen, dann startet der
+      <b>Vollbild-Visualizer</b>: Notenblatt mit Mitlauf-Cursor oben, fallende
+      Balken in der Mitte, Klaviatur unten – <b>gold ▼ = rechte Hand</b>,
+      <b>blau ◆ = linke Hand</b>. Querformat ist am schönsten.</p>
+    <label class="sheet-select-wrap">Stück
+      <select id="vizPieceSelect" aria-label="Stück für den Visualizer"></select>
+    </label>
+    <div class="piece-info" id="vizInfo"></div>
+    <div class="version-row hidden" id="vizVersionRow" role="group" aria-label="Fassung wählen">
+      <span class="lbl">Fassung</span>
+      <button class="chip on" id="vizVerSimple" type="button" aria-pressed="true">Vereinfacht</button>
+      <button class="chip" id="vizVerOriginal" type="button" aria-pressed="false">Originalsatz</button>
+    </div>
+    <div class="viz-setup-grid">
+      <div class="viz-card">
+        <h3>📥 MIDI-Datei laden</h3>
+        <button class="midi-drop" id="vizDrop" type="button">
+          📥 MIDI-Datei hierher ziehen oder antippen
+          <small>.mid / .midi – wird wie im Archiv gelesen, Hände gold/blau getrennt</small>
+        </button>
+        <input class="hidden" type="file" id="vizFileInput" accept=".mid,.midi,audio/midi,audio/x-midi">
+        <p class="archive-status" id="vizFileStatus" aria-live="polite">Oder oben ein vorhandenes Stück wählen – alle integrierten, eigenen und Archiv-Stücke stehen in der Liste.</p>
+      </div>
+      <div class="viz-card">
+        <h3>⚙️ Wiedergabe</h3>
+        <div class="viz-row">
+          <label class="viz-tempo">Tempo
+            <input type="range" id="vizTempo" min="50" max="150" step="5" value="100"
+              aria-label="Tempo in Prozent">
+            <b id="vizTempoVal">100&nbsp;%</b>
+          </label>
+        </div>
+        <div class="viz-row">
+          <span class="lbl">Hören</span>
+          <select class="mini-select hear-select" id="vizHear"
+            aria-label="Hören: welche Hand im Visualizer erklingt"
+            title="Welche Hand erklingt – die Balken fallen für beide Hände. Gilt überall und wird gespeichert.">
+            <option value="both">Beide Hände</option>
+            <option value="right">Nur rechts</option>
+            <option value="left">Nur links</option>
+            <option value="none">Keine (nur selbst)</option>
+          </select>
+          <span class="lbl">Klang</span>
+          <button class="chip" id="vizSoundChip" type="button"
+            title="Klangziel umschalten: App, MIDI-Piano (Casio) oder beides – verbinden im MIDI-Tab">🔊 App</button>
+        </div>
+        <div class="viz-row">
+          <span class="lbl">Ansicht</span>
+          <span class="viz-view" role="group" aria-label="Ansicht im Visualizer">
+            <button class="chip viz-view-chip on" type="button" data-view="both" aria-pressed="true">Noten + Balken</button>
+            <button class="chip viz-view-chip" type="button" data-view="bars" aria-pressed="false">Nur Balken</button>
+            <button class="chip viz-view-chip" type="button" data-view="sheet" aria-pressed="false">Nur Noten</button>
+          </span>
+        </div>
+      </div>
+    </div>
+    <button class="bigbtn" id="vizStart" type="button">⛶ Vollbild-Visualizer starten</button>
+    <div class="hand-legend" aria-label="Farben: gold mit Dreieck ist die rechte Hand, blau mit Raute die linke Hand">
+      <span><span class="sw sw-rh" aria-hidden="true">▼</span>Rechts</span>
+      <span><span class="sw sw-lh" aria-hidden="true">◆</span>Links</span>
+      <span>☀️ Bildschirm bleibt im Visualizer wach (Wake Lock)</span>
+      <span class="wake-status" role="status"></span>
+    </div>
+    <details class="help-details">
+      <summary>ℹ️ Bedienung im Vollbild</summary>
+      <p><b>▶/⏸</b> Play/Pause (auch Leertaste), <b>⏹</b> Stopp zurück zum Anfang,
+        Fortschrittsbalken antippen/ziehen zum Springen, <b>←/→</b> springt 5 Sekunden.
+        Die Kopfzeile blendet sich beim Abspielen von selbst aus und kommt bei
+        Berührung zurück. <b>✕ Schließen</b> (oder Esc) geht zurück zur Auswahl.
+        Die Tasten unten lassen sich zum Mitspielen antippen. Ist das Casio per
+        MIDI verbunden und als Klangziel gewählt, spielt es mit.</p>
+    </details>
+  </section>
 </div>
 
 <div class="piano-wrap">
@@ -1488,6 +1707,56 @@
     <div class="felt"></div>
     <div class="keys" id="keys"></div>
   </div>
+</div>
+
+
+<!-- 🎬 Visualizer-Bühne (Vollbild): Kopfzeile, Notenblatt, fallende
+     Balken (Canvas), Klaviatur – alles über dieselbe Zeitquelle
+     (audioContext.currentTime) synchronisiert. -->
+<div id="vizStage" data-view="both" role="dialog" aria-label="Fullscreen-Klavier-Visualizer">
+  <div class="viz-head" id="vizHead">
+    <button class="viz-btn" id="vizPlay" type="button" aria-label="Abspielen oder Pause">⏸ Pause</button>
+    <button class="viz-btn" id="vizStop" type="button" aria-label="Stopp, zurück zum Anfang">⏹ Stopp</button>
+    <div class="viz-title-wrap">
+      <div id="vizTitle">Visualizer</div>
+      <div class="viz-progress-row">
+        <input type="range" id="vizProgress" min="0" max="1000" step="1" value="0"
+          aria-label="Fortschritt – antippen oder ziehen zum Springen">
+        <span id="vizTime">0:00 / 0:00</span>
+      </div>
+    </div>
+    <label class="viz-tempo">Tempo
+      <input type="range" id="vizTempoHead" min="50" max="150" step="5" value="100"
+        aria-label="Tempo in Prozent">
+      <b id="vizTempoHeadVal">100&nbsp;%</b>
+    </label>
+    <label class="hear-label">Hören
+      <select class="mini-select hear-select" id="vizHearHead"
+        aria-label="Hören: welche Hand erklingt"
+        title="Welche Hand erklingt – Balken fallen für beide Hände">
+        <option value="both">Beide Hände</option>
+        <option value="right">Nur rechts</option>
+        <option value="left">Nur links</option>
+        <option value="none">Keine</option>
+      </select>
+    </label>
+    <span class="viz-view" role="group" aria-label="Ansicht wählen">
+      <button class="viz-btn viz-view-chip on" type="button" data-view="both" data-short="🎼+▼" aria-pressed="true">Noten + Balken</button>
+      <button class="viz-btn viz-view-chip" type="button" data-view="bars" data-short="▼ Balken" aria-pressed="false">Nur Balken</button>
+      <button class="viz-btn viz-view-chip" type="button" data-view="sheet" data-short="🎼 Noten" aria-pressed="false">Nur Noten</button>
+    </span>
+    <span class="viz-legend" aria-label="Hände: gold mit Dreieck rechts, blau mit Raute links">
+      <span><span class="sw sw-rh" aria-hidden="true">▼</span><span class="viz-leg-long">Rechts</span></span>
+      <span><span class="sw sw-lh" aria-hidden="true">◆</span><span class="viz-leg-long">Links</span></span>
+    </span>
+    <span class="viz-btn" id="vizWakeChip" title="☀️ Wake Lock: Bildschirm bleibt wach, solange der Visualizer läuft">☀️</span>
+    <button class="viz-btn" id="vizHideHead" type="button" aria-label="Kopfzeile ausblenden" title="Kopfzeile ausblenden">▴</button>
+    <button class="viz-btn" id="vizClose" type="button">✕ Schließen</button>
+  </div>
+  <button class="viz-btn" id="vizShowHead" type="button" aria-label="Kopfzeile einblenden" title="Kopfzeile einblenden">▾ Steuerung</button>
+  <div class="viz-sheet-wrap"><div id="vizSheet" aria-label="Synchrones Notenblatt"></div></div>
+  <div class="viz-canvas-wrap"><canvas id="vizCanvas" aria-label="Fallende Notenbalken"></canvas></div>
+  <div id="vizKeys" aria-label="Klaviatur – Tasten zum Mitspielen antippen"></div>
 </div>
 
 <div class="overlay hidden" id="overlay">
@@ -8539,7 +8808,8 @@ var wakeManual = false;
 var wakeSentinel = null, wakeRequesting = false;
 var wakeDenied = false, wakeUnsupported = false, wakeLastTry = 0;
 var WAKE_LABELS = { manual:"Schalter an", fullscreen:"Vollbild",
-  playback:"Abspielen", recording:"Aufnahme", midi:"MIDI-Spielmodus" };
+  playback:"Abspielen", recording:"Aufnahme", midi:"MIDI-Spielmodus",
+  visualizer:"Visualizer" };
 function wakeWanted(){
   return Object.keys(wakeReasons).some(function(k){ return wakeReasons[k]; });
 }
@@ -9132,6 +9402,7 @@ function clearHeldNotes(){
   midiAllNotesOff();
 }
 function stopPlayback(){
+  if (typeof vizStopPlayback === "function") vizStopPlayback();
   wakeSetReason("playback", false);
   timers.forEach(clearTimeout); timers = [];
   if (sheetSched){ clearInterval(sheetSched); sheetSched = null; }
@@ -13131,6 +13402,8 @@ function initArchiveUI(){
     });
     rebuildPieceLists();
     renderArchiveList();
+    if (mode === "viz" && typeof vizRefreshSetup === "function")
+      vizRefreshSetup();
   }).catch(function(){
     archiveLoaded = true;
     renderArchiveList();
@@ -14155,32 +14428,1085 @@ function initMidiUI(){
 applySettingsUI();
 initMidiUI();
 
+
+/* ---------- 🎬 Fullscreen-Visualizer ----------
+   Eigenständige Ansicht wie ein Synthesia-/Klavier-Video, ohne die
+   anderen Tabs zu verändern: Auswahl im Tab „Visualizer“, dann
+   Vollbild-Bühne mit ausblendbarer Kopfzeile, synchronem Notenblatt
+   (oberes Drittel), Canvas mit fallenden Balken (ca. 2,8 s Vorlauf)
+   und Klaviatur, die sich an den Tonumfang des Stücks anpasst.
+   Rechte Hand gold ▼, linke Hand blau ◆ – wie überall in der App.
+   Audio, Noten-Cursor und Canvas hängen an derselben Zeitquelle:
+   Die Position wird aus audioContext.currentTime abgeleitet
+   (Anker + verstrichene Audio-Zeit × Tempo-Faktor), Töne werden mit
+   kurzem Lookahead aus genau dieser Position geplant. Klang über die
+   bestehende Audio-Engine (pressMidi) und – je nach Klangziel – ans
+   verbundene Casio per Web MIDI. Wake Lock über den Grund
+   "visualizer", freigegeben bei Stopp/Schließen. */
+var VIZ_LEAD = 2.8;              // Vorlaufzeit der Balken in Sekunden
+var viz = {
+  open:false, playing:false, pieceIndex:-1, prep:null, prepKey:"",
+  tempoPct:100, view:"both", rate:1,
+  pos:-VIZ_LEAD, anchorPos:-VIZ_LEAD, anchorCtx:0,
+  nextIdx:0, timers:[], active:{}, particles:[], particleCount:{},
+  lastPos:-VIZ_LEAD, lastFrame:0, raf:0,
+  headTimer:0, sheetSys:-1, sheetLayoutW:0, sheetMargin:76,
+  systems:[], barGeom:{}, cursorEl:null, sheetNoteEls:{idx:{},bidx:{}},
+  hiKeys:{}, keyState:{}, keyEls:{}, pointerKeys:{},
+  cw:0, ch:0, dragging:false, lastHeadMove:0,
+  reduced: !!(window.matchMedia &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+};
+function vizEl(id){ return document.getElementById(id); }
+function vizFmtTime(sec){
+  sec = Math.max(0, Math.round(sec || 0));
+  var m = Math.floor(sec / 60), s = sec % 60;
+  return m + ":" + (s < 10 ? "0" : "") + s;
+}
+/* Position in Stück-Sekunden (Originaltempo). Beim Abspielen allein
+   aus der Audio-Uhr – dieselbe Quelle für Ton, Cursor und Canvas. */
+function vizPos(){
+  if (viz.playing && AC)
+    return viz.anchorPos + (AC.currentTime - viz.anchorCtx) * viz.rate;
+  return viz.pos;
+}
+function vizFreeze(){ viz.pos = vizPos(); }
+function vizAnchor(){
+  viz.anchorPos = viz.pos;
+  viz.anchorCtx = AC ? AC.currentTime : 0;
+}
+function vizAudible(note){
+  if (note.channel === 9) return hearMode === "both";   // Schlagzeug
+  return hearHand(note.hand);
+}
+
+/* Stück für den Visualizer aufbereiten: Noten beider Hände in
+   Stück-Sekunden (Tempo-Karte einer MIDI-Datei inklusive), dazu
+   Notenblatt-Daten, Markierungs-Segmente und Tonumfang. Eingebaute
+   Stücke über pieceBars (Fassung wie im Noten-Tab), eigene/Archiv-/
+   Import-Stücke über ihre customData. */
+function vizPrepare(index){
+  var piece = PIECES[index];
+  if (!piece) return null;
+  var version = sheetVersionOf(piece);
+  var key = index + ":" + piece.id + ":" + version + ":" +
+    (piece.archiveItem ? (piece.archiveItem.updatedAt || "") + ":" +
+      (piece.archiveItem.notes || []).length : "");
+  /* Nur eingebaute Stücke cachen (Originalsätze sind groß);
+     Import/Archiv/eigenes Stück immer frisch, damit eine neu
+     geladene Datei nie eine alte Fassung zeigt. */
+  var cacheable = !piece.dynamic && !piece.custom;
+  if (cacheable && viz.prep && viz.prepKey === key) return viz.prep;
+  var data = piece.customData || pieceBars(piece, version);
+  var bpm = (version === "original" && piece.original && piece.original.tempo)
+    ? piece.original.tempo : (piece.tempo || 100);
+  var tempoMap = (data.tempoMap && data.tempoMap.length)
+    ? data.tempoMap.slice().sort(function(a, b){ return a.beat - b.beat; })
+    : [{beat:0, bpm:bpm}];
+  var segs = [], secAcc = 0;
+  tempoMap.forEach(function(tm, i){
+    if (i > 0){
+      var prev = tempoMap[i - 1];
+      secAcc += Math.max(0, tm.beat - prev.beat) * 60 / (prev.bpm || bpm);
+    }
+    segs.push({beat:Math.max(0, tm.beat), sec:secAcc, bpm:tm.bpm || bpm});
+  });
+  function beatToSec(b){
+    var seg = segs[0];
+    segs.forEach(function(s){ if (b >= s.beat) seg = s; });
+    return seg.sec + (b - seg.beat) * 60 / seg.bpm;
+  }
+  function secToBeat(sec){
+    var seg = segs[0];
+    segs.forEach(function(s){ if (sec >= s.sec) seg = s; });
+    return seg.beat + (sec - seg.sec) * seg.bpm / 60;
+  }
+  var byKey = {}, notes = [], highlights = [];
+  function collect(list, hand, kind, baseVel){
+    (list || []).forEach(function(ev){
+      if (!ev.note || ev.note.rest) return;
+      highlights.push({start:beatToSec(ev.start),
+        end:beatToSec(ev.start + (ev.note.dur || 0)), kind:kind, idx:ev.idx});
+      if (ev.tie) return;               // Fortsetzung klingt durch
+      var pitches = ev.note.pitches && ev.note.pitches.length
+        ? ev.note.pitches : [ev.note];
+      var start = beatToSec(ev.start);
+      var end = beatToSec(ev.start + (ev.soundDur || ev.note.dur || 0));
+      if (!(end > start)) end = start + 0.12;
+      pitches.forEach(function(p){
+        var midi = 60 + p.off, channel = ev.channel || 0;
+        var note = {midi:midi, start:start, end:end, hand:hand,
+          channel:channel, visual:channel !== 9,
+          vel:(ev.vel || baseVel) / Math.sqrt(pitches.length)};
+        var k = midi + "|" + Math.round(start * 200);
+        var old = byKey[k];
+        if (old){
+          /* Unisono beider Hände/Stimmen: ein Balken, längste Dauer,
+             rechte Hand gewinnt die Farbe. */
+          if (note.end > old.end) old.end = note.end;
+          if (note.vel > old.vel) old.vel = note.vel;
+          if (old.hand !== "rh" && note.hand === "rh" && note.visual){
+            old.hand = "rh"; old.channel = note.channel; old.visual = true;
+          }
+          return;
+        }
+        byKey[k] = note; notes.push(note);
+      });
+    });
+  }
+  collect(data.events, "rh", "idx", 0.9);
+  collect(data.bassEvents, "bass", "bidx",
+    (data.original || data.dynamic) ? 0.74 : 0.55);
+  notes.sort(function(a, b){ return a.start - b.start || a.midi - b.midi; });
+  notes.forEach(function(n, i){ n.id = i; });
+  highlights.sort(function(a, b){ return a.start - b.start; });
+  var totalSec = Math.max(beatToSec(data.total || 0),
+    notes.reduce(function(m, n){ return Math.max(m, n.end); }, 0));
+  var visual = notes.filter(function(n){ return n.visual; });
+  var rangeNotes = visual.length ? visual : notes;
+  var min = rangeNotes.length
+    ? Math.min.apply(null, rangeNotes.map(function(n){ return n.midi; })) : 60;
+  var max = rangeNotes.length
+    ? Math.max.apply(null, rangeNotes.map(function(n){ return n.midi; })) : 72;
+  /* Klaviatur an den Tonumfang anpassen: auf C-Grenzen runden,
+     mindestens zwei Oktaven, damit Balken nicht riesig werden. */
+  var low = Math.floor(min / 12) * 12;
+  var high = max % 12 === 0 ? max : Math.floor(max / 12) * 12 + 12;
+  var growHighFirst = min >= 60;
+  while (high - low < 24){
+    if (growHighFirst && high <= 108) high += 12;
+    else if (low >= 24) low -= 12;
+    else if (high <= 108) high += 12;
+    else break;
+    growHighFirst = !growHighFirst;
+  }
+  low = Math.max(12, low); high = Math.min(120, high);
+  /* Tasten-Geometrie als Anteile der Breite – Canvas und Klaviatur
+     teilen sie, darum landet jeder Balken exakt auf seiner Taste. */
+  var whiteIdx = {}, wi = 0, m;
+  for (m = low; m <= high; m++)
+    if (WHITE.indexOf(((m % 12) + 12) % 12) >= 0) whiteIdx[m] = wi++;
+  var whiteCount = Math.max(1, wi), geom = {};
+  for (m = low; m <= high; m++){
+    var isWhite = WHITE.indexOf(((m % 12) + 12) % 12) >= 0;
+    if (isWhite)
+      geom[m] = {x:whiteIdx[m] / whiteCount, w:1 / whiteCount, white:true};
+    else
+      geom[m] = {x:(whiteIdx[m - 1] + 1) / whiteCount - 0.31 / whiteCount,
+                 w:0.62 / whiteCount, white:false};
+  }
+  var prep = {piece:piece, version:version, data:data, bpm:bpm,
+    notes:notes, visualCount:visual.length, highlights:highlights,
+    totalSec:totalSec, beatToSec:beatToSec, secToBeat:secToBeat,
+    low:low, high:high, geom:geom, whiteCount:whiteCount,
+    maxDur:notes.reduce(function(mx, n){
+      return Math.max(mx, n.end - n.start); }, 0.5),
+    maxHiDur:highlights.reduce(function(mx, h){
+      return Math.max(mx, h.end - h.start); }, 0.5)};
+  viz.prep = prep; viz.prepKey = cacheable ? key : "";
+  return prep;
+}
+
+/* ----- Auswahl im Tab ----- */
+function vizRebuildList(){
+  var sel = vizEl("vizPieceSelect");
+  if (!sel) return;
+  sel.innerHTML = "";
+  [1, 2, 3].forEach(function(diff){
+    var group = null;
+    PIECES.forEach(function(piece, i){
+      if (piece.dynamic || piece.diff !== diff) return;
+      if (!group){
+        group = document.createElement("optgroup");
+        group.label = DIFF_LABELS[diff];
+        sel.appendChild(group);
+      }
+      var o = document.createElement("option");
+      o.value = i;
+      o.textContent = (piece.custom ? "✏️ " : "") + piece.title + " · " +
+        (piece.custom ? "Eigenes Stück" : diffLabel(piece)) +
+        (piece.original ? " · Originalsatz" : "");
+      group.appendChild(o);
+    });
+  });
+  var dyn = PIECES.filter(function(p){ return p.dynamic; });
+  if (dyn.length){
+    var dgroup = document.createElement("optgroup");
+    dgroup.label = "Importiert/Vereinfacht/Archiv";
+    sel.appendChild(dgroup);
+    PIECES.forEach(function(piece, i){
+      if (!piece.dynamic) return;
+      var item = piece.archiveItem || {};
+      var o = document.createElement("option");
+      o.value = i;
+      o.textContent = (item.simplified
+        ? (item.simplifyLevel === "close" ? "🎼 " : "🧸 ")
+        : item.source === "import" ? "📥 "
+        : item.source === "custom" ? "✏️ " : "🎙 ") + piece.title;
+      dgroup.appendChild(o);
+    });
+  }
+  sel.value = learn.melody;
+}
+function vizSyncSoundChip(){
+  var chip = vizEl("vizSoundChip");
+  if (!chip) return;
+  chip.textContent = soundTarget === "midi"
+    ? "🎹 Piano" + (midiOutput ? "" : " (nicht verbunden)")
+    : soundTarget === "both" ? "🔊+🎹 App + Piano" : "🔊 App";
+  chip.title = "Klangziel umschalten: App, MIDI-Piano (Casio) oder beides" +
+    (midiOutput ? " · verbunden: " + midiLabel(midiOutput)
+                : " · Casio im MIDI-Tab verbinden");
+}
+function vizRefreshSetup(){
+  vizRebuildList();
+  syncHearUI();
+  vizSyncSoundChip();
+  var piece = PIECES[learn.melody];
+  var info = vizEl("vizInfo"), startBtn = vizEl("vizStart");
+  var vRow = vizEl("vizVersionRow");
+  if (vRow){
+    var orig = piece && sheetVersionOf(piece) === "original";
+    vRow.classList.toggle("hidden", !(piece && piece.original));
+    vizEl("vizVerSimple").classList.toggle("on", !orig);
+    vizEl("vizVerSimple").setAttribute("aria-pressed", !orig);
+    vizEl("vizVerOriginal").classList.toggle("on", !!orig);
+    vizEl("vizVerOriginal").setAttribute("aria-pressed", !!orig);
+  }
+  if (!piece){ if (info) info.textContent = ""; return; }
+  try {
+    var prep = vizPrepare(learn.melody);
+    if (info)
+      info.textContent = piece.title + " · " + piece.composer + " · " +
+        (prep.version === "original" ? "Originalsatz" : piece.dynamic
+          ? "Noten rekonstruiert" : "Vereinfachte Fassung") +
+        " · Tempo " + Math.round(prep.bpm) + " BPM · Dauer " +
+        vizFmtTime(prep.totalSec) + " · " + prep.visualCount + " Töne · " +
+        midiName(prep.low) + "–" + midiName(prep.high);
+    if (startBtn) startBtn.disabled = !prep.notes.length;
+  } catch (e) {
+    if (info) info.textContent = "Dieses Stück konnte nicht vorbereitet werden: " + e.message;
+    if (startBtn) startBtn.disabled = true;
+  }
+}
+function vizSetStatus(text, isErr){
+  var el = vizEl("vizFileStatus");
+  if (!el) return;
+  el.textContent = text;
+  el.classList.toggle("viz-status-err", !!isErr);
+}
+/* MIDI-Datei im Visualizer laden: derselbe Parser wie im Archiv,
+   die Datei steht danach auch in Nachspielen/Noten/Archiv bereit. */
+function vizHandleFile(file){
+  if (!file) return;
+  if (!/\.(mid|midi)$/i.test(file.name) && !/midi/i.test(file.type || "")){
+    vizSetStatus("Bitte eine MIDI-Datei mit Endung .mid oder .midi wählen.", true);
+    return;
+  }
+  vizSetStatus("„" + file.name + "“ wird gelesen …", false);
+  file.arrayBuffer().then(function(buffer){
+    var item = parseMidiArrayBuffer(buffer, file.name);
+    item.archiveId = null;
+    importedOriginal = item;
+    importedSimplifiedEasy = null; importedSimplifiedClose = null;
+    importVersion = "original";
+    importedItem = item;
+    registerImportedPiece();
+    if (typeof updateImportUI === "function") updateImportUI();
+    var idx = PIECES.findIndex(function(p){ return p.id === importPieceId(item); });
+    if (idx >= 0) selectMelody(idx);
+    vizRefreshSetup();
+    vizSetStatus("📥 „" + item.title + "“ geladen – jetzt ⛶ Vollbild-Visualizer starten. " +
+      "Vereinfachen geht im Archiv-Tab.", false);
+  }).catch(function(err){
+    vizSetStatus("MIDI-Datei konnte nicht geladen werden: " + err.message, true);
+  });
+}
+
+/* ----- Tempo / Ansicht ----- */
+function vizSetTempo(pct, applyNow){
+  viz.tempoPct = Math.max(50, Math.min(150, Math.round(pct / 5) * 5 || 100));
+  vizEl("vizTempo").value = viz.tempoPct;
+  vizEl("vizTempoHead").value = viz.tempoPct;
+  vizEl("vizTempoVal").innerHTML = viz.tempoPct + "&nbsp;%";
+  vizEl("vizTempoHeadVal").innerHTML = viz.tempoPct + "&nbsp;%";
+  if (!applyNow || !viz.open) { if (!viz.open) viz.rate = viz.tempoPct / 100; return; }
+  vizFreeze();
+  viz.rate = viz.tempoPct / 100;
+  if (viz.pos < 0) viz.pos = -VIZ_LEAD * viz.rate;
+  viz.lastPos = viz.pos;
+  vizAnchor();
+  vizReschedule(viz.playing);
+}
+function vizSetView(view){
+  viz.view = view;
+  vizEl("vizStage").dataset.view = view;
+  document.querySelectorAll(".viz-view-chip").forEach(function(b){
+    var on = b.dataset.view === view;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", on);
+  });
+  if (viz.open)
+    requestAnimationFrame(function(){ vizResize(); viz.sheetSys = -1; });
+}
+
+/* ----- Klaviatur der Bühne ----- */
+function vizBuildKeys(){
+  var box = vizEl("vizKeys"), prep = viz.prep;
+  box.innerHTML = ""; viz.keyEls = {}; viz.keyState = {};
+  for (var m = prep.low; m <= prep.high; m++){
+    (function(midi){
+      var g = prep.geom[midi];
+      var el = document.createElement("button");
+      el.type = "button";
+      el.className = "viz-key " + (g.white ? "white" : "black");
+      el.style.left = (g.x * 100) + "%";
+      el.style.width = (g.w * 100) + "%";
+      el.setAttribute("aria-label", "Taste " + midiName(midi));
+      if (midi % 12 === 0){
+        var nm = document.createElement("span");
+        nm.className = "viz-nm";
+        nm.textContent = midiName(midi);
+        el.appendChild(nm);
+      }
+      /* Mitspielen antippen (ohne Aufnahme/Nachspiel-Logik) */
+      el.addEventListener("pointerdown", function(e){
+        e.preventDefault();
+        audio();
+        viz.pointerKeys[midi] = (viz.pointerKeys[midi] || 0) + 1;
+        pressMidi(midi, 0.88, {source:"screen", highlightOffset:null});
+      });
+      function release(){
+        if (!viz.pointerKeys[midi]) return;
+        viz.pointerKeys[midi]--;
+        if (!viz.pointerKeys[midi]) delete viz.pointerKeys[midi];
+        releaseMidi(midi, {});
+      }
+      el.addEventListener("pointerup", release);
+      el.addEventListener("pointercancel", release);
+      el.addEventListener("pointerleave", release);
+      box.appendChild(el);
+      viz.keyEls[midi] = el;
+    })(m);
+  }
+}
+
+/* ----- Notenblatt der Bühne (eine Zeile, Cursor läuft mit) ----- */
+function vizSheetLayout(){
+  var box = vizEl("vizSheet");
+  var w = (box && box.clientWidth) || window.innerWidth;
+  if (w < 620) return {W:500, maxBars:2, maxWeight:13, margin:62};
+  if (w < 980) return {W:740, maxBars:3, maxWeight:15, margin:70};
+  return {W:920, maxBars:4, maxWeight:16, margin:76};
+}
+function vizBuildSystems(){
+  var prep = viz.prep, data = prep.data;
+  var layout = vizSheetLayout();
+  viz.sheetLayoutW = layout.W;
+  var keyCount = 0;
+  data.bars.forEach(function(b){
+    keyCount = Math.max(keyCount, b.flats || 0, b.sharps || 0);
+    b.weight = Math.max(
+      new Set(b.rh.map(function(e){ return Math.round(e.startInBar * 24); })).size,
+      new Set(b.bass.map(function(e){ return Math.round(e.startInBar * 24); })).size, 3);
+  });
+  viz.sheetMargin = layout.margin + keyCount * 14;
+  var systems = [], cur = [], curW = 0;
+  data.bars.forEach(function(bar){
+    var breakHere = cur.length && (bar.section ||
+      bar.flats !== cur[0].flats || bar.sharps !== cur[0].sharps ||
+      bar.time[0] !== cur[0].time[0] || bar.time[1] !== cur[0].time[1]);
+    if (cur.length && (breakHere || curW + bar.weight > layout.maxWeight ||
+        cur.length >= layout.maxBars)){
+      systems.push(cur); cur = []; curW = 0;
+    }
+    bar.system = systems.length;
+    cur.push(bar); curW += bar.weight;
+  });
+  if (cur.length) systems.push(cur);
+  viz.systems = systems;
+  viz.sheetSys = -1;
+}
+function vizRenderSystem(si){
+  var prep = viz.prep, sys = viz.systems[si];
+  if (!sys) return;
+  viz.sheetSys = si;
+  var box = vizEl("vizSheet");
+  box.innerHTML = drawSystem(prep.piece, sys, si, viz.sheetMargin,
+    prep.data.bars, viz.sheetLayoutW, prep.data, true);
+  var svg = box.querySelector("svg");
+  viz.cursorEl = null; viz.sheetNoteEls = {idx:{}, bidx:{}}; viz.hiKeys = {};
+  if (!svg) return;
+  /* Schlüssel in Hand-Farben: Violinschlüssel gold, Bassschlüssel blau */
+  var texts = svg.querySelectorAll(":scope > text");
+  if (texts[0]) texts[0].setAttribute("fill", "#b45309");
+  if (texts[1]) texts[1].setAttribute("fill", "#1d4ed8");
+  box.querySelectorAll(".sheet-note").forEach(function(el){
+    if (el.hasAttribute("data-idx"))
+      viz.sheetNoteEls.idx[el.getAttribute("data-idx")] = el;
+    if (el.hasAttribute("data-bidx"))
+      viz.sheetNoteEls.bidx[el.getAttribute("data-bidx")] = el;
+  });
+  /* Takt-Geometrie wie in drawSystem, für den Cursor */
+  var avail = viz.sheetLayoutW - viz.sheetMargin - 14;
+  var totalW = sys.reduce(function(a, b){ return a + b.weight; }, 0);
+  var x = viz.sheetMargin;
+  viz.barGeom = {};
+  sys.forEach(function(bar){
+    var barW = avail * bar.weight / totalW;
+    viz.barGeom[bar.number] = {x:x, w:barW};
+    x += barW;
+  });
+  var vb = (svg.getAttribute("viewBox") || "0 0 920 214").split(/\s+/).map(Number);
+  var line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+  line.setAttribute("y1", 26);
+  line.setAttribute("y2", Math.max(60, (vb[3] || 214) - 24));
+  line.setAttribute("stroke", "#dc2626");
+  line.setAttribute("stroke-width", "2.6");
+  line.setAttribute("stroke-linecap", "round");
+  line.setAttribute("opacity", "0.85");
+  svg.appendChild(line);
+  viz.cursorEl = line;
+}
+function vizBarAtBeat(beat){
+  var bars = viz.prep.data.bars, lo = 0, hi = bars.length - 1;
+  while (lo < hi){
+    var mid = (lo + hi + 1) >> 1;
+    if (bars[mid].start <= beat + 1e-6) lo = mid; else hi = mid - 1;
+  }
+  return bars[lo];
+}
+function vizUpdateSheet(pos){
+  if (viz.view === "bars" || !viz.prep) return;
+  var beat = viz.prep.secToBeat(Math.max(0, pos));
+  var bar = vizBarAtBeat(beat);
+  if (bar.system !== viz.sheetSys) vizRenderSystem(bar.system);
+  var g = viz.barGeom[bar.number];
+  if (viz.cursorEl && g){
+    var frac = bar.cap ? Math.max(0, Math.min(1, (beat - bar.start) / bar.cap)) : 0;
+    var x = g.x + 22 + Math.max(0, g.w - 44) * frac;
+    viz.cursorEl.setAttribute("x1", x);
+    viz.cursorEl.setAttribute("x2", x);
+  }
+  /* Klingende Noten markieren (gold rechts, blau links) */
+  var want = {}, hs = viz.prep.highlights;
+  var end = vizUpperBound(hs, pos, "start");
+  for (var i = end - 1; i >= 0 && hs[i].start >= pos - viz.prep.maxHiDur; i--){
+    if (hs[i].start <= pos && pos < hs[i].end)
+      want[hs[i].kind + ":" + hs[i].idx] = hs[i];
+  }
+  Object.keys(viz.hiKeys).forEach(function(k){
+    if (!want[k]){
+      var el = viz.hiKeys[k];
+      if (el) el.classList.remove("playing", "playing-lh");
+      delete viz.hiKeys[k];
+    }
+  });
+  Object.keys(want).forEach(function(k){
+    if (viz.hiKeys[k]) return;
+    var h = want[k];
+    var el = viz.sheetNoteEls[h.kind] && viz.sheetNoteEls[h.kind][h.idx];
+    viz.hiKeys[k] = el || null;
+    if (el){
+      el.classList.add("playing");
+      if (h.kind === "bidx") el.classList.add("playing-lh");
+    }
+  });
+}
+function vizUpperBound(list, value, field){
+  var lo = 0, hi = list.length;
+  while (lo < hi){
+    var mid = (lo + hi) >> 1;
+    if (list[mid][field] <= value) lo = mid + 1; else hi = mid;
+  }
+  return lo;
+}
+
+/* ----- Wiedergabe ----- */
+function vizClearTimers(){
+  viz.timers.forEach(clearTimeout);
+  viz.timers = [];
+}
+function vizReleaseActive(){
+  Object.keys(viz.active).forEach(function(id){
+    var n = viz.active[id];
+    releaseMidi(n.midi, {midiChannel:n.channel});
+  });
+  viz.active = {};
+}
+function vizPressNote(note, offDelaySec){
+  pressMidi(note.midi, note.vel,
+    {source:"auto", highlightOffset:null, midiChannel:note.channel});
+  viz.active[note.id] = note;
+  viz.timers.push(setTimeout(function(){
+    if (viz.active[note.id] === note){
+      delete viz.active[note.id];
+      releaseMidi(note.midi, {midiChannel:note.channel});
+    }
+  }, Math.max(60, offDelaySec * 1000)));
+}
+/* Nach Pause/Springen/Tempo: laufende Töne neu anschlagen (Restdauer),
+   Planung ab der aktuellen Position fortsetzen. */
+function vizReschedule(retrigger){
+  vizClearTimers();
+  vizReleaseActive();
+  if (!viz.prep) return;
+  var pos = vizPos(), notes = viz.prep.notes;
+  viz.nextIdx = vizUpperBound(notes, pos, "start");
+  if (retrigger && viz.playing){
+    for (var i = viz.nextIdx - 1;
+         i >= 0 && notes[i].start >= pos - viz.prep.maxDur; i--){
+      var n = notes[i];
+      if (n.start <= pos && pos < n.end && vizAudible(n))
+        vizPressNote(n, Math.max(0.12, (n.end - pos) / viz.rate * 0.92));
+    }
+  }
+}
+function vizScheduleAhead(pos){
+  var notes = viz.prep.notes;
+  var horizon = pos + 0.18 * viz.rate;    // 180 ms Lookahead (Echtzeit)
+  while (viz.nextIdx < notes.length && notes[viz.nextIdx].start <= horizon){
+    (function(note){
+      var delay = (note.start - pos) / viz.rate;
+      if (delay >= -0.25 && vizAudible(note)){
+        viz.timers.push(setTimeout(function(){
+          if (viz.playing)
+            vizPressNote(note,
+              Math.max(0.12, (note.end - note.start) / viz.rate * 0.92));
+        }, Math.max(0, delay * 1000)));
+      }
+    })(notes[viz.nextIdx++]);
+  }
+}
+function vizSendPrograms(){
+  var piece = viz.prep && viz.prep.piece;
+  if (piece && piece.dynamic && piece.archiveItem &&
+      piece.archiveItem.programsByChannel &&
+      Object.keys(piece.archiveItem.programsByChannel).length &&
+      typeof sendArchivePrograms === "function")
+    sendArchivePrograms(piece.archiveItem.programsByChannel);
+  else if (typeof ensureMidiProgram === "function") ensureMidiProgram();
+}
+function vizUpdatePlayBtn(){
+  vizEl("vizPlay").textContent = viz.playing ? "⏸ Pause" : "▶ Play";
+}
+function vizPlay(){
+  if (!viz.open || viz.playing || !viz.prep) return;
+  if (viz.pos >= viz.prep.totalSec - 0.02){
+    viz.pos = -VIZ_LEAD * viz.rate;
+    viz.lastPos = viz.pos;
+    viz.particles = []; viz.particleCount = {};
+  }
+  stopPlayback();               // andere Wiedergabe beenden (Hook: viz pausiert)
+  audio();
+  wakeSetReason("visualizer", true);
+  vizSendPrograms();
+  viz.playing = true;
+  vizAnchor();
+  vizReschedule(true);
+  vizUpdatePlayBtn();
+  vizShowHead(true);
+}
+function vizPause(){
+  if (!viz.playing) return;
+  vizFreeze();
+  viz.playing = false;
+  vizClearTimers();
+  vizReleaseActive();
+  vizUpdatePlayBtn();
+}
+function vizStopToStart(){
+  vizPause();
+  viz.pos = -VIZ_LEAD * viz.rate;
+  viz.lastPos = viz.pos;
+  viz.particles = []; viz.particleCount = {};
+  vizReschedule(false);
+  /* Stopp gibt den Wake Lock frei; Play holt ihn zurück. */
+  wakeSetReason("visualizer", false);
+  vizShowHead(false);
+}
+function vizSeek(sec){
+  if (!viz.prep) return;
+  viz.pos = Math.max(0, Math.min(viz.prep.totalSec, sec));
+  viz.lastPos = viz.pos;
+  vizAnchor();
+  vizReschedule(viz.playing);
+}
+/* Von stopPlayback() gerufen: andere Tabs/Wiedergaben stoppen den
+   Visualizer-Ton, die Bühne bleibt offen und kann fortsetzen. */
+function vizStopPlayback(){
+  if (viz.open && viz.playing) vizPause();
+}
+
+/* ----- Bühne öffnen / schließen ----- */
+function vizOpen(){
+  var prep;
+  try { prep = vizPrepare(learn.melody); }
+  catch (e){ vizSetStatus("Stück konnte nicht vorbereitet werden: " + e.message, true); return; }
+  if (!prep || !prep.notes.length){
+    vizSetStatus("Dieses Stück hat keine spielbaren Töne.", true);
+    return;
+  }
+  stopPlayback();
+  audio();
+  viz.prep = prep;
+  viz.pieceIndex = learn.melody;
+  viz.rate = viz.tempoPct / 100;
+  viz.pos = -VIZ_LEAD * viz.rate;
+  viz.lastPos = viz.pos;
+  viz.playing = false;
+  viz.particles = []; viz.particleCount = {}; viz.pointerKeys = {};
+  vizEl("vizTitle").textContent = prep.piece.title +
+    (prep.version === "original" ? " · Originalsatz" : "");
+  vizEl("vizStage").classList.add("open");
+  vizEl("vizStage").classList.remove("head-hidden");
+  document.body.classList.add("viz-open");
+  viz.open = true;
+  vizBuildKeys();
+  vizBuildSystems();
+  vizRenderSystem(0);
+  vizResize();
+  vizUpdatePlayBtn();
+  vizSyncSoundChip();
+  wakeSetReason("visualizer", true);
+  vizSendPrograms();
+  var stage = vizEl("vizStage");
+  try {
+    if (stage.requestFullscreen){
+      var r = stage.requestFullscreen();
+      if (r && r.catch) r.catch(function(){ /* maximierte Ansicht bleibt */ });
+    }
+  } catch (e) { /* maximierte Ansicht bleibt */ }
+  cancelAnimationFrame(viz.raf);
+  viz.lastFrame = 0;
+  viz.raf = requestAnimationFrame(vizFrame);
+  vizPlay();
+}
+function vizClose(skipRefresh){
+  if (!viz.open) return;
+  vizPause();
+  viz.open = false;
+  cancelAnimationFrame(viz.raf);
+  clearTimeout(viz.headTimer);
+  vizClearTimers();
+  vizReleaseActive();
+  viz.particles = []; viz.particleCount = {};
+  wakeSetReason("visualizer", false);
+  vizEl("vizStage").classList.remove("open", "head-hidden");
+  document.body.classList.remove("viz-open");
+  if (document.fullscreenElement === vizEl("vizStage") &&
+      document.exitFullscreen){
+    try {
+      var r = document.exitFullscreen();
+      if (r && r.catch) r.catch(function(){});
+    } catch (e) {}
+  }
+  if (!skipRefresh) vizRefreshSetup();
+}
+function vizShowHead(autoHide){
+  vizEl("vizStage").classList.remove("head-hidden");
+  clearTimeout(viz.headTimer);
+  if (autoHide && viz.playing && !viz.reduced)
+    viz.headTimer = setTimeout(function(){
+      if (viz.open && viz.playing)
+        vizEl("vizStage").classList.add("head-hidden");
+    }, 5000);
+}
+function vizResize(){
+  var canvas = vizEl("vizCanvas");
+  var w = canvas.clientWidth, h = canvas.clientHeight;
+  if (w > 0 && h > 0){
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    canvas.getContext("2d").setTransform(dpr, 0, 0, dpr, 0, 0);
+    viz.cw = w; viz.ch = h;
+  }
+  if (viz.open && viz.view !== "bars" &&
+      vizSheetLayout().W !== viz.sheetLayoutW){
+    vizBuildSystems();
+  }
+}
+
+/* ----- Canvas: fallende Balken + Partikel ----- */
+function vizRoundRect(ctx, x, y, w, h, r){
+  r = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.arcTo(x + w, y, x + w, y + r, r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+  ctx.lineTo(x + r, y + h);
+  ctx.arcTo(x, y + h, x, y + h - r, r);
+  ctx.lineTo(x, y + r);
+  ctx.arcTo(x, y, x + r, y, r);
+  ctx.closePath();
+}
+function vizSpawnParticles(note){
+  if (viz.reduced || !viz.cw) return;
+  var g = viz.prep.geom[note.midi];
+  if (!g) return;
+  var alive = viz.particleCount[note.midi] || 0;
+  var count = Math.min(12, 24 - alive);      // max. ~24 pro Taste
+  if (count <= 0 || viz.particles.length > 260) return;
+  var cx = (g.x + g.w / 2) * viz.cw;
+  for (var i = 0; i < count; i++){
+    viz.particles.push({
+      midi:note.midi, hand:note.hand,
+      x:cx + (Math.random() - 0.5) * g.w * viz.cw * 0.7,
+      y:viz.ch - 2,
+      vx:(Math.random() - 0.5) * 90,
+      vy:-(60 + Math.random() * 150),
+      life:0, ttl:0.45 + Math.random() * 0.5,
+      r:1.4 + Math.random() * 2.4
+    });
+    viz.particleCount[note.midi] = (viz.particleCount[note.midi] || 0) + 1;
+  }
+}
+function vizDraw(pos, dt){
+  var canvas = vizEl("vizCanvas");
+  if (!viz.cw || !viz.ch) vizResize();
+  var ctx = canvas.getContext("2d");
+  var W = viz.cw, H = viz.ch, prep = viz.prep;
+  if (!W || !H || !prep) return;
+  var bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, "#1d1730");
+  bg.addColorStop(1, "#100c1c");
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+  /* Spuren der weißen Tasten + C-Spuren leicht betont */
+  for (var m = prep.low; m <= prep.high; m++){
+    var g = prep.geom[m];
+    if (g.white){
+      ctx.fillStyle = "rgba(255,255,255,0.045)";
+      ctx.fillRect(g.x * W, 0, 1, H);
+      if (m % 12 === 0){
+        ctx.fillStyle = "rgba(245,158,11,0.05)";
+        ctx.fillRect(g.x * W, 0, g.w * W, H);
+        ctx.fillStyle = "rgba(245,236,215,0.4)";
+        ctx.font = "700 10px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(midiName(m), (g.x + g.w / 2) * W, 13);
+      }
+    }
+  }
+  /* Balken: Unterkante trifft die Taste genau zum Tonstart. */
+  var notes = prep.notes;
+  var endIdx = vizUpperBound(notes, pos + VIZ_LEAD * viz.rate, "start");
+  for (var i = endIdx - 1;
+       i >= 0 && notes[i].start >= pos - prep.maxDur; i--){
+    var n = notes[i];
+    if (!n.visual || n.end <= pos) continue;
+    var geo = prep.geom[n.midi];
+    if (!geo) continue;
+    var inset = geo.w * W * (geo.white ? 0.09 : 0.05);
+    var x = geo.x * W + inset;
+    var w = Math.max(3, geo.w * W - inset * 2);
+    var bottom = H - ((n.start - pos) / viz.rate) / VIZ_LEAD * H;
+    var h = Math.max(10, ((n.end - n.start) / viz.rate) / VIZ_LEAD * H);
+    var y = bottom - h;
+    if (y > H) continue;
+    var rh = n.hand === "rh";
+    var active = n.start <= pos && pos < n.end;
+    var drawH = Math.min(h, H - y);
+    /* Leuchten */
+    ctx.fillStyle = rh ? "rgba(245,158,11,0.20)" : "rgba(59,130,246,0.22)";
+    vizRoundRect(ctx, x - 3, y - 3, w + 6, drawH + 6, 7);
+    ctx.fill();
+    var grad = ctx.createLinearGradient(0, y, 0, y + h);
+    if (rh){
+      grad.addColorStop(0, active ? "#fde68a" : "#fbbf24");
+      grad.addColorStop(1, active ? "#f59e0b" : "#d97706");
+    } else {
+      grad.addColorStop(0, active ? "#bfdbfe" : "#93c5fd");
+      grad.addColorStop(1, active ? "#3b82f6" : "#2563eb");
+    }
+    ctx.fillStyle = grad;
+    vizRoundRect(ctx, x, y, w, drawH, Math.min(6, w / 2));
+    ctx.fill();
+    if (active){
+      ctx.fillStyle = "rgba(255,255,255,0.85)";
+      ctx.fillRect(x, H - 3, w, 3);
+    }
+    /* Hand-Zeichen am unteren Balkenende */
+    if (w >= 11 && h >= 16){
+      ctx.fillStyle = rh ? "rgba(66,36,0,0.85)" : "rgba(255,255,255,0.92)";
+      ctx.font = "800 " + Math.min(14, w) + "px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(rh ? "▼" : "◆", x + w / 2,
+        Math.min(bottom - 4, H - 5));
+    }
+  }
+  /* Aufprall-Linie über der Klaviatur */
+  ctx.fillStyle = "rgba(245,158,11,0.55)";
+  ctx.fillRect(0, H - 2, W, 2);
+  /* Partikel/Funken beim Aufprall */
+  if (viz.particles.length){
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    viz.particles = viz.particles.filter(function(p){
+      p.life += dt;
+      if (p.life >= p.ttl){
+        viz.particleCount[p.midi] =
+          Math.max(0, (viz.particleCount[p.midi] || 1) - 1);
+        return false;
+      }
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 260 * dt;
+      var a = 1 - p.life / p.ttl;
+      ctx.fillStyle = p.hand === "rh"
+        ? "rgba(251,191,36," + (0.85 * a) + ")"
+        : "rgba(147,197,253," + (0.85 * a) + ")";
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+      return true;
+    });
+    ctx.restore();
+  }
+}
+function vizUpdateKeys(pos){
+  var want = {}, notes = viz.prep.notes;
+  var endIdx = vizUpperBound(notes, pos, "start");
+  for (var i = endIdx - 1;
+       i >= 0 && notes[i].start >= pos - viz.prep.maxDur; i--){
+    var n = notes[i];
+    if (n.visual && n.start <= pos && pos < n.end)
+      want[n.midi] = (want[n.midi] || 0) | (n.hand === "rh" ? 1 : 2);
+  }
+  Object.keys(viz.pointerKeys).forEach(function(midi){
+    want[midi] = (want[midi] || 0) | 4;
+  });
+  var all = {};
+  Object.keys(want).forEach(function(k){ all[k] = true; });
+  Object.keys(viz.keyState).forEach(function(k){ all[k] = true; });
+  Object.keys(all).forEach(function(midi){
+    var mask = want[midi] || 0;
+    if (viz.keyState[midi] === mask) return;
+    if (mask) viz.keyState[midi] = mask; else delete viz.keyState[midi];
+    var el = viz.keyEls[midi];
+    if (!el) return;
+    var g = viz.prep.geom[midi];
+    el.className = "viz-key " + (g.white ? "white" : "black") +
+      ((mask & 3) === 3 ? " on-both"
+        : mask & 1 ? " on-rh"
+        : mask & 2 ? " on-lh"
+        : mask & 4 ? " on-pointer" : "");
+  });
+}
+function vizFrame(ts){
+  if (!viz.open) return;
+  viz.raf = requestAnimationFrame(vizFrame);
+  var dt = viz.lastFrame ? Math.min(0.05, (ts - viz.lastFrame) / 1000) : 0.016;
+  viz.lastFrame = ts;
+  var pos = vizPos();
+  if (viz.playing){
+    vizScheduleAhead(pos);
+    /* Aufprall-Partikel, wenn ein Balken seine Taste trifft */
+    if (pos > viz.lastPos){
+      var notes = viz.prep.notes;
+      var from = vizUpperBound(notes, viz.lastPos, "start");
+      var to = vizUpperBound(notes, pos, "start");
+      for (var i = from; i < to; i++)
+        if (notes[i].visual) vizSpawnParticles(notes[i]);
+    }
+    if (pos >= viz.prep.totalSec + viz.rate * 0.9){
+      vizPause();
+      viz.pos = viz.prep.totalSec;
+      pos = viz.pos;
+      vizShowHead(false);
+    }
+  }
+  viz.lastPos = pos;
+  if (viz.view !== "sheet") vizDraw(pos, dt);
+  vizUpdateKeys(pos);
+  vizUpdateSheet(pos);
+  if (!viz.dragging){
+    var total = viz.prep.totalSec || 1;
+    vizEl("vizProgress").value =
+      Math.round(Math.max(0, Math.min(1, pos / total)) * 1000);
+    vizEl("vizTime").textContent =
+      vizFmtTime(Math.min(pos, total)) + " / " + vizFmtTime(total);
+  }
+  var wakeOn = !!(wakeSentinel && wakeReasons.visualizer);
+  var chip = vizEl("vizWakeChip");
+  if (chip.classList.contains("on") !== wakeOn){
+    chip.classList.toggle("on", wakeOn);
+    chip.title = wakeOn
+      ? "☀️ Wake Lock aktiv: Bildschirm bleibt wach"
+      : "☀️ Wake Lock aus (Stopp gedrückt oder Gerät lehnt ab)";
+  }
+}
+
+/* ----- Bedienung verdrahten ----- */
+vizEl("vizPieceSelect").addEventListener("change", function(){
+  selectMelody(+this.value);
+  vizRefreshSetup();
+});
+vizEl("vizVerSimple").addEventListener("click", function(){
+  setSheetVersion("simple"); vizRefreshSetup();
+});
+vizEl("vizVerOriginal").addEventListener("click", function(){
+  setSheetVersion("original"); vizRefreshSetup();
+});
+vizEl("vizDrop").addEventListener("click", function(){
+  vizEl("vizFileInput").click();
+});
+vizEl("vizFileInput").addEventListener("change", function(){
+  vizHandleFile(this.files && this.files[0]);
+  this.value = "";
+});
+["dragenter", "dragover"].forEach(function(name){
+  vizEl("panelViz").addEventListener(name, function(e){
+    e.preventDefault();
+    vizEl("vizDrop").classList.add("drag");
+  });
+});
+["dragleave", "drop"].forEach(function(name){
+  vizEl("panelViz").addEventListener(name, function(e){
+    e.preventDefault();
+    vizEl("vizDrop").classList.remove("drag");
+  });
+});
+vizEl("panelViz").addEventListener("drop", function(e){
+  var file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  vizHandleFile(file);
+});
+vizEl("vizTempo").addEventListener("input", function(){
+  vizSetTempo(+this.value, false);
+});
+vizEl("vizTempo").addEventListener("change", function(){
+  vizSetTempo(+this.value, true);
+});
+vizEl("vizTempoHead").addEventListener("input", function(){
+  vizSetTempo(+this.value, false);
+});
+vizEl("vizTempoHead").addEventListener("change", function(){
+  vizSetTempo(+this.value, true);
+});
+document.querySelectorAll(".viz-view-chip").forEach(function(b){
+  b.addEventListener("click", function(){ vizSetView(b.dataset.view); });
+});
+vizEl("vizSoundChip").addEventListener("click", function(){
+  setSoundTarget(soundTarget === "app" ? "midi"
+    : soundTarget === "midi" ? "both" : "app", true);
+  vizSyncSoundChip();
+});
+vizEl("vizStart").addEventListener("click", vizOpen);
+vizEl("vizPlay").addEventListener("click", function(){
+  if (viz.playing) vizPause(); else vizPlay();
+  vizShowHead(viz.playing);
+});
+vizEl("vizStop").addEventListener("click", vizStopToStart);
+vizEl("vizClose").addEventListener("click", vizClose);
+vizEl("vizHideHead").addEventListener("click", function(){
+  clearTimeout(viz.headTimer);
+  vizEl("vizStage").classList.add("head-hidden");
+});
+vizEl("vizShowHead").addEventListener("click", function(){
+  vizShowHead(viz.playing);
+});
+vizEl("vizProgress").addEventListener("input", function(){
+  viz.dragging = true;
+  var sec = (+this.value / 1000) * (viz.prep ? viz.prep.totalSec : 0);
+  vizEl("vizTime").textContent =
+    vizFmtTime(sec) + " / " + vizFmtTime(viz.prep ? viz.prep.totalSec : 0);
+  if (!viz.playing) vizSeek(sec);
+});
+vizEl("vizProgress").addEventListener("change", function(){
+  viz.dragging = false;
+  vizSeek((+this.value / 1000) * (viz.prep ? viz.prep.totalSec : 0));
+  vizShowHead(viz.playing);
+});
+/* Hören-Wechsel während des Abspielens: stumm geschaltete Hand
+   sofort verstummen lassen (Balken fallen weiter). */
+["vizHear", "vizHearHead"].forEach(function(id){
+  vizEl(id).addEventListener("change", function(){
+    Object.keys(viz.active).forEach(function(noteId){
+      var n = viz.active[noteId];
+      if (!vizAudible(n)){
+        delete viz.active[noteId];
+        releaseMidi(n.midi, {midiChannel:n.channel});
+      }
+    });
+  });
+});
+/* Kopfzeile: bei Berührung zeigen, beim Abspielen selbst ausblenden */
+vizEl("vizStage").addEventListener("pointermove", function(){
+  var now = Date.now();
+  if (now - viz.lastHeadMove < 400) return;
+  viz.lastHeadMove = now;
+  vizShowHead(viz.playing);
+});
+vizEl("vizStage").addEventListener("pointerdown", function(){
+  vizShowHead(viz.playing);
+});
+document.addEventListener("keydown", function(e){
+  if (!viz.open) return;
+  var tag = e.target && e.target.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+  if (e.key === "Escape" && !document.fullscreenElement){
+    vizClose();
+  } else if (e.key === " " && tag !== "BUTTON"){
+    e.preventDefault();
+    if (viz.playing) vizPause(); else vizPlay();
+    vizShowHead(viz.playing);
+  } else if (e.key === "ArrowRight"){
+    e.preventDefault(); vizSeek(vizPos() + 5);
+  } else if (e.key === "ArrowLeft"){
+    e.preventDefault(); vizSeek(vizPos() - 5);
+  } else if (e.key === "ArrowUp"){
+    e.preventDefault(); vizSetTempo(viz.tempoPct + 5, true);
+  } else if (e.key === "ArrowDown"){
+    e.preventDefault(); vizSetTempo(viz.tempoPct - 5, true);
+  }
+});
+var vizResizeTimer = null;
+window.addEventListener("resize", function(){
+  if (!viz.open) return;
+  clearTimeout(vizResizeTimer);
+  vizResizeTimer = setTimeout(vizResize, 120);
+});
+document.addEventListener("fullscreenchange", function(){
+  if (viz.open)
+    requestAnimationFrame(function(){ vizResize(); });
+});
+vizRefreshSetup();
+
+
 /* ---------- Tabs ---------- */
 function setMode(next){
   if (next !== "sheet" && sheetFull) closeSheetFullscreen();
+  if (next !== "viz" && typeof vizClose === "function") vizClose(true);
   mode = next; stopPlayback();
   /* Nachspielen: Tastatur um C4–C6 herum, damit Ziel-Taste und
      echte Casio-Taste dieselbe Taste meinen; Frei: gewählte Oktave. */
   document.body.classList.toggle("sheet-mode", next === "sheet");
   document.body.classList.toggle("archive-mode", next === "archive");
   document.body.classList.toggle("sources-mode", next === "sources");
+  document.body.classList.toggle("viz-mode", next === "viz");
   document.getElementById("tabFree").classList.toggle("on", next === "free");
   document.getElementById("tabLearn").classList.toggle("on", next === "learn");
   document.getElementById("tabSheet").classList.toggle("on", next === "sheet");
   document.getElementById("tabArchive").classList.toggle("on", next === "archive");
   document.getElementById("tabSources").classList.toggle("on", next === "sources");
   document.getElementById("tabMidi").classList.toggle("on", next === "midi");
+  document.getElementById("tabViz").classList.toggle("on", next === "viz");
   document.getElementById("panelFree").classList.toggle("hidden", next !== "free");
   document.getElementById("panelLearn").classList.toggle("hidden", next !== "learn");
   document.getElementById("panelSheet").classList.toggle("hidden", next !== "sheet");
   document.getElementById("panelArchive").classList.toggle("hidden", next !== "archive");
   document.getElementById("panelSources").classList.toggle("hidden", next !== "sources");
   document.getElementById("panelMidi").classList.toggle("hidden", next !== "midi");
+  document.getElementById("panelViz").classList.toggle("hidden", next !== "viz");
   applyKeyboardLayout(false);
   if (next === "learn" && learn.active) showTarget(); else clearTarget();
   if (next === "sheet") renderSheet(false);
   if (next === "archive"){ updateArchiveCurrentUI(); updateImportUI(); renderArchiveList(); }
   if (next === "sources") renderPieceOverview();
+  if (next === "viz") vizRefreshSetup();
   if (next === "midi"){ syncSoundTargetUI(); syncMidiInstrumentUI(); syncMidiVolumeUI(); syncMidiPlayUI(); refreshPedalUI(); }
 }
 document.getElementById("tabFree").addEventListener("click", function(){ setMode("free"); });
@@ -14189,6 +15515,7 @@ document.getElementById("tabSheet").addEventListener("click", function(){ setMod
 document.getElementById("tabArchive").addEventListener("click", function(){ setMode("archive"); });
 document.getElementById("tabSources").addEventListener("click", function(){ setMode("sources"); });
 document.getElementById("tabMidi").addEventListener("click", function(){ setMode("midi"); });
+document.getElementById("tabViz").addEventListener("click", function(){ setMode("viz"); });
 
 applyKeyboardLayout(true);
 buildDiffFilters();
