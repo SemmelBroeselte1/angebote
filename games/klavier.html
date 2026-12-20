@@ -858,7 +858,7 @@
   .viz-head .mini-select{background:rgba(255,248,236,.1); color:#f5ecd7;
     border-color:rgba(245,236,215,.35); max-width:128px;}
   .viz-head .mini-select option{color:#241a33;}
-  .viz-view{display:flex; gap:4px;}
+  .viz-view{display:flex; gap:4px; flex-wrap:wrap;}
   .viz-view .viz-btn{padding:7px 10px; font-size:13px;}
   .viz-legend{display:flex; gap:10px; align-items:center; font-size:13px; font-weight:800; white-space:nowrap;}
   .viz-legend .sw{display:inline-block; width:19px; height:19px; border-radius:5px;
@@ -915,6 +915,11 @@
   .viz-key.black.on-rh::after,.viz-key.black.on-lh::after{color:#fff7e8;}
   /* Ansicht-Umschalter */
   #vizStage[data-view="bars"] .viz-sheet-wrap{display:none;}
+  /* 🔮 Marble: kein Notenblatt, große dunkle Bühne, schlanke
+     Klaviatur unten zur Orientierung – Kugel + Pads im Canvas. */
+  #vizStage[data-view="marble"] .viz-sheet-wrap{display:none;}
+  #vizStage[data-view="marble"]{background:#05030a;}
+  #vizStage[data-view="marble"] #vizKeys{flex-basis:15%; min-height:56px; max-height:140px;}
   #vizStage[data-view="sheet"] .viz-canvas-wrap{display:none;}
   #vizStage[data-view="sheet"] .viz-sheet-wrap{flex:1 1 auto; padding-bottom:8px;
     align-items:center;}
@@ -1630,7 +1635,9 @@
     <p class="viz-intro">Stück oder MIDI-Datei wählen, dann startet der
       <b>Vollbild-Visualizer</b>: Notenblatt mit Mitlauf-Cursor oben, fallende
       Balken in der Mitte, Klaviatur unten – <b>gold ▼ = rechte Hand</b>,
-      <b>blau ◆ = linke Hand</b>. Querformat ist am schönsten.</p>
+      <b>blau ◆ = linke Hand</b>. Oder <b>🔮 Marble</b>: eine leuchtende
+      Kugel mit Neon-Schweif springt von Ton zu Ton auf leuchtende Pads.
+      Querformat ist am schönsten.</p>
     <label class="sheet-select-wrap">Stück
       <select id="vizPieceSelect" aria-label="Stück für den Visualizer"></select>
     </label>
@@ -1679,6 +1686,7 @@
             <button class="chip viz-view-chip on" type="button" data-view="both" aria-pressed="true">Noten + Balken</button>
             <button class="chip viz-view-chip" type="button" data-view="bars" aria-pressed="false">Nur Balken</button>
             <button class="chip viz-view-chip" type="button" data-view="sheet" aria-pressed="false">Nur Noten</button>
+            <button class="chip viz-view-chip" type="button" data-view="marble" aria-pressed="false">🔮 Marble</button>
           </span>
         </div>
       </div>
@@ -1696,7 +1704,10 @@
         Fortschrittsbalken antippen/ziehen zum Springen, <b>←/→</b> springt 5 Sekunden.
         Die Kopfzeile blendet sich beim Abspielen von selbst aus und kommt bei
         Berührung zurück. <b>✕ Schließen</b> (oder Esc) geht zurück zur Auswahl.
-        Die Tasten unten lassen sich zum Mitspielen antippen. Ist das Casio per
+        Bei <b>🔮 Marble</b> landet die große goldene Kugel (rechte Hand ▼)
+        exakt zum Tonstart auf dem Pad über ihrer Taste, die kleinere blaue
+        Kugel (linke Hand ◆) springt unten mit. Die Tasten unten lassen sich
+        zum Mitspielen antippen. Ist das Casio per
         MIDI verbunden und als Klangziel gewählt, spielt es mit.</p>
     </details>
   </section>
@@ -1744,6 +1755,7 @@
       <button class="viz-btn viz-view-chip on" type="button" data-view="both" data-short="🎼+▼" aria-pressed="true">Noten + Balken</button>
       <button class="viz-btn viz-view-chip" type="button" data-view="bars" data-short="▼ Balken" aria-pressed="false">Nur Balken</button>
       <button class="viz-btn viz-view-chip" type="button" data-view="sheet" data-short="🎼 Noten" aria-pressed="false">Nur Noten</button>
+      <button class="viz-btn viz-view-chip" type="button" data-view="marble" data-short="🔮 Marble" aria-pressed="false">🔮 Marble</button>
     </span>
     <span class="viz-legend" aria-label="Hände: gold mit Dreieck rechts, blau mit Raute links">
       <span><span class="sw sw-rh" aria-hidden="true">▼</span><span class="viz-leg-long">Rechts</span></span>
@@ -14453,6 +14465,7 @@ var viz = {
   headTimer:0, sheetSys:-1, sheetLayoutW:0, sheetMargin:76,
   systems:[], barGeom:{}, cursorEl:null, sheetNoteEls:{idx:{},bidx:{}},
   hiKeys:{}, keyState:{}, keyEls:{}, pointerKeys:{},
+  marbleTrails:{rh:[], lh:[]}, marbleLastPos:null,
   cw:0, ch:0, dragging:false, lastHeadMove:0,
   reduced: !!(window.matchMedia &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches)
@@ -14559,6 +14572,29 @@ function vizPrepare(index){
     (data.original || data.dynamic) ? 0.74 : 0.55);
   notes.sort(function(a, b){ return a.start - b.start || a.midi - b.midi; });
   notes.forEach(function(n, i){ n.id = i; });
+  /* 🔮 Marble: eine Kugel pro Hand springt von Anschlag zu Anschlag.
+     Rechte Hand = höchster Ton je Anschlag (Melodie), linke Hand =
+     tiefster Ton je Anschlag (Grundton). Akkorde = eine Landung. */
+  function marbleSeq(hand, highest){
+    var groups = {}, order = [];
+    notes.forEach(function(n){
+      if (!n.visual || n.hand !== hand) return;
+      var k = Math.round(n.start * 200), g = groups[k];
+      if (!g){
+        g = {midi:n.midi, start:n.start, end:n.end, hand:hand};
+        groups[k] = g; order.push(g);
+      } else {
+        if (highest ? n.midi > g.midi : n.midi < g.midi) g.midi = n.midi;
+        if (n.end > g.end) g.end = n.end;
+      }
+    });
+    return order.sort(function(a, b){ return a.start - b.start; });
+  }
+  var marbleRh = marbleSeq("rh", true);
+  var marbleLh = marbleSeq("bass", false);
+  if (!marbleRh.length && marbleLh.length){
+    marbleRh = marbleLh; marbleLh = [];
+  }
   highlights.sort(function(a, b){ return a.start - b.start; });
   var totalSec = Math.max(beatToSec(data.total || 0),
     notes.reduce(function(m, n){ return Math.max(m, n.end); }, 0));
@@ -14597,6 +14633,7 @@ function vizPrepare(index){
   }
   var prep = {piece:piece, version:version, data:data, bpm:bpm,
     notes:notes, visualCount:visual.length, highlights:highlights,
+    marbleRh:marbleRh, marbleLh:marbleLh,
     totalSec:totalSec, beatToSec:beatToSec, secToBeat:secToBeat,
     low:low, high:high, geom:geom, whiteCount:whiteCount,
     maxDur:notes.reduce(function(mx, n){
@@ -14739,7 +14776,13 @@ function vizSetTempo(pct, applyNow){
   vizReschedule(viz.playing);
 }
 function vizSetView(view){
+  if (["both", "bars", "sheet", "marble"].indexOf(view) < 0) view = "both";
   viz.view = view;
+  viz.marbleTrails = {rh:[], lh:[]}; viz.marbleLastPos = null;
+  vizEl("vizCanvas").setAttribute("aria-label",
+    view === "marble"
+      ? "Marble: leuchtende Kugel springt synchron zur Melodie auf Pads"
+      : "Fallende Notenbalken");
   vizEl("vizStage").dataset.view = view;
   document.querySelectorAll(".viz-view-chip").forEach(function(b){
     var on = b.dataset.view === view;
@@ -14877,7 +14920,7 @@ function vizBarAtBeat(beat){
   return bars[lo];
 }
 function vizUpdateSheet(pos){
-  if (viz.view === "bars" || !viz.prep) return;
+  if (viz.view === "bars" || viz.view === "marble" || !viz.prep) return;
   var beat = viz.prep.secToBeat(Math.max(0, pos));
   var bar = vizBarAtBeat(beat);
   if (bar.system !== viz.sheetSys) vizRenderSystem(bar.system);
@@ -14996,6 +15039,7 @@ function vizPlay(){
     viz.pos = -VIZ_LEAD * viz.rate;
     viz.lastPos = viz.pos;
     viz.particles = []; viz.particleCount = {};
+    viz.marbleTrails = {rh:[], lh:[]}; viz.marbleLastPos = null;
   }
   stopPlayback();               // andere Wiedergabe beenden (Hook: viz pausiert)
   audio();
@@ -15020,6 +15064,7 @@ function vizStopToStart(){
   viz.pos = -VIZ_LEAD * viz.rate;
   viz.lastPos = viz.pos;
   viz.particles = []; viz.particleCount = {};
+  viz.marbleTrails = {rh:[], lh:[]}; viz.marbleLastPos = null;
   vizReschedule(false);
   /* Stopp gibt den Wake Lock frei; Play holt ihn zurück. */
   wakeSetReason("visualizer", false);
@@ -15029,6 +15074,7 @@ function vizSeek(sec){
   if (!viz.prep) return;
   viz.pos = Math.max(0, Math.min(viz.prep.totalSec, sec));
   viz.lastPos = viz.pos;
+  viz.marbleTrails = {rh:[], lh:[]}; viz.marbleLastPos = null;
   vizAnchor();
   vizReschedule(viz.playing);
 }
@@ -15056,6 +15102,7 @@ function vizOpen(){
   viz.lastPos = viz.pos;
   viz.playing = false;
   viz.particles = []; viz.particleCount = {}; viz.pointerKeys = {};
+  viz.marbleTrails = {rh:[], lh:[]}; viz.marbleLastPos = null;
   vizEl("vizTitle").textContent = prep.piece.title +
     (prep.version === "original" ? " · Originalsatz" : "");
   vizEl("vizStage").classList.add("open");
@@ -15122,7 +15169,7 @@ function vizResize(){
     canvas.getContext("2d").setTransform(dpr, 0, 0, dpr, 0, 0);
     viz.cw = w; viz.ch = h;
   }
-  if (viz.open && viz.view !== "bars" &&
+  if (viz.open && viz.view !== "bars" && viz.view !== "marble" &&
       vizSheetLayout().W !== viz.sheetLayoutW){
     vizBuildSystems();
   }
@@ -15151,11 +15198,18 @@ function vizSpawnParticles(note){
   var count = Math.min(12, 24 - alive);      // max. ~24 pro Taste
   if (count <= 0 || viz.particles.length > 260) return;
   var cx = (g.x + g.w / 2) * viz.cw;
+  var startY = viz.view === "marble"
+    ? viz.ch * (note.hand === "rh" ? VIZ_MARBLE_RH_Y : VIZ_MARBLE_LH_Y) - 4
+    : viz.ch - 2;
   for (var i = 0; i < count; i++){
     viz.particles.push({
       midi:note.midi, hand:note.hand,
+      /* 🔮 Marble: Funken in Handfarbe mit Pink-Akzent wie im Video */
+      rgb: viz.view === "marble" && Math.random() < 0.4
+        ? "244,114,182"
+        : note.hand === "rh" ? "251,191,36" : "147,197,253",
       x:cx + (Math.random() - 0.5) * g.w * viz.cw * 0.7,
-      y:viz.ch - 2,
+      y:startY,
       vx:(Math.random() - 0.5) * 90,
       vy:-(60 + Math.random() * 150),
       life:0, ttl:0.45 + Math.random() * 0.5,
@@ -15164,12 +15218,396 @@ function vizSpawnParticles(note){
     viz.particleCount[note.midi] = (viz.particleCount[note.midi] || 0) + 1;
   }
 }
+
+/* ----- 🔮 Marble: Kugel mit Neon-Schweif springt auf Pads -----
+   Wie in den Marble-Music-Videos: dunkle Bühne, leuchtende Pads an
+   der X-Position der Taste, die Kugel landet exakt zum Tonstart.
+   Rechte Hand große goldene Kugel ▼ auf der oberen Pad-Reihe,
+   linke Hand kleinere blaue Kugel ◆ auf Pads unten. Die Position
+   kommt allein aus vizPos() (Audio-Uhr) – Pause/Springen/Tempo
+   wirken darum exakt wie bei den Balken. */
+var VIZ_MARBLE_RH_Y = 0.72;   // Pad-Reihe rechte Hand (Anteil Höhe)
+var VIZ_MARBLE_LH_Y = 0.93;   // Pad-Reihe linke Hand, unten
+function vizDrawParticles(ctx, dt){
+  if (!viz.particles.length) return;
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  viz.particles = viz.particles.filter(function(p){
+    p.life += dt;
+    if (p.life >= p.ttl){
+      viz.particleCount[p.midi] =
+        Math.max(0, (viz.particleCount[p.midi] || 1) - 1);
+      return false;
+    }
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vy += 260 * dt;
+    var a = 1 - p.life / p.ttl;
+    ctx.fillStyle = "rgba(" + (p.rgb ||
+      (p.hand === "rh" ? "251,191,36" : "147,197,253")) +
+      "," + (0.85 * a) + ")";
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    ctx.fill();
+    return true;
+  });
+  ctx.restore();
+}
+function vizMarbleX(midi, W){
+  var g = viz.prep.geom[midi];
+  return g ? (g.x + g.w / 2) * W : W / 2;
+}
+/* Kugel-Position zum Zeitpunkt pos: Physik-Bogen (Parabel) vom
+   letzten zum nächsten Anschlag. Lange Pausen/gehaltene Töne:
+   Kugel ruht auf dem Pad und fliegt erst die letzten ~0,95 s
+   (Echtzeit) zum nächsten Pad – Landung immer exakt zum Tonstart. */
+function vizMarbleBall(seq, pos, padY, r, W, H){
+  if (!seq.length) return null;
+  var idx = vizUpperBound(seq, pos, "start");
+  var prev = seq[idx - 1] || null, next = seq[idx] || null;
+  var rate = viz.rate || 1;
+  function clampX(x){ return Math.max(r + 2, Math.min(W - r - 2, x)); }
+  if (!prev && next){
+    /* Einflug von oben links auf das erste Pad */
+    var flight0 = VIZ_LEAD * rate;
+    var t0 = Math.max(0, Math.min(1, 1 - (next.start - pos) / flight0));
+    var nx = vizMarbleX(next.midi, W);
+    return {x:clampX(nx - W * 0.22 + W * 0.22 * t0),
+      y:r + 4 + (padY - 2 * r - 4) * t0 * t0,
+      squash:t0 > 0.93 ? (t0 - 0.93) / 0.07 : 0,
+      prev:null, next:next, idx:idx, flying:t0 < 1};
+  }
+  if (!next){
+    /* Nach dem letzten Ton: kleiner Rückprall, dann Ruhe auf dem Pad */
+    var age = (pos - prev.start) / rate;
+    var hop = age < 0.55
+      ? Math.sin(age / 0.55 * Math.PI) * r * 0.4 * (1 - age / 0.55) : 0;
+    return {x:clampX(vizMarbleX(prev.midi, W)), y:padY - r - hop,
+      squash:age < 0.09 ? 1 - age / 0.09 : 0,
+      prev:prev, next:null, idx:idx, flying:false};
+  }
+  var interval = next.start - prev.start;
+  var flight = Math.min(interval, 0.95 * rate);
+  var flightStart = next.start - flight;
+  var px = clampX(vizMarbleX(prev.midi, W));
+  var qx = clampX(vizMarbleX(next.midi, W));
+  if (pos < flightStart){
+    var ageP = (pos - prev.start) / rate;
+    return {x:px, y:padY - r,
+      squash:ageP < 0.09 ? 1 - ageP / 0.09 : 0,
+      prev:prev, next:next, idx:idx, flying:false,
+      flightStart:flightStart, flight:flight};
+  }
+  var t = flight > 0 ? Math.max(0, Math.min(1, (pos - flightStart) / flight)) : 1;
+  var dist = Math.abs(qx - px);
+  var arc = 26 + dist * 0.32 + (flight / rate) * 64;
+  arc = Math.max(24, Math.min(arc, padY - r - 10, H * 0.58));
+  var squash = t > 0.92 ? (t - 0.92) / 0.08 : 0;
+  return {x:px + (qx - px) * t,
+    y:padY - r - 4 * arc * t * (1 - t),
+    squash:squash, stretch:Math.sin(Math.PI * t),
+    prev:prev, next:next, idx:idx, flying:true,
+    flightStart:flightStart, flight:flight, arc:arc, t:t};
+}
+function vizMarblePad(ctx, x, y, w, hand, glow, alpha){
+  var h = Math.max(10, w * 0.34), rh = hand === "rh";
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  /* Schatten / Glow auf dem Boden */
+  ctx.fillStyle = rh ? "rgba(245,158,11,0.20)" : "rgba(59,130,246,0.20)";
+  ctx.beginPath();
+  ctx.ellipse(x, y + h * 0.55, w * 0.62, h * 0.42, 0, 0, Math.PI * 2);
+  ctx.fill();
+  if (glow > 0.03){
+    ctx.shadowBlur = 26 * glow;
+    ctx.shadowColor = rh ? "#f59e0b" : "#ec4899";
+  }
+  /* Pad-Körper wie eine leuchtende Halbscheibe */
+  var grad = ctx.createLinearGradient(0, y - h, 0, y + h * 0.6);
+  if (rh){
+    grad.addColorStop(0, glow > 0.4 ? "#fef9c3" : "#fde68a");
+    grad.addColorStop(0.55, "#facc15");
+    grad.addColorStop(1, "#b45309");
+  } else {
+    grad.addColorStop(0, glow > 0.4 ? "#eff6ff" : "#bfdbfe");
+    grad.addColorStop(0.55, "#60a5fa");
+    grad.addColorStop(1, "#1e3a8a");
+  }
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.moveTo(x - w / 2, y + h * 0.35);
+  ctx.quadraticCurveTo(x - w / 2, y - h * 0.85, x, y - h * 0.85);
+  ctx.quadraticCurveTo(x + w / 2, y - h * 0.85, x + w / 2, y + h * 0.35);
+  ctx.quadraticCurveTo(x, y + h * 0.75, x - w / 2, y + h * 0.35);
+  ctx.closePath();
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  /* Pinke Neon-Kante + Hand-Zeichen */
+  ctx.strokeStyle = "rgba(236,72,153," + (0.35 + 0.6 * glow) + ")";
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+  ctx.fillStyle = "rgba(255,255,255,0.55)";
+  ctx.beginPath();
+  ctx.ellipse(x, y - h * 0.45, w * 0.34, h * 0.30, 0, 0, Math.PI * 2);
+  ctx.fill();
+  if (w >= 34){
+    ctx.fillStyle = rh ? "rgba(66,36,0,0.85)" : "rgba(255,255,255,0.95)";
+    ctx.font = "800 " + Math.min(14, w * 0.34) + "px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(rh ? "▼" : "◆", x, y - h * 0.08);
+    ctx.textBaseline = "alphabetic";
+  }
+  ctx.restore();
+}
+function vizMarbleTrail(ctx, trail, r, hand){
+  if (trail.length < 2) return;
+  var now = performance.now();
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  /* Zwei Neon-Stränge (blau + pink) wie der Schweif im Video */
+  [[-r * 0.28, "56,189,248"], [r * 0.28, "236,72,153"]].forEach(function(strand){
+    for (var i = 1; i < trail.length; i++){
+      var a = trail[i - 1], b = trail[i];
+      var age = (now - b.t) / 480;
+      if (age >= 1) continue;
+      var fade = 1 - age;
+      ctx.strokeStyle = "rgba(" + strand[1] + "," + (0.75 * fade) + ")";
+      ctx.lineWidth = Math.max(1, r * 0.55 * fade);
+      ctx.beginPath();
+      ctx.moveTo(a.x + strand[0] * fade, a.y);
+      ctx.lineTo(b.x + strand[0] * fade, b.y);
+      ctx.stroke();
+    }
+  });
+  ctx.restore();
+}
+function vizMarbleOrb(ctx, ball, r, hand){
+  var rh = hand === "rh";
+  var squash = ball.squash || 0, stretch = ball.stretch || 0;
+  var rx = r * (1 + 0.22 * squash - 0.05 * stretch);
+  var ry = r * (1 - 0.26 * squash + 0.08 * stretch);
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  var halo = ctx.createRadialGradient(ball.x, ball.y, r * 0.2,
+    ball.x, ball.y, r * 2.6);
+  halo.addColorStop(0, rh ? "rgba(250,204,21,0.40)" : "rgba(96,165,250,0.40)");
+  halo.addColorStop(0.55, "rgba(236,72,153,0.16)");
+  halo.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = halo;
+  ctx.beginPath(); ctx.arc(ball.x, ball.y, r * 2.6, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  ctx.save();
+  ctx.shadowBlur = 24;
+  ctx.shadowColor = rh ? "#f59e0b" : "#3b82f6";
+  var grad = ctx.createRadialGradient(
+    ball.x - rx * 0.35, ball.y - ry * 0.4, r * 0.12,
+    ball.x, ball.y, r * 1.05);
+  if (rh){
+    grad.addColorStop(0, "#fffbeb");
+    grad.addColorStop(0.35, "#fde68a");
+    grad.addColorStop(0.72, "#f59e0b");
+    grad.addColorStop(1, "#db2777");
+  } else {
+    grad.addColorStop(0, "#eff6ff");
+    grad.addColorStop(0.35, "#93c5fd");
+    grad.addColorStop(0.72, "#2563eb");
+    grad.addColorStop(1, "#db2777");
+  }
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.ellipse(ball.x, ball.y, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  /* Galaxie-Wirbel in Pink/Blau + Glanzpunkt */
+  ctx.strokeStyle = "rgba(236,72,153,0.65)";
+  ctx.lineWidth = Math.max(1.4, r * 0.14);
+  ctx.beginPath();
+  ctx.ellipse(ball.x, ball.y + ry * 0.12, rx * 0.72, ry * 0.42,
+    -0.5, Math.PI * 0.1, Math.PI * 1.25);
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(56,189,248,0.60)";
+  ctx.beginPath();
+  ctx.ellipse(ball.x, ball.y - ry * 0.15, rx * 0.58, ry * 0.34,
+    -0.5, Math.PI * 1.05, Math.PI * 2.1);
+  ctx.stroke();
+  ctx.fillStyle = "rgba(255,255,255,0.92)";
+  ctx.beginPath();
+  ctx.ellipse(ball.x - rx * 0.36, ball.y - ry * 0.42,
+    rx * 0.20, ry * 0.13, -0.6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+function vizDrawMarble(pos, dt){
+  var canvas = vizEl("vizCanvas");
+  if (!viz.cw || !viz.ch) vizResize();
+  var ctx = canvas.getContext("2d");
+  var W = viz.cw, H = viz.ch, prep = viz.prep;
+  if (!W || !H || !prep) return;
+  /* Sprung erkannt (Springen/Neustart): Schweif nicht quer ziehen */
+  if (viz.marbleLastPos !== null &&
+      Math.abs(pos - viz.marbleLastPos) > 0.6 * (viz.rate || 1))
+    viz.marbleTrails = {rh:[], lh:[]};
+  viz.marbleLastPos = pos;
+  /* Fast schwarze Bühne mit warmem Schein in der Mitte */
+  ctx.fillStyle = "#05030a";
+  ctx.fillRect(0, 0, W, H);
+  var glowBg = ctx.createRadialGradient(W / 2, H * 0.62, 10,
+    W / 2, H * 0.62, Math.max(W, H) * 0.75);
+  glowBg.addColorStop(0, "rgba(120,72,20,0.30)");
+  glowBg.addColorStop(0.5, "rgba(76,29,149,0.16)");
+  glowBg.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = glowBg;
+  ctx.fillRect(0, 0, W, H);
+  /* Ruhige Sterne (fest verteilt, kein Flackern bei Pause) */
+  ctx.fillStyle = "rgba(255,255,255,0.5)";
+  for (var si = 0; si < 70; si++){
+    var sx = ((Math.sin(si * 127.1) * 43758.5453) % 1 + 1) % 1;
+    var sy = ((Math.sin(si * 311.7) * 12543.123) % 1 + 1) % 1;
+    ctx.globalAlpha = 0.10 + 0.30 * (((si * 37) % 10) / 10);
+    ctx.fillRect(sx * W, sy * H * 0.85, 1.6, 1.6);
+  }
+  ctx.globalAlpha = 1;
+  var keyW = W / Math.max(1, prep.whiteCount);
+  var rRh = Math.max(13, Math.min(27, Math.min(W, H) * 0.048, keyW * 0.85));
+  var rLh = rRh * 0.62;
+  var padRhY = H * VIZ_MARBLE_RH_Y, padLhY = H * VIZ_MARBLE_LH_Y;
+  var lanes = [
+    {seq:prep.marbleRh || [], hand:"rh", padY:padRhY, r:rRh,
+     padW:Math.max(34, Math.min(78, keyW * 1.7))},
+    {seq:prep.marbleLh || [], hand:"bass", padY:padLhY, r:rLh,
+     padW:Math.max(26, Math.min(56, keyW * 1.35))}
+  ];
+  /* Schwache Spur-Linien + C-Markierungen zur Orientierung */
+  lanes.forEach(function(lane){
+    if (!lane.seq.length) return;
+    ctx.strokeStyle = lane.hand === "rh"
+      ? "rgba(245,158,11,0.14)" : "rgba(96,165,250,0.14)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, lane.padY + lane.padW * 0.20);
+    ctx.lineTo(W, lane.padY + lane.padW * 0.20);
+    ctx.stroke();
+  });
+  var balls = lanes.map(function(lane){
+    return vizMarbleBall(lane.seq, pos, lane.padY, lane.r, W, H);
+  });
+  /* Kommende Pads (fern zuerst), Aufprall-Ringe und Neon-Strahl */
+  lanes.forEach(function(lane, li){
+    var seq = lane.seq, ball = balls[li];
+    if (!seq.length || !ball) return;
+    var from = Math.max(0, ball.idx - 1);
+    var to = from;
+    while (to < seq.length && to - from < 16 &&
+           seq[to].start <= pos + VIZ_LEAD * (viz.rate || 1)) to++;
+    for (var i = to - 1; i >= from; i--){
+      var n = seq[i], x = vizMarbleX(n.midi, W);
+      var until = (n.start - pos) / (viz.rate || 1);   // Echtzeit bis Landung
+      var since = -until;
+      var isCurrent = ball.prev === n;
+      var isNext = ball.next === n;
+      var alpha, glow;
+      if (isCurrent){
+        glow = Math.max(0.25, 1 - since / 0.55);
+        alpha = 1;
+      } else if (since > 0){
+        glow = 0; alpha = Math.max(0, 0.75 - since * 0.9);
+        if (alpha <= 0.02) continue;
+      } else {
+        glow = isNext ? Math.max(0.15, 1 - until / 1.1) : 0;
+        alpha = Math.max(0.32, Math.min(0.92, 1.05 - until / VIZ_LEAD));
+      }
+      /* Neon-Strahl über dem gerade getroffenen Pad */
+      if (isCurrent && since >= 0 && since < 0.6 && !viz.reduced){
+        var beamA = (1 - since / 0.6) * 0.30;
+        var beam = ctx.createLinearGradient(0, lane.padY - H * 0.42, 0, lane.padY);
+        beam.addColorStop(0, "rgba(56,189,248,0)");
+        beam.addColorStop(1, lane.hand === "rh"
+          ? "rgba(250,204,21," + beamA + ")"
+          : "rgba(236,72,153," + beamA + ")");
+        ctx.fillStyle = beam;
+        ctx.fillRect(x - lane.padW * 0.22, lane.padY - H * 0.42,
+          lane.padW * 0.44, H * 0.42);
+      }
+      vizMarblePad(ctx, x, lane.padY, lane.padW, lane.hand, glow, alpha);
+      /* Aufprall-Ring, der sich vom Pad ausweitet */
+      if (isCurrent && since >= 0 && since < 0.45 && !viz.reduced){
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        ctx.strokeStyle = lane.hand === "rh"
+          ? "rgba(250,204,21," + (0.8 * (1 - since / 0.45)) + ")"
+          : "rgba(147,197,253," + (0.8 * (1 - since / 0.45)) + ")";
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.ellipse(x, lane.padY, lane.padW * (0.55 + since * 1.5),
+          lane.padW * (0.20 + since * 0.55), 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      /* Tonname am aktuellen/nächsten Pad */
+      if ((isCurrent || isNext) && lane.padW >= 30){
+        ctx.fillStyle = isCurrent
+          ? "rgba(255,251,235,0.95)" : "rgba(245,236,215,0.55)";
+        ctx.font = "800 11px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(midiName(n.midi), x,
+          Math.min(H - 3, lane.padY + lane.padW * 0.34 + 13));
+      }
+    }
+    /* Gestrichelte Flugbahn-Vorschau zum nächsten Pad */
+    if (ball.next && ball.prev && !viz.reduced){
+      var px = vizMarbleX(ball.prev.midi, W);
+      var qx = vizMarbleX(ball.next.midi, W);
+      var dist = Math.abs(qx - px);
+      var arc = Math.max(24, Math.min(
+        26 + dist * 0.32 + ((ball.flight || 0.5) / (viz.rate || 1)) * 64,
+        lane.padY - lane.r - 10, H * 0.58));
+      ctx.save();
+      ctx.strokeStyle = lane.hand === "rh"
+        ? "rgba(253,224,71,0.20)" : "rgba(147,197,253,0.20)";
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([3, 7]);
+      ctx.beginPath();
+      for (var sIdx = 0; sIdx <= 24; sIdx++){
+        var tt = sIdx / 24;
+        var xx = px + (qx - px) * tt;
+        var yy = lane.padY - lane.r - 4 * arc * tt * (1 - tt);
+        if (sIdx === 0) ctx.moveTo(xx, yy); else ctx.lineTo(xx, yy);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+  });
+  /* Schweif fortschreiben (nur beim Abspielen, max. ~28 Punkte) */
+  var nowMs = performance.now();
+  lanes.forEach(function(lane, li){
+    var ball = balls[li];
+    if (!ball) return;
+    var key = lane.hand === "rh" ? "rh" : "lh";
+    var trail = viz.marbleTrails[key];
+    if (viz.playing && !viz.reduced){
+      var last = trail[trail.length - 1];
+      if (!last || Math.hypot(ball.x - last.x, ball.y - last.y) > 2.5)
+        trail.push({x:ball.x, y:ball.y, t:nowMs});
+      while (trail.length > 28 || (trail.length && nowMs - trail[0].t > 520))
+        trail.shift();
+    }
+    vizMarbleTrail(ctx, trail, lane.r, lane.hand);
+  });
+  /* Kugeln zuletzt: linke kleiner unten, rechte groß darüber */
+  if (balls[1]) vizMarbleOrb(ctx, balls[1], rLh, "bass");
+  if (balls[0]) vizMarbleOrb(ctx, balls[0], rRh, "rh");
+  vizDrawParticles(ctx, dt);
+}
+
 function vizDraw(pos, dt){
   var canvas = vizEl("vizCanvas");
   if (!viz.cw || !viz.ch) vizResize();
   var ctx = canvas.getContext("2d");
   var W = viz.cw, H = viz.ch, prep = viz.prep;
   if (!W || !H || !prep) return;
+  if (viz.view === "marble"){ vizDrawMarble(pos, dt); return; }
   var bg = ctx.createLinearGradient(0, 0, 0, H);
   bg.addColorStop(0, "#1d1730");
   bg.addColorStop(1, "#100c1c");
@@ -15241,31 +15679,7 @@ function vizDraw(pos, dt){
   /* Aufprall-Linie über der Klaviatur */
   ctx.fillStyle = "rgba(245,158,11,0.55)";
   ctx.fillRect(0, H - 2, W, 2);
-  /* Partikel/Funken beim Aufprall */
-  if (viz.particles.length){
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    viz.particles = viz.particles.filter(function(p){
-      p.life += dt;
-      if (p.life >= p.ttl){
-        viz.particleCount[p.midi] =
-          Math.max(0, (viz.particleCount[p.midi] || 1) - 1);
-        return false;
-      }
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      p.vy += 260 * dt;
-      var a = 1 - p.life / p.ttl;
-      ctx.fillStyle = p.hand === "rh"
-        ? "rgba(251,191,36," + (0.85 * a) + ")"
-        : "rgba(147,197,253," + (0.85 * a) + ")";
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-      ctx.fill();
-      return true;
-    });
-    ctx.restore();
-  }
+  vizDrawParticles(ctx, dt);
 }
 function vizUpdateKeys(pos){
   var want = {}, notes = viz.prep.notes;
@@ -15320,6 +15734,9 @@ function vizFrame(ts){
     }
   }
   viz.lastPos = pos;
+  var cv = vizEl("vizCanvas");
+  if (cv.clientWidth && (cv.clientWidth !== viz.cw ||
+      cv.clientHeight !== viz.ch)) vizResize();
   if (viz.view !== "sheet") vizDraw(pos, dt);
   vizUpdateKeys(pos);
   vizUpdateSheet(pos);
