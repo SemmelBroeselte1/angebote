@@ -135,6 +135,34 @@
     border-color:#b45309; color:#92400e;}
   .hand-legend .sw-lh{background:linear-gradient(180deg,#93c5fd,#2563eb);
     border-color:#1e40af; color:#eff6ff;}
+  /* Übe-Funktionen: Warte-Modus, Metronom, A-B-Loop, Bestleistung.
+     Eine kompakte, umbrechende Zeile – auf dem Handy als Raster,
+     damit nichts überlappt und die Tastatur groß bleibt. */
+  .practice-bar{display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-top:8px;}
+  .practice-bar .chip{min-height:36px; padding:5px 11px; font-size:13px; white-space:nowrap;}
+  .loop-ctl{display:inline-flex; gap:4px; align-items:center;}
+  .loop-ctl .chip{padding:5px 9px; min-width:38px;}
+  .loop-ctl input{width:52px; min-height:36px; font:inherit; font-weight:800; font-size:13px;
+    text-align:center; color:var(--ink); background:var(--chip);
+    border:1.5px solid var(--panel-brd); border-radius:12px; padding:4px 2px;}
+  .loop-info{font-size:12.5px; font-weight:800; color:var(--ink-soft);}
+  .loop-info.on{color:var(--accent);}
+  .learn-best{font-size:12.5px; font-weight:800; color:var(--ink-soft); margin-left:auto;}
+  .learn-best:empty{display:none;}
+  @media (max-width:560px){
+    .practice-bar{display:grid; grid-template-columns:1fr 1fr; align-items:center;
+      gap:5px; margin-top:6px;}
+    .practice-bar .chip{padding:4px 4px; min-height:34px; font-size:12.5px;
+      overflow:hidden; text-overflow:ellipsis;}
+    .practice-bar .loop-ctl{grid-column:1 / -1; display:grid;
+      grid-template-columns:auto 52px auto 52px 1fr; }
+    .practice-bar .loop-ctl input{min-height:34px;}
+    .practice-bar .loop-info{font-size:11.5px; line-height:1.25; text-align:center;}
+    .practice-bar .learn-best{grid-column:1 / -1; margin-left:0; font-size:11.5px;}
+    #panelLearn .hand-legend{margin-top:5px; font-size:12px;}
+    #panelLearn .stats{gap:8px; font-size:12.5px;}
+    #panelLearn .message{font-size:13px; min-height:18px;}
+  }
 
   /* Klaviatur */
   .piano-wrap{flex:1 1 auto; min-height:190px; max-width:1100px; width:100%;
@@ -947,6 +975,23 @@
     .viz-head .viz-tempo input[type=range]{width:64px;}
     .viz-view .viz-btn{padding:6px 8px; font-size:12.5px;}
   }
+  /* Nachspielen Handy: Übe-Leiste kompakt, damit Meldung + Tastatur
+     ohne Scrollen sichtbar bleiben (späte Regeln gewinnen). */
+  @media (max-width:560px){
+    #panelLearn .practice-bar .chip{min-height:34px;}
+    #panelLearn .source-line{-webkit-line-clamp:1;}
+    #panelLearn .hand-legend{margin-top:5px; font-size:12px;}
+    #panelLearn .stats{gap:7px; font-size:12px; flex-wrap:nowrap; white-space:nowrap;}
+    #panelLearn .stats span b{font-size:14px;}
+    #panelLearn .message{font-size:13px; min-height:18px; line-height:1.3;}
+    #panelLearn .bigbtn{font-size:13px; padding:8px 4px; white-space:nowrap;}
+  }
+  @media (orientation:landscape) and (max-height:560px){
+    #panelLearn .practice-bar{margin-top:5px; gap:5px;}
+    #panelLearn .practice-bar .chip{min-height:32px; padding:4px 9px; font-size:12.5px;}
+    #panelLearn .loop-ctl input{min-height:32px;}
+    #panelLearn .hand-legend{display:none;}
+  }
 </style>
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1b1b2f"><link rel="apple-touch-icon" href="icon.svg"></head>
 <body>
@@ -1074,7 +1119,7 @@
         <span id="tempoVal">100</span>
       </label>
       <button class="chip" id="btnCountIn" type="button" aria-pressed="false"
-        title="Vor dem Start 1–2–3–4 im gewählten Tempo vorzählen. Das Nachspielen wartet ohnehin immer auf die richtige Taste.">⏱ Vorzählen 1–2–3–4</button>
+        title="Vor dem Start 1–2–3–4 im gewählten Tempo vorzählen.">⏱ Vorzählen 1–2–3–4</button>
       <label class="tempo">Tasten
         <select class="oct-count" aria-label="Anzahl der Oktaven auf der Bildschirmtastatur" title="Wie viele Oktaven die Bildschirmtastatur zeigt">
           <option value="auto">Auto</option>
@@ -1107,12 +1152,37 @@
       <button class="chip hidden" id="btnCustomArchiveLearn" type="button" title="Ausgewähltes eigenes Stück ins Archiv speichern – erscheint im Archiv und im Nachspielen">💾 Ins Archiv speichern</button>
       <span class="wake-status" role="status"></span>
     </div>
+    <div class="practice-bar" aria-label="Übe-Funktionen">
+      <button class="chip" id="btnWaitMode" type="button" aria-pressed="false"
+        title="Warte-Modus: Das Stück hält an jeder Note / jedem Akkord an, bis die richtige(n) Taste(n) gedrückt werden. Aus = das Stück läuft im Tempo weiter.">⏸ Warte-Modus</button>
+      <button class="chip" id="btnMetronome" type="button" aria-pressed="false"
+        title="Metronom: dezenter Klick im Tempo und zur Taktart (Schlag 1 betont). Im Warte-Modus pausiert es beim Warten.">🥁 Metronom</button>
+      <span class="loop-ctl" role="group" aria-label="A-B-Loop: Stelle wiederholen">
+        <button class="chip" id="btnLoopA" type="button"
+          title="A: aktuellen Takt als Loop-Start setzen">A</button>
+        <input id="loopAInput" type="number" min="1" step="1" inputmode="numeric"
+          aria-label="Loop-Start (Takt)" placeholder="Takt">
+        <button class="chip" id="btnLoopB" type="button"
+          title="B: aktuellen Takt als Loop-Ende setzen">B</button>
+        <input id="loopBInput" type="number" min="1" step="1" inputmode="numeric"
+          aria-label="Loop-Ende (Takt)" placeholder="Takt">
+        <button class="chip" id="btnLoopOff" type="button"
+          title="A-B-Loop ausschalten">Loop aus</button>
+      </span>
+      <button class="chip" id="btnAutoTempo" type="button" aria-pressed="false"
+        title="Auto-Tempo im Loop: startet bei 80 % des Zieltempos und wird nach jedem fehlerfreien Durchlauf 5 % schneller, bis 100 %.">🐢→🐇 Auto-Tempo</button>
+      <span class="loop-info" id="loopInfo" role="status"></span>
+      <span class="learn-best" id="learnBest"></span>
+    </div>
     <div class="hand-legend" aria-label="Farben: gold mit Dreieck ist die rechte Hand, blau mit Raute die linke Hand">
       <span><span class="sw sw-rh" aria-hidden="true">▼</span>Rechts – Melodie</span>
       <span><span class="sw sw-lh" aria-hidden="true">◆</span>Links – Begleitung</span>
     </div>
-    <div class="progress"><div id="progFill"></div></div>
+    <div class="progress" role="progressbar" aria-label="Fortschritt im Stück"
+      aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="learnProgress">
+      <div id="progFill"></div></div>
     <div class="stats">
+      <span>Takt <b id="statBar">–</b></span>
       <span>Ton <b id="statPos">–</b></span>
       <span>Punkte <b id="statPoints">0</b></span>
       <span>Fehler <b id="statErrors">0</b></span>
@@ -1779,8 +1849,10 @@
     <div class="stars" id="stars"></div>
     <h2 id="ovTitle">Geschafft!</h2>
     <p id="ovText"></p>
+    <p id="ovBest"></p>
     <div class="row">
       <button class="bigbtn" id="ovAgain" type="button">↻ Nochmal</button>
+      <button class="bigbtn secondary hidden" id="ovPractice" type="button">🔁 Schwierige Stellen üben</button>
       <button class="bigbtn secondary" id="ovClose" type="button">Andere Melodie</button>
     </div>
   </div>
@@ -8641,7 +8713,15 @@ var mode = "free";
 var keyEls = {};                   // offset -> Element
 var voices = {};                   // midi -> Stimme
 var learn = { melody:0, section:-1, list:[], active:false, idx:0, errors:0, points:0, streak:0,
-              errOnNote:0, startTime:0, bassList:[], bassIdx:0 };
+              errOnNote:0, startTime:0, bassList:[], bassIdx:0,
+              /* Übe-Funktionen: Gruppen = gleichzeitig zu drückende Tasten,
+                 Taktgrenzen für Fortschritt/Loop, Treffer/Fehler je Takt */
+              groups:[], gidx:0, groupHit:{}, hits:0, misses:0, wrong:0,
+              bestStreak:0, errorByBar:{}, bars:[], totalBeats:0, endBeat:0,
+              beatPos:0, loopA:null, loopB:null, loopFactor:1,
+              loopPassErrors:0, loopPasses:0, runFull:true, hardRange:null,
+              clockTimer:null, clockT0:0, clockBeat0:0, clockPaused:true,
+              nextClickBeat:null };
 var timers = [];                   // Autoplay-/Playback-Timer
 var playing = null;                // "preview" | "rec" | "archive" | null
 var eventSched = null;             // Scheduler für Aufnahme-/MIDI-Wiedergabe
@@ -8694,6 +8774,14 @@ var countInOn = false;
    wird mitgespielt (beide Hände nacheinander), "off" = nur Melodie. */
 var hearMode = "both";
 var lhMode = "auto";
+/* Übe-Funktionen im Nachspielen (werden gespeichert):
+   Warte-Modus hält an jeder Note / jedem Akkord an, bis die
+   richtige(n) Taste(n) gedrückt werden; aus = Stück läuft im Tempo.
+   Metronom klickt dezent im Tempo (im Warte-Modus pausiert es).
+   Auto-Tempo gilt nur im A-B-Loop. */
+var waitMode = false;
+var metronomeOn = false;
+var autoTempoOn = false;
 function hearHand(hand){
   return hearMode === "both" ||
     (hearMode === "right" && hand === "rh") ||
@@ -8716,7 +8804,8 @@ function saveSettings(){
   lsSet(SETTINGS_KEY, JSON.stringify({
     midiVolume: midiVolume, soundTarget: soundTarget, midiProgram: midiProgram,
     baseMidi: freeBaseMidi, sound: sound, countIn: countInOn,
-    octavesMode: keyOctavesMode, hearMode: hearMode, lhMode: lhMode
+    octavesMode: keyOctavesMode, hearMode: hearMode, lhMode: lhMode,
+    waitMode: waitMode, metronome: metronomeOn, autoTempo: autoTempoOn
   }));
 }
 (function loadSettings(){
@@ -8743,6 +8832,9 @@ function saveSettings(){
   if (["both","right","left","none"].indexOf(st.hearMode) >= 0)
     hearMode = st.hearMode;
   if (["auto","both","off"].indexOf(st.lhMode) >= 0) lhMode = st.lhMode;
+  waitMode = !!st.waitMode;
+  metronomeOn = !!st.metronome;
+  autoTempoOn = !!st.autoTempo;
 })();
 var freeBaseMidi = baseMidi;   // gewählte Oktave im Tab „Frei“ (Anker, Nachspielen nutzt C4)
 function applySettingsUI(){
@@ -8755,6 +8847,7 @@ function applySettingsUI(){
   var ci = document.getElementById("btnCountIn");
   if (ci){ ci.classList.toggle("on", countInOn); ci.setAttribute("aria-pressed", countInOn); }
   syncHearUI();
+  if (typeof syncPracticeUI === "function") syncPracticeUI();
 }
 /* Eigene Stücke: als {id, title, notes} gespeichert, beim Start als
    normale Stücke wieder in PIECES eingehängt. */
@@ -9417,6 +9510,9 @@ function clearHeldNotes(){
   midiAllNotesOff();
 }
 function stopPlayback(){
+  /* Tempo-Modus im Nachspielen pausieren (Tabwechsel, Vorhören …),
+     damit die Zeit nicht weiterläuft; Warte-Modus bleibt unberührt. */
+  if (typeof pauseLearnClock === "function") pauseLearnClock();
   if (typeof vizStopPlayback === "function") vizStopPlayback();
   wakeSetReason("playback", false);
   timers.forEach(clearTimeout); timers = [];
@@ -9437,6 +9533,393 @@ function stopPlayback(){
   for (var o = 0; o < OFFSETS; o++)
     if (keyEls[o]) keyEls[o].classList.remove("auto", "auto-rh", "auto-lh");
   clearHeldNotes();
+}
+
+/* ---------- Nachspielen: Übe-Funktionen ----------
+   Warte-Modus / Tempo-Modus, A-B-Loop mit Fortschritt (Takt x/y),
+   Sterne + Bestleistung pro Stück, Metronom. Die zu spielenden
+   Töne stehen als Gruppen gleichzeitig zu drückender Tasten in
+   learn.groups (Akkorde und beide Hände zusammen); learn.bars
+   liefert die Taktgrenzen für Fortschritt, Loop und Fehler-Takte. */
+var LEARN_BEST_KEY = "klavier-learn-best-v1";
+function learnBestAll(){
+  try {
+    var v = JSON.parse(lsGet(LEARN_BEST_KEY) || "{}");
+    return v && typeof v === "object" ? v : {};
+  } catch (e){ return {}; }
+}
+function learnBestKey(piece, section){
+  return piece.id + (section >= 0 ? "#" + section : "");
+}
+function bestForCurrent(){
+  var piece = PIECES[learn.melody];
+  if (!piece) return null;
+  return learnBestAll()[learnBestKey(piece, learn.section)] || null;
+}
+function bestStarsForPiece(piece){
+  var all = learnBestAll(), best = 0;
+  Object.keys(all).forEach(function(k){
+    if (k === piece.id || k.indexOf(piece.id + "#") === 0)
+      best = Math.max(best, (all[k] && all[k].stars) || 0);
+  });
+  return best;
+}
+function starsForAccuracy(acc){
+  return acc >= 0.95 ? 3 : acc >= 0.80 ? 2 : acc >= 0.60 ? 1 : 0;
+}
+function starText(n){ return "⭐".repeat(Math.max(0, Math.min(3, n || 0))); }
+function updateLearnBestUI(){
+  var el = document.getElementById("learnBest");
+  if (!el) return;
+  var best = bestForCurrent();
+  el.textContent = best && (best.stars || best.points)
+    ? "Bestleistung: " + (starText(best.stars) || "–") + " · " +
+      best.points + " Punkte · beste Serie " + best.bestStreak
+    : "";
+}
+function loopRange(){
+  if (learn.loopA === null || learn.loopB === null || !learn.bars.length)
+    return null;
+  var a = Math.max(0, Math.min(learn.bars.length - 1, learn.loopA));
+  var b = Math.max(a, Math.min(learn.bars.length - 1, learn.loopB));
+  return {a:a, b:b, start:learn.bars[a].start,
+          end:learn.bars[b].start + learn.bars[b].cap};
+}
+function syncPracticeUI(){
+  [["btnWaitMode", waitMode], ["btnMetronome", metronomeOn],
+   ["btnAutoTempo", autoTempoOn]].forEach(function(pair){
+    var b = document.getElementById(pair[0]);
+    if (b){ b.classList.toggle("on", pair[1]);
+           b.setAttribute("aria-pressed", pair[1]); }
+  });
+  var ia = document.getElementById("loopAInput"),
+      ib = document.getElementById("loopBInput"),
+      info = document.getElementById("loopInfo");
+  if (ia && document.activeElement !== ia)
+    ia.value = learn.loopA === null ? "" : learn.loopA + 1;
+  if (ib && document.activeElement !== ib)
+    ib.value = learn.loopB === null ? "" : learn.loopB + 1;
+  if (ia && learn.bars.length) ia.max = learn.bars.length;
+  if (ib && learn.bars.length) ib.max = learn.bars.length;
+  if (info){
+    var r = loopRange();
+    info.classList.toggle("on", !!r);
+    info.textContent = r
+      ? "🔁 Loop Takt " + (r.a + 1) + "–" + (r.b + 1) +
+        (autoTempoOn ? " · Tempo " + Math.round(learn.loopFactor * 100) + " %" : "")
+      : learn.loopA !== null
+      ? "Loop: A = Takt " + (learn.loopA + 1) + " – noch B setzen"
+      : learn.loopB !== null
+      ? "Loop: B = Takt " + (learn.loopB + 1) + " – noch A setzen"
+      : "Loop: A + B setzen";
+  }
+  updateLearnBestUI();
+}
+function barIndexForBeat(beat){
+  var bars = learn.bars;
+  if (!bars.length) return 0;
+  var lo = 0, hi = bars.length - 1;
+  while (lo < hi){
+    var mid = (lo + hi + 1) >> 1;
+    if (bars[mid].start <= beat + 1e-6) lo = mid; else hi = mid - 1;
+  }
+  return lo;
+}
+function currentBarIndex(){
+  if (learn.active && learn.groups[learn.gidx] && waitMode)
+    return learn.groups[learn.gidx].bar;
+  return barIndexForBeat(learn.beatPos || 0);
+}
+function learnBarInfo(piece){
+  if (piece.dynamic && piece.customData){
+    return {bars:(piece.customData.bars || []).map(function(b){
+              return {start:b.start, cap:b.cap}; }),
+            total:piece.customData.total || 0};
+  }
+  try {
+    var data = pieceBars(piece, "simple");
+    if (learn.section >= 0){
+      var markers = data.bars.filter(function(b){ return b.section; });
+      if (markers.length > learn.section){
+        var from = markers[learn.section].start;
+        var to = markers[learn.section + 1]
+          ? markers[learn.section + 1].start : data.total;
+        return {bars:data.bars.filter(function(b){
+                  return b.start >= from - 1e-6 && b.start < to - 1e-6;
+                }).map(function(b){
+                  return {start:b.start - from, cap:b.cap}; }),
+                total:to - from};
+      }
+    }
+    return {bars:data.bars.map(function(b){
+              return {start:b.start, cap:b.cap}; }),
+            total:data.total || 0};
+  } catch (e){ return {bars:[], total:0}; }
+}
+/* Gruppen + Taktgrenzen aus der aktuellen Tonliste ableiten.
+   Wird bei jedem Neuaufbau der Liste (Stück/Abschnitt/Hand) gerufen. */
+function prepareLearnData(){
+  var piece = PIECES[learn.melody];
+  var info = piece ? learnBarInfo(piece) : {bars:[], total:0};
+  var end = info.total || 0;
+  learn.list.concat(learn.bassList).forEach(function(e){
+    end = Math.max(end, e[2] + Math.max(e[1] || 0, 0));
+  });
+  if (!info.bars.length){
+    var bb = piece ? pieceBarBeats(piece) : 4;
+    if (!(bb > 0)) bb = 4;
+    info.bars = [];
+    for (var at = 0; at < Math.max(end, bb) - 1e-6; at += bb)
+      info.bars.push({start:at, cap:bb});
+  }
+  learn.bars = info.bars;
+  learn.totalBeats = Math.max(end, info.bars[info.bars.length - 1].start +
+    info.bars[info.bars.length - 1].cap);
+  learn.endBeat = learn.totalBeats;
+  if (learn.loopA !== null && learn.loopA >= learn.bars.length) learn.loopA = null;
+  if (learn.loopB !== null && learn.loopB >= learn.bars.length) learn.loopB = null;
+  if (learn.loopA !== null && learn.loopB !== null && learn.loopB < learn.loopA){
+    var t = learn.loopA; learn.loopA = learn.loopB; learn.loopB = t;
+  }
+  learn.groups = [];
+  learn.list.forEach(function(e){
+    var g = learn.groups[learn.groups.length - 1];
+    if (!g || Math.abs(g.start - e[2]) > 1e-6 || !!g.grace !== !!e[5]){
+      g = {start:e[2], grace:!!e[5], entries:[], end:e[2],
+           bar:barIndexForBeat(e[2])};
+      learn.groups.push(g);
+    }
+    g.entries.push(e);
+    g.end = Math.max(g.end, e[2] + Math.max(e[1] || 0, 0.25));
+  });
+  learn.groups.forEach(function(g, i){
+    var next = learn.groups[i + 1];
+    g.deadline = next && next.start > g.start + 0.01
+      ? next.start : Math.max(g.end, g.start + 0.25);
+    var seen = {};
+    g.offsets = [];
+    g.entries.forEach(function(e){
+      if (!seen[e[0]]){ seen[e[0]] = true; g.offsets.push(e[0]); }
+    });
+  });
+  syncPracticeUI();
+}
+function effectiveTempo(){
+  var base = +document.getElementById("tempo").value || 100;
+  return loopRange() && autoTempoOn ? base * learn.loopFactor : base;
+}
+function learnBeatMs(){ return 60000 / Math.max(20, effectiveTempo()); }
+function clickStepBeats(){
+  var piece = PIECES[learn.melody];
+  var time = (piece && piece.time) || [4, 4];
+  var step = 4 / (time[1] || 4) / ((piece && piece.beatValue) || 1);
+  return step > 0 && isFinite(step) ? step : 1;
+}
+function nextClickAfter(beat){
+  var step = clickStepBeats();
+  return Math.ceil((beat + 1e-6) / step) * step;
+}
+function metronomeClick(accent){
+  audio();
+  if (!AC) return;
+  var t = AC.currentTime;
+  var o = AC.createOscillator(), g = AC.createGain();
+  o.type = "triangle";
+  o.frequency.value = accent ? 1760 : 880;
+  g.gain.setValueAtTime(accent ? 0.16 : 0.07, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.09);
+}
+function updateLearnProgress(beat){
+  var total = learn.totalBeats || 0;
+  var pct = total ? Math.max(0, Math.min(100, beat / total * 100)) : 0;
+  var fill = document.getElementById("progFill");
+  if (fill) fill.style.width = pct + "%";
+  var bar = document.getElementById("learnProgress");
+  if (bar) bar.setAttribute("aria-valuenow", Math.round(pct));
+  var statBar = document.getElementById("statBar");
+  if (statBar)
+    statBar.textContent = learn.bars.length
+      ? (barIndexForBeat(Math.min(beat, Math.max(0, total - 1e-6))) + 1) +
+        " / " + learn.bars.length
+      : "–";
+}
+function currentLearnBeat(){
+  if (learn.clockPaused || !learn.clockTimer) return learn.beatPos || 0;
+  return learn.clockBeat0 + (performance.now() - learn.clockT0) /
+    (learn.lastBeatMs || learnBeatMs());
+}
+function stopLearnClock(){
+  if (learn.clockTimer){ clearInterval(learn.clockTimer); learn.clockTimer = null; }
+  learn.clockPaused = true;
+}
+function pauseLearnClock(){
+  if (!learn.clockTimer) return;
+  learn.beatPos = currentLearnBeat();
+  stopLearnClock();
+}
+function resumeLearnClock(){
+  if (!learn.active || waitMode || mode !== "learn" || playing) return;
+  if (learn.clockTimer) return;
+  learn.clockT0 = performance.now();
+  learn.clockBeat0 = learn.beatPos || 0;
+  learn.nextClickBeat = nextClickAfter(learn.beatPos || 0);
+  learn.lastBeatMs = learnBeatMs();
+  learn.clockPaused = false;
+  learn.clockTimer = setInterval(learnTick, 30);
+}
+function startLearnClock(startBeat){
+  stopLearnClock();
+  learn.beatPos = startBeat;
+  learn.clockT0 = performance.now();
+  learn.clockBeat0 = startBeat;
+  learn.nextClickBeat = Math.ceil((startBeat - 1e-6) / clickStepBeats()) *
+    clickStepBeats();
+  learn.lastBeatMs = learnBeatMs();
+  learn.clockPaused = false;
+  learn.clockTimer = setInterval(learnTick, 30);
+}
+function adjustLearnClockTempo(){
+  if (!learn.active || waitMode) return;
+  var beat = currentLearnBeat();   /* noch mit altem Tempo gerechnet */
+  learn.beatPos = beat;
+  learn.clockBeat0 = beat;
+  learn.clockT0 = performance.now();
+  learn.lastBeatMs = learnBeatMs();
+}
+/* Automatische Begleitung im Tempo-Modus: Bass-Töne erklingen,
+   wenn ihre Zeit erreicht ist (Hören-Auswahl gilt wie bisher). */
+function playDueAutoBass(beat){
+  if (lhMode !== "auto" || !hearHand("bass")){
+    while (learn.bassIdx < learn.bassList.length &&
+           learn.bassList[learn.bassIdx][2] <= beat + 1e-6) learn.bassIdx++;
+    return;
+  }
+  var beatMs = learnBeatMs();
+  while (learn.bassIdx < learn.bassList.length &&
+         learn.bassList[learn.bassIdx][2] <= beat + 1e-6){
+    var entry = learn.bassList[learn.bassIdx++];
+    if (beat - entry[2] > 1.5) continue;   // zu spät (Tab gedrosselt)
+    var midi = 60 + entry[0], rel = midi - baseMidi;
+    var target = learn.groups[learn.gidx];
+    var isTarget = target && target.offsets.indexOf(entry[0]) >= 0 &&
+      !learn.groupHit[entry[0]];
+    var hi = (!isTarget && rel >= 0 && rel < OFFSETS) ? rel : null;
+    pressMidi(midi, Math.min(0.85, entry[4] || 0.75),
+      {source:"auto", highlightOffset:hi});
+    if (hi !== null) flash(keyEls[hi], "auto-lh", 350);
+    (function(m){
+      timers.push(setTimeout(function(){ releaseMidi(m, {}); },
+        Math.max(160, entry[1] * beatMs * 0.9)));
+    })(midi);
+  }
+}
+function learnTick(){
+  if (!learn.active || waitMode){ stopLearnClock(); return; }
+  var beat = currentLearnBeat();
+  learn.beatPos = beat;
+  var r = loopRange();
+  if (r && beat >= r.end - 1e-6){ wrapLearnLoop(); return; }
+  if (metronomeOn && learn.nextClickBeat !== null){
+    var step = clickStepBeats();
+    if (beat - learn.nextClickBeat > step * 2)
+      learn.nextClickBeat = nextClickAfter(beat);   // kein Klick-Stau
+    while (learn.nextClickBeat <= beat + 1e-6){
+      var cb = learn.nextClickBeat;
+      var bar = learn.bars[barIndexForBeat(cb)];
+      metronomeClick(!!bar && Math.abs(cb - bar.start) < 1e-6);
+      learn.nextClickBeat += step;
+    }
+  }
+  playDueAutoBass(beat);
+  /* Nicht getroffene Töne zählen als verpasst, sobald die nächste
+     Gruppe beginnt – dann wandert die Ziel-Markierung weiter. */
+  var changed = false;
+  while (learn.gidx < learn.groups.length &&
+         learn.groups[learn.gidx].deadline <= beat + 1e-6 &&
+         (!r || learn.groups[learn.gidx].start < r.end - 1e-6)){
+    missCurrentGroup();
+    changed = true;
+    if (!learn.active) return;
+  }
+  if (changed){
+    setStats(learn.idx, learn.runTotal || learn.list.length,
+      learn.points, learn.errors, learn.streak);
+    showTarget();
+  }
+  updateLearnProgress(beat);
+  if (!r && learn.gidx >= learn.groups.length && beat >= learn.endBeat - 1e-6)
+    finishLearn();
+}
+function setLoop(a, b, quiet){
+  var maxBar = Math.max(0, learn.bars.length - 1);
+  learn.loopA = a === null || a === undefined || isNaN(a)
+    ? null : Math.max(0, Math.min(maxBar, Math.round(a)));
+  learn.loopB = b === null || b === undefined || isNaN(b)
+    ? null : Math.max(0, Math.min(maxBar, Math.round(b)));
+  if (learn.loopA !== null && learn.loopB !== null && learn.loopB < learn.loopA){
+    var t = learn.loopA; learn.loopA = learn.loopB; learn.loopB = t;
+  }
+  if (!loopRange()) learn.loopFactor = 1;
+  syncPracticeUI();
+  var r = loopRange();
+  if (!quiet)
+    setMsg(r ? "🔁 Loop gesetzt: Takt " + (r.a + 1) + "–" + (r.b + 1) +
+               " wird wiederholt. „Loop aus“ beendet die Schleife."
+             : "Loop noch nicht vollständig: A und B setzen.", "");
+  /* Läuft das Stück schon hinter dem Loop-Ende, gleich zurückspringen */
+  if (r && learn.active && currentLearnBeat() >= r.end - 1e-6 &&
+      !(waitMode && learn.groups[learn.gidx] &&
+        learn.groups[learn.gidx].start < r.end - 1e-6))
+    wrapLearnLoop();
+}
+function clearLoop(quiet){
+  var beat = currentLearnBeat();
+  learn.loopA = null; learn.loopB = null; learn.loopFactor = 1;
+  learn.beatPos = beat;
+  if (learn.active && !waitMode){
+    learn.clockBeat0 = beat; learn.clockT0 = performance.now();
+    learn.lastBeatMs = learnBeatMs();
+  }
+  syncPracticeUI();
+  if (!quiet)
+    setMsg(learn.active
+      ? "Loop aus – das Stück läuft jetzt bis zum Ende weiter."
+      : "Loop aus.", "");
+}
+function wrapLearnLoop(){
+  var r = loopRange();
+  if (!r || !learn.active) return;
+  /* Offene Töne innerhalb des Loops als verpasst zählen */
+  while (learn.gidx < learn.groups.length &&
+         learn.groups[learn.gidx].start < r.end - 1e-6)
+    missCurrentGroup(true);
+  learn.loopPasses++;
+  learn.runFull = false;
+  var flawless = learn.loopPassErrors === 0;
+  if (autoTempoOn && flawless && learn.loopFactor < 1)
+    learn.loopFactor = Math.min(1, Math.round((learn.loopFactor + 0.05) * 100) / 100);
+  learn.loopPassErrors = 0;
+  learn.gidx = learn.groups.findIndex(function(g){
+    return g.start >= r.start - 1e-6; });
+  if (learn.gidx < 0) learn.gidx = learn.groups.length;
+  learn.groupHit = {}; learn.errOnNote = 0; learn.idx = 0;
+  learn.runTotal = learn.groups.filter(function(g){
+    return g.start >= r.start - 1e-6 && g.start < r.end - 1e-6;
+  }).reduce(function(n, g){ return n + g.entries.length; }, 0);
+  learn.bassIdx = learn.bassList.findIndex(function(e){
+    return e[2] >= r.start - 1e-6; });
+  if (learn.bassIdx < 0) learn.bassIdx = learn.bassList.length;
+  learn.beatPos = r.start;
+  if (!waitMode) startLearnClock(r.start);
+  setStats(0, learn.runTotal, learn.points, learn.errors, learn.streak);
+  updateLearnProgress(r.start);
+  syncPracticeUI();
+  setMsg("🔁 Loop Takt " + (r.a + 1) + "–" + (r.b + 1) + " – Durchlauf " +
+    (learn.loopPasses + 1) +
+    (autoTempoOn ? ", Tempo " + Math.round(learn.loopFactor * 100) + " %" +
+      (flawless ? " (fehlerfrei, schneller!)" : "") : "") + ".", flawless ? "good" : "");
+  showTarget();
 }
 
 /* ---------- Nachspielen ---------- */
@@ -9508,7 +9991,8 @@ function rebuildPieceLists(){
         o.value = i;
         o.textContent = piece.title + " · " + diffLabel(piece) + " " +
           "●".repeat(piece.diff) + "○".repeat(Math.max(0, 3 - piece.diff)) +
-          (piece.original ? " · Originalsatz" : "");
+          (piece.original ? " · Originalsatz" : "") +
+          (bestStarsForPiece(piece) ? " " + starText(bestStarsForPiece(piece)) : "");
         group.appendChild(o);
       });
     });
@@ -9526,7 +10010,8 @@ function rebuildPieceLists(){
         o.textContent = (item.simplified
           ? (item.simplifyLevel === "close" ? "🎼 " : "🧸 ")
           : item.source === "import" ? "📥 "
-          : item.source === "custom" ? "✏️ " : "🎙 ") + piece.title;
+          : item.source === "custom" ? "✏️ " : "🎙 ") + piece.title +
+          (bestStarsForPiece(piece) ? " " + starText(bestStarsForPiece(piece)) : "");
         dgroup.appendChild(o);
       });
     }
@@ -9580,12 +10065,13 @@ function handEntries(events, hand, expandChords){
   (events || []).forEach(function(ev){
     if (!ev.note || ev.note.rest || ev.tie) return;
     var dur = ev.soundDur || ev.note.dur || 1;
+    var grace = ev.graceFor !== undefined && ev.graceFor !== null || !!ev.note.grace;
     if (expandChords && ev.note.pitches && ev.note.pitches.length > 1){
       ev.note.pitches.forEach(function(p){
-        out.push([p.off, dur, ev.start || 0, hand, ev.vel || 0.75]);
+        out.push([p.off, dur, ev.start || 0, hand, ev.vel || 0.75, grace]);
       });
     } else {
-      out.push([ev.note.off, dur, ev.start || 0, hand, ev.vel || 0.9]);
+      out.push([ev.note.off, dur, ev.start || 0, hand, ev.vel || 0.9, grace]);
     }
   });
   return out.sort(function(a, b){
@@ -9621,29 +10107,38 @@ function currentLearnNotes(){
   var piece = PIECES[learn.melody];
   var rh = [], bass = [];
   if (piece.dynamic && piece.customData){
-    rh = handEntries(piece.customData.events, "rh", false);
+    rh = handEntries(piece.customData.events, "rh", true);
     bass = handEntries(piece.customData.bassEvents, "bass", true);
     if (!rh.length && bass.length){
       /* Melodie liegt komplett tief: linke Hand wird zur Ziel-Hand. */
-      rh = bass.map(function(e){ return [e[0], e[1], e[2], "rh", e[4]]; });
+      rh = bass.map(function(e){ return [e[0], e[1], e[2], "rh", e[4], e[5]]; });
       bass = [];
     }
   } else {
     var clock = 0;
     pieceSectionNotes(piece, learn.section).forEach(function(n){
-      if (!n.rest) rh.push([n.off, n.dur, clock, "rh", 0.9]);
+      if (!n.rest){
+        var pitches = n.pitches && n.pitches.length ? n.pitches : [n];
+        pitches.forEach(function(p){
+          rh.push([p.off, n.dur, clock, "rh", 0.9, !!n.grace]);
+        });
+      }
       if (!n.grace) clock += n.dur;
     });
     bass = standardBassEntries(piece);
   }
   learn.bassList = lhMode === "auto" ? bass : [];
   learn.bassIdx = 0;
-  if (lhMode !== "both" || !bass.length) return rh;
-  return rh.concat(bass).sort(function(a, b){
-    if (Math.abs(a[2] - b[2]) > 1e-6) return a[2] - b[2];
-    if (a[3] !== b[3]) return a[3] === "rh" ? -1 : 1;
-    return a[3] === "bass" ? a[0] - b[0] : b[0] - a[0];
-  });
+  var list = (lhMode !== "both" || !bass.length) ? rh
+    : rh.concat(bass).sort(function(a, b){
+        if (Math.abs(a[2] - b[2]) > 1e-6) return a[2] - b[2];
+        if (!!a[5] !== !!b[5]) return a[5] ? -1 : 1;
+        if (a[3] !== b[3]) return a[3] === "rh" ? -1 : 1;
+        return a[3] === "bass" ? a[0] - b[0] : b[0] - a[0];
+      });
+  learn.list = list;
+  prepareLearnData();
+  return list;
 }
 function learnHandLabel(entry){
   if (!entry) return "";
@@ -9660,7 +10155,7 @@ function learnTargetLabel(entry){
    Hören "Nur rechts"/"Keine" schaltet die Begleitung stumm. */
 function playAutoBass(curEntry, nextEntry){
   if (lhMode !== "auto" || !hearHand("bass")) return;
-  var beatMs = 60000 / (+tempoEl.value || 100);
+  var beatMs = learnBeatMs();
   var until = nextEntry ? nextEntry[2] : curEntry[2] + 4;
   var played = 0;
   while (learn.bassIdx < learn.bassList.length &&
@@ -9670,8 +10165,9 @@ function playAutoBass(curEntry, nextEntry){
       var midi = 60 + entry[0];
       timers.push(setTimeout(function(){
         var rel = midi - baseMidi;
-        var isTarget = learn.list[learn.idx] &&
-          learn.list[learn.idx][0] === entry[0];
+        var tgt = learn.groups[learn.gidx];
+        var isTarget = tgt && tgt.offsets.indexOf(entry[0]) >= 0 &&
+          !learn.groupHit[entry[0]];
         var hi = (!isTarget && rel >= 0 && rel < OFFSETS) ? rel : null;
         pressMidi(midi, Math.min(0.85, entry[4] || 0.75),
           {source:"auto", highlightOffset:hi});
@@ -9699,7 +10195,10 @@ function buildSectionRow(){
     b.type = "button"; b.className = "chip" + (learn.section === o.idx ? " on" : "");
     b.textContent = o.name;
     b.addEventListener("click", function(){
-      learn.section = o.idx; learn.active = false; stopPlayback(); clearTarget();
+      learn.section = o.idx; learn.active = false; stopLearnClock();
+      learn.loopA = null; learn.loopB = null; learn.loopFactor = 1;
+      learn.beatPos = 0;
+      stopPlayback(); clearTarget();
       learn.list = currentLearnNotes();
       buildSectionRow();
       setStats(0, learn.list.length, 0, 0, 0);
@@ -9712,6 +10211,7 @@ function buildSectionRow(){
 var tempoEl = document.getElementById("tempo");
 tempoEl.addEventListener("input", function(){
   document.getElementById("tempoVal").textContent = tempoEl.value;
+  adjustLearnClockTempo();
 });
 function selectMelody(i){
   learn.melody = i;
@@ -9720,7 +10220,10 @@ function selectMelody(i){
     diffFilter = 0; buildDiffFilters();
   }
   learn.section = (!piece.dynamic && piece.sections.length > 1) ? 0 : -1;
-  learn.active = false; stopPlayback(); clearTarget();
+  learn.active = false; stopLearnClock();
+  learn.loopA = null; learn.loopB = null; learn.loopFactor = 1;
+  learn.beatPos = 0; learn.gidx = 0; learn.groupHit = {};
+  stopPlayback(); clearTarget();
   learn.list = currentLearnNotes();
   rebuildPieceLists(); buildSectionRow();
   tempoEl.value = piece.tempo;
@@ -9735,14 +10238,20 @@ function selectMelody(i){
   var handText = !learn.list.length
     ? " Keine spielbaren Töne gefunden."
     : lhMode === "both"
-    ? " Beide Hände nacheinander nachspielen (gold ▼ rechts, blau ◆ links – die Taste wartet)."
+    ? " Beide Hände (gold ▼ / blau ◆" +
+      (waitMode ? " – das Stück wartet auf die Tasten)." : " – im Tempo).")
     : lhMode === "auto" && learn.bassList.length
-    ? " Rechte Hand Melodie (gold ▼), linke Hand begleitet automatisch (blau ◆)" +
+    ? " Melodie gold ▼, Begleitung automatisch blau ◆" +
       (hearHand("bass") ? "." : " (Hören: " + hearLabel() + " – Begleitung stumm).")
     : " Nur rechte Hand (Melodie).";
   setMsg("„" + piece.title + "“" + secName + " – " + learn.list.length +
-    " Töne." + handText +
-    " Erst vorhören oder gleich nachspielen!", "");
+    " Töne, " + learn.bars.length + (learn.bars.length === 1 ? " Takt." : " Takte.") +
+    handText +
+    (waitMode ? " ⏸ Warte-Modus an."
+              : " Läuft im Tempo (⏸ Warte-Modus hält an).") +
+    " Vorhören oder gleich los!", "");
+  updateLearnProgress(0);
+  syncPracticeUI();
   document.getElementById("btnStart").textContent = "🎯 Nachspielen starten";
   renderSheet(true);
   updateCustomDeleteUI();
@@ -9752,7 +10261,8 @@ function setStats(pos, total, points, errors, streak){
   document.getElementById("statPoints").textContent = points;
   document.getElementById("statErrors").textContent = errors;
   document.getElementById("statStreak").textContent = streak;
-  document.getElementById("progFill").style.width =
+  if (learn.totalBeats) updateLearnProgress(learn.beatPos || 0);
+  else document.getElementById("progFill").style.width =
     (total ? Math.round(pos / total * 100) : 0) + "%";
 }
 function setMsg(text, cls){
@@ -9763,24 +10273,47 @@ function clearTarget(){
   for (var o = 0; o < OFFSETS; o++)
     if (keyEls[o]) keyEls[o].classList.remove("target", "hand-rh", "hand-lh");
 }
+function groupLabel(group){
+  if (!group) return "";
+  var names = group.offsets.map(function(o){ return midiName(60 + o); });
+  var hands = [];
+  group.entries.forEach(function(e){
+    var h = e[3] === "bass" ? "links ◆" : "rechts ▼";
+    if (hands.indexOf(h) < 0) hands.push(h);
+  });
+  return names.join(" + ") + " (" + hands.join(" + ") + ")";
+}
 function showTarget(){
   clearTarget();
-  if (!learn.active || learn.idx >= learn.list.length) return;
-  var entry = learn.list[learn.idx];
-  var targetMidi = 60 + entry[0];
+  if (!learn.active) return;
+  var group = learn.groups[learn.gidx];
+  if (!group) return;
+  var r = loopRange();
+  if (r && group.start >= r.end - 1e-6) return;   /* Loop-Ende erreicht */
+  var open = group.offsets.filter(function(o){ return !learn.groupHit[o]; });
+  if (!open.length) return;
   /* Bei manuell wenigen Oktaven die Tastatur so verschieben, dass die
-     Ziel-Taste sichtbar ist. */
-  if (targetMidi < baseMidi || targetMidi > baseMidi + OFFSETS - 1){
+     Ziel-Tasten sichtbar sind. */
+  var lo = 60 + Math.min.apply(null, open), hi = 60 + Math.max.apply(null, open);
+  if (lo < baseMidi || hi > baseMidi + OFFSETS - 1){
     var nb = baseMidi;
-    while (targetMidi < nb) nb -= 12;
-    while (targetMidi > nb + OFFSETS - 1) nb += 12;
+    while (lo < nb) nb -= 12;
+    while (hi > nb + OFFSETS - 1 && lo >= nb + 12) nb += 12;
     nb = clampKeyStart(nb, OFFSETS);
     if (nb !== baseMidi){ baseMidi = nb; refreshLabels(); }
   }
-  var idx = targetMidi - baseMidi;
-  /* Rechts gold ▼, links blau ◆ (Legende im Nachspielen-Tab) */
-  if (keyEls[idx])
-    keyEls[idx].classList.add("target", entry[3] === "bass" ? "hand-lh" : "hand-rh");
+  /* Rechts gold ▼, links blau ◆ (Legende im Nachspielen-Tab);
+     bereits getroffene Akkord-Tasten leuchten nicht mehr. */
+  open.forEach(function(o){
+    var idx = 60 + o - baseMidi;
+    if (!keyEls[idx]) return;
+    var isBass = group.entries.some(function(e){
+      return e[0] === o && e[3] === "bass"; });
+    var isRh = group.entries.some(function(e){
+      return e[0] === o && e[3] !== "bass"; });
+    keyEls[idx].classList.add("target",
+      isRh ? "hand-rh" : isBass ? "hand-lh" : "hand-rh");
+  });
 }
 function countInClick(accent){
   audio();
@@ -9792,13 +10325,15 @@ function countInClick(accent){
   o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.14);
 }
 function startLearn(){
-  stopPlayback(); audio();
+  stopPlayback(); stopLearnClock(); audio();
   if (countInOn){
     learn.active = false; clearTarget();
     learn.list = currentLearnNotes();
+    learn.beatPos = loopRange() ? loopRange().start : 0;
     setStats(0, learn.list.length, 0, 0, 0);
+    updateLearnProgress(learn.beatPos);
     document.getElementById("btnStart").textContent = "↻ Von vorne";
-    var beat = Math.max(300, Math.min(1500, 60000 / (+tempoEl.value || 100)));
+    var beat = Math.max(300, Math.min(1500, learnBeatMs()));
     for (var i = 0; i < 4; i++){
       (function(n){
         timers.push(setTimeout(function(){
@@ -9813,25 +10348,57 @@ function startLearn(){
   beginLearn();
 }
 function beginLearn(){
-  learn.active = true; learn.idx = 0; learn.errors = 0;
-  learn.points = 0; learn.streak = 0; learn.errOnNote = 0;
-  learn.startTime = performance.now();
   learn.list = currentLearnNotes();
-  setStats(0, learn.list.length, 0, 0, 0);
-  if (!learn.list.length){
-    learn.active = false;
+  if (!learn.list.length || !learn.groups.length){
+    learn.active = false; stopLearnClock();
+    setStats(0, 0, 0, 0, 0);
     setMsg("Dieses Stück hat keine spielbaren Töne zum Nachspielen.", "bad");
     document.getElementById("btnStart").textContent = "🎯 Nachspielen starten";
     return;
   }
-  /* Lange Bass-Einleitung vor dem ersten Melodie-Ton überspringen */
-  while (learn.bassIdx < learn.bassList.length &&
-         learn.bassList[learn.bassIdx][2] < learn.list[0][2] - 2.001)
-    learn.bassIdx++;
-  setMsg("Los geht's! Spiel die leuchtende Taste: " +
-    midiName(60 + learn.list[0][0]) + learnHandLabel(learn.list[0]) +
-    (midiConnected ? " – gern auf dem Casio 🎹, deine Anschläge werden geprüft." : ""), "");
+  var r = loopRange();
+  var startBeat = r ? r.start : 0;
+  learn.active = true; learn.idx = 0; learn.errors = 0;
+  learn.points = 0; learn.streak = 0; learn.errOnNote = 0;
+  learn.hits = 0; learn.misses = 0; learn.wrong = 0; learn.bestStreak = 0;
+  learn.errorByBar = {}; learn.hardRange = null;
+  learn.loopPasses = 0; learn.loopPassErrors = 0;
+  learn.loopFactor = r && autoTempoOn ? 0.8 : 1;
+  learn.runFull = startBeat <= 1e-6;
+  learn.startTime = performance.now();
+  learn.gidx = learn.groups.findIndex(function(g){
+    return g.start >= startBeat - 1e-6; });
+  if (learn.gidx < 0) learn.gidx = 0;
+  learn.groupHit = {};
+  learn.runTotal = learn.groups.filter(function(g){
+    return g.start >= startBeat - 1e-6 && (!r || g.start < r.end - 1e-6);
+  }).reduce(function(n, g){ return n + g.entries.length; }, 0);
+  learn.bassIdx = learn.bassList.findIndex(function(e){
+    return e[2] >= startBeat - 1e-6; });
+  if (learn.bassIdx < 0) learn.bassIdx = learn.bassList.length;
+  if (waitMode && !r){
+    /* Lange Bass-Einleitung vor dem ersten Melodie-Ton überspringen */
+    while (learn.bassIdx < learn.bassList.length &&
+           learn.bassList[learn.bassIdx][2] < learn.groups[learn.gidx].start - 2.001)
+      learn.bassIdx++;
+  }
+  learn.beatPos = startBeat;
+  setStats(0, learn.runTotal, 0, 0, 0);
+  updateLearnProgress(startBeat);
+  syncPracticeUI();
+  var first = learn.groups[learn.gidx];
+  setMsg("Los geht's! " +
+    (r ? "🔁 Loop Takt " + (r.a + 1) + "–" + (r.b + 1) + ". " : "") +
+    (waitMode
+      ? "⏸ Warte-Modus: Spiel die leuchtende(n) Taste(n): " + groupLabel(first) +
+        " – das Stück wartet."
+      : "Im Tempo (" + Math.round(effectiveTempo()) + " BPM): Spiel die " +
+        "leuchtende(n) Taste(n): " + groupLabel(first) + "." +
+        (metronomeOn ? " 🥁 Metronom läuft." : "")) +
+    (midiConnected ? " Gern auf dem Casio 🎹, deine Anschläge werden geprüft." : ""), "");
   document.getElementById("btnStart").textContent = "↻ Von vorne";
+  if (waitMode){ stopLearnClock(); learn.beatPos = first.start; }
+  else startLearnClock(startBeat);
   showTarget();
 }
 document.getElementById("btnStart").addEventListener("click", startLearn);
@@ -9841,8 +10408,82 @@ document.getElementById("btnCountIn").addEventListener("click", function(){
   this.setAttribute("aria-pressed", countInOn);
   saveSettings();
   setMsg(countInOn
-    ? "Vorzählen an: Beim Start zählt es 1–2–3–4 im Tempo vor. Das Nachspielen wartet ohnehin immer auf die richtige Taste."
-    : "Vorzählen aus. Das Nachspielen wartet immer auf die richtige Taste.", "");
+    ? "Vorzählen an: Beim Start zählt es 1–2–3–4 im Tempo vor."
+    : "Vorzählen aus.", "");
+});
+/* Übe-Schalter: Warte-Modus, Metronom, Auto-Tempo, A-B-Loop */
+document.getElementById("btnWaitMode").addEventListener("click", function(){
+  waitMode = !waitMode;
+  saveSettings(); syncPracticeUI();
+  if (learn.active){
+    var group = learn.groups[learn.gidx];
+    if (waitMode){
+      pauseLearnClock();
+      if (group) learn.beatPos = group.start;
+      setMsg("⏸ Warte-Modus an: Das Stück hält jetzt an jeder Note / jedem " +
+        "Akkord an, bis die richtige(n) Taste(n) gedrückt werden" +
+        (metronomeOn ? " – das Metronom pausiert beim Warten." : "."), "");
+    } else {
+      var startBeat = group ? group.start : learn.beatPos || 0;
+      learn.bassIdx = learn.bassList.findIndex(function(e){
+        return e[2] >= startBeat - 1e-6; });
+      if (learn.bassIdx < 0) learn.bassIdx = learn.bassList.length;
+      startLearnClock(startBeat);
+      setMsg("Warte-Modus aus: Das Stück läuft jetzt im Tempo weiter" +
+        (metronomeOn ? " – 🥁 Metronom läuft." : "."), "");
+    }
+    showTarget();
+  } else {
+    setMsg(waitMode
+      ? "⏸ Warte-Modus an: Das Stück hält an jeder Note / jedem Akkord an, " +
+        "bis die richtige(n) Taste(n) am Casio oder auf dem Bildschirm gedrückt werden."
+      : "Warte-Modus aus: Das Stück läuft im eingestellten Tempo durch – " +
+        "Töne im richtigen Moment treffen!", "");
+  }
+});
+document.getElementById("btnMetronome").addEventListener("click", function(){
+  metronomeOn = !metronomeOn;
+  saveSettings(); syncPracticeUI();
+  if (metronomeOn && learn.active && !waitMode)
+    learn.nextClickBeat = nextClickAfter(currentLearnBeat());
+  setMsg(metronomeOn
+    ? "🥁 Metronom an: dezenter Klick im Tempo, Schlag 1 betont" +
+      (waitMode ? " – im Warte-Modus pausiert es beim Warten." : ".")
+    : "Metronom aus.", "");
+});
+document.getElementById("btnAutoTempo").addEventListener("click", function(){
+  autoTempoOn = !autoTempoOn;
+  saveSettings();
+  if (learn.active && loopRange()){
+    var beat = currentLearnBeat();
+    learn.loopFactor = autoTempoOn ? 0.8 : 1;
+    learn.beatPos = beat;
+    if (!waitMode){
+      learn.clockBeat0 = beat; learn.clockT0 = performance.now();
+      learn.lastBeatMs = learnBeatMs();
+    }
+  }
+  syncPracticeUI();
+  setMsg(autoTempoOn
+    ? "🐢→🐇 Auto-Tempo an: Im A-B-Loop startet es bei 80 % und wird nach " +
+      "jedem fehlerfreien Durchlauf 5 % schneller, bis 100 % Zieltempo."
+    : "Auto-Tempo aus: Der Loop läuft im eingestellten Tempo.", "");
+});
+document.getElementById("btnLoopA").addEventListener("click", function(){
+  setLoop(currentBarIndex(), learn.loopB);
+});
+document.getElementById("btnLoopB").addEventListener("click", function(){
+  setLoop(learn.loopA, currentBarIndex());
+});
+document.getElementById("btnLoopOff").addEventListener("click", function(){
+  clearLoop(false);
+});
+[["loopAInput", "a"], ["loopBInput", "b"]].forEach(function(pair){
+  document.getElementById(pair[0]).addEventListener("change", function(){
+    var v = this.value === "" ? null : parseInt(this.value, 10) - 1;
+    if (pair[1] === "a") setLoop(v, learn.loopB);
+    else setLoop(learn.loopA, v);
+  });
 });
 /* Hören + Linke Hand: überall dieselbe gespeicherte Auswahl */
 document.querySelectorAll(".hear-select").forEach(function(sel){
@@ -9857,12 +10498,15 @@ document.querySelectorAll(".hear-select").forEach(function(sel){
 document.getElementById("lhModeSelect").addEventListener("change", function(){
   lhMode = this.value;
   syncHearUI(); saveSettings();
-  learn.active = false; stopPlayback(); clearTarget();
+  learn.active = false; stopLearnClock(); stopPlayback(); clearTarget();
   learn.list = currentLearnNotes();
+  learn.beatPos = 0;
   setStats(0, learn.list.length, 0, 0, 0);
+  updateLearnProgress(0);
   document.getElementById("btnStart").textContent = "🎯 Nachspielen starten";
   setMsg(lhMode === "both"
-    ? "Linke Hand mitspielen: beide Hände nacheinander – gold ▼ rechts, blau ◆ links, die Taste wartet."
+    ? "Linke Hand mitspielen: beide Hände zusammen – gold ▼ rechts, blau ◆ links" +
+      (waitMode ? ", das Stück wartet auf die Tasten." : ", im Tempo.")
     : lhMode === "auto"
     ? "Linke Hand automatisch: Du spielst die Melodie (gold ▼), die Begleitung erklingt von selbst (blau ◆)" +
       (hearHand("bass") ? "." : " (Hören: " + hearLabel() + " – Begleitung stumm).")
@@ -9870,51 +10514,169 @@ document.getElementById("lhModeSelect").addEventListener("change", function(){
 });
 
 var PRAISE = ["Richtig! 🎵","Genau!","Toll!","Weiter so!","Klasse!","Perfekt!"];
+function noteLearnError(bar){
+  learn.errors++; learn.loopPassErrors++;
+  learn.errorByBar[bar] = (learn.errorByBar[bar] || 0) + 1;
+}
+function missCurrentGroup(silent){
+  var group = learn.groups[learn.gidx];
+  if (!group) return;
+  var missed = group.entries.filter(function(e){ return !learn.groupHit[e[0]]; });
+  missed.forEach(function(e){
+    learn.misses++; learn.idx++;
+    noteLearnError(group.bar);
+  });
+  if (missed.length){
+    learn.streak = 0;
+    if (!silent)
+      setMsg("Verpasst: " + groupLabel(group) + " (Takt " + (group.bar + 1) +
+        ") – weiter geht's!", "bad");
+  }
+  learn.gidx++; learn.groupHit = {}; learn.errOnNote = 0;
+}
+function advanceLearnGroup(){
+  var group = learn.groups[learn.gidx];
+  var r = loopRange();
+  if (waitMode && group){
+    var next = learn.groups[learn.gidx + 1];
+    playAutoBass(group.entries[0],
+      next && (!r || next.start < r.end - 1e-6) ? next.entries[0] : null);
+  }
+  learn.gidx++; learn.groupHit = {}; learn.errOnNote = 0;
+  var nextGroup = learn.groups[learn.gidx];
+  if (r && (!nextGroup || nextGroup.start >= r.end - 1e-6)){
+    if (waitMode){ wrapLearnLoop(); return; }
+    clearTarget();   /* Tempo-Modus: Loop springt am Taktende zurück */
+    return;
+  }
+  if (!nextGroup){
+    if (waitMode){ finishLearn(); return; }
+    clearTarget();   /* letzter Ton: Uhr beendet das Stück am Taktende */
+    return;
+  }
+  if (waitMode){
+    learn.beatPos = nextGroup.start;
+    updateLearnProgress(nextGroup.start);
+  }
+  setMsg(PRAISE[Math.floor(Math.random() * PRAISE.length)] +
+    " Nächster Ton: " + groupLabel(nextGroup) +
+    " · Takt " + (nextGroup.bar + 1), "good");
+  showTarget();
+}
 function learnPress(offset, midi){
-  var curEntry = learn.list[learn.idx];
-  if (!curEntry) return;
-  var want = curEntry[0];
-  if (offset === want){
+  var group = learn.groups[learn.gidx];
+  if (!group) return;
+  var r = loopRange();
+  if (r && group.start >= r.end - 1e-6) return;
+  if (group.offsets.indexOf(offset) >= 0){
+    if (learn.groupHit[offset]) return;   /* Akkord-Taste schon getroffen */
+    if (!waitMode){
+      var beat = currentLearnBeat();
+      var early = Math.min(0.45, 350 / learnBeatMs());
+      if (beat < group.start - early){
+        setMsg("Etwas zu früh – im Tempo bleiben! Gesucht: " +
+          groupLabel(group), "");
+        return;
+      }
+    }
     flash(keyEls[60 + offset - baseMidi], "good", 350);
     particle(60 + offset - baseMidi);
-    learn.streak++; learn.errOnNote = 0;
-    learn.points += 10 + (learn.streak % 5 === 0 ? 15 : 0);
-    learn.idx++;
-    setStats(learn.idx, learn.list.length, learn.points, learn.errors, learn.streak);
-    playAutoBass(curEntry, learn.list[learn.idx] || null);
-    if (learn.idx >= learn.list.length){ finishLearn(); return; }
-    var nextName = midiName(60 + learn.list[learn.idx][0]);
-    setMsg(PRAISE[Math.floor(Math.random() * PRAISE.length)] +
-      " Nächster Ton: " + nextName + learnHandLabel(learn.list[learn.idx]), "good");
-    showTarget();
-  } else {
-    flash(keyEls[60 + offset - baseMidi], "bad", 400);
-    learn.errors++; learn.streak = 0; learn.errOnNote++;
-    learn.points = Math.max(0, learn.points - 3);
-    setStats(learn.idx, learn.list.length, learn.points, learn.errors, learn.streak);
-    var sameClass = ((offset - want) % 12 + 12) % 12 === 0;
-    var hint = sameClass
-      ? "Richtiger Ton, falsche Oktave: gesucht ist " + midiName(60 + want) +
-        (midi !== undefined ? ", gespielt hast du " + midiName(midi) : "") + "."
-      : learn.errOnNote >= 2
-      ? "Tipp: Gesucht ist " + NAMES[((want % 12) + 12) % 12] + " – " +
-        learnTargetLabel(curEntry) + "!"
-      : "Das war " + NAMES[((offset % 12) + 12) % 12] + " – gesucht ist " +
-        learnTargetLabel(curEntry) + ".";
-    setMsg("Knapp daneben! " + hint, "bad");
-    showTarget();
+    learn.groupHit[offset] = true;
+    learn.errOnNote = 0;
+    group.entries.forEach(function(e){
+      if (e[0] !== offset) return;
+      learn.hits++; learn.idx++; learn.streak++;
+      learn.bestStreak = Math.max(learn.bestStreak, learn.streak);
+      learn.points += 10 + (learn.streak % 5 === 0 ? 15 : 0);
+    });
+    setStats(learn.idx, learn.runTotal || learn.list.length,
+      learn.points, learn.errors, learn.streak);
+    if (group.offsets.every(function(o){ return learn.groupHit[o]; }))
+      advanceLearnGroup();
+    else {
+      var open = group.offsets.filter(function(o){ return !learn.groupHit[o]; });
+      setMsg("Gut! Noch dazu: " + open.map(function(o){
+        return midiName(60 + o); }).join(" + ") + " " + groupLabel(group), "good");
+      showTarget();
+    }
+    return;
   }
+  /* Richtige Taste der nächsten Gruppe, nur zu früh: kein Fehler */
+  var nextGroup = learn.groups[learn.gidx + 1];
+  if (!waitMode && nextGroup && nextGroup.offsets.indexOf(offset) >= 0 &&
+      currentLearnBeat() < nextGroup.start){
+    setMsg("Etwas zu früh – erst " + groupLabel(group) + "!", "");
+    return;
+  }
+  flash(keyEls[60 + offset - baseMidi], "bad", 400);
+  learn.wrong++; learn.streak = 0; learn.errOnNote++;
+  noteLearnError(group.bar);
+  learn.points = Math.max(0, learn.points - 3);
+  setStats(learn.idx, learn.runTotal || learn.list.length,
+    learn.points, learn.errors, learn.streak);
+  var want = group.offsets[0];
+  var sameClass = group.offsets.some(function(o){
+    return ((offset - o) % 12 + 12) % 12 === 0; });
+  var hint = sameClass
+    ? "Richtiger Ton, falsche Oktave: gesucht ist " + groupLabel(group) +
+      (midi !== undefined ? ", gespielt hast du " + midiName(midi) : "") + "."
+    : learn.errOnNote >= 2
+    ? "Tipp: Gesucht ist " + groupLabel(group) + "!"
+    : "Das war " + NAMES[((offset % 12) + 12) % 12] + " – gesucht ist " +
+      groupLabel(group) + ".";
+  setMsg("Knapp daneben! " + hint, "bad");
+  showTarget();
+}
+function hardestBarRange(){
+  var bars = learn.bars.length;
+  if (!bars || !learn.errors) return null;
+  var width = Math.min(2, bars), best = null;
+  for (var a = 0; a + width <= bars; a++){
+    var sum = 0;
+    for (var b = a; b < a + width; b++) sum += learn.errorByBar[b] || 0;
+    if (!best || sum > best.sum) best = {a:a, b:a + width - 1, sum:sum};
+  }
+  return best && best.sum > 0 ? best : null;
 }
 function finishLearn(){
-  learn.active = false; clearTarget();
+  if (!learn.active) return;
+  learn.active = false; stopLearnClock(); clearTarget();
   var m = PIECES[learn.melody];
   var secs = Math.round((performance.now() - learn.startTime) / 1000);
-  var stars = learn.errors === 0 ? 3
-    : learn.errors <= Math.max(2, learn.list.length * 0.12) ? 2 : 1;
+  var attempts = learn.hits + learn.misses + learn.wrong;
+  var accuracy = attempts ? learn.hits / attempts : 1;
+  var stars = starsForAccuracy(accuracy);
   learn.points += stars * 50;
-  setStats(learn.list.length, learn.list.length, learn.points, learn.errors, learn.streak);
-  setMsg("🎉 „" + m.title + "“ geschafft! " + learn.points + " Punkte, " +
-    learn.errors + (learn.errors === 1 ? " Fehler" : " Fehler") + ", " + secs + " Sekunden.", "good");
+  learn.beatPos = learn.totalBeats;
+  setStats(learn.runTotal || learn.list.length,
+    learn.runTotal || learn.list.length,
+    learn.points, learn.errors, learn.streak);
+  updateLearnProgress(learn.totalBeats);
+  /* Bestleistung pro Stück (nur komplette Durchläufe ohne Loop) */
+  var best = bestForCurrent(), newBest = false;
+  if (learn.runFull){
+    var all = learnBestAll();
+    var key = learnBestKey(m, learn.section);
+    var prev = all[key] || {points:0, bestStreak:0, stars:0, accuracy:0};
+    var merged = {
+      points: Math.max(prev.points || 0, learn.points),
+      bestStreak: Math.max(prev.bestStreak || 0, learn.bestStreak),
+      stars: Math.max(prev.stars || 0, stars),
+      accuracy: Math.max(prev.accuracy || 0, accuracy)
+    };
+    newBest = merged.points > (prev.points || 0) ||
+      merged.stars > (prev.stars || 0) ||
+      merged.bestStreak > (prev.bestStreak || 0);
+    all[key] = merged;
+    lsSet(LEARN_BEST_KEY, JSON.stringify(all));
+    best = merged;
+    rebuildPieceLists();
+  }
+  learn.hardRange = hardestBarRange();
+  setMsg("🎉 „" + m.title + "“ geschafft! " + starText(stars) + " " +
+    Math.round(accuracy * 100) + " % Treffer, " + learn.points + " Punkte, " +
+    learn.errors + (learn.errors === 1 ? " Fehler" : " Fehler") + ", " +
+    secs + " Sekunden.", "good");
   document.getElementById("btnStart").textContent = "🎯 Nochmal spielen";
   var starsEl = document.getElementById("stars");
   starsEl.innerHTML = "";
@@ -9924,10 +10686,29 @@ function finishLearn(){
     starsEl.appendChild(s);
   }
   document.getElementById("ovTitle").textContent =
-    stars === 3 ? "Fehlerfrei – Bravo! 🌟" : stars === 2 ? "Sehr gut gespielt!" : "Geschafft!";
+    stars === 3 ? (learn.errors === 0 ? "Fehlerfrei – Bravo! 🌟" : "Stark gespielt! 🌟") :
+    stars === 2 ? "Sehr gut gespielt!" :
+    stars === 1 ? "Geschafft!" : "Geschafft – weiter üben!";
   document.getElementById("ovText").textContent =
-    "„" + m.title + "“ · " + learn.points + " Punkte · " + learn.errors +
-    (learn.errors === 1 ? " Fehler" : " Fehler") + " · " + secs + " Sekunden";
+    "„" + m.title + "“ · " + Math.round(accuracy * 100) + " % Treffer (" +
+    learn.hits + " richtig" +
+    (learn.misses ? ", " + learn.misses + " verpasst" : "") +
+    (learn.wrong ? ", " + learn.wrong + " daneben" : "") + ") · " +
+    learn.points + " Punkte · beste Serie " + learn.bestStreak +
+    " · " + secs + " Sekunden";
+  document.getElementById("ovBest").textContent = learn.runFull && best
+    ? (newBest ? "🏆 Neue Bestleistung! " : "Bestleistung: ") +
+      (starText(best.stars) || "noch keine Sterne") + " · " + best.points +
+      " Punkte · beste Serie " + best.bestStreak
+    : "Übe-Durchlauf (Loop/Abschnitt) – für Sterne und Bestleistung das " +
+      "ganze Stück ohne Loop spielen.";
+  var practiceBtn = document.getElementById("ovPractice");
+  if (learn.hardRange){
+    practiceBtn.textContent = "🔁 Schwierige Stellen üben (Takt " +
+      (learn.hardRange.a + 1) + "–" + (learn.hardRange.b + 1) + ")";
+    practiceBtn.classList.remove("hidden");
+  } else practiceBtn.classList.add("hidden");
+  syncPracticeUI();
   document.getElementById("overlay").classList.remove("hidden");
   // kleine Fanfare
   [0,4,7,12].forEach(function(off, i){
@@ -9943,6 +10724,11 @@ function finishLearn(){
 document.getElementById("ovAgain").addEventListener("click", function(){
   document.getElementById("overlay").classList.add("hidden"); startLearn();
 });
+document.getElementById("ovPractice").addEventListener("click", function(){
+  document.getElementById("overlay").classList.add("hidden");
+  if (learn.hardRange) setLoop(learn.hardRange.a, learn.hardRange.b, true);
+  startLearn();
+});
 document.getElementById("ovClose").addEventListener("click", function(){
   document.getElementById("overlay").classList.add("hidden");
 });
@@ -9950,7 +10736,7 @@ document.getElementById("ovClose").addEventListener("click", function(){
 /* Vorhören: erklingt nur die bei „Hören“ gewählte Hand (beide / nur
    rechts / nur links); „Keine“ = nur selbst spielen, kein Vorspielen. */
 document.getElementById("btnPreview").addEventListener("click", function(){
-  if (playing === "preview"){ stopPlayback(); if (learn.active) showTarget(); return; }
+  if (playing === "preview"){ stopPlayback(); if (learn.active){ showTarget(); resumeLearnClock(); } return; }
   if (hearMode === "none"){
     setMsg("Hören: Keine (nur selbst spielen) – zum Vorspielen oben „Hören“ auf " +
       "Beide, Nur rechts oder Nur links stellen.", "");
@@ -10023,7 +10809,7 @@ document.getElementById("btnPreview").addEventListener("click", function(){
     })(entry, at);
   });
   timers.push(setTimeout(function(){
-    stopPlayback(); if (learn.active) showTarget();
+    stopPlayback(); if (learn.active){ showTarget(); resumeLearnClock(); }
   }, total + 400));
 });
 
@@ -16120,7 +16906,7 @@ function setMode(next){
   document.getElementById("panelMidi").classList.toggle("hidden", next !== "midi");
   document.getElementById("panelViz").classList.toggle("hidden", next !== "viz");
   applyKeyboardLayout(false);
-  if (next === "learn" && learn.active) showTarget(); else clearTarget();
+  if (next === "learn" && learn.active){ showTarget(); resumeLearnClock(); } else clearTarget();
   if (next === "sheet") renderSheet(false);
   if (next === "archive"){ updateArchiveCurrentUI(); updateImportUI(); renderArchiveList(); }
   if (next === "sources") renderPieceOverview();
