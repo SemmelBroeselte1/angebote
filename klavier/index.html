@@ -1353,7 +1353,8 @@
           <div class="simplify-levels" role="group" aria-label="Vereinfachungs-Stufe wählen">
             <button class="simplify-level on" id="btnLevelEasy" type="button" aria-pressed="true">
               <b>🧸 Einfach</b>
-              <span>Für Kinder: rechts nur Melodie, links nur Grundtöne.</span>
+              <span>Für Kinder: rechts immer nur 1 Melodieton, links immer
+                nur 1 Grundton – nie Akkorde.</span>
             </button>
             <button class="simplify-level" id="btnLevelClose" type="button" aria-pressed="false">
               <b>🎼 Näher am Original</b>
@@ -11186,10 +11187,14 @@ function exportItemMidi(item){
 /* ----- Vereinfachen in zwei Stufen (MIDI-Import) -----
    Melodie-schonend: Standard ist Original-Tonart und originale Tonhöhe –
    Cis/Fis usw. bleiben exakt erhalten, nichts wird transponiert.
-   Stufe "easy" (🧸 Einfach, stark vereinfacht für Kinder): Rechte Hand
-   nur die Melodie (Tonhöhe/Reihenfolge unverändert, nur sehr kurze
-   Verzierungen raus), linke Hand nur Grundtöne (pro 2 Schlägen der
-   tiefste Ton, Tonklasse exakt).
+   Stufe "easy" (🧸 Einfach, stark vereinfacht für Kinder): STRIKT
+   einstimmig pro Hand – rechte Hand immer nur EIN Melodieton
+   gleichzeitig (keine Akkorde/Begleittöne, auch nicht aus einer
+   Melodie-Spur mit Akkorden; Tonhöhe/Reihenfolge der Melodie
+   unverändert inkl. Cis/Fis, Starts aufs Sechzehntel-Raster, sehr
+   kurze Verzierungen raus), linke Hand immer nur EIN Grundton
+   gleichzeitig und sparsam (höchstens einer pro 2 Schlägen, nie
+   Akkorde). So zeigt auch das Notenblatt nie Notenstapel.
    Stufe "close" (🎼 Näher am Original, vereinfacht): Melodie exakt,
    zusätzlich wichtige Akkordtöne und Begleitfiguren der rechten Hand
    und links Grundton + Quinte/Akkordtöne statt nur Grundton; Rhythmus
@@ -11287,6 +11292,10 @@ function simplifyMidiForKids(notes, bpm, opts){
         return onsets[k] === 1;
       }).length / Math.max(1, onsetKeys.length);
       if (mono < 0.75) return; /* akkordische Begleitung, keine Melodie */
+      if (level === "easy" &&
+          median(g.map(function(n){ return n.midi; })) < splitPoint)
+        return; /* Einfach: tiefe Spur (Bass-Quinten) ist keine Melodie;
+                   "Näher am Original" bleibt unverändert wie bisher */
       var span = Math.max(1, g[g.length - 1].startBeat - g[0].startBeat);
       var avgDur = g.reduce(function(a, n){ return a + n.durBeat; }, 0) / g.length;
       var avgVel = g.reduce(function(a, n){ return a + n.vel; }, 0) / g.length;
@@ -11413,18 +11422,55 @@ function simplifyMidiForKids(notes, bpm, opts){
     keptMelody.push(n);
   });
 
-  /* Rechte Hand: Tonhöhe & Reihenfolge exakt, Dauer höchstens bis zum
-     nächsten Melodie-Ton kürzen (gegen Matschen), nie verlängern. */
-  var right = keptMelody.map(function(n, idx){
-    var next = keptMelody[idx + 1];
-    var dur = n.durBeat;
-    if (next){
-      var gap = next.startBeat - n.startBeat;
-      if (gap > 0 && dur > gap) dur = Math.max(Math.min(gap, 0.5), gap * 0.95);
-    }
-    return {midi:n.midi, startBeat:lightSnap(n.startBeat),
-            durBeat:Math.max(0.2, dur), vel:n.vel, channel:0, track:0};
-  });
+  /* 4b. Stufe "Einfach" strikt einstimmig: Gleichzeitige Akkordtöne
+        (auch aus einer Melodie-Spur, die Akkorde enthält) fallen weg,
+        nur der höchste Ton = die Melodie bleibt. Starts aufs
+        Sechzehntel-Raster, damit auch die Notation nie zwei Töne auf
+        dieselbe Position stapelt; Töne im selben Rasterfeld werden
+        auf den längeren/lauteren reduziert. */
+  var strictSet = null;
+  var right;
+  if (level === "easy"){
+    var strictMelody = [];
+    keptMelody.forEach(function(n){
+      var start = Math.round(n.startBeat / 0.25) * 0.25;
+      var prev = strictMelody[strictMelody.length - 1];
+      if (prev && (start - prev.start <= 0.09 ||
+                   n.startBeat - prev.src.startBeat <= 0.12)){
+        /* Akkord/gleiches Rasterfeld: Melodie = strikt der höchste
+           Ton; bei gleicher Höhe der längere. (Sehr kurze Vorschläge
+           vor einem Hauptton sind oben schon aussortiert.) */
+        var prevWins = prev.src.midi > n.midi ||
+          (prev.src.midi === n.midi && prev.src.durBeat >= n.durBeat);
+        if (!prevWins)
+          strictMelody[strictMelody.length - 1] = {src:n, start:start};
+        return;
+      }
+      strictMelody.push({src:n, start:start});
+    });
+    strictSet = new Set(strictMelody.map(function(e){ return e.src; }));
+    right = strictMelody.map(function(e, idx){
+      var next = strictMelody[idx + 1];
+      var gap = next ? next.start - e.start : 0;
+      var dur = Math.max(e.src.durBeat, 0.25);
+      if (gap > 0) dur = Math.min(dur, gap);
+      return {midi:e.src.midi, startBeat:e.start,
+              durBeat:Math.min(8, dur), vel:e.src.vel, channel:0, track:0};
+    });
+  } else {
+    /* Rechte Hand (Näher am Original): Tonhöhe & Reihenfolge exakt,
+       Dauer höchstens bis zum nächsten Melodie-Ton kürzen. */
+    right = keptMelody.map(function(n, idx){
+      var next = keptMelody[idx + 1];
+      var dur = n.durBeat;
+      if (next){
+        var gap = next.startBeat - n.startBeat;
+        if (gap > 0 && dur > gap) dur = Math.max(Math.min(gap, 0.5), gap * 0.95);
+      }
+      return {midi:n.midi, startBeat:lightSnap(n.startBeat),
+              durBeat:Math.max(0.2, dur), vel:n.vel, channel:0, track:0};
+    });
+  }
 
   /* 5. Linke Hand: pro 2 Schlägen ein einfacher Grundton in
         Originaltonart – der tiefste Begleit-Ton, Tonklasse exakt
@@ -11438,7 +11484,9 @@ function simplifyMidiForKids(notes, bpm, opts){
   }
   var windows = {};
   clean.forEach(function(n){
-    if (melodySet.has(n)) return;
+    /* Einfach: nur die gewählten Melodietöne auslassen – Akkordtöne
+       der Melodie-Spur dürfen als Harmonie-Grundton dienen. */
+    if ((strictSet || melodySet).has(n)) return;
     var w = Math.floor(n.startBeat / 2);
     var cur = windows[w];
     if (!cur) { windows[w] = {bass:null, any:null}; cur = windows[w]; }
@@ -11461,6 +11509,29 @@ function simplifyMidiForKids(notes, bpm, opts){
     if (next && n.startBeat + n.durBeat > next.startBeat)
       n.durBeat = Math.max(0.5, next.startBeat - n.startBeat);
   });
+  if (level === "easy"){
+    /* Linke Hand sparsam & einstimmig: Starts aufs Achtel-Raster,
+       mindestens 1 Schlag Abstand, gleiche Grundtöne hintereinander
+       zu einem längeren Ton zusammenziehen (weniger Noten). */
+    var sparseLeft = [];
+    left.forEach(function(n){
+      n.startBeat = Math.round(n.startBeat / 0.5) * 0.5;
+      var prev = sparseLeft[sparseLeft.length - 1];
+      if (prev && prev.midi === n.midi &&
+          n.startBeat - prev.startBeat <= 2.5){
+        prev.durBeat = Math.min(4, n.startBeat - prev.startBeat + 1.9);
+        return;
+      }
+      if (prev && n.startBeat - prev.startBeat < 1) return;
+      sparseLeft.push(n);
+    });
+    sparseLeft.forEach(function(n, idx){
+      var next = sparseLeft[idx + 1];
+      if (next && n.startBeat + n.durBeat > next.startBeat)
+        n.durBeat = Math.max(0.5, next.startBeat - n.startBeat);
+    });
+    left = sparseLeft;
+  }
 
   /* 6. Stufe "Näher am Original": mehr vom Original behalten.
         Rechts zusätzlich wichtige Akkordtöne/Begleitfiguren, links
@@ -11687,6 +11758,36 @@ function simplifyMidiForKids(notes, bpm, opts){
     }
   }
 
+  if (level === "easy"){
+    /* Sicherheitsnetz: garantiert nie mehr als ein Ton pro Hand
+       gleichzeitig – Überlappungen werden gekürzt, doppelte
+       Startpunkte auf einen Ton reduziert. */
+    function enforceMonophonic(list){
+      var out = [];
+      list.slice().sort(function(a, b){
+        return a.startBeat - b.startBeat || b.midi - a.midi;
+      }).forEach(function(n){
+        var prev = out[out.length - 1];
+        if (prev && n.startBeat - prev.startBeat <= 0.02) return;
+        if (prev && prev.startBeat + prev.durBeat > n.startBeat)
+          prev.durBeat = Math.max(0.1, n.startBeat - prev.startBeat);
+        out.push(n);
+      });
+      return out;
+    }
+    right = enforceMonophonic(right);
+    left = enforceMonophonic(left);
+    /* Linker Grundton nie auf derselben Taste wie der Melodieton. */
+    left.forEach(function(n){
+      var clash = right.some(function(r){
+        return r.midi === n.midi &&
+          r.startBeat < n.startBeat + n.durBeat &&
+          n.startBeat < r.startBeat + r.durBeat;
+      });
+      if (clash && n.midi - 12 >= 36) n.midi -= 12;
+    });
+  }
+
   var simplified = right.concat(left).sort(function(a, b){
     return a.startBeat - b.startBeat || a.midi - b.midi;
   });
@@ -11760,6 +11861,70 @@ function simplifiedItemFrom(original, opts){
     rightCount: result.rightCount, leftCount: result.leftCount,
     accCount: result.accCount || 0
   };
+}
+
+/* Ältere gespeicherte "Einfach"-Fassungen können noch Akkorde/
+   Notenstapel enthalten. Beim Laden erkennen und strikt einstimmig
+   neu erzeugen (rechts nur Melodieton, links nur Grundton), damit
+   Notenblatt und Nachspielen sofort die einfache Fassung zeigen.
+   Tempo bleibt (wurde beim Vereinfachen schon ggf. verlangsamt). */
+function easyItemNeedsRepair(item){
+  if (!item || !item.simplified ||
+      simplifyLevelOf(item) !== "easy") return false;
+  var byTrack = {};
+  (item.notes || []).forEach(function(n){
+    (byTrack[n.track || 0] = byTrack[n.track || 0] || []).push(n);
+  });
+  return Object.keys(byTrack).some(function(t){
+    var own = byTrack[t].slice().sort(function(a, b){
+      return a.startBeat - b.startBeat || b.midi - a.midi;
+    });
+    for (var i = 1; i < own.length; i++){
+      var prev = own[i - 1], n = own[i];
+      if (n.startBeat < prev.startBeat + (prev.durBeat || 0) - 0.02)
+        return true; /* gleichzeitig/überlappend = Akkord/Stapel */
+      if (+t === 1 && n.startBeat - prev.startBeat < 0.9)
+        return true; /* linke Hand zu dicht (Begleitfiguren) */
+    }
+    return false;
+  });
+}
+function repairEasyItem(item, persist){
+  if (!easyItemNeedsRepair(item)) return false;
+  var trackNames = {};
+  (item.tracks || []).forEach(function(t){
+    if (t && typeof t.index === "number") trackNames[t.index] = t.name || "";
+  });
+  var result = simplifyMidiForKids(item.notes, item.tempoBpm,
+    {level:"easy", slowDown:false, whiteKeysOnly:false, splitPoint:60,
+     trackNames:trackNames});
+  if (!result.notes.length) return false;
+  item.notes = result.notes;
+  item.rightCount = result.rightCount;
+  item.leftCount = result.leftCount;
+  item.accCount = 0;
+  item.durationBeat = result.notes.reduce(function(m, n){
+    return Math.max(m, n.startBeat + n.durBeat);
+  }, 0);
+  item.durationMs = item.durationBeat * 60000 / result.bpm;
+  function handTrack(index, name, channel){
+    var own = result.notes.filter(function(n){ return n.track === index; });
+    return {index:index, name:name, channels:[channel], programs:[0],
+      noteCount:own.length,
+      median:own.length ? medianOf(own.map(function(n){ return n.midi; })) : 60,
+      min:own.length ? Math.min.apply(null, own.map(function(n){ return n.midi; })) : null,
+      max:own.length ? Math.max.apply(null, own.map(function(n){ return n.midi; })) : null};
+  }
+  item.tracks = [handTrack(0, "Rechte Hand", 0),
+                 handTrack(1, "Linke Hand", 1)];
+  item.channels = Array.from(new Set(result.notes.map(function(n){
+    return n.channel;
+  }))).sort(function(a, b){ return a - b; });
+  item.easyStrict = true;
+  if (persist && typeof storagePutArchive === "function"){
+    try { storagePutArchive(cloneItem(item)); } catch (e) { /* nur Anzeige */ }
+  }
+  return true;
 }
 
 /* ----- Notation aus Aufnahme/MIDI rekonstruieren ----- */
@@ -12040,6 +12205,7 @@ function buildNotationData(item){
     grid:grid, handMode:handMode};
 }
 function dynamicPieceFromItem(item, pieceId){
+  repairEasyItem(item, false); /* Einfach nie mit Notenstapeln zeigen */
   var data = buildNotationData(item);
   var gridName = data.grid <= 0.125 ? "32stel" : "Sechzehntel";
   var isImport = item.source === "import";
@@ -12072,7 +12238,8 @@ function dynamicPieceFromItem(item, pieceId){
             "Schlagzeug, doppelte Spuren und sehr schnelle Verzierungen " +
             "entfernt"
           : "🧸 Einfache Fassung für Kinder: Schlagzeug entfernt, " +
-            "rechte Hand nur Melodie, linke Hand nur Grundtöne") +
+            "rechte Hand immer nur ein Melodieton, linke Hand immer " +
+            "nur ein Grundton, keine Akkorde") +
         (item.simplifyWhite
           ? ", auf weiße Tasten transponiert (Tonhöhe geändert)"
           : ", Melodie in Original-Tonhöhe") +
@@ -12512,7 +12679,8 @@ function generateSimplifyLevel(level){
     (importedOriginal.notes || []).length + " → " +
     item.notes.length + " Töne (rechte Hand " + item.rightCount +
     (level === "close" && item.accCount
-      ? ", davon " + item.accCount + " Akkord-/Begleittöne" : "") +
+      ? ", davon " + item.accCount + " Akkord-/Begleittöne"
+      : level === "easy" ? ", immer nur 1 Ton pro Hand" : "") +
     ", linke Hand " + item.leftCount + ") · " + shiftText + " · Tempo " +
     Math.round(item.tempoBpm) + " BPM" +
     (opts.slowDown ? " (80 %)" : "") +
@@ -12956,8 +13124,10 @@ function initArchiveUI(){
     archiveLoaded = true;
     /* Gespeicherte Stücke sofort im Nachspielen/Notenblatt auswählbar */
     archiveItems.forEach(function(item){
-      try { ensureDynamicPiece(item, "archive-" + item.id); }
-      catch (e) { /* defekter Eintrag blockiert die übrigen nicht */ }
+      try {
+        repairEasyItem(item, true); /* alte Einfach-Fassung einstimmig */
+        ensureDynamicPiece(item, "archive-" + item.id);
+      } catch (e) { /* defekter Eintrag blockiert die übrigen nicht */ }
     });
     rebuildPieceLists();
     renderArchiveList();
