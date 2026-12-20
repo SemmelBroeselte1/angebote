@@ -600,7 +600,7 @@
   .midi-drop small{display:block; margin-top:5px; font-size:13px; font-weight:600; color:var(--ink-soft);}
   .midi-drop.drag{border-color:var(--accent); background:var(--chip-on); color:var(--chip-on-ink);}
   .midi-drop.drag small{color:inherit;}
-  /* Für Kinder vereinfachen (MIDI-Import) */
+  /* Vereinfachen in zwei Stufen (MIDI-Import) */
   .simplify-box{margin-top:12px; background:var(--panel); border:1.5px solid var(--panel-brd);
     border-radius:14px; padding:11px 12px; min-width:0;}
   .simplify-box h4{margin:0 0 4px; font-size:15.5px; font-family:Georgia,"Times New Roman",serif;}
@@ -613,8 +613,20 @@
   .simplify-check input{width:20px; height:20px; accent-color:var(--accent); flex:none;}
   .simplify-box .archive-actions{margin-top:8px;}
   .simplify-box .bigbtn{flex:1 1 200px;}
-  .version-toggle{display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;}
-  .version-toggle .chip{flex:1 1 120px; min-height:42px;}
+  /* Zwei Vereinfachungs-Stufen: Einfach / Näher am Original */
+  .simplify-levels{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px;}
+  .simplify-level{display:flex; flex-direction:column; gap:3px; align-items:flex-start;
+    text-align:left; min-width:0; min-height:44px; padding:9px 11px; border-radius:12px;
+    border:1.5px solid var(--panel-brd); background:var(--chip); color:var(--ink);}
+  .simplify-level b{font-size:14.5px; line-height:1.25; overflow-wrap:anywhere;}
+  .simplify-level span{font-size:12.5px; line-height:1.4; font-weight:600;
+    color:var(--ink-soft); overflow-wrap:anywhere;}
+  .simplify-level.on{background:var(--chip-on); color:var(--chip-on-ink);
+    border-color:transparent;}
+  .simplify-level.on span{color:inherit; opacity:.92;}
+  .version-toggle{display:flex; gap:6px; flex-wrap:nowrap; margin-top:8px;}
+  .version-toggle .chip{flex:1 1 0; min-width:0; min-height:42px;
+    padding:7px 6px; overflow-wrap:anywhere;}
   .simplify-box .archive-status{margin-top:8px;}
   .archive-library{margin-top:10px;}
   .archive-lib-head{display:flex; gap:8px; align-items:baseline; flex-wrap:wrap;}
@@ -1334,10 +1346,21 @@
           <button class="chip" id="btnImportExport" type="button" disabled>⬇ Als MIDI exportieren</button>
         </div>
         <div class="simplify-box" id="simplifyBox">
-          <h4>🧸 Für Kinder / einfach vereinfachen</h4>
-          <p>Melodie bleibt <b>exakt in Original-Tonhöhe</b> (auch Cis/Fis),
-            nur Begleit- und Akkordtöne werden ausgedünnt, links einfache
-            Grundtöne in Originaltonart. Original bleibt erhalten und umschaltbar.</p>
+          <h4>🎹 Vereinfachen – zwei Stufen</h4>
+          <p>Melodie bleibt in beiden Stufen <b>exakt in Original-Tonhöhe</b>
+            (auch Cis/Fis). Original bleibt erhalten; oben/unten jederzeit
+            zwischen <b>Original / Einfach / Näher am Original</b> umschalten.</p>
+          <div class="simplify-levels" role="group" aria-label="Vereinfachungs-Stufe wählen">
+            <button class="simplify-level on" id="btnLevelEasy" type="button" aria-pressed="true">
+              <b>🧸 Einfach</b>
+              <span>Für Kinder: rechts nur Melodie, links nur Grundtöne.</span>
+            </button>
+            <button class="simplify-level" id="btnLevelClose" type="button" aria-pressed="false">
+              <b>🎼 Näher am Original</b>
+              <span>Melodie exakt + Akkordtöne &amp; Begleitfiguren, links
+                Grundton + Quinte/Akkorde, Rhythmus weitgehend original.</span>
+            </button>
+          </div>
           <div class="simplify-opts">
             <label class="archive-field"><span class="lbl">Tonart</span>
               <select id="simplifyKey">
@@ -1351,12 +1374,13 @@
             </label>
           </div>
           <div class="archive-actions">
-            <button class="bigbtn" id="btnSimplify" type="button" disabled>🧸 Für Kinder vereinfachen</button>
-            <button class="bigbtn hidden" id="btnSimplifyLearn" type="button">▶ Jetzt nachspielen (vereinfacht)</button>
+            <button class="bigbtn" id="btnSimplify" type="button" disabled>🧸 Einfach vereinfachen</button>
+            <button class="bigbtn hidden" id="btnSimplifyLearn" type="button">▶ Jetzt nachspielen (Einfach)</button>
           </div>
-          <div class="version-toggle hidden" id="importVersionToggle" role="group" aria-label="Fassung wählen">
+          <div class="version-toggle hidden" id="importVersionToggle" role="group" aria-label="Fassung wählen: Original, Einfach oder Näher am Original">
             <button class="chip" id="btnImportVersionOriginal" type="button" aria-pressed="false">Original</button>
-            <button class="chip" id="btnVersionSimplified" type="button" aria-pressed="false">🧸 Vereinfacht</button>
+            <button class="chip" id="btnVersionEasy" type="button" aria-pressed="false">🧸 Einfach</button>
+            <button class="chip" id="btnVersionClose" type="button" aria-pressed="false">🎼 Näher am Original</button>
           </div>
           <p class="archive-status simplify-status" id="simplifyStatus" aria-live="polite">Erst eine MIDI-Datei laden, dann vereinfachen.</p>
         </div>
@@ -9212,7 +9236,8 @@ function rebuildPieceLists(){
         var item = piece.archiveItem || {};
         var o = document.createElement("option");
         o.value = i;
-        o.textContent = (item.simplified ? "🧸 "
+        o.textContent = (item.simplified
+          ? (item.simplifyLevel === "close" ? "🎼 " : "🧸 ")
           : item.source === "import" ? "📥 "
           : item.source === "custom" ? "✏️ " : "🎙 ") + piece.title;
         dgroup.appendChild(o);
@@ -10567,10 +10592,31 @@ document.getElementById("btnCustomDelete").addEventListener("click", function(){
 var archiveItems = [], archiveLoaded = false;
 var archiveStorageMode = "IndexedDB";
 var importedItem = null, importReturnToSheet = false;
-/* MIDI-Import: Original und vereinfachte Fassung nebeneinander;
-   importedItem zeigt immer auf die aktive Fassung. */
-var importedOriginal = null, importedSimplified = null;
+/* MIDI-Import: Original und beide Vereinfachungs-Stufen nebeneinander;
+   importedItem zeigt immer auf die aktive Fassung.
+   importVersion: "original" | "easy" (🧸 Einfach) | "close"
+   (🎼 Näher am Original). simplifyLevel ist die im Vereinfachen-Kasten
+   gewählte Stufe. */
+var importedOriginal = null;
+var importedSimplifiedEasy = null, importedSimplifiedClose = null;
 var importVersion = "original";
+var simplifyLevel = "easy";
+function simplifiedForLevel(level){
+  return level === "close" ? importedSimplifiedClose : importedSimplifiedEasy;
+}
+function setSimplifiedForLevel(level, item){
+  if (level === "close") importedSimplifiedClose = item;
+  else importedSimplifiedEasy = item;
+}
+function anySimplified(){
+  return importedSimplifiedEasy || importedSimplifiedClose;
+}
+function simplifyLevelOf(item){
+  return item && item.simplifyLevel === "close" ? "close" : "easy";
+}
+function simplifyLevelLabel(level){
+  return level === "close" ? "🎼 Näher am Original" : "🧸 Einfach";
+}
 var archiveRenameId = null, archiveDeleteConfirmId = null;
 var archiveMidiHeld = {}, archivePedalChannels = {};
 
@@ -11137,24 +11183,29 @@ function exportItemMidi(item){
     (item.exportSuffix || "") + ".mid", "audio/midi");
 }
 
-/* ----- Für Kinder vereinfachen (MIDI-Import) -----
+/* ----- Vereinfachen in zwei Stufen (MIDI-Import) -----
    Melodie-schonend: Standard ist Original-Tonart und originale Tonhöhe –
    Cis/Fis usw. bleiben exakt erhalten, nichts wird transponiert.
-   Rechte Hand: Die Melodie-Noten bleiben in Tonhöhe und Reihenfolge
-   unverändert; entfernt werden nur Begleit-/Akkordtöne (gleichzeitige
-   tiefere Töne, andere Spuren) und sehr kurze Verzierungen (Vorschläge/
-   Triller). Starts werden höchstens minimal (≤0,04 Beats) auf das
-   Achtel-Raster gerückt, Melodie-Töne werden nie gelöscht oder hörbar
-   verschoben. Linke Hand: einfache Grundtöne in Originaltonart, pro
-   2 Schlägen der tiefste Ton (Tonklasse exakt, ggf. oktaviert in einen
-   gut spielbaren Bereich). Schlagzeug (Kanal 10, 0-basiert 9) raus.
-   Nur auf ausdrücklichen Wunsch ("weiße Tasten", stärkerer Eingriff)
-   wird alles transponiert, sodass möglichst wenige schwarze Tasten
-   vorkommen – dann ändert sich die Tonhöhe der Melodie.
+   Stufe "easy" (🧸 Einfach, stark vereinfacht für Kinder): Rechte Hand
+   nur die Melodie (Tonhöhe/Reihenfolge unverändert, nur sehr kurze
+   Verzierungen raus), linke Hand nur Grundtöne (pro 2 Schlägen der
+   tiefste Ton, Tonklasse exakt).
+   Stufe "close" (🎼 Näher am Original, vereinfacht): Melodie exakt,
+   zusätzlich wichtige Akkordtöne und Begleitfiguren der rechten Hand
+   und links Grundton + Quinte/Akkordtöne statt nur Grundton; Rhythmus
+   weitgehend wie im Original. Entfernt werden nur Schlagzeug, doppelte
+   Spuren/Oktav-Dopplungen und sehr schnelle Verzierungen.
+   Starts werden höchstens minimal (≤0,04 Beats) auf das Achtel-Raster
+   gerückt, Melodie-Töne werden nie gelöscht oder hörbar verschoben.
+   Schlagzeug (Kanal 10, 0-basiert 9) raus. Nur auf ausdrücklichen
+   Wunsch ("weiße Tasten", stärkerer Eingriff) wird alles transponiert,
+   sodass möglichst wenige schwarze Tasten vorkommen – dann ändert sich
+   die Tonhöhe der Melodie.
    Gerechnet wird in Beats (startBeat/durBeat) wie in der vorhandenen
    Datenstruktur; startMs/durMs folgen aus dem (ggf. langsameren) Tempo. */
 function simplifyMidiForKids(notes, bpm, opts){
   opts = opts || {};
+  var level = opts.level === "close" ? "close" : "easy";
   /* Standard: NICHT transponieren – nur wenn ausdrücklich gewünscht. */
   var whiteKeysOnly = opts.whiteKeysOnly === true;
   var slowDown = !!opts.slowDown;
@@ -11411,19 +11462,245 @@ function simplifyMidiForKids(notes, bpm, opts){
       n.durBeat = Math.max(0.5, next.startBeat - n.startBeat);
   });
 
+  /* 6. Stufe "Näher am Original": mehr vom Original behalten.
+        Rechts zusätzlich wichtige Akkordtöne/Begleitfiguren, links
+        Grundton + Quinte/Akkordtöne. Rhythmus (Starts/Längen) bleibt
+        weitgehend original; raus fliegen nur doppelte Spuren,
+        Oktav-Dopplungen und sehr schnelle Verzierungen. */
+  var accCount = 0;
+  if (level === "close"){
+    /* Überlappungsbereich 55–59: linke Hand, wenn die Spur tief liegt
+       oder gleichzeitig ein Bass-Ton erklingt, sonst rechte Hand. */
+    var trackMidis = {}, bassBuckets = {};
+    clean.forEach(function(n){
+      (trackMidis[n.track] = trackMidis[n.track] || []).push(n.midi);
+      if (n.midi < 48) bassBuckets[Math.round(n.startBeat / 0.06)] = true;
+    });
+    var trackMedian = {};
+    Object.keys(trackMidis).forEach(function(t){
+      trackMedian[t] = median(trackMidis[t]);
+    });
+    function isLeftNote(n){
+      if (n.midi < splitPoint - 5) return true;
+      if (n.midi >= splitPoint) return false;
+      if (trackMedian[n.track] < splitPoint - 2) return true;
+      var b = Math.round(n.startBeat / 0.06);
+      return !!(bassBuckets[b - 1] || bassBuckets[b] || bassBuckets[b + 1]);
+    }
+    /* Doppelte Spuren: gleicher Ton am selben Moment nur einmal. */
+    function dedupeNotes(list){
+      var byKey = {};
+      list.forEach(function(n){
+        var key = n.midi + "|" + Math.round(n.startBeat / 0.06);
+        var old = byKey[key];
+        if (!old || n.vel > old.vel ||
+            (n.vel === old.vel && n.durBeat > old.durBeat)) byKey[key] = n;
+      });
+      return Object.keys(byKey).map(function(k){ return byKey[k]; })
+        .sort(function(a, b){
+          return a.startBeat - b.startBeat || a.midi - b.midi;
+        });
+    }
+    function onsetClusters(list){
+      var clusters = [];
+      list.forEach(function(n){
+        var last = clusters[clusters.length - 1];
+        if (last && n.startBeat - last[0].startBeat <= 0.06) last.push(n);
+        else clusters.push([n]);
+      });
+      return clusters;
+    }
+    function shortenSamePitch(list){
+      var byPitch = {};
+      list.forEach(function(n){
+        (byPitch[n.midi] = byPitch[n.midi] || []).push(n);
+      });
+      Object.keys(byPitch).forEach(function(midi){
+        var own = byPitch[midi].sort(function(a, b){
+          return a.startBeat - b.startBeat;
+        });
+        own.forEach(function(n, idx){
+          var next = own[idx + 1];
+          if (next && n.startBeat + n.durBeat > next.startBeat)
+            n.durBeat = Math.max(0.2, next.startBeat - n.startBeat);
+        });
+      });
+      return list;
+    }
+
+    /* Rechte Hand: Akkordtöne/Begleitfiguren dazu (max. 2 pro Moment,
+       keine Oktav-/Unisono-Dopplung der Melodie, nichts über der
+       gleichzeitigen Melodie, sehr kurze Verzierungen raus). */
+    var melodyByBucket = {};
+    keptMelody.forEach(function(n){
+      var b = Math.round(n.startBeat / 0.06);
+      if (!melodyByBucket[b] || n.midi > melodyByBucket[b].midi)
+        melodyByBucket[b] = n;
+    });
+    function melodyNear(start){
+      var b = Math.round(start / 0.06);
+      return melodyByBucket[b - 1] || melodyByBucket[b] ||
+             melodyByBucket[b + 1] || null;
+    }
+    var accPool = dedupeNotes(clean.filter(function(n){
+      return !melodySet.has(n) && !isLeftNote(n) &&
+             n.midi >= splitPoint - 5 && n.durBeat >= 0.16;
+    })).filter(function(n){
+      var m = melodyNear(n.startBeat);
+      if (!m) return true;
+      var diff = n.midi - m.midi;
+      return diff < 0 && diff !== -12 && diff >= -17;
+    });
+    var rightAcc = [];
+    onsetClusters(accPool).forEach(function(cluster){
+      /* Oktav-Dopplungen innerhalb des Moments: tieferen Ton behalten */
+      var pitches = {};
+      cluster.forEach(function(n){ pitches[n.midi] = true; });
+      var own = cluster.filter(function(n){ return !pitches[n.midi - 12]; });
+      own.sort(function(a, b){
+        function score(n){
+          var m = melodyNear(n.startBeat);
+          return Math.min(n.durBeat, 2) * 4 + n.vel * 6 -
+            (m ? Math.abs(m.midi - n.midi) * 0.35
+               : Math.max(0, 72 - n.midi) * 0.1);
+        }
+        return score(b) - score(a);
+      });
+      own.slice(0, 2).forEach(function(n){
+        rightAcc.push({midi:n.midi, startBeat:lightSnap(n.startBeat),
+          durBeat:Math.max(0.2, n.durBeat), vel:Math.min(n.vel, 0.92),
+          channel:0, track:0});
+      });
+    });
+    shortenSamePitch(rightAcc);
+    accCount = rightAcc.length;
+    right = right.concat(rightAcc).sort(function(a, b){
+      return a.startBeat - b.startBeat || b.midi - a.midi;
+    });
+
+    /* Linke Hand: Original-Begleitung behalten (max. 3 Töne pro Moment,
+       Oktav-Dopplungen und sehr kurze Verzierungen raus). Besteht sie
+       in einem 2-Schlag-Fenster nur aus einem Grundton, kommt die
+       Quinte dazu; fehlt sie ganz, Grundton + Quinte (+ Terz, wenn im
+       Fenster hörbar) aus den Akkorden erzeugen. */
+    function foldExtreme(midi){
+      var m = midi;
+      while (m < 36) m += 12;
+      while (m >= 72) m -= 12;
+      return m;
+    }
+    function fifthAbove(rootMidi){
+      var fifth = rootMidi + 7;
+      if (fifth >= splitPoint) fifth -= 12;
+      return fifth === rootMidi ? null : fifth;
+    }
+    /* Harmonie-Töne für Quinte/Terz: Melodie + Begleitung, aber keine
+       Kopien der Melodie aus doppelten Spuren. */
+    var melodyKeys = {};
+    keptMelody.forEach(function(n){
+      melodyKeys[n.midi + "|" + Math.round(n.startBeat / 0.06)] = true;
+    });
+    var harmonyNotes = keptMelody.concat(dedupeNotes(clean.filter(function(n){
+      return !melodySet.has(n) &&
+        !melodyKeys[n.midi + "|" + Math.round(n.startBeat / 0.06)];
+    })));
+    function fifthClashes(windowIdx, fifth){
+      var pc = ((fifth % 12) + 12) % 12;
+      return harmonyNotes.some(function(n){
+        if (Math.floor(n.startBeat / 2) !== windowIdx) return false;
+        var npc = ((n.midi % 12) + 12) % 12;
+        return npc === (pc + 1) % 12 || npc === (pc + 11) % 12;
+      });
+    }
+    var leftPool = dedupeNotes(clean.filter(function(n){
+      return !melodySet.has(n) && isLeftNote(n);
+    })).filter(function(n){
+      if (n.durBeat >= 0.2) return true;
+      var eighth = Math.round(n.startBeat / 0.5) * 0.5;
+      return Math.abs(eighth - n.startBeat) <= 0.06;
+    });
+    if (leftPool.length){
+      var leftClose = [];
+      onsetClusters(leftPool).forEach(function(cluster){
+        var pitches = {};
+        cluster.forEach(function(n){ pitches[n.midi] = true; });
+        cluster.filter(function(n){ return !pitches[n.midi - 12]; })
+          .sort(function(a, b){ return a.midi - b.midi; })
+          .slice(0, 3)
+          .forEach(function(n){
+            leftClose.push({midi:foldExtreme(n.midi),
+              startBeat:lightSnap(n.startBeat),
+              durBeat:Math.max(0.25, n.durBeat),
+              vel:Math.min(n.vel, 0.9), channel:1, track:1});
+          });
+      });
+      var leftWindows = {};
+      leftClose.forEach(function(n){
+        var w = Math.floor(n.startBeat / 2);
+        (leftWindows[w] = leftWindows[w] || []).push(n);
+      });
+      Object.keys(leftWindows).forEach(function(w){
+        var own = leftWindows[w];
+        var pcs = {};
+        own.forEach(function(n){ pcs[((n.midi % 12) + 12) % 12] = true; });
+        if (Object.keys(pcs).length !== 1) return; /* schon Akkord/Figur */
+        var root = own.slice().sort(function(a, b){
+          return a.midi - b.midi;
+        })[0];
+        var fifth = fifthAbove(root.midi);
+        if (fifth === null || fifthClashes(+w, fifth)) return;
+        leftClose.push({midi:fifth, startBeat:own[0].startBeat,
+          durBeat:Math.max(0.9, Math.min(1.8, root.durBeat)),
+          vel:Math.min(root.vel, 0.8), channel:1, track:1});
+      });
+      left = shortenSamePitch(leftClose).sort(function(a, b){
+        return a.startBeat - b.startBeat || a.midi - b.midi;
+      });
+    } else {
+      var additions = [];
+      left.forEach(function(root){
+        var w = Math.floor(root.startBeat / 2);
+        var fifth = fifthAbove(root.midi);
+        if (fifth !== null && !fifthClashes(w, fifth))
+          additions.push({midi:fifth, startBeat:root.startBeat,
+            durBeat:root.durBeat, vel:Math.min(root.vel, 0.8),
+            channel:1, track:1});
+        var rootPc = ((root.midi % 12) + 12) % 12, third = null;
+        harmonyNotes.forEach(function(n){
+          if (Math.floor(n.startBeat / 2) !== w) return;
+          var npc = ((n.midi % 12) + 12) % 12;
+          if (npc === (rootPc + 4) % 12) third = 4;
+          else if (npc === (rootPc + 3) % 12 && third === null) third = 3;
+        });
+        if (third !== null){
+          var thirdMidi = root.midi + third;
+          if (thirdMidi >= splitPoint) thirdMidi -= 12;
+          if (thirdMidi !== root.midi && thirdMidi !== fifth)
+            additions.push({midi:thirdMidi, startBeat:root.startBeat,
+              durBeat:root.durBeat, vel:Math.min(root.vel, 0.75),
+              channel:1, track:1});
+        }
+      });
+      left = shortenSamePitch(left.concat(additions)).sort(function(a, b){
+        return a.startBeat - b.startBeat || a.midi - b.midi;
+      });
+    }
+  }
+
   var simplified = right.concat(left).sort(function(a, b){
     return a.startBeat - b.startBeat || a.midi - b.midi;
   });
 
-  /* 6. Optional: Tempo auf 80 % (Beats/Tonhöhen bleiben, ms länger) */
+  /* 7. Optional: Tempo auf 80 % (Beats/Tonhöhen bleiben, ms länger) */
   var newBpm = bpm * (slowDown ? 0.8 : 1);
   var msPerBeat = 60000 / newBpm;
   simplified.forEach(function(n){
     n.startMs = n.startBeat * msPerBeat;
     n.durMs = Math.max(30, n.durBeat * msPerBeat);
   });
-  return {notes:simplified, bpm:newBpm, shift:shift,
-          rightCount:right.length, leftCount:left.length};
+  return {notes:simplified, bpm:newBpm, shift:shift, level:level,
+          rightCount:right.length, leftCount:left.length,
+          accCount:accCount};
 }
 function simplifiedItemFrom(original, opts){
   opts = opts || {};
@@ -11447,13 +11724,16 @@ function simplifiedItemFrom(original, opts){
       max:own.length ? Math.max.apply(null, own.map(function(n){ return n.midi; })) : null};
   }
   var white = opts.whiteKeysOnly === true;
+  var level = result.level;
+  var previous = simplifiedForLevel(level);
   var now = Date.now();
   return {
-    id: (importedSimplified && importedSimplified.id) ||
-        original.id + "-einfach",
-    archiveId: importedSimplified ? importedSimplified.archiveId : null,
+    id: (previous && previous.id) ||
+        original.id + (level === "close" ? "-originalnah" : "-einfach"),
+    archiveId: previous ? previous.archiveId : null,
     title: original.title, source: "import", fileName: original.fileName || "",
-    simplified: true, exportSuffix: "_einfach",
+    simplified: true, simplifyLevel: level,
+    exportSuffix: level === "close" ? "_originalnah" : "_einfach",
     exportBaseName: original.exportBaseName || original.title,
     simplifyShift: result.shift, simplifySlow: !!opts.slowDown,
     simplifyWhite: white,
@@ -11477,7 +11757,8 @@ function simplifiedItemFrom(original, opts){
       return n.channel;
     }))).sort(function(a, b){ return a - b; }),
     programsByChannel: {"0":0, "1":0}, programEvents: [],
-    rightCount: result.rightCount, leftCount: result.leftCount
+    rightCount: result.rightCount, leftCount: result.leftCount,
+    accCount: result.accCount || 0
   };
 }
 
@@ -11763,10 +12044,13 @@ function dynamicPieceFromItem(item, pieceId){
   var gridName = data.grid <= 0.125 ? "32stel" : "Sechzehntel";
   var isImport = item.source === "import";
   var isCustom = item.source === "custom";
+  var level = simplifyLevelOf(item);
   return {
     id: pieceId,
-    title: item.title + (item.simplified && !/einfach/i.test(item.title)
-      ? " 🧸 (einfach für Kinder)" : ""),
+    title: item.title + (item.simplified &&
+        !/einfach|näher am original/i.test(item.title)
+      ? (level === "close" ? " 🎼 (näher am Original, vereinfacht)"
+                           : " 🧸 (einfach für Kinder)") : ""),
     composer: isImport ? "MIDI-Datei" + (item.fileName ? " · " + item.fileName : "")
                        : isCustom ? "Eigenes Stück" : "Eigene Aufnahme",
     diff: 1, tempo: Math.round(clampNum(item.tempoBpm, 20, 300, 100)),
@@ -11781,8 +12065,14 @@ function dynamicPieceFromItem(item, pieceId){
                         "vor Weitergabe prüfen"
                       : isCustom ? "Eigenes Stück" : "Eigene Aufnahme",
     status: (item.simplified
-      ? "🧸 Einfache Fassung für Kinder: Schlagzeug entfernt, rechte Hand " +
-        "Melodie, linke Hand Grundtöne" +
+      ? (level === "close"
+          ? "🎼 Näher am Original (vereinfacht): Melodie exakt, dazu " +
+            "wichtige Akkordtöne/Begleitfiguren rechts, links Grundton + " +
+            "Quinte/Akkorde, Rhythmus weitgehend original; nur " +
+            "Schlagzeug, doppelte Spuren und sehr schnelle Verzierungen " +
+            "entfernt"
+          : "🧸 Einfache Fassung für Kinder: Schlagzeug entfernt, " +
+            "rechte Hand nur Melodie, linke Hand nur Grundtöne") +
         (item.simplifyWhite
           ? ", auf weiße Tasten transponiert (Tonhöhe geändert)"
           : ", Melodie in Original-Tonhöhe") +
@@ -12115,6 +12405,18 @@ function updateArchiveCurrentUI(){
       "Bildschirmtasten, Computertastatur und Casio-Tasten werden aufgenommen.", "");
   }
 }
+function syncSimplifyLevelUI(){
+  [["btnLevelEasy", "easy"], ["btnLevelClose", "close"]].forEach(function(pair){
+    var btn = archiveEl(pair[0]);
+    if (!btn) return;
+    var active = simplifyLevel === pair[1];
+    btn.classList.toggle("on", active);
+    btn.setAttribute("aria-pressed", active ? "true" : "false");
+  });
+  var simplifyBtn = archiveEl("btnSimplify");
+  if (simplifyBtn) simplifyBtn.textContent = simplifyLevel === "close"
+    ? "🎼 Näher am Original vereinfachen" : "🧸 Einfach vereinfachen";
+}
 function updateImportUI(){
   var has = !!importedItem;
   ["btnImportPlay","btnImportLearn","btnImportNotes","btnImportSave",
@@ -12123,20 +12425,31 @@ function updateImportUI(){
       var el = archiveEl(id);
       if (el) el.disabled = !has;
     });
+  syncSimplifyLevelUI();
+  var activeSimplified = importVersion !== "original"
+    ? simplifiedForLevel(importVersion) : null;
   var learnBtn = archiveEl("btnImportLearn");
-  if (learnBtn) learnBtn.textContent = importedSimplified &&
-      importVersion === "simplified"
-    ? "▶ Jetzt nachspielen (vereinfacht)" : "▶ Jetzt nachspielen";
+  if (learnBtn) learnBtn.textContent = activeSimplified
+    ? "▶ Jetzt nachspielen (" +
+      (importVersion === "close" ? "Näher am Original" : "Einfach") + ")"
+    : "▶ Jetzt nachspielen";
   var simplifyLearn = archiveEl("btnSimplifyLearn");
-  if (simplifyLearn)
-    simplifyLearn.classList.toggle("hidden", !importedSimplified);
+  if (simplifyLearn){
+    var learnItem = activeSimplified || anySimplified();
+    simplifyLearn.classList.toggle("hidden", !learnItem);
+    if (learnItem) simplifyLearn.textContent =
+      "▶ Jetzt nachspielen (" +
+      (simplifyLevelOf(learnItem) === "close"
+        ? "Näher am Original" : "Einfach") + ")";
+  }
   var saveBtn = archiveEl("btnImportSave");
   if (saveBtn) saveBtn.textContent = importedItem && importedItem.archiveId
     ? "💾 Archiv-Eintrag aktualisieren" : "💾 Ins Archiv speichern";
   var toggle = archiveEl("importVersionToggle");
-  if (toggle) toggle.classList.toggle("hidden", !importedSimplified);
+  if (toggle) toggle.classList.toggle("hidden", !anySimplified());
   [["btnImportVersionOriginal", "original"],
-   ["btnVersionSimplified", "simplified"]].forEach(function(pair){
+   ["btnVersionEasy", "easy"],
+   ["btnVersionClose", "close"]].forEach(function(pair){
     var btn = archiveEl(pair[0]);
     if (!btn) return;
     var active = importVersion === pair[1];
@@ -12146,58 +12459,81 @@ function updateImportUI(){
   if (has){
     setArchiveStatus("archiveImportStatus",
       "„" + importedItem.title + "“ geladen" +
-      (importedSimplified
-        ? (importVersion === "simplified"
-            ? " · 🧸 vereinfachte Fassung aktiv"
-            : " · Original aktiv")
+      (anySimplified()
+        ? (importVersion === "original"
+            ? " · Original aktiv"
+            : " · " + simplifyLevelLabel(importVersion) + " aktiv")
         : "") +
       " · " + itemSummary(importedItem) +
       (importedItem.archiveId ? " · im Archiv gespeichert." : ""), "ok");
   }
 }
-function simplifyOptions(){
+function simplifyOptions(level){
   var keyEl = archiveEl("simplifyKey");
   var slowEl = archiveEl("simplifySlow");
-  return {whiteKeysOnly:!!keyEl && keyEl.value === "white",
+  return {level:level === "close" ? "close" : "easy",
+          whiteKeysOnly:!!keyEl && keyEl.value === "white",
           slowDown:!slowEl || slowEl.checked, splitPoint:60};
 }
 function setImportVersion(version){
-  if (version === "simplified" && !importedSimplified) return;
   if (version === "original" && !importedOriginal) return;
+  if (version !== "original" && !simplifiedForLevel(version)){
+    /* Stufe noch nicht erzeugt: beim Umschalten gleich erzeugen */
+    if (!generateSimplifyLevel(version)) return;
+  }
   stopPlayback();
   importVersion = version;
-  importedItem = version === "simplified"
-    ? importedSimplified : importedOriginal;
+  importedItem = version === "original"
+    ? importedOriginal : simplifiedForLevel(version);
+  if (version !== "original") simplifyLevel = version;
   /* Aktive Fassung sofort in Nachspielen/Notenblatt auswählbar */
   registerImportedPiece();
   updateImportUI();
 }
-function applySimplify(){
-  if (!importedOriginal) return;
-  var opts = simplifyOptions();
+/* Eine Stufe erzeugen (ohne zu aktivieren); gibt das Stück oder null. */
+function generateSimplifyLevel(level){
+  if (!importedOriginal) return null;
+  var opts = simplifyOptions(level);
   var item = simplifiedItemFrom(importedOriginal, opts);
   if (!item){
     setArchiveStatus("simplifyStatus",
       "Vereinfachen nicht möglich: Die Datei enthält nur Schlagzeug " +
       "oder keine spielbaren Töne.", "err");
-    return;
+    return null;
   }
-  importedSimplified = item;
+  setSimplifiedForLevel(level, item);
   var shiftText = !opts.whiteKeysOnly
     ? "Melodie exakt in Original-Tonhöhe (inkl. Cis/Fis)"
     : item.simplifyShift === 0 ? "schon möglichst weiße Tasten"
     : "⚠ um " + (item.simplifyShift > 0 ? "+" : "") + item.simplifyShift +
       " Halbtöne auf weiße Tasten transponiert (Tonhöhe geändert)";
   setArchiveStatus("simplifyStatus",
-    "🧸 Vereinfacht: " + (importedOriginal.notes || []).length + " → " +
+    simplifyLevelLabel(level) + " vereinfacht: " +
+    (importedOriginal.notes || []).length + " → " +
     item.notes.length + " Töne (rechte Hand " + item.rightCount +
+    (level === "close" && item.accCount
+      ? ", davon " + item.accCount + " Akkord-/Begleittöne" : "") +
     ", linke Hand " + item.leftCount + ") · " + shiftText + " · Tempo " +
     Math.round(item.tempoBpm) + " BPM" +
     (opts.slowDown ? " (80 %)" : "") +
     ". Abspielen, Noten, Export und Nachspielen nutzen jetzt diese " +
     "Fassung (im Nachspielen unter „Importiert/Vereinfacht/Archiv“); " +
-    "Export-Dateiname endet auf _einfach.mid.", "ok");
-  setImportVersion("simplified");
+    "Export-Dateiname endet auf " + item.exportSuffix + ".mid. " +
+    "Unten zwischen Original / Einfach / Näher am Original umschalten.", "ok");
+  return item;
+}
+function applySimplify(){
+  if (!importedOriginal) return;
+  if (!generateSimplifyLevel(simplifyLevel)) return;
+  setImportVersion(simplifyLevel);
+}
+/* Stufe im Kasten wählen; schon erzeugte Stufe gleich aktivieren. */
+function selectSimplifyLevel(level){
+  simplifyLevel = level === "close" ? "close" : "easy";
+  syncSimplifyLevelUI();
+  if (simplifiedForLevel(simplifyLevel) &&
+      importVersion !== simplifyLevel)
+    setImportVersion(simplifyLevel);
 }
 function loadItemIntoRecorder(item){
   stopPlayback();
@@ -12246,7 +12582,8 @@ function renderArchiveList(){
       (rec.archiveId === item.id ? " loaded" : "");
     var title = document.createElement("div");
     title.className = "archive-item-title";
-    title.textContent = (item.simplified ? "🧸 "
+    title.textContent = (item.simplified
+      ? (item.simplifyLevel === "close" ? "🎼 " : "🧸 ")
       : item.source === "import" ? "📥 "
       : item.source === "custom" ? "✏️ " : "🎙 ") + item.title;
     box.appendChild(title);
@@ -12344,7 +12681,8 @@ function handleArchiveListClick(e){
     if (rec.archiveId === item.id){
       rec.title = newTitle; archiveEl("archiveTitle").value = newTitle;
     }
-    [importedOriginal, importedSimplified].forEach(function(version){
+    [importedOriginal, importedSimplifiedEasy, importedSimplifiedClose]
+      .forEach(function(version){
       if (version && version.archiveId === item.id) version.title = newTitle;
     });
     storagePutArchive(item).then(function(){
@@ -12362,7 +12700,8 @@ function handleArchiveListClick(e){
     stopPlayback();
     archiveItems = archiveItems.filter(function(x){ return x.id !== item.id; });
     if (rec.archiveId === item.id) rec.archiveId = null;
-    [importedOriginal, importedSimplified].forEach(function(version){
+    [importedOriginal, importedSimplifiedEasy, importedSimplifiedClose]
+      .forEach(function(version){
       if (version && version.archiveId === item.id) version.archiveId = null;
     });
     removeDynamicPieceByArchiveId(item.id);
@@ -12390,15 +12729,15 @@ function handleMidiFile(file){
   file.arrayBuffer().then(function(buffer){
     importedOriginal = parseMidiArrayBuffer(buffer, file.name);
     importedOriginal.archiveId = null;
-    importedSimplified = null;
+    importedSimplifiedEasy = null; importedSimplifiedClose = null;
     importVersion = "original";
     importedItem = importedOriginal;
     /* Sofort im Nachspielen/Notenblatt auswählbar */
     registerImportedPiece();
     setArchiveStatus("simplifyStatus",
-      "Datei geladen – jetzt „🧸 Für Kinder vereinfachen“ tippen, " +
-      "„▶ Jetzt nachspielen“ oder oben das Original abspielen / " +
-      "als Noten ansehen.", "");
+      "Datei geladen – Stufe wählen (🧸 Einfach oder " +
+      "🎼 Näher am Original) und vereinfachen, „▶ Jetzt nachspielen“ " +
+      "oder oben das Original abspielen / als Noten ansehen.", "");
     updateImportUI();
     if (importReturnToSheet){
       importReturnToSheet = false;
@@ -12406,7 +12745,8 @@ function handleMidiFile(file){
     }
   }).catch(function(err){
     importedItem = null; importedOriginal = null;
-    importedSimplified = null; importVersion = "original";
+    importedSimplifiedEasy = null; importedSimplifiedClose = null;
+    importVersion = "original";
     importReturnToSheet = false;
     unregisterDynamicPiece("import-current");
     if (learn.melody < 0) selectMelody(0); else rebuildPieceLists();
@@ -12525,9 +12865,13 @@ function initArchiveUI(){
     openItemLearn(importedItem, importPieceId(importedItem));
   });
   archiveEl("btnSimplifyLearn").addEventListener("click", function(){
-    if (!importedSimplified) return;
-    if (importVersion !== "simplified") setImportVersion("simplified");
-    openItemLearn(importedSimplified, importPieceId(importedSimplified));
+    var item = importVersion !== "original"
+      ? simplifiedForLevel(importVersion) : anySimplified();
+    if (!item) return;
+    var level = simplifyLevelOf(item);
+    if (importVersion !== level) setImportVersion(level);
+    openItemLearn(simplifiedForLevel(level),
+      importPieceId(simplifiedForLevel(level)));
   });
   archiveEl("btnImportNotes").addEventListener("click", function(){
     if (!importedItem) return;
@@ -12541,8 +12885,10 @@ function initArchiveUI(){
     item.id = importedItem.archiveId || newArchiveId();
     item.updatedAt = Date.now();
     delete item.archiveId;
-    if (item.simplified && !/einfach/i.test(item.title))
-      item.title = item.title + " (einfach)";
+    if (item.simplified && !/einfach|näher am original/i.test(item.title))
+      item.title = item.title +
+        (simplifyLevelOf(item) === "close"
+          ? " (näher am Original)" : " (einfach)");
     saveItemToArchive(item).then(function(saved){
       importedItem.archiveId = saved.id;
       importedItem.id = saved.id;
@@ -12561,16 +12907,35 @@ function initArchiveUI(){
     if (importedItem) exportItemMidi(importedItem);
   });
   archiveEl("btnSimplify").addEventListener("click", applySimplify);
+  archiveEl("btnLevelEasy").addEventListener("click", function(){
+    selectSimplifyLevel("easy");
+  });
+  archiveEl("btnLevelClose").addEventListener("click", function(){
+    selectSimplifyLevel("close");
+  });
   archiveEl("btnImportVersionOriginal").addEventListener("click", function(){
     setImportVersion("original");
   });
-  archiveEl("btnVersionSimplified").addEventListener("click", function(){
-    setImportVersion("simplified");
+  archiveEl("btnVersionEasy").addEventListener("click", function(){
+    setImportVersion("easy");
   });
-  /* Optionen nach dem Vereinfachen ändern: Fassung sofort neu erzeugen */
+  archiveEl("btnVersionClose").addEventListener("click", function(){
+    setImportVersion("close");
+  });
+  /* Optionen nach dem Vereinfachen ändern: erzeugte Stufen sofort neu
+     erzeugen, aktive Fassung bleibt aktiv */
   ["simplifyKey","simplifySlow"].forEach(function(id){
     archiveEl(id).addEventListener("change", function(){
-      if (importedSimplified && importedOriginal) applySimplify();
+      if (!anySimplified() || !importedOriginal) return;
+      (importVersion === "easy" ? ["close", "easy"] : ["easy", "close"])
+        .forEach(function(level){
+        if (simplifiedForLevel(level)) generateSimplifyLevel(level);
+      });
+      if (importVersion !== "original"){
+        importedItem = simplifiedForLevel(importVersion);
+        registerImportedPiece();
+      }
+      updateImportUI();
     });
   });
   archiveEl("archiveList").addEventListener("click", handleArchiveListClick);
