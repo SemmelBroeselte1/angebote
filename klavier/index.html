@@ -124,6 +124,17 @@
     background:linear-gradient(90deg,var(--accent2),var(--gold)); transition:width .25s;}
   .message{margin-top:8px; font-size:15px; font-weight:700; min-height:22px;}
   .message.good{color:var(--good);} .message.bad{color:var(--bad);}
+  /* Legende Hand-Farben: eine kompakte Zeile, bricht auf schmalen
+     Bildschirmen um statt seitwärts zu scrollen. */
+  .hand-legend{display:flex; gap:4px 16px; flex-wrap:wrap; align-items:center;
+    margin-top:8px; font-size:13px; font-weight:700; color:var(--ink-soft);}
+  .hand-legend .sw{display:inline-block; width:19px; height:19px; border-radius:5px;
+    vertical-align:-5px; margin-right:6px; text-align:center; font-size:11px;
+    line-height:17px; border:1.5px solid;}
+  .hand-legend .sw-rh{background:linear-gradient(180deg,#ffd95e,#f5b921);
+    border-color:#b45309; color:#92400e;}
+  .hand-legend .sw-lh{background:linear-gradient(180deg,#93c5fd,#2563eb);
+    border-color:#1e40af; color:#eff6ff;}
 
   /* Klaviatur */
   .piano-wrap{flex:1 1 auto; min-height:190px; max-width:1100px; width:100%;
@@ -155,14 +166,22 @@
   .keys.nolabels .nm{display:none;}
   .key.down.white{background:linear-gradient(180deg,#ffe9b8,#f6cf7d 80%,#eab54f);}
   .key.down.black{background:linear-gradient(180deg,#8a6a2f,#5c431a 30%,#3a2a0e);}
+  /* Ziel-Taste je Hand: rechts gold mit ▼, links blau mit ◆ –
+     Farbe + Zeichen, damit es auch ohne Farbsehen unterscheidbar ist. */
   .key.target.white{background:linear-gradient(180deg,#fff3c4,#ffd95e 75%,#f5b921);
-    animation:pulse 1s infinite;}
+    box-shadow:inset 0 0 0 3px #b45309; animation:pulse 1s infinite;}
   .key.target.black{background:linear-gradient(180deg,#f5b921,#b45309 60%,#7c3a06);
-    animation:pulse 1s infinite;}
+    box-shadow:inset 0 0 0 3px #fbbf24; animation:pulse 1s infinite;}
+  .key.target.hand-lh.white{background:linear-gradient(180deg,#dbeafe,#93c5fd 55%,#3b82f6);
+    box-shadow:inset 0 0 0 3px #1d4ed8;}
+  .key.target.hand-lh.black{background:linear-gradient(180deg,#60a5fa,#2563eb 60%,#1e3a8a);
+    box-shadow:inset 0 0 0 3px #93c5fd;}
   .key.target::before{content:"▼"; position:absolute; top:4px; left:0; right:0;
-    text-align:center; font-size:15px; color:var(--accent); pointer-events:none;
+    text-align:center; font-size:15px; color:#92400e; pointer-events:none;
     animation:bob .6s infinite alternate;}
+  .key.target.hand-lh::before{content:"◆"; color:#1e3a8a;}
   .key.black.target::before{color:#fff7e8; font-size:12px;}
+  .key.black.target.hand-lh::before{color:#eff6ff;}
   @keyframes pulse{50%{filter:brightness(1.18);}}
   @keyframes bob{from{transform:translateY(0);} to{transform:translateY(4px);}}
   .key.good.white{background:linear-gradient(180deg,#bbf7d0,#4ade80);}
@@ -171,6 +190,11 @@
   .key.bad.black{background:linear-gradient(180deg,#f87171,#991b1b);}
   .key.auto.white{background:linear-gradient(180deg,#dbeafe,#93c5fd);}
   .key.auto.black{background:linear-gradient(180deg,#60a5fa,#1d4ed8);}
+  /* Automatisches Abspielen je Hand: rechts gold, links blau */
+  .key.auto-rh.white{background:linear-gradient(180deg,#fef3c7,#fcd34d);}
+  .key.auto-rh.black{background:linear-gradient(180deg,#f59e0b,#b45309);}
+  .key.auto-lh.white{background:linear-gradient(180deg,#dbeafe,#93c5fd);}
+  .key.auto-lh.black{background:linear-gradient(180deg,#60a5fa,#1d4ed8);}
   .particle{position:absolute; z-index:5; pointer-events:none; font-size:22px;
     color:var(--accent); font-weight:800; animation:rise 1s ease-out forwards;}
   @keyframes rise{to{transform:translateY(-90px) rotate(14deg); opacity:0;}}
@@ -240,7 +264,7 @@
   #panelSheet:fullscreen{border:0; border-radius:0; padding:10px 12px;
     background:radial-gradient(120% 90% at 50% 0%, var(--bg1), var(--bg2));}
   body.sheet-full #panelSheet .filter-row, body.sheet-full #panelSheet .piece-search, body.sheet-full .sheet-toprow,
-  body.sheet-full .sheet-head, body.sheet-full .source-details,
+  body.sheet-full .sheet-head, body.sheet-full .source-details, body.sheet-full .hand-legend,
   body.sheet-full .sheet-below, body.sheet-full #customBox,
   body.sheet-full #panelSheet .hint{display:none !important;}
   body.sheet-full #fsTitle{display:block;}
@@ -254,8 +278,10 @@
   .sheet-inner{margin:0 auto; min-width:300px;}
   .sheet-inner svg{display:block; width:100%; height:auto;}
   .sheet-note{cursor:pointer;}
-  .sheet-note.playing ellipse{fill:#f59e0b !important; stroke:#b45309 !important; stroke-width:2.5;}
-  .sheet-note.playing text{fill:#b45309 !important; font-weight:800;}
+  .sheet-note.playing ellipse{fill:#f59e0b !important; stroke:#92400e !important; stroke-width:2.5;}
+  .sheet-note.playing text{fill:#92400e !important; font-weight:800;}
+  .sheet-note.playing-lh ellipse{fill:#3b82f6 !important; stroke:#1e40af !important;}
+  .sheet-note.playing-lh text{fill:#1e40af !important;}
   .sheet-select-wrap{display:flex; align-items:center; gap:8px; font-weight:800; font-size:13px; color:var(--ink-soft);}
   .sheet-select-wrap select{flex:1; min-width:0; font:inherit; font-weight:700; color:var(--ink);
     background:var(--chip); border:1.5px solid var(--panel-brd); border-radius:999px; padding:9px 14px; min-height:42px;}
@@ -922,6 +948,10 @@
       <button class="chip hidden" id="btnCustomArchiveLearn" type="button" title="Ausgewähltes eigenes Stück ins Archiv speichern – erscheint im Archiv und im Nachspielen">💾 Ins Archiv speichern</button>
       <span class="wake-status" role="status"></span>
     </div>
+    <div class="hand-legend" aria-label="Farben: gold mit Dreieck ist die rechte Hand, blau mit Raute die linke Hand">
+      <span><span class="sw sw-rh" aria-hidden="true">▼</span>Rechts – Melodie</span>
+      <span><span class="sw sw-lh" aria-hidden="true">◆</span>Links – Begleitung</span>
+    </div>
     <div class="progress"><div id="progFill"></div></div>
     <div class="stats">
       <span>Ton <b id="statPos">–</b></span>
@@ -929,7 +959,7 @@
       <span>Fehler <b id="statErrors">0</b></span>
       <span>Serie <b id="statStreak">0</b> 🔥</span>
     </div>
-    <div class="message" id="learnMsg">Melodie aussuchen, erst vorhören oder gleich losspielen – die nächste Taste leuchtet golden.</div>
+    <div class="message" id="learnMsg">Melodie aussuchen, erst vorhören oder gleich losspielen – die nächste Taste leuchtet: gold ▼ = rechts, blau ◆ = links.</div>
   </section>
 
   <!-- Notenblatt -->
@@ -974,6 +1004,11 @@
       <span class="wake-status" role="status"></span>
     </div>
     <div class="section-chips hidden" id="sectionChips" aria-label="Abschnitt im Notenblatt anspringen"></div>
+    <div class="hand-legend" aria-label="Mitlauf-Farben beim Abspielen: gold ist die rechte Hand, blau die linke Hand">
+      <span><span class="sw sw-rh" aria-hidden="true">▼</span>Rechts</span>
+      <span><span class="sw sw-lh" aria-hidden="true">◆</span>Links</span>
+      <span>Mitlauf beim Abspielen</span>
+    </div>
     <div class="sheet-scroll" id="sheetScroll"><div class="sheet-inner" id="sheetInner"></div></div>
     <div class="sheet-head">
       <h2 id="sheetTitle"></h2>
@@ -997,6 +1032,8 @@
         <code>C4:1 D4:1 E4:1 F4:1 G4:2</code> – Tonname mit Oktave, dahinter nach dem Doppelpunkt die Länge
         (1 = Viertel, 0.5 = Achtel, 2 = Halbe, 4 = Ganze). Pause: <code>R:1</code>.
         Halbtöne deutsch: <code>Cis4</code>, <code>Es4</code>, <code>B4</code> (= B♭), <code>H4</code> (= H).
+        Wiederholung: <code>|: E4:1 F4:1 :|</code> spielt den Teil zweimal; mit Klammern
+        <code>|: C4:1 [1. D4:1 :|] [2. E4:1]</code> erst D, beim zweiten Mal E statt D.
         Das Stück erscheint dann hier im Notenblatt und im Nachspielen und wird auf diesem Gerät gespeichert, bleibt also auch nach dem Neuladen erhalten. Löschen geht über „🗑 Eigenes Stück löschen“, wenn das Stück ausgewählt ist.
         Direkt geht auch ohne Hinzufügen: <b>„⬇ Als MIDI speichern“</b> lädt das eingetippte Stück als <code>.mid</code>-Datei herunter (Tempo 100, 4/4, beide Hände), <b>„💾 Ins Archiv speichern“</b> legt es ins Archiv und ins Nachspielen.</p>
       <input type="text" id="customTitle" placeholder="Titel, z. B. Mein Lied" maxlength="60">
@@ -1011,7 +1048,7 @@
     </div>
     <details class="help-details">
       <summary>ℹ️ Notenblatt: Vollbild, Hände &amp; Fassung</summary>
-      <p>Zum Spielen am echten Klavier: <b>⛶ Vollbild</b> antippen und Handy quer drehen – dann sind die Noten am größten und der Bildschirm bleibt automatisch an (☀️-Status oben), damit Musik und Noten nicht im Stromsparmodus stoppen. Oben Violinschlüssel (rechte Hand), unten Bassschlüssel (linke Hand). Bei Stücken mit Originalsatz lässt sich oben zwischen „Vereinfacht“ und „Originalsatz“ (beide Hände wie in der Ausgabe) umschalten. Beim Abspielen läuft die aktuelle Note golden mit, eine Note antippen spielt sie einzeln.</p>
+      <p>Zum Spielen am echten Klavier: <b>⛶ Vollbild</b> antippen und Handy quer drehen – dann sind die Noten am größten und der Bildschirm bleibt automatisch an (☀️-Status oben), damit Musik und Noten nicht im Stromsparmodus stoppen. Oben Violinschlüssel (rechte Hand), unten Bassschlüssel (linke Hand). Bei Stücken mit Originalsatz lässt sich oben zwischen „Vereinfacht“ und „Originalsatz“ (beide Hände wie in der Ausgabe) umschalten. Beim Abspielen läuft die aktuelle Note farbig mit (gold = rechte Hand, blau = linke Hand), eine Note antippen spielt sie einzeln.</p>
     </details>
   </section>
 
@@ -1238,7 +1275,7 @@
         (.mid/.midi)</b> lassen sich laden: Spuren und Kanäle werden erkannt, das Stück spielt
         in der App oder auf dem verbundenen MIDI-Piano, und die Noten werden als Notenblatt
         angezeigt (rechte und linke Hand, Takte nach Taktart und Tempo der Datei, mit Zoom,
-        Vollbild und goldener Mitlauf-Markierung). Geladene, vereinfachte und gespeicherte
+        Vollbild und farbiger Mitlauf-Markierung, gold rechts und blau links). Geladene, vereinfachte und gespeicherte
         Stücke stehen außerdem im Tab <b>„Nachspielen“</b> in der Stückauswahl unter
         „Importiert/Vereinfacht/Archiv“ – oder direkt über <b>„▶ Jetzt nachspielen“</b>.
         Mit <b>„Hören“</b> (oben) lässt sich überall wählen, ob beim Abspielen/Vorspielen
@@ -1500,12 +1537,113 @@ function parsePitchName(nm, oct){
           name:noteDisplayName(letter, acc, oct), step:oct * 7 + LETTER_STEP[letter]};
 }
 var PITCH_RE = /^(Cisis|Disis|Fisis|Gisis|Aisis|Hisis|Deses|Eses|Geses|Ases|Beses|Cis|Des|Ces|Dis|Eis|Es|Fis|Ges|Fes|Gis|As|Ais|His|Bb|Eb|Ab|Db|Gb|C#|D#|F#|G#|A#|C|D|E|F|G|A|H|B)(-?\d)?$/;
+/* Wiederholungszeichen im Noten-Text (v. a. „＋ Eigenes Stück“):
+   „|: ... :|“ spielt den Teil zweimal, „:|“ ohne „|:“ wiederholt ab
+   Anfang bzw. ab dem letzten Wiederholungsende. Mit 1./2.-Klammern:
+   „|: A [1. B :|] [2. C]“ wird zu A B A C (auch „[1. B ] :| [2. C]“
+   geht). Die Auflösung passiert hier im Parser, sodass Notenblatt,
+   Nachspielen, Player, Archiv und MIDI-Export nur die
+   ausgeschriebene Notenfolge sehen; der gespeicherte Text bleibt
+   kurz. Einfache Taktstriche „|“ werden ignoriert, Akkorde
+   „[C4+E4]:2“ bleiben unverändert. */
+function expandRepeatTokens(str){
+  var raw = String(str).trim().split(/\s+/).filter(Boolean);
+  var toks = [];
+  raw.forEach(function(tok){
+    var suffix = [], changed = true;
+    while (changed){
+      changed = false;
+      if (tok.indexOf("|:") === 0){ toks.push({t:"start"}); tok = tok.slice(2); changed = true; }
+      else if (tok.indexOf(":|") === 0){ toks.push({t:"end"}); tok = tok.slice(2); changed = true; }
+      else if (tok.indexOf("[1.") === 0){ toks.push({t:"volta1"}); tok = tok.slice(3); changed = true; }
+      else if (tok.indexOf("[2.") === 0){ toks.push({t:"volta2"}); tok = tok.slice(3); changed = true; }
+      else if (tok === "[1"){ toks.push({t:"volta1"}); tok = ""; changed = true; }
+      else if (tok === "[2"){ toks.push({t:"volta2"}); tok = ""; changed = true; }
+    }
+    changed = true;
+    while (changed && tok){
+      changed = false;
+      if (tok.slice(-2) === ":|"){
+        suffix.unshift({t:"end"}); tok = tok.slice(0, -2); changed = true;
+      } else if (tok.charAt(tok.length - 1) === "]" &&
+                 !/^[~^]*\[[^\]]+\]$/.test(tok)){
+        /* Klammer-Ende an der Note („C]“, „:|]“); die schließende
+           Klammer eines Akkords („[C4+E4]“) gehört zur Note. */
+        suffix.unshift({t:"voltaEnd"}); tok = tok.slice(0, -1); changed = true;
+      } else if (tok.charAt(tok.length - 1) === "|"){
+        tok = tok.slice(0, -1); changed = true;
+      }
+    }
+    if (tok && tok !== "|" && tok !== "||") toks.push({t:"note", text:tok});
+    suffix.forEach(function(s){ toks.push(s); });
+  });
+  var out = [], stack = [], voltaStack = [], sectionStart = 0;
+  var maxOut = Math.max(4000, toks.length);
+  var i = 0, steps = 0;
+  while (i < toks.length){
+    if (++steps > 500000)
+      throw new Error("Wiederholung nicht verstanden – bitte |: … :| " +
+        "und [1. … :|] [2. …] prüfen.");
+    var tok = toks[i], frame = stack[stack.length - 1];
+    if (tok.t === "note"){
+      out.push(tok.text);
+      if (out.length > maxOut)
+        throw new Error("Das Stück wird durch die Wiederholungen zu " +
+          "lang (über " + maxOut + " Töne).");
+      i++;
+    } else if (tok.t === "start"){
+      stack.push({start:i + 1, pass:1, endInVolta:false,
+                  voltaDepth:voltaStack.length});
+      i++;
+    } else if (tok.t === "end"){
+      if (!frame){
+        frame = {start:sectionStart, pass:1, endInVolta:false, voltaDepth:0};
+        stack.push(frame);
+      }
+      if (frame.pass === 1){
+        frame.pass = 2;
+        if (voltaStack.length > frame.voltaDepth) frame.endInVolta = true;
+        voltaStack.length = frame.voltaDepth;
+        i = frame.start;
+      } else {
+        stack.pop();
+        sectionStart = i + 1;
+        i++;
+      }
+    } else if (tok.t === "volta1"){
+      if (frame && frame.pass >= 2){
+        /* Zweiter Durchlauf: 1.-Klammer überspringen (inkl. :| darin) */
+        i++;
+        while (i < toks.length && toks[i].t !== "voltaEnd" &&
+               toks[i].t !== "volta2") i++;
+        if (i < toks.length && toks[i].t === "voltaEnd") i++;
+      } else {
+        voltaStack.push({kind:1, frame:null});
+        i++;
+      }
+    } else if (tok.t === "volta2"){
+      voltaStack.push({kind:2,
+        frame:(frame && frame.pass >= 2 && frame.endInVolta) ? frame : null});
+      i++;
+    } else { /* voltaEnd */
+      var volta = voltaStack.pop();
+      if (volta && volta.kind === 2 && volta.frame){
+        var at = stack.indexOf(volta.frame);
+        if (at >= 0) stack.splice(at, 1);
+        sectionStart = i + 1;
+      }
+      i++;
+    }
+  }
+  return out;
+}
 /* Noten-Text: "C4:1" einzeln, "[C4+E4+G4]:2" Akkord, "~F4:0.22" Vorschlag
    (kleine Note vor dem Schlag, zählt nicht zur Taktlänge),
-   "^E5:0.5" im Basssystem im Violinschlüssel notiert. */
+   "^E5:0.5" im Basssystem im Violinschlüssel notiert.
+   Wiederholungen |: :| und [1. …]/[2. …] löst expandRepeatTokens auf. */
 function parseNotes(str){
   if (!str) return [];
-  return str.trim().split(/\s+/).filter(Boolean).map(function(tok){
+  return expandRepeatTokens(str).map(function(tok){
     var grace = false, clefTreble = false;
     while (tok.charAt(0) === "~" || tok.charAt(0) === "^"){
       if (tok.charAt(0) === "~") grace = true; else clefTreble = true;
@@ -8643,7 +8781,7 @@ function refreshLabels(){
    2–3, Desktop 4–5. Manuell wählbar über „Tasten“ (wird gespeichert).
    Der Kernbereich C4–C6 bleibt bei 2+ Oktaven sichtbar: Mehr Oktaven
    wachsen nach unten/oben um die gewählte Oktave herum. Im Nachspielen
-   sind es automatisch mindestens 2 Oktaven, damit die goldene Ziel-
+   sind es automatisch mindestens 2 Oktaven, damit die Ziel-
    Taste eines Stücks (C4–C6) immer auf dem Schirm ist. */
 function autoOctaves(){
   var w = window.innerWidth || 800;
@@ -8986,7 +9124,7 @@ function stopPlayback(){
     clearSheetHighlight();
   }
   for (var o = 0; o < OFFSETS; o++)
-    if (keyEls[o]) keyEls[o].classList.remove("auto");
+    if (keyEls[o]) keyEls[o].classList.remove("auto", "auto-rh", "auto-lh");
   clearHeldNotes();
 }
 
@@ -9121,7 +9259,7 @@ document.getElementById("sheetPieceSelect").addEventListener("change", function(
   selectMelody(+this.value);
 });
 /* Nachspiel-Liste: Einträge [offset, dauerBeats, startBeat, hand].
-   Rechte Hand = Melodie (goldene Ziel-Taste, wartet auf die richtige
+   Rechte Hand = Melodie (Ziel-Taste gold ▼, linke Hand blau ◆, wartet auf die richtige
    Taste). Linke Hand je nach lhMode: "auto" spielt als Begleitung
    automatisch mit (learn.bassList), "both" wird als Ziel-Tasten
    mitgespielt (beide Hände nacheinander), "off" = nur Melodie. */
@@ -9196,8 +9334,12 @@ function currentLearnNotes(){
   });
 }
 function learnHandLabel(entry){
-  if (!entry || lhMode !== "both") return "";
-  return entry[3] === "bass" ? " (linke Hand)" : " (rechte Hand)";
+  if (!entry) return "";
+  return entry[3] === "bass" ? " (linke Hand, blau ◆)" : " (rechte Hand, gold ▼)";
+}
+function learnTargetLabel(entry){
+  return entry && entry[3] === "bass"
+    ? "die blaue Taste ◆ (links)" : "die goldene Taste ▼ (rechts)";
 }
 /* Automatische Begleitung der linken Hand: Beim richtigen Melodie-Ton
    erklingen die Bass-Töne bis zu diesem Ton sofort und die bis zum
@@ -9221,7 +9363,7 @@ function playAutoBass(curEntry, nextEntry){
         var hi = (!isTarget && rel >= 0 && rel < OFFSETS) ? rel : null;
         pressMidi(midi, Math.min(0.85, entry[4] || 0.75),
           {source:"auto", highlightOffset:hi});
-        if (hi !== null) flash(keyEls[hi], "auto", 350);
+        if (hi !== null) flash(keyEls[hi], "auto-lh", 350);
         timers.push(setTimeout(function(){ releaseMidi(midi, {}); },
           Math.max(160, entry[1] * beatMs * 0.9)));
       }, delay));
@@ -9281,9 +9423,9 @@ function selectMelody(i){
   var handText = !learn.list.length
     ? " Keine spielbaren Töne gefunden."
     : lhMode === "both"
-    ? " Beide Hände nacheinander nachspielen (goldene Taste wartet)."
+    ? " Beide Hände nacheinander nachspielen (gold ▼ rechts, blau ◆ links – die Taste wartet)."
     : lhMode === "auto" && learn.bassList.length
-    ? " Rechte Hand Melodie, linke Hand begleitet automatisch" +
+    ? " Rechte Hand Melodie (gold ▼), linke Hand begleitet automatisch (blau ◆)" +
       (hearHand("bass") ? "." : " (Hören: " + hearLabel() + " – Begleitung stumm).")
     : " Nur rechte Hand (Melodie).";
   setMsg("„" + piece.title + "“" + secName + " – " + learn.list.length +
@@ -9307,14 +9449,15 @@ function setMsg(text, cls){
 }
 function clearTarget(){
   for (var o = 0; o < OFFSETS; o++)
-    if (keyEls[o]) keyEls[o].classList.remove("target");
+    if (keyEls[o]) keyEls[o].classList.remove("target", "hand-rh", "hand-lh");
 }
 function showTarget(){
   clearTarget();
   if (!learn.active || learn.idx >= learn.list.length) return;
-  var targetMidi = 60 + learn.list[learn.idx][0];
+  var entry = learn.list[learn.idx];
+  var targetMidi = 60 + entry[0];
   /* Bei manuell wenigen Oktaven die Tastatur so verschieben, dass die
-     goldene Taste sichtbar ist. */
+     Ziel-Taste sichtbar ist. */
   if (targetMidi < baseMidi || targetMidi > baseMidi + OFFSETS - 1){
     var nb = baseMidi;
     while (targetMidi < nb) nb -= 12;
@@ -9323,7 +9466,9 @@ function showTarget(){
     if (nb !== baseMidi){ baseMidi = nb; refreshLabels(); }
   }
   var idx = targetMidi - baseMidi;
-  if (keyEls[idx]) keyEls[idx].classList.add("target");
+  /* Rechts gold ▼, links blau ◆ (Legende im Nachspielen-Tab) */
+  if (keyEls[idx])
+    keyEls[idx].classList.add("target", entry[3] === "bass" ? "hand-lh" : "hand-rh");
 }
 function countInClick(accent){
   audio();
@@ -9371,7 +9516,7 @@ function beginLearn(){
   while (learn.bassIdx < learn.bassList.length &&
          learn.bassList[learn.bassIdx][2] < learn.list[0][2] - 2.001)
     learn.bassIdx++;
-  setMsg("Los geht's! Spiel die golden leuchtende Taste: " +
+  setMsg("Los geht's! Spiel die leuchtende Taste: " +
     midiName(60 + learn.list[0][0]) + learnHandLabel(learn.list[0]) +
     (midiConnected ? " – gern auf dem Casio 🎹, deine Anschläge werden geprüft." : ""), "");
   document.getElementById("btnStart").textContent = "↻ Von vorne";
@@ -9405,9 +9550,9 @@ document.getElementById("lhModeSelect").addEventListener("change", function(){
   setStats(0, learn.list.length, 0, 0, 0);
   document.getElementById("btnStart").textContent = "🎯 Nachspielen starten";
   setMsg(lhMode === "both"
-    ? "Linke Hand mitspielen: beide Hände nacheinander, goldene Taste wartet."
+    ? "Linke Hand mitspielen: beide Hände nacheinander – gold ▼ rechts, blau ◆ links, die Taste wartet."
     : lhMode === "auto"
-    ? "Linke Hand automatisch: Du spielst die Melodie, die Begleitung erklingt von selbst" +
+    ? "Linke Hand automatisch: Du spielst die Melodie (gold ▼), die Begleitung erklingt von selbst (blau ◆)" +
       (hearHand("bass") ? "." : " (Hören: " + hearLabel() + " – Begleitung stumm).")
     : "Linke Hand aus: nur die Melodie der rechten Hand.", "");
 });
@@ -9440,8 +9585,10 @@ function learnPress(offset, midi){
       ? "Richtiger Ton, falsche Oktave: gesucht ist " + midiName(60 + want) +
         (midi !== undefined ? ", gespielt hast du " + midiName(midi) : "") + "."
       : learn.errOnNote >= 2
-      ? "Tipp: Gesucht ist " + NAMES[((want % 12) + 12) % 12] + " – die goldene Taste!"
-      : "Das war " + NAMES[((offset % 12) + 12) % 12] + " – gesucht ist die goldene Taste.";
+      ? "Tipp: Gesucht ist " + NAMES[((want % 12) + 12) % 12] + " – " +
+        learnTargetLabel(curEntry) + "!"
+      : "Das war " + NAMES[((offset % 12) + 12) % 12] + " – gesucht ist " +
+        learnTargetLabel(curEntry) + ".";
     setMsg("Knapp daneben! " + hint, "bad");
     showTarget();
   }
@@ -9555,7 +9702,8 @@ document.getElementById("btnPreview").addEventListener("click", function(){
         pressMidi(60 + e[0], e[3] === "bass" ? 0.65 : 0.9,
           { source: "auto", highlightOffset: off });
         if (off !== null)
-          flash(keyEls[off], "auto", Math.min(600, e[1] * beat * 0.9));
+          flash(keyEls[off], e[3] === "bass" ? "auto-lh" : "auto-rh",
+            Math.min(600, e[1] * beat * 0.9));
       }, startAt));
       timers.push(setTimeout(function(){
         releaseMidi(60 + e[0], {});
@@ -9590,7 +9738,9 @@ function keyAccMap(flats, sharps){
   return map;
 }
 function clearSheetHighlight(){
-  document.querySelectorAll("#sheetInner .playing").forEach(function(el){ el.classList.remove("playing"); });
+  document.querySelectorAll("#sheetInner .playing").forEach(function(el){
+    el.classList.remove("playing", "playing-lh");
+  });
   if (typeof sheetLastHi !== "undefined"){ sheetLastHi.idx = null; sheetLastHi.bidx = null; }
 }
 function applyZoom(){
@@ -9935,11 +10085,14 @@ function drawStaffNotes(piece, events, barX, barW, cap, staffTop, topStep, botto
   return out.join("");
 }
 function highlightSheet(kind, idx){
-  if (sheetLastHi[kind]) sheetLastHi[kind].classList.remove("playing");
+  if (sheetLastHi[kind])
+    sheetLastHi[kind].classList.remove("playing", "playing-lh");
   var el = sheetNoteEls[kind] && sheetNoteEls[kind][idx];
   sheetLastHi[kind] = el || null;
   if (!el) return;
+  /* Mitlauf je Hand: rechts gold, links (bidx) blau */
   el.classList.add("playing");
+  if (kind === "bidx") el.classList.add("playing-lh");
   var box = document.getElementById("sheetScroll");
   var br = box.getBoundingClientRect(), er = el.getBoundingClientRect();
   var top = box.scrollTop, left = box.scrollLeft, move = false;
@@ -10013,8 +10166,9 @@ function playSheet(){
       });
     });
   }
-  /* Hören: nur die gewählte Hand erklingt; die goldene Markierung
-     läuft für beide Hände weiter („Keine“ = stumm mitlesen). */
+  /* Hören: nur die gewählte Hand erklingt; die Markierung (gold
+     rechts, blau links) läuft für beide Hände weiter („Keine“ =
+     stumm mitlesen). */
   collect(hearHand("rh") ? data.events : [], "idx", 0.9);
   collect(hearHand("bass") ? data.bassEvents : [], "bidx",
     (data.original || data.dynamic) ? 0.74 : 0.55);
@@ -10519,11 +10673,16 @@ function itemFromRecording(title, tempoBpm, timeSig, existingId){
 }
 function itemToMsEvents(item){
   var events = [];
-  (item.notes || []).forEach(function(n){
+  /* Hand für die Tasten-Farbe beim Abspielen (rechts gold, links blau) */
+  var notes = (item.notes || []).map(function(n){
+    return Object.assign({}, n);
+  });
+  if (typeof assignNoteHands === "function") assignNoteHands(item, notes);
+  notes.forEach(function(n){
     events.push({t:n.startMs, on:true, midi:n.midi, vel:n.vel || 0.9,
-                 channel:n.channel || 0, track:n.track || 0});
+                 channel:n.channel || 0, track:n.track || 0, hand:n.hand});
     events.push({t:n.startMs + Math.max(30, n.durMs), on:false, midi:n.midi,
-                 channel:n.channel || 0, track:n.track || 0});
+                 channel:n.channel || 0, track:n.track || 0, hand:n.hand});
   });
   (item.pedals || []).forEach(function(p){
     events.push({type:"pedal", t:p.tMs, value:p.value, channel:p.channel || 0});
@@ -11410,9 +11569,9 @@ function filteredItemMsEvents(item){
   var events = [];
   kept.forEach(function(n){
     events.push({t:n.startMs, on:true, midi:n.midi, vel:n.vel || 0.9,
-                 channel:n.channel || 0, track:n.track || 0});
+                 channel:n.channel || 0, track:n.track || 0, hand:n.hand});
     events.push({t:n.startMs + Math.max(30, n.durMs), on:false, midi:n.midi,
-                 channel:n.channel || 0, track:n.track || 0});
+                 channel:n.channel || 0, track:n.track || 0, hand:n.hand});
   });
   if (hearMode !== "none"){
     (item.pedals || []).forEach(function(p){
@@ -11694,7 +11853,7 @@ function openItemNotation(item, pieceId){
   renderSheet(true);
 }
 /* Direkt ins Nachspielen mit dieser Fassung wechseln und starten
-   (goldene Ziel-Taste, Warte-auf-richtige-Taste, Vorzählen wie
+   (Ziel-Taste gold rechts / blau links, Warte-auf-richtige-Taste, Vorzählen wie
    eingestellt). */
 function openItemLearn(item, pieceId){
   var index = registerDynamicPiece(item, pieceId);
@@ -11828,7 +11987,11 @@ function playMsEvents(events, durationMs, opts){
             pressMidi(ev.midi, ev.vel || 0.9,
               {source:"auto", highlightOffset:highlight,
                midiChannel:ev.channel || 0});
-            if (highlight !== null) flash(keyEls[highlight], "auto", 300);
+            if (highlight !== null)
+              flash(keyEls[highlight],
+                (ev.channel || 0) === 9 ? "auto"
+                : ev.hand === "bass" ? "auto-lh"
+                : ev.hand === "rh" ? "auto-rh" : "auto", 300);
           } else {
             releaseMidi(ev.midi, {midiChannel:ev.channel || 0});
           }
@@ -13461,7 +13624,7 @@ initMidiUI();
 function setMode(next){
   if (next !== "sheet" && sheetFull) closeSheetFullscreen();
   mode = next; stopPlayback();
-  /* Nachspielen: Tastatur um C4–C6 herum, damit goldene Taste und
+  /* Nachspielen: Tastatur um C4–C6 herum, damit Ziel-Taste und
      echte Casio-Taste dieselbe Taste meinen; Frei: gewählte Oktave. */
   document.body.classList.toggle("sheet-mode", next === "sheet");
   document.body.classList.toggle("archive-mode", next === "archive");
