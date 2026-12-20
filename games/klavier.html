@@ -269,6 +269,9 @@
   .custom-box textarea{min-height:74px; resize:vertical; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:14px;}
   .custom-err{color:var(--bad); font-weight:700; font-size:13.5px; margin-top:8px; min-height:18px;}
   .custom-ok{color:var(--good);}
+  .custom-action-status{flex:1 1 100%; font-size:13.5px; font-weight:700; color:var(--good);}
+  .custom-action-status.err{color:var(--bad);}
+  .custom-action-status:empty{display:none;}
   @media (max-width:560px){
     .topbar{gap:5px; padding:8px 8px 4px; flex-wrap:nowrap;}
     .tabs{padding:3px; min-width:0;}
@@ -915,6 +918,8 @@
         </select>
       </label>
       <button class="chip wake-toggle" type="button" aria-pressed="false" title="Bildschirm wach halten – verhindert, dass der Bildschirm ausgeht und die Musik stoppt">☀️ Wach halten</button>
+      <button class="chip hidden" id="btnCustomExportLearn" type="button" title="Ausgewähltes eigenes Stück als MIDI-Datei herunterladen (Tempo wie oben eingestellt, beide Hände)">⬇ Als MIDI speichern</button>
+      <button class="chip hidden" id="btnCustomArchiveLearn" type="button" title="Ausgewähltes eigenes Stück ins Archiv speichern – erscheint im Archiv und im Nachspielen">💾 Ins Archiv speichern</button>
       <span class="wake-status" role="status"></span>
     </div>
     <div class="progress"><div id="progFill"></div></div>
@@ -980,7 +985,10 @@
     </details>
     <div class="sheet-below">
       <button class="chip" id="btnCustom" type="button">＋ Eigenes Stück</button>
+      <button class="chip hidden" id="btnCustomExportSheet" type="button" title="Ausgewähltes eigenes Stück als MIDI-Datei herunterladen (Tempo wie oben eingestellt, beide Hände)">⬇ Als MIDI speichern</button>
+      <button class="chip hidden" id="btnCustomArchiveSheet" type="button" title="Ausgewähltes eigenes Stück ins Archiv speichern – erscheint im Archiv und im Nachspielen">💾 Ins Archiv speichern</button>
       <button class="chip hidden" id="btnCustomDelete" type="button">🗑 Eigenes Stück löschen</button>
+      <span class="custom-action-status" id="customActionStatus" role="status"></span>
       <button class="chip" id="btnSheetImportMidi" type="button">📥 MIDI-Datei laden</button>
       <button class="chip" id="btnSheetArchive" type="button">💾 Aufnahmen &amp; Archiv</button>
     </div>
@@ -989,11 +997,14 @@
         <code>C4:1 D4:1 E4:1 F4:1 G4:2</code> – Tonname mit Oktave, dahinter nach dem Doppelpunkt die Länge
         (1 = Viertel, 0.5 = Achtel, 2 = Halbe, 4 = Ganze). Pause: <code>R:1</code>.
         Halbtöne deutsch: <code>Cis4</code>, <code>Es4</code>, <code>B4</code> (= B♭), <code>H4</code> (= H).
-        Das Stück erscheint dann hier im Notenblatt und im Nachspielen und wird auf diesem Gerät gespeichert, bleibt also auch nach dem Neuladen erhalten. Löschen geht über „🗑 Eigenes Stück löschen“, wenn das Stück ausgewählt ist.</p>
+        Das Stück erscheint dann hier im Notenblatt und im Nachspielen und wird auf diesem Gerät gespeichert, bleibt also auch nach dem Neuladen erhalten. Löschen geht über „🗑 Eigenes Stück löschen“, wenn das Stück ausgewählt ist.
+        Direkt geht auch ohne Hinzufügen: <b>„⬇ Als MIDI speichern“</b> lädt das eingetippte Stück als <code>.mid</code>-Datei herunter (Tempo 100, 4/4, beide Hände), <b>„💾 Ins Archiv speichern“</b> legt es ins Archiv und ins Nachspielen.</p>
       <input type="text" id="customTitle" placeholder="Titel, z. B. Mein Lied" maxlength="60">
       <textarea id="customNotes" placeholder="C4:1 D4:1 E4:2 …" spellcheck="false"></textarea>
       <div class="row">
         <button class="bigbtn" id="btnCustomAdd" type="button">Stück hinzufügen</button>
+        <button class="bigbtn secondary" id="btnCustomExportMidi" type="button">⬇ Als MIDI speichern</button>
+        <button class="bigbtn secondary" id="btnCustomArchive" type="button">💾 Ins Archiv speichern</button>
         <button class="bigbtn secondary" id="btnCustomExample" type="button">Beispiel einsetzen</button>
       </div>
       <div class="custom-err" id="customErr"></div>
@@ -8332,10 +8343,18 @@ function saveCustomPieces(){
   });
 })();
 function updateCustomDeleteUI(){
-  var btn = document.getElementById("btnCustomDelete");
-  if (!btn) return;
+  /* Löschen, MIDI-Export und Archiv-Speichern nur beim ausgewählten
+     eigenen (eingetippten) Stück zeigen – im Notenblatt und im
+     Nachspielen. */
   var piece = PIECES[learn.melody];
-  btn.classList.toggle("hidden", !(piece && piece.custom));
+  var show = !!(piece && piece.custom);
+  ["btnCustomDelete","btnCustomExportSheet","btnCustomArchiveSheet",
+   "btnCustomExportLearn","btnCustomArchiveLearn"].forEach(function(id){
+    var btn = document.getElementById(id);
+    if (btn) btn.classList.toggle("hidden", !show);
+  });
+  var status = document.getElementById("customActionStatus");
+  if (status) status.textContent = "";
 }
 var appHeld = {}, pedalHeld = {}, midiOutHeld = {};
 var keyDownCount = {}, highlightStack = {};
@@ -9056,7 +9075,8 @@ function rebuildPieceLists(){
         var o = document.createElement("option");
         o.value = i;
         o.textContent = (item.simplified ? "🧸 "
-          : item.source === "import" ? "📥 " : "🎙 ") + piece.title;
+          : item.source === "import" ? "📥 "
+          : item.source === "custom" ? "✏️ " : "🎙 ") + piece.title;
         dgroup.appendChild(o);
       });
     }
@@ -10119,6 +10139,140 @@ document.getElementById("btnVersionSimple").addEventListener("click", function()
 document.getElementById("btnVersionOriginal").addEventListener("click", function(){
   setSheetVersion("original");
 });
+/* Eigenes Stück als Archiv-/MIDI-Datensatz: rechte Hand = eingetippte
+   Melodie (Kanal 1), linke Hand = erzeugte Grundtöne wie im
+   Notenblatt (Kanal 2). Tempo und Takt kommen vom Stück bzw. vom
+   Tempo-Regler des jeweiligen Tabs. Derselbe Datensatz geht in den
+   MIDI-Export (buildMidiBytes) und ins Archiv (IndexedDB), von wo er
+   wie Import/Aufnahme im Nachspielen und Notenblatt erscheint. */
+function customPieceToItem(piece, tempoBpm, existingId){
+  var tempo = clampNum(tempoBpm, 20, 300, piece.tempo || 100);
+  var timeSig = piece.time || [4,4];
+  var data = pieceBars(piece, "simple");
+  var notes = [], counts = [0, 0];
+  function collect(events, channel, vel){
+    (events || []).forEach(function(ev){
+      if (!ev.note || ev.note.rest || ev.tie) return;
+      var pitches = ev.note.pitches && ev.note.pitches.length
+        ? ev.note.pitches : [ev.note];
+      pitches.forEach(function(pitch){
+        var startBeat = Math.max(0, ev.start || 0);
+        var durBeat = Math.max(0.03, ev.note.dur || 1);
+        notes.push({midi:60 + pitch.off,
+          startMs:startBeat * 60000 / tempo,
+          durMs:durBeat * 60000 / tempo,
+          startBeat:startBeat, durBeat:durBeat,
+          vel:vel, channel:channel, track:channel});
+        counts[channel]++;
+      });
+    });
+  }
+  collect(data.events, 0, 0.9);
+  collect(data.bassEvents, 1, 0.75);
+  notes.sort(function(a, b){
+    return a.startBeat - b.startBeat || a.channel - b.channel || a.midi - b.midi;
+  });
+  var totalBeat = Math.max(data.total || 0,
+    notes.reduce(function(m, n){ return Math.max(m, n.startBeat + n.durBeat); }, 0));
+  var now = Date.now();
+  var program = (typeof midiProgram === "number") ? midiProgram : 0;
+  return {
+    id: existingId || newArchiveId(),
+    title: piece.title, source: "custom", notesText: piece.notesText || "",
+    createdAt: now, updatedAt: now,
+    durationMs: totalBeat * 60000 / tempo, durationBeat: totalBeat,
+    tempoBpm: tempo, tempoMap: [{beat:0, bpm:tempo}],
+    timeSig: timeSig, timeChanges: [{beat:0, time:timeSig}],
+    keySig: {flats:piece.flats || 0, sharps:piece.sharps || 0, minor:false},
+    keyName: piece.key && piece.key !== "frei" ? piece.key : "C-Dur",
+    keyChanges: [{beat:0, flats:piece.flats || 0, sharps:piece.sharps || 0,
+                  minor:false,
+                  keyName:piece.key && piece.key !== "frei" ? piece.key : "C-Dur"}],
+    notes: notes, pedals: [],
+    tracks: [
+      {index:0, name:"Rechte Hand", channels:[0], programs:[program],
+       noteCount:counts[0]},
+      {index:1, name:"Linke Hand", channels:[1], programs:[program],
+       noteCount:counts[1]}
+    ],
+    channels: counts[1] ? [0, 1] : [0],
+    programsByChannel: {"0":program, "1":program},
+    programEvents: []
+  };
+}
+function exportCustomPieceMidi(piece, tempoBpm){
+  var item = customPieceToItem(piece, tempoBpm);
+  exportItemMidi(item);   /* Dateiname: Stückname + .mid */
+  return item;
+}
+var lastCustomArchiveSave = {key:"", id:null};
+function saveCustomPieceToArchive(piece, tempoBpm){
+  /* Gleiches Stück mit gleichem Tempo erneut speichern aktualisiert
+     den Archiv-Eintrag, statt ihn zu verdoppeln. */
+  var key = [piece.title, piece.notesText || "",
+             Math.round(tempoBpm)].join("|");
+  var existing = archiveItems.find(function(item){
+    return item.source === "custom" && item.title === piece.title &&
+      (item.notesText || "") === (piece.notesText || "") &&
+      Math.round(item.tempoBpm || 0) === Math.round(tempoBpm);
+  });
+  var id = lastCustomArchiveSave.key === key && lastCustomArchiveSave.id
+    ? lastCustomArchiveSave.id
+    : existing ? existing.id : newArchiveId();
+  return saveItemToArchive(customPieceToItem(piece, tempoBpm, id))
+    .then(function(saved){
+      lastCustomArchiveSave = {key:key, id:saved.id};
+      /* Sofort im Nachspielen/Notenblatt auswählbar (Gruppe
+         „Importiert/Vereinfacht/Archiv“), Auswahl bleibt stehen. */
+      refreshDynamicPiece(saved);
+      renderArchiveList();
+      return saved;
+    });
+}
+function customExportMessage(piece, tempoBpm){
+  return "✓ „" + piece.title + "“ als MIDI heruntergeladen: " +
+    sanitizeFilename(piece.title) + ".mid (Tempo " +
+    Math.round(tempoBpm) + " BPM, " + (piece.time || [4,4]).join("/") +
+    "-Takt, beide Hände).";
+}
+function customArchiveMessage(piece){
+  return "✓ „" + piece.title + "“ ins Archiv gespeichert – steht jetzt " +
+    "im Archiv und im Nachspielen (Gruppe „Importiert/Vereinfacht/" +
+    "Archiv“) und bleibt nach dem Neuladen erhalten.";
+}
+function readCustomInput(minNotes, strictRange){
+  var title = document.getElementById("customTitle").value.trim() || "Mein Stück";
+  var text = document.getElementById("customNotes").value.trim();
+  if (!text) throw new Error("Bitte erst Noten eingeben, z. B. C4:1 D4:1 E4:2");
+  var notes = parseNotes(text).filter(function(n){ return !n.rest; });
+  if (notes.length < minNotes)
+    throw new Error(minNotes > 1 ? "Mindestens 3 Töne eingeben."
+      : "Bitte erst Noten eingeben, z. B. C4:1 D4:1 E4:2");
+  var lo = strictRange ? 0 : -24, hi = strictRange ? 24 : 36, bad = [];
+  notes.forEach(function(n){
+    (n.pitches && n.pitches.length ? n.pitches : [n]).forEach(function(pitch){
+      if (pitch.off < lo || pitch.off > hi) bad.push(pitch.name);
+    });
+  });
+  if (bad.length)
+    throw new Error(strictRange
+      ? "Diese Töne liegen außerhalb der Tastatur C4–C6: " +
+        bad.join(", ") + ". Bitte eine Oktave verschieben."
+      : "Diese Töne liegen außerhalb von C2–C7: " + bad.join(", ") + ".");
+  return {title:title, text:text,
+          piece:makeCustomPiece("custom-typed", title, text)};
+}
+function selectedCustomPiece(){
+  var piece = PIECES[learn.melody];
+  return piece && piece.custom ? piece : null;
+}
+function setCustomActionStatus(text, isErr){
+  var el = document.getElementById("customActionStatus");
+  if (!el) return;
+  el.textContent = text;
+  el.className = "custom-action-status" + (isErr ? " err" : "");
+}
+
 /* Eigenes Stück */
 document.getElementById("btnCustom").addEventListener("click", function(){
   document.getElementById("customBox").classList.toggle("hidden");
@@ -10132,16 +10286,10 @@ document.getElementById("btnCustomExample").addEventListener("click", function()
 document.getElementById("btnCustomAdd").addEventListener("click", function(){
   var err = document.getElementById("customErr");
   err.className = "custom-err"; err.textContent = "";
-  var title = document.getElementById("customTitle").value.trim() || "Mein Stück";
-  var text = document.getElementById("customNotes").value.trim();
+  var title, text;
   try {
-    if (!text) throw new Error("Bitte erst Noten eingeben, z. B. C4:1 D4:1 E4:2");
-    var notes = parseNotes(text).filter(function(n){ return !n.rest; });
-    if (notes.length < 3) throw new Error("Mindestens 3 Töne eingeben.");
-    var bad = notes.filter(function(n){ return n.off < 0 || n.off > 24; });
-    if (bad.length)
-      throw new Error("Diese Töne liegen außerhalb der Tastatur C4–C6: " +
-        bad.map(function(n){ return n.name; }).join(", ") + ". Bitte eine Oktave verschieben.");
+    var input = readCustomInput(3, true);
+    title = input.title; text = input.text;
     PIECES.push(makeCustomPiece("custom-" + Date.now(), title, text));
     saveCustomPieces();
     pieceSearch = ""; diffFilter = 0; buildDiffFilters();
@@ -10157,6 +10305,87 @@ document.getElementById("btnCustomAdd").addEventListener("click", function(){
   }
 });
 
+
+/* Eingetipptes Stück direkt als MIDI herunterladen oder ins Archiv
+   speichern – auch ohne es vorher über „Stück hinzufügen“ anzulegen. */
+document.getElementById("btnCustomExportMidi").addEventListener("click", function(){
+  var err = document.getElementById("customErr");
+  err.className = "custom-err"; err.textContent = "";
+  try {
+    var input = readCustomInput(1, false);
+    exportCustomPieceMidi(input.piece, input.piece.tempo);
+    err.className = "custom-err custom-ok";
+    err.textContent = customExportMessage(input.piece, input.piece.tempo);
+  } catch (e){
+    err.textContent = e.message;
+  }
+});
+document.getElementById("btnCustomArchive").addEventListener("click", function(){
+  var err = document.getElementById("customErr");
+  err.className = "custom-err"; err.textContent = "";
+  var input;
+  try {
+    input = readCustomInput(1, false);
+  } catch (e){
+    err.textContent = e.message;
+    return;
+  }
+  saveCustomPieceToArchive(input.piece, input.piece.tempo).then(function(){
+    err.className = "custom-err custom-ok";
+    err.textContent = customArchiveMessage(input.piece);
+  }).catch(function(e){
+    err.textContent = "Speichern fehlgeschlagen: " + e.message +
+      " – als MIDI speichern geht trotzdem.";
+  });
+});
+/* Ausgewähltes eigenes Stück: Export/Archiv im Notenblatt (Tempo vom
+   Noten-Regler) und im Nachspielen (Tempo vom dortigen Regler). */
+document.getElementById("btnCustomExportSheet").addEventListener("click", function(){
+  var piece = selectedCustomPiece();
+  if (!piece) return;
+  var tempo = clampNum(document.getElementById("sheetTempo").value,
+                       20, 300, piece.tempo || 100);
+  try {
+    exportCustomPieceMidi(piece, tempo);
+    setCustomActionStatus(customExportMessage(piece, tempo), false);
+  } catch (e){
+    setCustomActionStatus("MIDI-Export fehlgeschlagen: " + e.message, true);
+  }
+});
+document.getElementById("btnCustomArchiveSheet").addEventListener("click", function(){
+  var piece = selectedCustomPiece();
+  if (!piece) return;
+  var tempo = clampNum(document.getElementById("sheetTempo").value,
+                       20, 300, piece.tempo || 100);
+  saveCustomPieceToArchive(piece, tempo).then(function(){
+    setCustomActionStatus(customArchiveMessage(piece), false);
+  }).catch(function(e){
+    setCustomActionStatus("Speichern fehlgeschlagen: " + e.message +
+      " – als MIDI speichern geht trotzdem.", true);
+  });
+});
+document.getElementById("btnCustomExportLearn").addEventListener("click", function(){
+  var piece = selectedCustomPiece();
+  if (!piece) return;
+  var tempo = clampNum(tempoEl.value, 20, 300, piece.tempo || 100);
+  try {
+    exportCustomPieceMidi(piece, tempo);
+    setMsg(customExportMessage(piece, tempo), "good");
+  } catch (e){
+    setMsg("MIDI-Export fehlgeschlagen: " + e.message, "bad");
+  }
+});
+document.getElementById("btnCustomArchiveLearn").addEventListener("click", function(){
+  var piece = selectedCustomPiece();
+  if (!piece) return;
+  var tempo = clampNum(tempoEl.value, 20, 300, piece.tempo || 100);
+  saveCustomPieceToArchive(piece, tempo).then(function(){
+    setMsg(customArchiveMessage(piece), "good");
+  }).catch(function(e){
+    setMsg("Speichern fehlgeschlagen: " + e.message +
+      " – als MIDI speichern geht trotzdem.", "bad");
+  });
+});
 
 document.getElementById("btnCustomDelete").addEventListener("click", function(){
   var piece = PIECES[learn.melody];
@@ -10683,6 +10912,10 @@ function buildMidiBytes(item){
     if (item.source === "import")
       return {key:"chan" + (n.channel || 0),
               name:item.title || "MIDI", channel:n.channel || 0};
+    if (item.source === "custom")
+      return (n.channel || 0) === 1
+        ? {key:"lh", name:"Linke Hand", channel:1}
+        : {key:"rh", name:"Rechte Hand", channel:0};
     return n.midi >= 60
       ? {key:"rh", name:"Rechte Hand", channel:0}
       : {key:"lh", name:"Linke Hand", channel:1};
@@ -10693,7 +10926,8 @@ function buildMidiBytes(item){
     var startTick = beatToTick(n.startBeat);
     var endTick = Math.max(startTick + 24, beatToTick(n.startBeat + n.durBeat));
     var vel = Math.max(1, Math.min(127, Math.round((n.vel || 0.9) * 127)));
-    var outChannel = item.source === "recording" ? group.channel : (n.channel || 0);
+    var outChannel = (item.source === "recording" || item.source === "custom")
+      ? group.channel : (n.channel || 0);
     group.events.push({tick:startTick, prio:6,
       bytes:[0x90 | outChannel, n.midi, vel]});
     group.events.push({tick:endTick, prio:5,
@@ -11103,6 +11337,12 @@ function pitchFromMidi(midi, flats, sharps){
    Spurname rechts/links, sonst zwei Spuren/Kanäle nach Lage, sonst
    Tonhöhe ab mittlerem C. Setzt notes[].hand = "rh" | "bass". */
 function assignNoteHands(item, notes){
+  if (item.source === "custom"){
+    notes.forEach(function(n){
+      n.hand = (n.channel || 0) === 1 ? "bass" : "rh";
+    });
+    return "rechte/linke Hand wie eingetippt/erzeugt (Kanal)";
+  }
   var handMode = "Tonhöhe (ab mittlerem C)";
   var trackGroups = {};
   notes.forEach(function(n){
@@ -11363,23 +11603,24 @@ function dynamicPieceFromItem(item, pieceId){
   var data = buildNotationData(item);
   var gridName = data.grid <= 0.125 ? "32stel" : "Sechzehntel";
   var isImport = item.source === "import";
+  var isCustom = item.source === "custom";
   return {
     id: pieceId,
     title: item.title + (item.simplified && !/einfach/i.test(item.title)
       ? " 🧸 (einfach für Kinder)" : ""),
     composer: isImport ? "MIDI-Datei" + (item.fileName ? " · " + item.fileName : "")
-                       : "Eigene Aufnahme",
+                       : isCustom ? "Eigenes Stück" : "Eigene Aufnahme",
     diff: 1, tempo: Math.round(clampNum(item.tempoBpm, 20, 300, 100)),
     time: item.timeSig || [4,4], key: item.keyName || "C-Dur",
     flats: (item.keySig || {}).flats || 0,
     sharps: (item.keySig || {}).sharps || 0,
     source: isImport ? ("Geladene MIDI-Datei" +
               (item.fileName ? " „" + item.fileName + "“" : ""))
-                     : "Selbst aufgenommen" +
+                     : (isCustom ? "Selbst eingetippt" : "Selbst aufgenommen") +
                        (item.createdAt ? " am " + formatArchiveDate(item.createdAt) : ""),
     license: isImport ? "Rechte an der Datei liegen bei ihrer Herkunft – " +
                         "vor Weitergabe prüfen"
-                      : "Eigene Aufnahme",
+                      : isCustom ? "Eigenes Stück" : "Eigene Aufnahme",
     status: (item.simplified
       ? "🧸 Einfache Fassung für Kinder: Schlagzeug entfernt, rechte Hand " +
         "Melodie, linke Hand Grundtöne" +
@@ -11388,7 +11629,8 @@ function dynamicPieceFromItem(item, pieceId){
           : ", Melodie in Original-Tonhöhe") +
         (item.simplifySlow ? ", Tempo 80 %" : "") + ". "
       : "") +
-      "Notation aus " + (isImport ? "MIDI-Datei" : "Aufnahme") +
+      "Notation aus " + (isImport ? "MIDI-Datei"
+                          : isCustom ? "eigenem Stück" : "Aufnahme") +
       " rekonstruiert: Hände nach " + data.handMode + " getrennt, " +
       "Starts und Längen auf " + gridName + " quantisiert, Takte nach " +
       item.timeSig[0] + "/" + item.timeSig[1] + " und Tempo " +
@@ -11829,7 +12071,9 @@ function renderArchiveList(){
     var empty = document.createElement("div");
     empty.className = "archive-empty";
     empty.textContent = "Noch nichts gespeichert. Aufnahme machen und oben " +
-      "„Im Archiv speichern“ tippen – oder eine MIDI-Datei laden und ins Archiv übernehmen.";
+      "„Im Archiv speichern“ tippen, eine MIDI-Datei laden und ins Archiv " +
+      "übernehmen – oder im Noten-Tab ein eigenes Stück eintippen und " +
+      "„💾 Ins Archiv speichern“ wählen.";
     list.appendChild(empty);
     return;
   }
@@ -11840,12 +12084,14 @@ function renderArchiveList(){
     var title = document.createElement("div");
     title.className = "archive-item-title";
     title.textContent = (item.simplified ? "🧸 "
-      : item.source === "import" ? "📥 " : "🎙 ") + item.title;
+      : item.source === "import" ? "📥 "
+      : item.source === "custom" ? "✏️ " : "🎙 ") + item.title;
     box.appendChild(title);
     var meta = document.createElement("div");
     meta.className = "archive-item-meta";
     meta.textContent = formatArchiveDate(item.createdAt) + " · " +
-      (item.source === "import" ? "MIDI-Datei" : "Aufnahme") + " · " +
+      (item.source === "import" ? "MIDI-Datei"
+        : item.source === "custom" ? "Eigenes Stück" : "Aufnahme") + " · " +
       itemSummary(item) +
       (rec.archiveId === item.id ? " · aktuell geladen" : "");
     box.appendChild(meta);
@@ -12169,9 +12415,16 @@ function initArchiveUI(){
   updateImportUI();
   renderArchiveList();
   storageLoadArchive().then(function(items){
-    archiveItems = (items || []).filter(function(item){
+    var loaded = (items || []).filter(function(item){
       return item && item.id && item.notes;
-    }).sort(function(a, b){ return (b.updatedAt || 0) - (a.updatedAt || 0); });
+    });
+    /* Was während des Ladens schon gespeichert wurde (z. B. eigenes
+       Stück), nicht durch den geladenen Stand überschreiben. */
+    var currentIds = {};
+    archiveItems.forEach(function(item){ currentIds[item.id] = true; });
+    archiveItems = archiveItems.concat(loaded.filter(function(item){
+      return !currentIds[item.id];
+    })).sort(function(a, b){ return (b.updatedAt || 0) - (a.updatedAt || 0); });
     archiveLoaded = true;
     /* Gespeicherte Stücke sofort im Nachspielen/Notenblatt auswählbar */
     archiveItems.forEach(function(item){
