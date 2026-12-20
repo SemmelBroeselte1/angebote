@@ -1219,13 +1219,14 @@
         </div>
         <div class="simplify-box" id="simplifyBox">
           <h4>🧸 Für Kinder / einfach vereinfachen</h4>
-          <p>Schlagzeug raus, rechts nur die Melodie, links einfache Grundtöne,
-            möglichst weiße Tasten. Original bleibt erhalten und umschaltbar.</p>
+          <p>Melodie bleibt <b>exakt in Original-Tonhöhe</b> (auch Cis/Fis),
+            nur Begleit- und Akkordtöne werden ausgedünnt, links einfache
+            Grundtöne in Originaltonart. Original bleibt erhalten und umschaltbar.</p>
           <div class="simplify-opts">
             <label class="archive-field"><span class="lbl">Tonart</span>
               <select id="simplifyKey">
-                <option value="white" selected>C-Dur / A-Moll (weiße Tasten)</option>
-                <option value="original">Original-Tonart</option>
+                <option value="original" selected>Original-Tonart &amp; Tonhöhe (empfohlen)</option>
+                <option value="white">⚠ Weiße Tasten – transponiert, stärkerer Eingriff</option>
               </select>
             </label>
             <label class="simplify-check">
@@ -10432,31 +10433,42 @@ function exportItemMidi(item){
 }
 
 /* ----- Für Kinder vereinfachen (MIDI-Import) -----
-   Reduziert eine geladene MIDI-Datei auf eine einfache Klavier-Fassung:
-   Schlagzeug (Kanal 10, 0-basiert 9) raus, Tonumfang C2–C6 (36–84),
-   optional Transposition auf möglichst viele weiße Tasten, rechte Hand
-   (ab C4) nur die höchste Note pro Achtel (Skyline), linke Hand nur der
-   tiefste Grundton pro halbem Takt (2 Schläge, Dauer 1,8 Schläge),
-   optional Tempo auf 80 %. Gerechnet wird in Beats (startBeat/durBeat),
-   wie in der vorhandenen Datenstruktur; startMs/durMs folgen aus dem
-   neuen Tempo. */
+   Melodie-schonend: Standard ist Original-Tonart und originale Tonhöhe –
+   Cis/Fis usw. bleiben exakt erhalten, nichts wird transponiert.
+   Rechte Hand: Die Melodie-Noten bleiben in Tonhöhe und Reihenfolge
+   unverändert; entfernt werden nur Begleit-/Akkordtöne (gleichzeitige
+   tiefere Töne, andere Spuren) und sehr kurze Verzierungen (Vorschläge/
+   Triller). Starts werden höchstens minimal (≤0,04 Beats) auf das
+   Achtel-Raster gerückt, Melodie-Töne werden nie gelöscht oder hörbar
+   verschoben. Linke Hand: einfache Grundtöne in Originaltonart, pro
+   2 Schlägen der tiefste Ton (Tonklasse exakt, ggf. oktaviert in einen
+   gut spielbaren Bereich). Schlagzeug (Kanal 10, 0-basiert 9) raus.
+   Nur auf ausdrücklichen Wunsch ("weiße Tasten", stärkerer Eingriff)
+   wird alles transponiert, sodass möglichst wenige schwarze Tasten
+   vorkommen – dann ändert sich die Tonhöhe der Melodie.
+   Gerechnet wird in Beats (startBeat/durBeat) wie in der vorhandenen
+   Datenstruktur; startMs/durMs folgen aus dem (ggf. langsameren) Tempo. */
 function simplifyMidiForKids(notes, bpm, opts){
   opts = opts || {};
-  var whiteKeysOnly = opts.whiteKeysOnly !== false;
+  /* Standard: NICHT transponieren – nur wenn ausdrücklich gewünscht. */
+  var whiteKeysOnly = opts.whiteKeysOnly === true;
   var slowDown = !!opts.slowDown;
   var splitPoint = typeof opts.splitPoint === "number" ? opts.splitPoint : 60;
   bpm = clampNum(bpm, 20, 400, 120);
 
-  /* 1. Schlagzeug-Kanal entfernen, spielbarer Bereich für Kinder */
+  /* 1. Schlagzeug raus; Melodie-Töne werden wegen der Tonhöhe NICHT
+        wegen ihres Tonumfangs weggeworfen (nur extreme Ausreißer). */
   var clean = (notes || []).filter(function(n){
-    return (n.channel || 0) !== 9 && n.midi >= 36 && n.midi <= 84;
+    return (n.channel || 0) !== 9 && n.midi >= 24 && n.midi <= 96;
   }).map(function(n){
-    return {midi:n.midi, startBeat:n.startBeat || 0,
+    return {midi:n.midi, startBeat:Math.max(0, n.startBeat || 0),
             durBeat:Math.max(0.03, n.durBeat || 0.25),
             vel:n.vel || 0.9, channel:n.channel || 0, track:n.track || 0};
+  }).sort(function(a, b){
+    return a.startBeat - b.startBeat || b.midi - a.midi;
   });
 
-  /* 2. Optional: Transponieren für möglichst viele weiße Tasten.
+  /* 2. Nur auf Wunsch: Transponieren für möglichst viele weiße Tasten.
         Bei Gleichstand gewinnt der kleinste Versatz. */
   var shift = 0;
   if (whiteKeysOnly && clean.length){
@@ -10475,35 +10487,230 @@ function simplifyMidiForKids(notes, bpm, opts){
     if (shift) clean.forEach(function(n){ n.midi += shift; });
   }
 
-  /* 3.–5. Hände aufteilen und ausdünnen */
-  var rightGrid = {}, leftGrid = {};
-  clean.forEach(function(n){
-    if (n.midi >= splitPoint){
-      /* Rechte Hand: pro Achtel-Raster nur die höchste Note */
-      var slotR = Math.round(n.startBeat / 0.5);
-      var oldR = rightGrid[slotR];
-      if (!oldR || n.midi > oldR.midi){
-        rightGrid[slotR] = {midi:n.midi, startBeat:slotR * 0.5,
-          durBeat:Math.max(0.5, Math.min(n.durBeat, 2)),
-          vel:n.vel, channel:0, track:0};
-      }
-    } else {
-      /* Linke Hand: pro 2 Schlägen nur der tiefste Grundton */
-      var slotL = Math.round(n.startBeat / 2);
-      var oldL = leftGrid[slotL];
-      if (!oldL || n.midi < oldL.midi){
-        leftGrid[slotL] = {midi:n.midi, startBeat:slotL * 2,
-          durBeat:1.8, vel:n.vel, channel:1, track:1};
-      }
-    }
-  });
-  var simplified = Object.keys(rightGrid).map(function(k){ return rightGrid[k]; })
-    .concat(Object.keys(leftGrid).map(function(k){ return leftGrid[k]; }))
-    .sort(function(a, b){
-      return a.startBeat - b.startBeat || a.midi - b.midi;
-    });
+  /* Leichte Raster-Korrektur: nur winzige Abweichungen (Einspiel-
+     Ungenauigkeit) aufs Achtel rücken, sonst Start exakt lassen. */
+  function lightSnap(beat){
+    var snapped = Math.round(beat / 0.5) * 0.5;
+    return Math.abs(snapped - beat) <= 0.04 ? snapped : beat;
+  }
+  function median(arr){
+    if (!arr.length) return 60;
+    var a = arr.slice().sort(function(x, y){ return x - y; });
+    return a[Math.floor(a.length / 2)];
+  }
 
-  /* 6. Optional: Tempo auf 80 % (Beats bleiben, ms werden länger) */
+  /* 3. Melodie finden.
+     a) Gibt es eine erkennbare Melodie-Spur (weitgehend einstimmig,
+        eher hoch, eher lange/laute Töne, Spur-Name wie "Melodie")?
+        Dann sind ihre Töne die Melodie – exakt, inkl. Cis/Fis und
+        auch wenn sie kurz unter C4 taucht.
+     b) Sonst (eine Spur mit Akkorden): pro Anschlag-Moment der höchste
+        Ton ist die Melodie (Skyline pro Einsatz, NICHT pro Achtel –
+        so geht kein Melodie-Ton zwischen zwei Achteln verloren). */
+  var melody = [], melodySet = new Set();
+  var trackNames = opts.trackNames || {};
+  var groups = {};
+  clean.forEach(function(n){
+    if (n.midi < splitPoint - 5) return;
+    var key = n.track + "/" + n.channel;
+    (groups[key] = groups[key] || []).push(n);
+  });
+  var groupKeys = Object.keys(groups);
+  var bestGroup = null, bestGroupScore = -Infinity;
+  if (groupKeys.length > 1){
+    groupKeys.forEach(function(key){
+      var g = groups[key];
+      if (g.length < 4) return;
+      var onsets = {};
+      g.forEach(function(n){
+        var k = Math.round(n.startBeat / 0.06);
+        onsets[k] = (onsets[k] || 0) + 1;
+      });
+      var onsetKeys = Object.keys(onsets);
+      var mono = onsetKeys.filter(function(k){
+        return onsets[k] === 1;
+      }).length / Math.max(1, onsetKeys.length);
+      if (mono < 0.75) return; /* akkordische Begleitung, keine Melodie */
+      var span = Math.max(1, g[g.length - 1].startBeat - g[0].startBeat);
+      var avgDur = g.reduce(function(a, n){ return a + n.durBeat; }, 0) / g.length;
+      var avgVel = g.reduce(function(a, n){ return a + n.vel; }, 0) / g.length;
+      var density = g.length / span; /* Arpeggien sind dicht & kurz */
+      var score = median(g.map(function(n){ return n.midi; }))
+        + Math.min(avgDur, 2) * 8 + mono * 6 + avgVel * 6 - density * 4;
+      var name = String(trackNames[g[0].track] || "").toLowerCase();
+      if (/melod|vocal|gesang|lead|sing|haupt/.test(name)) score += 30;
+      if (/chord|akkord|accomp|begleit|arp|bass|pad|string|guitar|piano/.test(name))
+        score -= 15;
+      if (score > bestGroupScore){ bestGroupScore = score; bestGroup = g; }
+    });
+  }
+  if (bestGroup){
+    /* Alle Töne dieser Spur ab A2 exakt übernehmen (auch unter C4). */
+    clean.forEach(function(n){
+      if (n.track === bestGroup[0].track &&
+          n.channel === bestGroup[0].channel && n.midi >= 45){
+        melody.push(n); melodySet.add(n);
+      }
+    });
+  } else {
+    /* Eine Spur mit Akkorden: pro Anschlag-Moment ist ein Ton die
+       Melodie, die gleichzeitigen Akkordtöne fallen weg. Welcher Ton
+       es ist, entscheidet eine Stimmführungs-Suche (dynamische
+       Programmierung): hohe, laute, lange Töne und kleine
+       Melodie-Sprünge gewinnen – so bleibt die Melodie auch dann
+       erhalten, wenn sie kurz unter einen Akkord taucht (z. B. H3
+       unter D-Dur-Akkord), und reine Begleit-Anschläge während eines
+       gehaltenen Melodie-Tons werden übersprungen. Tonhöhe und
+       Reihenfolge der Melodie bleiben exakt. */
+    var cand = clean.filter(function(n){ return n.midi >= splitPoint - 5; });
+    var clusters = [];
+    for (var i = 0; i < cand.length;){
+      var j = i;
+      while (j + 1 < cand.length &&
+             cand[j + 1].startBeat - cand[i].startBeat <= 0.06) j++;
+      clusters.push(cand.slice(i, j + 1));
+      i = j + 1;
+    }
+    var pitchSeen = {};
+    var states = [{note:null, prev:null, cost:0, lastMidi:null, lastEnd:-1}];
+    clusters.forEach(function(cluster){
+      var top = Math.max.apply(null, cluster.map(function(n){ return n.midi; }));
+      /* Alle Töne dieses Moments kamen schon als Begleitung vor? */
+      var repeatSig = cluster.every(function(n){ return pitchSeen[n.midi]; });
+      cluster.forEach(function(n){ pitchSeen[n.midi] = true; });
+      if (top < splitPoint && cluster.length > 1) return; /* nur Bass/Akkord */
+      /* Kandidaten: je Tonhöhe der lauteste/längste Ton des Moments */
+      var byPitch = {};
+      cluster.forEach(function(n){
+        var old = byPitch[n.midi];
+        if (!old || n.vel > old.vel ||
+            (n.vel === old.vel && n.durBeat > old.durBeat))
+          byPitch[n.midi] = n;
+      });
+      var options = Object.keys(byPitch).map(function(k){ return byPitch[k]; });
+      var nextStates = [];
+      states.forEach(function(st){
+        var sustaining = st.lastEnd > cluster[0].startBeat + 0.01;
+        options.forEach(function(n){
+          var c = st.cost - n.midi * 0.15 - n.vel * 14 -
+                  Math.min(n.durBeat, 1) * 0.5;
+          if (st.lastMidi !== null)
+            c += Math.abs(n.midi - st.lastMidi) * 1.2;
+          nextStates.push({note:n, prev:st, cost:c, lastMidi:n.midi,
+                           lastEnd:n.startBeat + n.durBeat});
+        });
+        if (cluster.length >= 3){
+          /* Reiner Begleit-Anschlag darf übersprungen werden, v. a.
+             wenn der Melodie-Ton noch klingt und derselbe Akkord
+             schon einmal als Begleitung vorkam. */
+          var skipCost = st.cost - 14 + (sustaining ? -4 : 6) +
+                         (repeatSig && sustaining ? -6 : 0);
+          nextStates.push({note:null, prev:st, cost:skipCost,
+                           lastMidi:st.lastMidi, lastEnd:st.lastEnd});
+        }
+      });
+      nextStates.sort(function(a, b){ return a.cost - b.cost; });
+      var seenKey = {};
+      states = nextStates.filter(function(st){
+        var key = st.lastMidi + "/" + Math.round(st.lastEnd * 4);
+        if (seenKey[key]) return false;
+        seenKey[key] = true;
+        return true;
+      }).slice(0, 10);
+    });
+    var best = states[0];
+    var chain = [];
+    while (best){ if (best.note) chain.push(best.note); best = best.prev; }
+    chain.reverse().forEach(function(n){
+      melody.push(n); melodySet.add(n);
+    });
+  }
+  melody.sort(function(a, b){
+    return a.startBeat - b.startBeat || b.midi - a.midi;
+  });
+  /* Doppelte gleiche Töne am selben Moment (Oktav-/Spur-Dopplung) raus */
+  melody = melody.filter(function(n, idx){
+    var p = melody[idx - 1];
+    return !(p && p.midi === n.midi &&
+             Math.abs(p.startBeat - n.startBeat) <= 0.06);
+  });
+
+  /* 4. Nur sehr schnelle Verzierungen ausdünnen: Vorschläge (sehr kurz,
+        dicht vor einem längeren Hauptton), Triller-Wiederholungen und
+        kurze Fülltöne, während der Melodie-Ton noch klingt. Echte
+        schnelle Läufe (gleichmäßige Sechzehntel) bleiben vollständig. */
+  var keptMelody = [];
+  melody.forEach(function(n, idx){
+    var prev = keptMelody[keptMelody.length - 1];
+    var next = melody[idx + 1];
+    var isGrace = next && n.durBeat <= 0.18 &&
+      next.startBeat - n.startBeat <= 0.25 && next.durBeat >= 0.4 &&
+      Math.abs(next.midi - n.midi) <= 4;
+    var isTrill = prev && next && n.durBeat <= 0.18 &&
+      prev.midi === next.midi && Math.abs(n.midi - prev.midi) <= 2 &&
+      next.startBeat - n.startBeat <= 0.25;
+    var isFill = prev && n.durBeat < 0.2 && next &&
+      next.startBeat - n.startBeat < 0.3 && next.durBeat >= 0.5 &&
+      prev.startBeat + prev.durBeat > n.startBeat + 0.05 &&
+      prev.midi !== n.midi;
+    if (isGrace || isTrill || isFill) return;
+    keptMelody.push(n);
+  });
+
+  /* Rechte Hand: Tonhöhe & Reihenfolge exakt, Dauer höchstens bis zum
+     nächsten Melodie-Ton kürzen (gegen Matschen), nie verlängern. */
+  var right = keptMelody.map(function(n, idx){
+    var next = keptMelody[idx + 1];
+    var dur = n.durBeat;
+    if (next){
+      var gap = next.startBeat - n.startBeat;
+      if (gap > 0 && dur > gap) dur = Math.max(Math.min(gap, 0.5), gap * 0.95);
+    }
+    return {midi:n.midi, startBeat:lightSnap(n.startBeat),
+            durBeat:Math.max(0.2, dur), vel:n.vel, channel:0, track:0};
+  });
+
+  /* 5. Linke Hand: pro 2 Schlägen ein einfacher Grundton in
+        Originaltonart – der tiefste Begleit-Ton, Tonklasse exakt
+        (Cis bleibt Cis), nur bei Bedarf oktaviert in C2–H3. Fehlt eine
+        Bass-Stimme, wird der tiefste Akkordton genommen. */
+  function foldToBass(midi){
+    var m = midi;
+    while (m >= splitPoint) m -= 12;
+    while (m < 36) m += 12;
+    return m;
+  }
+  var windows = {};
+  clean.forEach(function(n){
+    if (melodySet.has(n)) return;
+    var w = Math.floor(n.startBeat / 2);
+    var cur = windows[w];
+    if (!cur) { windows[w] = {bass:null, any:null}; cur = windows[w]; }
+    if (n.midi < splitPoint &&
+        (!cur.bass || n.midi < cur.bass.midi ||
+         (n.midi === cur.bass.midi && n.startBeat < cur.bass.startBeat)))
+      cur.bass = n;
+    if (!cur.any || n.midi < cur.any.midi) cur.any = n;
+  });
+  var left = Object.keys(windows).map(function(w){
+    var pick = windows[w].bass || windows[w].any;
+    if (!pick) return null;
+    return {midi:foldToBass(pick.midi),
+            startBeat:lightSnap(pick.startBeat),
+            durBeat:1.8, vel:Math.min(pick.vel, 0.85),
+            channel:1, track:1};
+  }).filter(Boolean).sort(function(a, b){ return a.startBeat - b.startBeat; });
+  left.forEach(function(n, idx){
+    var next = left[idx + 1];
+    if (next && n.startBeat + n.durBeat > next.startBeat)
+      n.durBeat = Math.max(0.5, next.startBeat - n.startBeat);
+  });
+
+  var simplified = right.concat(left).sort(function(a, b){
+    return a.startBeat - b.startBeat || a.midi - b.midi;
+  });
+
+  /* 6. Optional: Tempo auf 80 % (Beats/Tonhöhen bleiben, ms länger) */
   var newBpm = bpm * (slowDown ? 0.8 : 1);
   var msPerBeat = 60000 / newBpm;
   simplified.forEach(function(n){
@@ -10511,10 +10718,16 @@ function simplifyMidiForKids(notes, bpm, opts){
     n.durMs = Math.max(30, n.durBeat * msPerBeat);
   });
   return {notes:simplified, bpm:newBpm, shift:shift,
-          rightCount:Object.keys(rightGrid).length,
-          leftCount:Object.keys(leftGrid).length};
+          rightCount:right.length, leftCount:left.length};
 }
 function simplifiedItemFrom(original, opts){
+  opts = opts || {};
+  if (!opts.trackNames && original.tracks){
+    opts.trackNames = {};
+    original.tracks.forEach(function(t){
+      if (t && typeof t.index === "number") opts.trackNames[t.index] = t.name || "";
+    });
+  }
   var result = simplifyMidiForKids(original.notes, original.tempoBpm, opts);
   if (!result.notes.length) return null;
   var durationBeat = result.notes.reduce(function(m, n){
@@ -10528,7 +10741,7 @@ function simplifiedItemFrom(original, opts){
       min:own.length ? Math.min.apply(null, own.map(function(n){ return n.midi; })) : null,
       max:own.length ? Math.max.apply(null, own.map(function(n){ return n.midi; })) : null};
   }
-  var white = opts.whiteKeysOnly !== false;
+  var white = opts.whiteKeysOnly === true;
   var now = Date.now();
   return {
     id: (importedSimplified && importedSimplified.id) ||
@@ -10822,7 +11035,9 @@ function dynamicPieceFromItem(item, pieceId){
     status: (item.simplified
       ? "🧸 Einfache Fassung für Kinder: Schlagzeug entfernt, rechte Hand " +
         "Melodie, linke Hand Grundtöne" +
-        (item.simplifyWhite ? ", auf möglichst weiße Tasten transponiert" : "") +
+        (item.simplifyWhite
+          ? ", auf weiße Tasten transponiert (Tonhöhe geändert)"
+          : ", Melodie in Original-Tonhöhe") +
         (item.simplifySlow ? ", Tempo 80 %" : "") + ". "
       : "") +
       "Notation aus " + (isImport ? "MIDI-Datei" : "Aufnahme") +
@@ -11121,7 +11336,7 @@ function updateImportUI(){
 function simplifyOptions(){
   var keyEl = archiveEl("simplifyKey");
   var slowEl = archiveEl("simplifySlow");
-  return {whiteKeysOnly:!keyEl || keyEl.value !== "original",
+  return {whiteKeysOnly:!!keyEl && keyEl.value === "white",
           slowDown:!slowEl || slowEl.checked, splitPoint:60};
 }
 function setImportVersion(version){
@@ -11139,15 +11354,16 @@ function applySimplify(){
   var item = simplifiedItemFrom(importedOriginal, opts);
   if (!item){
     setArchiveStatus("simplifyStatus",
-      "Vereinfachen nicht möglich: Die Datei enthält nur Schlagzeug oder " +
-      "Töne außerhalb von C2–C6.", "err");
+      "Vereinfachen nicht möglich: Die Datei enthält nur Schlagzeug " +
+      "oder keine spielbaren Töne.", "err");
     return;
   }
   importedSimplified = item;
-  var shiftText = !opts.whiteKeysOnly ? "Original-Tonart"
+  var shiftText = !opts.whiteKeysOnly
+    ? "Melodie exakt in Original-Tonhöhe (inkl. Cis/Fis)"
     : item.simplifyShift === 0 ? "schon möglichst weiße Tasten"
-    : "um " + (item.simplifyShift > 0 ? "+" : "") + item.simplifyShift +
-      " Halbtöne auf weiße Tasten transponiert";
+    : "⚠ um " + (item.simplifyShift > 0 ? "+" : "") + item.simplifyShift +
+      " Halbtöne auf weiße Tasten transponiert (Tonhöhe geändert)";
   setArchiveStatus("simplifyStatus",
     "🧸 Vereinfacht: " + (importedOriginal.notes || []).length + " → " +
     item.notes.length + " Töne (rechte Hand " + item.rightCount +
