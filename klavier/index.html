@@ -3902,7 +3902,14 @@ var PIECES = [
    anfang), beats = Abschnittslänge. Akkorde in [eckigen Klammern],
    ~ = Vorschlag, ^ = im Basssystem im Violinschlüssel.
    ============================================================ */
-var ORIGINALS = {
+/* Lazy: Die Originalsätze sind der größte Datenblock der Datei.
+   Sie werden erst ausgewertet, wenn ein Stück-Tab (Üben/Noten/
+   Studio/Quellen) oder ein Stück wirklich geöffnet wird – der
+   Start-Tab „Frei“ braucht sie nicht (schwache Tablets, Fire HD). */
+var ORIGINALS = null;
+function loadOriginals(){
+  if (ORIGINALS) return ORIGINALS;
+  ORIGINALS = {
   "fuer-elise": {
     tempo:144,
     info:"Originalsatz komplett mit beiden Händen, Wiederholungen ausgeschrieben – keine Oktavierungen, keine erzeugte Begleitung.",
@@ -9701,8 +9708,10 @@ var ORIGINALS = {
         bass:"Ges2:1 R:5 As2:1 [Ges3+As3]:1 [Ges3+As3]:1 Des2:1 R:2",
         bass2:"R:1 [Des4+Es4+B4]:1 R:8 [F3+As3+F4]:1 R:1" }
     ]}
-};
-PIECES.forEach(function(p){ if (ORIGINALS[p.id]) p.original = ORIGINALS[p.id]; });
+  };
+  PIECES.forEach(function(p){ if (ORIGINALS[p.id]) p.original = ORIGINALS[p.id]; });
+  return ORIGINALS;
+}
 
 function pieceBarBeats(piece){ return piece.time[0] * 4 / piece.time[1] / (piece.beatValue || 1); }
 function pieceSectionNotes(piece, secIdx){
@@ -9726,6 +9735,7 @@ function pieceSectionNotes(piece, secIdx){
 var DIFF_LABELS = {1:"Leicht", 2:"Mittel", 3:"Schwer"};
 function diffLabel(piece){ return DIFF_LABELS[piece.diff] || "Leicht"; }
 function sheetVersionOf(piece){
+  loadOriginals();
   return piece.original && sheetVersion === "original" ? "original" : "simple";
 }
 function pieceMeta(piece, version){
@@ -9758,6 +9768,8 @@ function pieceSourceHtml(piece, version, withLabel){
   return html;
 }
 function renderPieceOverview(){
+  if (mode !== "sources") return;   /* lazy: erst im Quellen-Bereich */
+  loadOriginals(); ensureCustomPieces();
   var box = document.getElementById("pieceOverview");
   if (!box) return;
   box.innerHTML = PIECES.filter(function(piece){ return !piece.dynamic; }).map(function(piece){
@@ -9958,11 +9970,9 @@ function pieceBars(piece, version){
           rhTwoVoices:events.some(function(e){ return e.voice === 2; }),
           bassTwoVoices:bassEvents.some(function(e){ return e.voice === 2; })};
 }
-var MELODIES = PIECES.map(function(p){
-  return {name:p.title, diff:p.diff, tempo:p.tempo,
-          notes:pieceSectionNotes(p, -1).filter(function(n){ return !n.rest; })
-            .map(function(n){ return [n.off, n.dur]; })};
-});
+/* (Früher stand hier eine MELODIES-Liste, die beim Start alle
+   Stücke parste und nirgends benutzt wurde – entfernt, damit der
+   Start-Tab „Frei“ sofort da ist.) */
 
 /* ---------- Zustand ---------- */
 var baseMidi = 60;                 // tiefste sichtbare Taste (immer ein C)
@@ -9989,6 +9999,18 @@ function instrumentForHand(hand, midi){
   return (midi >= 60) ? soundRh : soundLh;
 }
 var mode = "free";
+/* Lazy Rendering: Beim Start wird nur der aktive Tab „Frei“
+   aufgebaut. Üben/Noten/Studio/MIDI/Archiv/Quellen (Notenblatt,
+   Viewer, Band, Editor, Akkorderkennung, Visualizer, Archiv-
+   Liste, 128 MIDI-Instrumente) initialisieren erst beim ersten
+   Öffnen. Dirty-Flags merken, was in einem anderen Tab geändert
+   wurde und beim Öffnen frisch gezeichnet werden muss. */
+var pieceInitDone = false;    /* Stückauswahl/Listen einmal aufgebaut */
+var customRestored = false;   /* eigene Stücke aus localStorage geladen */
+var archiveUiInit = false;    /* Archiv-Listener/Backup einmal verdrahtet */
+var midiUiInit = false;       /* MIDI-Tab (Instrumentenliste) aufgebaut */
+var sheetDirty = true;        /* Notenblatt muss (neu) gezeichnet werden */
+var listsDirty = true;        /* Stücklisten müssen (neu) gebaut werden */
 var keyEls = {};                   // offset -> Element
 var voices = {};                   // midi -> Stimme
 var learn = { melody:0, section:-1, list:[], active:false, idx:0, errors:0, points:0, streak:0,
@@ -10387,10 +10409,15 @@ function customPieceRecord(p){
   return rec;
 }
 function saveCustomPieces(){
+  /* Nie gespeicherte eigene Stücke überschreiben, nur weil sie in
+     dieser Sitzung noch nicht lazy geladen wurden. */
+  if (!customRestored) restoreCustomPieces();
   lsSet(CUSTOM_PIECES_KEY, JSON.stringify(PIECES.filter(function(p){ return p.custom; })
     .map(customPieceRecord)));
 }
-(function restoreCustomPieces(){
+function restoreCustomPieces(){
+  if (customRestored) return;
+  customRestored = true;
   var raw = lsGet(CUSTOM_PIECES_KEY);
   if (!raw) return;
   var list;
@@ -10416,7 +10443,8 @@ function saveCustomPieces(){
        flats:item.flats, sharps:item.sharps, beatValue:item.beatValue,
        key:item.key, diff:item.diff, sourceId:item.sourceId}));
   });
-})();
+}
+function ensureCustomPieces(){ restoreCustomPieces(); }
 function updateCustomDeleteUI(){
   /* Löschen, MIDI-Export und Archiv-Speichern nur beim ausgewählten
      eigenen (eingetippten) Stück zeigen – im Notenblatt und im
@@ -10887,7 +10915,14 @@ function applyKeyboardLayout(force){
   });
 }
 var layoutResizeTimer = null;
+var layoutLastWidth = window.innerWidth || 0;
 window.addEventListener("resize", function(){
+  /* Nur Breitenwechsel ändern die Tastenzahl. Höhen-Resize durch
+     ein-/ausfahrende Browser-Leisten (Fire HD/Android) darf keine
+     Neuaufbauten auslösen. */
+  var w = window.innerWidth || 0;
+  if (w === layoutLastWidth) return;
+  layoutLastWidth = w;
   clearTimeout(layoutResizeTimer);
   layoutResizeTimer = setTimeout(function(){ applyKeyboardLayout(false); }, 120);
 });
@@ -11233,11 +11268,20 @@ function stopPlayback(){
    learn.groups (Akkorde und beide Hände zusammen); learn.bars
    liefert die Taktgrenzen für Fortschritt, Loop und Fehler-Takte. */
 var LEARN_BEST_KEY = "klavier-learn-best-v1";
+var learnBestCache = null;
 function learnBestAll(){
+  /* Einmal parsen statt pro Stück in jeder Liste erneut
+     (bestStarsForPiece läuft für jedes Stück jeder Auswahl). */
+  if (learnBestCache) return learnBestCache;
   try {
     var v = JSON.parse(lsGet(LEARN_BEST_KEY) || "{}");
-    return v && typeof v === "object" ? v : {};
-  } catch (e){ return {}; }
+    learnBestCache = v && typeof v === "object" ? v : {};
+  } catch (e){ learnBestCache = {}; }
+  return learnBestCache;
+}
+function saveLearnBest(all){
+  learnBestCache = all;
+  lsSet(LEARN_BEST_KEY, JSON.stringify(all));
 }
 function learnBestKey(piece, section){
   return piece.id + (section >= 0 ? "#" + section : "");
@@ -11651,6 +11695,9 @@ function pieceMatches(piece){
   return (piece.title + " " + piece.composer).toLowerCase().indexOf(q) >= 0;
 }
 function rebuildPieceLists(){
+  if (mode !== "learn" && mode !== "sheet"){ listsDirty = true; return; }
+  listsDirty = false;
+  loadOriginals(); ensureCustomPieces();
   var standard = PIECES.filter(function(piece){ return !piece.dynamic; });
   var matches = standard.filter(pieceMatches).length;
   var dynMatches = PIECES.filter(function(piece){
@@ -11916,6 +11963,8 @@ tempoEl.addEventListener("input", function(){
   adjustLearnClockTempo();
 });
 function selectMelody(i){
+  loadOriginals(); ensureCustomPieces();
+  pieceInitDone = true;
   if (typeof editor !== "undefined" && editor.open &&
       editor.piece && PIECES[i] !== editor.piece)
     editorClose();
@@ -12420,7 +12469,7 @@ function finishLearn(){
       merged.stars > (prev.stars || 0) ||
       merged.bestStreak > (prev.bestStreak || 0);
     all[key] = merged;
-    lsSet(LEARN_BEST_KEY, JSON.stringify(all));
+    saveLearnBest(all);
     best = merged;
     rebuildPieceLists();
   }
@@ -12602,6 +12651,13 @@ function applyZoom(){
   document.getElementById("zoomVal").textContent = sheetZoom + "%";
 }
 function renderSheet(resetScroll){
+  /* Lazy: Notenblatt + Akkorderkennung erst zeichnen, wenn der
+     Noten-Tab (oder Editor/Vollbild darin) wirklich offen ist.
+     Änderungen aus anderen Tabs merken und beim Öffnen zeichnen
+     (setMode("sheet") ruft renderSheet immer auf). */
+  if (mode !== "sheet" && !sheetFull){ sheetDirty = true; return; }
+  sheetDirty = false;
+  loadOriginals(); ensureCustomPieces();
   var piece = PIECES[learn.melody]; if (!piece) return;
   var version = sheetVersionOf(piece), orig = version === "original";
   document.getElementById("sheetTitle").textContent =
@@ -16502,12 +16558,25 @@ function playMsEvents(events, durationMs, opts){
 function idbOpen(){
   return new Promise(function(resolve, reject){
     if (!window.indexedDB) { reject(new Error("IndexedDB fehlt")); return; }
-    var request = indexedDB.open("klavier-archiv", 1);
+    var request;
+    try { request = indexedDB.open("klavier-archiv", 1); }
+    catch (e){ reject(e); return; }
     request.onupgradeneeded = function(){
       request.result.createObjectStore("items", {keyPath:"id"});
     };
-    request.onsuccess = function(){ resolve(request.result); };
+    request.onsuccess = function(){
+      var db = request.result;
+      /* Verbindung nie offen lassen: Sie würde sonst spätere
+         Zugriffe blockieren (onblocked) und das Archiv hängen. */
+      db.onversionchange = function(){ try { db.close(); } catch (e) {} };
+      resolve(db);
+    };
     request.onerror = function(){ reject(request.error); };
+    /* Blockiert (alte Verbindung offen): nicht ewig warten,
+       Aufrufer fällt auf localStorage zurück statt zu hängen. */
+    request.onblocked = function(){
+      reject(new Error("IndexedDB blockiert"));
+    };
   });
 }
 function idbRequest(mode, run){
@@ -16518,6 +16587,8 @@ function idbRequest(mode, run){
       request.onsuccess = function(){ resolve(request.result); };
       request.onerror = function(){ reject(request.error); };
       tx.oncomplete = function(){ db.close(); };
+      tx.onerror = function(){ try { db.close(); } catch (e) {} };
+      tx.onabort = function(){ try { db.close(); } catch (e) {} };
     });
   });
 }
@@ -16525,8 +16596,28 @@ function localArchiveSave(){
   localStorage.setItem("klavier-archiv-v1", JSON.stringify(archiveItems));
 }
 function storageLoadArchive(){
-  return idbRequest("readonly", function(store){ return store.getAll(); })
-    .then(function(items){
+  /* Cursor statt getAll(): Einträge kommen einzeln in eigenen
+     Tasks herein – ein großes Archiv (Ordner-Import mit vielen
+     MIDI-Dateien) blockiert so nicht in einem Rutsch die
+     Oberfläche schwacher Tablets. */
+  return idbOpen().then(function(db){
+    return new Promise(function(resolve, reject){
+      var items = [];
+      var tx = db.transaction("items", "readonly");
+      var request = tx.objectStore("items").openCursor();
+      request.onsuccess = function(){
+        var cursor = request.result;
+        if (cursor){ items.push(cursor.value); cursor.continue(); }
+      };
+      request.onerror = function(){ reject(request.error); };
+      tx.oncomplete = function(){ db.close(); resolve(items); };
+      tx.onerror = function(){ try { db.close(); } catch (e) {} };
+      tx.onabort = function(){
+        try { db.close(); } catch (e) {}
+        reject(tx.error || new Error("IndexedDB abgebrochen"));
+      };
+    });
+  }).then(function(items){
       archiveStorageMode = "IndexedDB";
       return items || [];
     })
@@ -16557,15 +16648,20 @@ function cloneItem(item){
   return JSON.parse(JSON.stringify(item));
 }
 function saveItemToArchive(item){
-  var existing = archiveItems.findIndex(function(x){ return x.id === item.id; });
-  if (existing >= 0){
-    item.createdAt = archiveItems[existing].createdAt || item.createdAt;
-    archiveItems[existing] = item;
-  } else archiveItems.unshift(item);
-  archiveItems.sort(function(a, b){ return (b.updatedAt || 0) - (a.updatedAt || 0); });
-  return storagePutArchive(item).then(function(){
-    renderArchiveList();
-    return item;
+  /* Erst lazy geladenes Archiv abwarten, damit ein Speichern aus
+     Noten/Üben heraus nie einen noch nicht geladenen Bestand
+     (v. a. im localStorage-Fallback) überschreibt. */
+  return loadArchiveOnce().then(function(){
+    var existing = archiveItems.findIndex(function(x){ return x.id === item.id; });
+    if (existing >= 0){
+      item.createdAt = archiveItems[existing].createdAt || item.createdAt;
+      archiveItems[existing] = item;
+    } else archiveItems.unshift(item);
+    archiveItems.sort(function(a, b){ return (b.updatedAt || 0) - (a.updatedAt || 0); });
+    return storagePutArchive(item).then(function(){
+      renderArchiveList();
+      return item;
+    });
   });
 }
 
@@ -16763,6 +16859,7 @@ function loadItemIntoRecorder(item){
   renderArchiveList();
 }
 function renderArchiveList(){
+  if (mode !== "archive") return;   /* lazy: erst im Archiv-Tab */
   var list = archiveEl("archiveList");
   if (!list) return;
   archiveEl("archiveCount").textContent = archiveLoaded
@@ -16963,19 +17060,90 @@ function handleMidiFile(file){
       "MIDI-Datei konnte nicht geladen werden: " + err.message, "err");
   });
 }
+/* Archiv einmal laden (erst beim ersten Stück-/Archiv-Tab, nicht
+   beim Start) und die gespeicherten Stücke in kleinen Häppchen
+   registrieren: Noten-Rekonstruktion pro Eintrag darf schwache
+   Tablets nicht in einem langen Block einfrieren. */
+var archiveLoadPromise = null;
+function registerArchiveItemsChunked(items){
+  return new Promise(function(resolve){
+    var i = 0;
+    function step(){
+      var t0 = Date.now();
+      while (i < items.length && Date.now() - t0 < 12){
+        var item = items[i++];
+        try {
+          repairEasyItem(item, true); /* alte Einfach-Fassung einstimmig */
+          ensureDynamicPiece(item, "archive-" + item.id);
+        } catch (e) { /* defekter Eintrag blockiert die übrigen nicht */ }
+      }
+      if (i < items.length) setTimeout(step, 0);
+      else resolve();
+    }
+    step();
+  });
+}
+function loadArchiveOnce(){
+  if (archiveLoadPromise) return archiveLoadPromise;
+  if (archiveLoaded) return Promise.resolve();
+  archiveLoadPromise = storageLoadArchive().then(function(items){
+    var loaded = (items || []).filter(function(item){
+      return item && item.id && item.notes;
+    });
+    /* Was während des Ladens schon gespeichert wurde (z. B. eigenes
+       Stück), nicht durch den geladenen Stand überschreiben. */
+    var currentIds = {};
+    archiveItems.forEach(function(item){ currentIds[item.id] = true; });
+    archiveItems = archiveItems.concat(loaded.filter(function(item){
+      return !currentIds[item.id];
+    })).sort(function(a, b){ return (b.updatedAt || 0) - (a.updatedAt || 0); });
+    archiveLoaded = true;
+    renderArchiveList();
+    /* Gespeicherte Stücke im Nachspielen/Notenblatt/Studio
+       auswählbar machen – chunked, Listen danach auffrischen
+       (rebuildPieceLists/vizRefreshSetup sind modus-gegated und
+       merken sich sonst nur „dirty“ fürs nächste Öffnen). */
+    return registerArchiveItemsChunked(archiveItems.slice()).then(function(){
+      rebuildPieceLists();
+      renderArchiveList();
+      if (mode === "viz" && typeof vizRefreshSetup === "function")
+        vizRefreshSetup();
+    });
+  }).catch(function(){
+    archiveLoaded = true;
+    renderArchiveList();
+  });
+  return archiveLoadPromise;
+}
+/* Buttons außerhalb des Archiv-Tabs (Frei/Noten) sofort verdrahten,
+   damit sie das Archiv lazy öffnen können – der Rest des Archivs
+   initialisiert erst dann. */
+function wireArchiveNavButtons(){
+  [["btnOpenArchive", function(){ setMode("archive"); }],
+   ["btnSheetArchive", function(){ setMode("archive"); }],
+   ["btnSheetImportMidi", function(){
+      ensureArchiveUI();
+      importReturnToSheet = true;
+      archiveEl("midiFileInput").click();
+    }]].forEach(function(pair){
+    var btn = archiveEl(pair[0]);
+    if (btn && !btn.dataset.wired){
+      btn.dataset.wired = "1";
+      btn.addEventListener("click", pair[1]);
+    }
+  });
+}
+function ensureArchiveUI(){
+  ensureCustomPieces();
+  if (!archiveUiInit) initArchiveUI();
+  loadArchiveOnce();
+}
 function initArchiveUI(){
+  if (archiveUiInit) return;
+  archiveUiInit = true;
   var fileInput = archiveEl("midiFileInput");
   var drop = archiveEl("btnImportMidi");
-  archiveEl("btnOpenArchive").addEventListener("click", function(){
-    setMode("archive");
-  });
-  archiveEl("btnSheetArchive").addEventListener("click", function(){
-    setMode("archive");
-  });
-  archiveEl("btnSheetImportMidi").addEventListener("click", function(){
-    importReturnToSheet = true;
-    fileInput.click();
-  });
+  wireArchiveNavButtons();
   archiveEl("btnArchiveFree").addEventListener("click", function(){
     setMode("free");
   });
@@ -17149,33 +17317,7 @@ function initArchiveUI(){
   updateArchiveCurrentUI();
   updateImportUI();
   renderArchiveList();
-  storageLoadArchive().then(function(items){
-    var loaded = (items || []).filter(function(item){
-      return item && item.id && item.notes;
-    });
-    /* Was während des Ladens schon gespeichert wurde (z. B. eigenes
-       Stück), nicht durch den geladenen Stand überschreiben. */
-    var currentIds = {};
-    archiveItems.forEach(function(item){ currentIds[item.id] = true; });
-    archiveItems = archiveItems.concat(loaded.filter(function(item){
-      return !currentIds[item.id];
-    })).sort(function(a, b){ return (b.updatedAt || 0) - (a.updatedAt || 0); });
-    archiveLoaded = true;
-    /* Gespeicherte Stücke sofort im Nachspielen/Notenblatt auswählbar */
-    archiveItems.forEach(function(item){
-      try {
-        repairEasyItem(item, true); /* alte Einfach-Fassung einstimmig */
-        ensureDynamicPiece(item, "archive-" + item.id);
-      } catch (e) { /* defekter Eintrag blockiert die übrigen nicht */ }
-    });
-    rebuildPieceLists();
-    renderArchiveList();
-    if (mode === "viz" && typeof vizRefreshSetup === "function")
-      vizRefreshSetup();
-  }).catch(function(){
-    archiveLoaded = true;
-    renderArchiveList();
-  });
+  loadArchiveOnce();
 }
 
 /* ----- Backup / Geräte-Abgleich (JSON-Export & -Import) -----
@@ -17224,23 +17366,8 @@ function currentSettingsSnapshot(){
   };
 }
 function ensureArchiveLoadedForBackup(){
-  if (archiveLoaded) return Promise.resolve();
-  return storageLoadArchive().then(function(items){
-    var currentIds = {};
-    archiveItems.forEach(function(item){ currentIds[item.id] = true; });
-    archiveItems = archiveItems.concat((items || []).filter(function(item){
-      return item && item.id && item.notes && !currentIds[item.id];
-    })).sort(function(a, b){ return (b.updatedAt || 0) - (a.updatedAt || 0); });
-    archiveLoaded = true;
-    archiveItems.forEach(function(item){
-      try {
-        repairEasyItem(item, true);
-        ensureDynamicPiece(item, "archive-" + item.id);
-      } catch (e) { /* defekter Eintrag blockiert die übrigen nicht */ }
-    });
-    rebuildPieceLists();
-    renderArchiveList();
-  }).catch(function(){ archiveLoaded = true; });
+  ensureCustomPieces();
+  return loadArchiveOnce();
 }
 function exportBackup(){
   if (backupBusy) return;
@@ -17699,7 +17826,7 @@ function applyBackup(parsed, mode){
       bestAll[key] = merged; counts.bestChanged++;
     }
   });
-  lsSet(LEARN_BEST_KEY, JSON.stringify(bestAll));
+  saveLearnBest(bestAll);
   /* Layout- & Übe-Einstellungen */
   if (parsed.hasSettings && parsed.settings)
     counts.settingsApplied = applyBackupSettings(parsed.settings);
@@ -19007,20 +19134,76 @@ function onMidiMessage(e){
     if (!midiPedal) pedalReleased();
   }
 }
+var midiConnectPending = false;
 function connectMidi(fromUser){
-  if (!navigator.requestMIDIAccess){
+  /* Fehlertolerant gekapselt: Browser ohne Web MIDI (Silk,
+     DuckDuckGo, Safari), blockierte Berechtigung, synchron
+     werfende oder nie antwortende requestMIDIAccess-Implementierung
+     dürfen die App niemals einfrieren oder abbrechen – alles
+     andere (Bildschirmtasten, Üben, Noten) läuft weiter. */
+  var btn = document.getElementById("btnMidiConnect");
+  var activity = document.getElementById("midiActivity");
+  function fail(err){
+    midiConnectPending = false;
+    if (btn){ btn.disabled = false; btn.textContent = "🔌 Verbinden"; }
+    try { syncLearnCasioChip(); } catch (e) {}
+    setMidiStatus("MIDI-Zugriff nicht möglich", "err");
+    if (activity) activity.textContent =
+      (err && (err.name === "NotAllowedError" || err.name === "SecurityError"))
+      ? "Zugriff abgelehnt: In Chrome unter Website-Einstellungen den MIDI-Zugriff " +
+        "für diese Seite erlauben und erneut verbinden. In der installierten App/PWA " +
+        "ggf. stattdessen im Chrome-Browser öffnen."
+      : "Verbindung fehlgeschlagen" + (err && err.message ? ": " + err.message : "") +
+        " – Kabel/OTG-Adapter prüfen und erneut versuchen.";
+  }
+  if (!navigator.requestMIDIAccess ||
+      typeof navigator.requestMIDIAccess !== "function"){
     setMidiStatus("Web MIDI wird von diesem Browser nicht unterstützt", "err");
-    document.getElementById("midiActivity").textContent =
-      "Bitte Chrome auf Android verwenden – auf iPhone/iPad kann Safari kein Web MIDI.";
+    if (activity) activity.textContent =
+      "Bitte Chrome auf Android verwenden – auf iPhone/iPad kann Safari kein Web MIDI. " +
+      "Alles andere in der App geht auch ohne MIDI.";
+    if (btn) btn.disabled = true;
+    try { syncLearnCasioChip(); } catch (e) {}
     return;
   }
-  if (fromUser) audio();   // AudioContext im Nutzer-Tap freischalten
-  var btn = document.getElementById("btnMidiConnect");
-  btn.disabled = true; btn.textContent = "⏳ Verbinde …";
-  navigator.requestMIDIAccess({ sysex: false }).then(function(access){
+  if (window.isSecureContext === false){
+    setMidiStatus("MIDI braucht eine sichere Verbindung (https)", "err");
+    if (activity) activity.textContent =
+      "Diese Seite über https öffnen, dann geht Web MIDI in Chrome auf Android.";
+    if (btn) btn.disabled = true;
+    return;
+  }
+  if (midiConnectPending) return;
+  if (fromUser){ try { audio(); } catch (e) {} }
+  midiConnectPending = true;
+  if (btn){ btn.disabled = true; btn.textContent = "⏳ Verbinde …"; }
+  var settled = false;
+  /* Hängt der Browser in der Anfrage, Button nach 8 s wieder
+     freigeben; ein später Erfolg wird trotzdem noch übernommen. */
+  var hangTimer = setTimeout(function(){
+    if (settled) return;
+    midiConnectPending = false;
+    if (btn){ btn.disabled = false; btn.textContent = "🔌 Verbinden"; }
+    if (activity) activity.textContent =
+      "MIDI-Anfrage dauert ungewöhnlich lange – die App läuft normal weiter. " +
+      "Ggf. Browser neu starten oder erneut „Verbinden“ antippen.";
+  }, 8000);
+  var request;
+  try {
+    request = navigator.requestMIDIAccess({ sysex: false });
+  } catch (err){
+    clearTimeout(hangTimer); settled = true; fail(err); return;
+  }
+  /* Manche alte Browser liefern kein Promise zurück. */
+  Promise.resolve(request).then(function(access){
+    settled = true; clearTimeout(hangTimer);
+    midiConnectPending = false;
+    if (!access || !access.inputs || !access.outputs){
+      fail(new Error("Keine MIDI-Geräte-Liste erhalten")); return;
+    }
     midiAccess = access;
-    access.onstatechange = updateMidiDevices;
-    btn.disabled = false;
+    try { access.onstatechange = updateMidiDevices; } catch (e) {}
+    if (btn) btn.disabled = false;
     updateMidiDevices();
     /* Von Hand erneut verbunden: Instrumenten-Auswahl und Lautstärke
        sicherheitshalber noch einmal senden, falls am Casio etwas
@@ -19036,18 +19219,33 @@ function connectMidi(fromUser){
       syncMidiPlayUI();
     }
   }).catch(function(err){
-    btn.disabled = false;
-    syncLearnCasioChip();
-    btn.textContent = "🔌 Verbinden";
-    setMidiStatus("MIDI-Zugriff nicht möglich", "err");
-    document.getElementById("midiActivity").textContent =
-      (err && (err.name === "NotAllowedError" || err.name === "SecurityError"))
-      ? "Zugriff abgelehnt: In Chrome unter Website-Einstellungen den MIDI-Zugriff " +
-        "für diese Seite erlauben und erneut verbinden. In der installierten App/PWA " +
-        "ggf. stattdessen im Chrome-Browser öffnen."
-      : "Verbindung fehlgeschlagen" + (err && err.message ? ": " + err.message : "") +
-        " – Kabel/OTG-Adapter prüfen und erneut versuchen.";
+    settled = true; clearTimeout(hangTimer); fail(err);
   });
+}
+/* Auto-Verbinden nur, wenn der Zugriff schon einmal erlaubt war
+   (kein Prompt beim Start) und erst nach dem ersten Bild in einer
+   Leerlaufphase – nie im kritischen Startpfad. Jede Stufe ist
+   gekapselt: permissions.query kann in manchen Browsern synchron
+   werfen oder den Namen "midi" nicht kennen. */
+var midiAutoTried = false;
+function scheduleMidiAutoConnect(){
+  if (midiAutoTried) return;
+  midiAutoTried = true;
+  function tryAuto(){
+    try {
+      if (!navigator.requestMIDIAccess || midiAccess ||
+          window.isSecureContext === false) return;
+      if (!navigator.permissions || !navigator.permissions.query) return;
+      Promise.resolve(navigator.permissions.query({ name: "midi" }))
+        .then(function(st){
+          if (st && st.state === "granted" && !midiAccess)
+            connectMidi(false);
+        }).catch(function(){});
+    } catch (e) { /* dann eben per Button im MIDI-Tab */ }
+  }
+  if (window.requestIdleCallback)
+    requestIdleCallback(tryAuto, { timeout: 2500 });
+  else setTimeout(tryAuto, 900);
 }
 document.getElementById("btnMidiConnect").addEventListener("click", function(){
   connectMidi(true);
@@ -19080,6 +19278,14 @@ document.getElementById("btnMidiPanic").addEventListener("click", function(){
     (pianoPlayMode ? " Spielmodus bleibt an – einfach weiter spielen." : "");
 });
 function initMidiUI(){
+  /* Lazy: 128 Instrumente + MIDI-Steuerung erst beim Öffnen des
+     MIDI-Tabs aufbauen, nicht beim Start in „Frei“. */
+  if (midiUiInit){
+    syncSoundTargetUI(); syncMidiInstrumentUI();
+    syncMidiVolumeUI(); syncMidiPlayUI(); refreshPedalUI();
+    return;
+  }
+  midiUiInit = true;
   initMidiVolumeUI();
   initMidiInstrumentUI();
   initMidiPlayUI();
@@ -19096,21 +19302,16 @@ function initMidiUI(){
     setMidiStatus("Web MIDI wird von diesem Browser nicht unterstützt", "err");
     document.getElementById("btnMidiConnect").disabled = true;
     document.getElementById("midiActivity").textContent =
-      "Bitte Chrome auf Android verwenden – auf iPhone/iPad kann Safari kein Web MIDI.";
+      "Bitte Chrome auf Android verwenden – auf iPhone/iPad kann Safari kein Web MIDI. " +
+      "Alles andere in der App geht auch ohne MIDI.";
     return;
   }
-  /* War der Zugriff schon einmal erlaubt, gleich automatisch verbinden
-     (kein erneutes Nachfragen, Piano wird sofort erkannt). */
-  try {
-    if (navigator.permissions && navigator.permissions.query){
-      navigator.permissions.query({ name: "midi" }).then(function(st){
-        if (st.state === "granted") connectMidi(false);
-      }).catch(function(){});
-    }
-  } catch (e) { /* dann eben per Button */ }
+  if (!midiAccess) scheduleMidiAutoConnect();
 }
 applySettingsUI();
-initMidiUI();
+/* MIDI-Tab erst beim Öffnen aufbauen; Auto-Verbinden (nur bei
+   schon erteilter Erlaubnis) erst nach dem ersten Bild. */
+scheduleMidiAutoConnect();
 
 
 /* ---------- 🎬 Fullscreen-Visualizer ----------
@@ -19519,6 +19720,7 @@ function vizPrepare(index){
 
 /* ----- Auswahl im Tab ----- */
 function vizRebuildList(){
+  loadOriginals(); ensureCustomPieces();
   var sel = vizEl("vizPieceSelect");
   if (!sel) return;
   sel.innerHTML = "";
@@ -19569,6 +19771,9 @@ function vizSyncSoundChip(){
                 : " · Casio im MIDI-Tab verbinden");
 }
 function vizRefreshSetup(){
+  /* Lazy: Visualizer-Vorbereitung (Stück parsen, Geometrie,
+     Marble) erst, wenn der Studio-Tab/Bühne offen ist. */
+  if (mode !== "viz" && !(typeof viz !== "undefined" && viz.open)) return;
   vizRebuildList();
   syncHearUI();
   vizSyncSoundChip();
@@ -20977,7 +21182,7 @@ document.addEventListener("fullscreenchange", function(){
   if (viz.open)
     requestAnimationFrame(function(){ vizResize(); });
 });
-vizRefreshSetup();
+/* Kein vizRefreshSetup() beim Start – erst beim Öffnen von Studio. */
 
 
 
@@ -22240,13 +22445,34 @@ function setMode(next){
   document.getElementById("panelMidi").classList.toggle("hidden", next !== "midi");
   document.getElementById("panelViz").classList.toggle("hidden", next !== "viz");
   applyKeyboardLayout(false);
+  /* Lazy Rendering: Schwere Bereiche erst beim ersten Öffnen
+     aufbauen. „Frei“ startet ohne Notenblatt/Viewer/Band/Editor/
+     Akkorderkennung/Visualizer/Archiv/MIDI-Liste. */
+  if (next !== "free") ensureCustomPieces();
+  if (next === "learn" || next === "sheet" || next === "viz" ||
+      next === "archive")
+    loadArchiveOnce();   /* async + chunked, Listen frischen danach auf */
+  if (next === "learn" || next === "sheet"){
+    if (!pieceInitDone){
+      buildDiffFilters();
+      selectMelody(learn.melody >= 0 ? learn.melody : 0);
+    } else if (listsDirty) rebuildPieceLists();
+  }
+  if (next === "viz" || next === "sources") loadOriginals();
   if (next === "learn") syncLearnCasioChip();
   if (next === "learn" && learn.active){ showTarget(); resumeLearnClock(); } else clearTarget();
-  if (next === "sheet") renderSheet(false);
-  if (next === "archive"){ updateArchiveCurrentUI(); updateImportUI(); renderArchiveList(); }
+  /* Notenblatt nur zeichnen, wenn es sich geändert hat oder die
+     Breite (Drehen) ein anderes Layout braucht – nicht bei jedem
+     Tabwechsel komplett neu (Akkorderkennung inklusive). */
+  if (next === "sheet" && (sheetDirty || sheetLayout().W !== sheetLayoutW))
+    renderSheet(false);
+  if (next === "archive"){
+    ensureArchiveUI();
+    updateArchiveCurrentUI(); updateImportUI(); renderArchiveList();
+  }
   if (next === "sources") renderPieceOverview();
   if (next === "viz") vizRefreshSetup();
-  if (next === "midi"){ syncSoundTargetUI(); syncMidiInstrumentUI(); syncMidiVolumeUI(); syncMidiPlayUI(); refreshPedalUI(); }
+  if (next === "midi") initMidiUI();
 }
 document.getElementById("tabFree").addEventListener("click", function(){ setMode("free"); });
 document.getElementById("tabLearn").addEventListener("click", function(){ setMode("learn"); });
@@ -22256,10 +22482,15 @@ document.getElementById("tabSources").addEventListener("click", function(){ setM
 document.getElementById("tabMidi").addEventListener("click", function(){ setMode("midi"); });
 document.getElementById("tabViz").addEventListener("click", function(){ setMode("viz"); });
 
+/* Start: nur der aktive Tab „Frei“ wird aufgebaut (Klaviatur +
+   Steuerung). Üben/Noten/Studio/MIDI/Archiv/Quellen initialisieren
+   lazy beim ersten Öffnen (siehe setMode) – so friert der Start
+   auf schwachen Tablets (Fire HD) nicht mehr ein. Kein Service-
+   Worker-Registrieren und kein Reload in dieser Datei: Ein alter
+   Service Worker der PWA kann hier keine Reload-Schleife auslösen
+   (einziger Reload ist der manuelle 🔄-Knopf im ⋮-Menü). */
 applyKeyboardLayout(true);
-buildDiffFilters();
-selectMelody(0);
-initArchiveUI();
+wireArchiveNavButtons();
 </script>
 
 <!-- ℹ️ Bottom-Sheet: alle Erklärtexte, pro Tab gesammelt -->
