@@ -1051,8 +1051,14 @@
   /* --- Viewer-Seite --- */
   #readerPage{flex:1 1 auto; min-height:0; position:relative; overflow:hidden;
     background:#fffdf4; touch-action:pan-y;}
+  /* Zeilen kompakt untereinander (kleiner, fester Abstand wie im
+     gedruckten Heft) – NICHT über die Höhe verteilen, sonst entstehen
+     bei wenigen Zeilen riesige Leerflächen dazwischen. Dass die Seite
+     trotzdem gefüllt ist, regelt die Auto-Fit-Skalierung in
+     readerBuild (Zeilenhöhe an Seitenhöhe angepasst). Der gap-Wert
+     muss zu READER_SYS_GAP im Skript passen. */
   #readerSystems{position:absolute; inset:0; display:flex; flex-direction:column;
-    justify-content:space-evenly;}
+    justify-content:flex-start; gap:6px;}
   #readerSystems svg{display:block; width:100%; height:auto; flex:none;
     border-bottom:1px solid #eadfc6;}
   #readerSystems .sheet-note{cursor:pointer;}
@@ -1506,7 +1512,7 @@
     </div>
     <details class="help-details">
       <summary>ℹ️ Notenblatt: Vollbild, Hände &amp; Fassung</summary>
-      <p>Zum Alleinspielen am echten Klavier: <b>📖 Noten-Viewer</b> antippen – seitenweise große Noten wie im gedruckten Heft, mehrere Takte pro Zeile (Handy hoch ca. 4, quer/Tablet mehr), kein ständiges Scrollen. Blättern geht per Wischen, Rand-Tippen oder ‹ ›, beim <b>Abspielen blättert es automatisch weiter</b> und ein Cursor läuft mit (gold = rechte Hand, blau = linke Hand). Unten gibt es einen <b>Zoom-Regler (50–200 %)</b> mit − / ＋: kleiner zeigt mehr Takte pro Zeile, größer macht die Noten größer – stell ihn so ein, wie es für dich gut lesbar ist, die Einstellung wird gespeichert. Steuerung über ▴ ausblendbar, Bildschirm bleibt an. Eine Note antippen spielt sie und setzt den Cursor dorthin. Bei Stücken mit Originalsatz lässt sich im Viewer zwischen „Vereinfacht“ und „Originalsatz“ umschalten.</p>
+      <p>Zum Alleinspielen am echten Klavier: <b>📖 Noten-Viewer</b> antippen – seitenweise große Noten wie im gedruckten Heft, mehrere Takte pro Zeile (Handy hoch ca. 3, quer/Tablet mehr), die Zeilen stehen kompakt untereinander und füllen die Seite, kein ständiges Scrollen. Blättern geht per Wischen, Rand-Tippen oder ‹ ›, beim <b>Abspielen blättert es automatisch weiter</b> und ein Cursor läuft mit (gold = rechte Hand, blau = linke Hand). Unten gibt es einen <b>Zoom-Regler (50–200 %)</b> mit − / ＋: kleiner zeigt mehr Takte pro Zeile, größer macht die Noten größer – stell ihn so ein, wie es für dich gut lesbar ist, die Einstellung wird gespeichert. Steuerung über ▴ ausblendbar, Bildschirm bleibt an. Eine Note antippen spielt sie und setzt den Cursor dorthin. Bei Stücken mit Originalsatz lässt sich im Viewer zwischen „Vereinfacht“ und „Originalsatz“ umschalten.</p>
       <p>Zum <b>Nachspielen</b> gibt es im Tab „Nachspielen“ die <b>🎼 Notenband-Ansicht</b>: Klaviatur oben (Ziel-Tasten gold ▼ rechts, blau ◆ links), großes Notenblatt darunter als Band. Die aktuellen Noten stehen immer an der roten Linie in der Mitte, vergangene links, kommende rechts – und das Band <b>wartet dort, bis alle Ziel-Tasten beider Hände richtig gedrückt sind</b>, erst dann wandert es weiter. Falsche Tasten lassen es stehen bleiben. Auch hier stellt der <b>Zoom-Regler</b> unten ein, wie viele Takte im Band sichtbar sind (kleiner = mehr Takte, größer = größere Noten); die Einstellung wird gespeichert.</p>
     </details>
   </section>
@@ -17469,31 +17475,165 @@ function setBandZoom(pct){
 
 /* ---------- 📖 Noten-Viewer ---------- */
 /* Dichte wie gedruckte Noten statt 1 Takt pro Zeile: Bei 100 %
-   stehen auf dem Handy hoch ca. 4 Takte in einer Zeile (quer und
+   stehen auf dem Handy hoch ca. 3 Takte in einer Zeile (quer und
    auf dem Tablet mehr, bis 8), die Zeile füllt immer die Breite.
-   Zoom kleiner (z. B. 70 %) = kleinere Noten, ca. 6 Takte/Zeile;
+   Zoom kleiner (z. B. 70 %) = kleinere Noten, ca. 5 Takte/Zeile;
    Zoom größer (150 %) = große Noten, ca. 2 Takte/Zeile. Dichte
    Takte (viele Anschläge) bekommen über maxWeight automatisch
-   mehr Platz, sparse Takte rücken enger zusammen. */
+   mehr Platz, sparse Takte rücken enger zusammen.
+   Die Zeilen stehen kompakt untereinander (fester kleiner Abstand,
+   siehe #readerSystems) und füllen die Seitenhöhe: readerFitSystems
+   passt die Zeilenhöhe an die verfügbare Höhe an (Auto-Fit), statt
+   wenige Zeilen mit Leerraum über die Seite zu verteilen. */
+var READER_SYS_GAP = 6;   /* px zwischen den Zeilen, wie im CSS */
 function readerLayout(){
   var page = stageEl("readerPage");
   var areaW = page.clientWidth || window.innerWidth;
   var areaH = page.clientHeight || window.innerHeight;
   var zoom = readerZoomPct / 100;
-  var baseScale = Math.max(0.55, Math.min(1,
-    Math.min(areaW, areaH * 1.15) / 575));
+  var baseScale = Math.max(0.5, Math.min(1.25,
+    Math.min(areaW, areaH * 1.15) / 460));
   var scale = baseScale * zoom;
-  var W = Math.max(280, Math.round(areaW / scale));
+  var W = Math.max(220, Math.round(areaW / scale));
   var keyCount = 0;
   if (reader.data) reader.data.bars.forEach(function(b){
     keyCount = Math.max(keyCount, b.flats || 0, b.sharps || 0);
   });
   var margin = Math.min(62 + keyCount * 14, Math.round(W * 0.34));
   var avail = W - margin - 14;
+  var maxBars = Math.max(1, Math.min(8,
+    Math.round(areaW / (128 * zoom))));
   return { areaW:areaW, areaH:areaH, scale:scale, W:W, margin:margin,
-           maxBars:Math.max(1, Math.min(8, Math.floor(avail / 120),
-             Math.floor(areaW / (92 * zoom)))),
-           maxWeight:Math.max(6, avail / 29) };
+           keyCount:keyCount, gap:READER_SYS_GAP, zoom:zoom,
+           maxBars:maxBars, maxBars0:maxBars,
+           maxWeight:Math.max(6, avail / 22) };
+}
+/* Gerenderte Höhe einer Zeile in px, ohne sie zu zeichnen – gleiche
+   Rechnung wie in drawSystem (Platz für sehr hohe/tiefe Töne). */
+function readerSysHeightPx(sys, layout){
+  var maxRhStep = -99, minBassStep = 99;
+  sys.forEach(function(bar){
+    bar.rh.forEach(function(e){
+      (e.note.pitches || []).forEach(function(p){
+        maxRhStep = Math.max(maxRhStep, p.step);
+      });
+    });
+    bar.bass.forEach(function(e){
+      if (!e.note.clefTreble)
+        (e.note.pitches || []).forEach(function(p){
+          minBassStep = Math.min(minBassStep, p.step);
+        });
+    });
+  });
+  var H = (sheetNames ? 214 : 190) +
+    Math.max(0, maxRhStep - 39) * 5.5 +
+    Math.max(0, 16 - minBassStep) * 5.5;
+  return H * layout.areaW / layout.W + 1;   /* +1: Trennlinie unten */
+}
+/* Auto-Fit: Zeilen kompakt und seitenfüllend setzen.
+   1. Kurzes Stück (weniger Zeilen, als auf die Seite passen): auf
+      mehr Zeilen verteilen – höchstens einen Takt pro Zeile weniger,
+      als der Zoom vorgibt (mindestens 2), damit der Zoom seine
+      Bedeutung behält.
+   2. Zeilenhöhe so skalieren, dass eine volle Seite (bzw. das ganze
+      kurze Stück) die Höhe mit dem kleinen festen Abstand füllt.
+      Größere Zeilenhöhe heißt zugleich größere Noten, weil die
+      virtuelle Breite W entsprechend kleiner wird; Takte/Zeile
+      bleibt dabei die vom Zoom gewählte Zahl. Die Skalierung ist
+      gedeckelt, damit dichte Takte nicht gequetscht werden – was
+      dann an Höhe übrig bleibt, steht als Rest unten, nie als
+      Leerraum zwischen den Zeilen. */
+function readerFitSystems(data, layout){
+  var systems = buildSystemsFor(data, layout);
+  var totalFactor = 1;
+  /* Besten erreichten Zustand merken: Die Skalierung kann über
+     maxWeight die Zeilenzahl ändern und sonst eine Zeile allein
+     auf die nächste Seite drängen. Bewertet wird: weniger Seiten,
+     dann vollere erste Seite, dann größere Noten. */
+  function snapshot(){
+    var heights = systems.map(function(sys){
+      return readerSysHeightPx(sys, layout);
+    });
+    var pages = 1, used = 0, firstUsed = 0;
+    heights.forEach(function(h, i){
+      var add = used ? layout.gap + h : h;
+      if (used && used + add > layout.areaH + 2){
+        if (pages === 1) firstUsed = used;
+        pages++; used = 0; add = h;
+      }
+      used += add;
+      if (i === heights.length - 1 && pages === 1) firstUsed = used;
+    });
+    return { W:layout.W, margin:layout.margin,
+             maxWeight:layout.maxWeight, maxBars:layout.maxBars,
+             scale:layout.scale, systems:systems, pages:pages,
+             fill:firstUsed / layout.areaH,
+             hTyp:heights.reduce(function(a, h){ return a + h; }, 0) /
+               Math.max(1, heights.length) };
+  }
+  function better(a, b){
+    if (!b) return true;
+    if (a.pages !== b.pages) return a.pages < b.pages;
+    if (Math.abs(a.fill - b.fill) > 0.02) return a.fill > b.fill;
+    return a.hTyp > b.hTyp;
+  }
+  var best = snapshot();
+  for (var iter = 0; iter < 6 && systems.length; iter++){
+    var snap = snapshot();
+    if (better(snap, best)) best = snap;
+    var hTyp = snap.hTyp;
+    var perPage = Math.max(1, Math.min(12,
+      Math.round((layout.areaH + layout.gap) / (hTyp + layout.gap))));
+    if (systems.length < perPage){
+      var desired = Math.ceil(data.bars.length / perPage);
+      /* Zoom unter 90 % heißt ausdrücklich „mehr Takte pro Zeile“ –
+         dann nicht fürs Füllen wieder auf weniger Takte verteilen */
+      var floorBars = layout.zoom < 0.9 ? layout.maxBars0
+        : Math.max(2, layout.maxBars0 - 1);
+      var newMax = Math.max(floorBars,
+        Math.min(layout.maxBars, desired));
+      if (newMax < layout.maxBars){
+        layout.maxBars = newMax;
+        systems = buildSystemsFor(data, layout);
+        continue;
+      }
+    }
+    var nFill = Math.min(perPage, systems.length);
+    /* Eine Zeile mehr als auf die Seite passt: lieber das ganze
+       Stück etwas kleiner auf eine Seite, als eine Zeile allein
+       auf der nächsten Seite mit Leerraum darunter. */
+    if (systems.length === perPage + 1){
+      var hWhole = (layout.areaH - 2 -
+        (systems.length - 1) * layout.gap) / systems.length;
+      if (hWhole / hTyp >= 0.72) nFill = systems.length;
+    }
+    var hFill = (layout.areaH - 2 - (nFill - 1) * layout.gap) / nFill;
+    /* Bei kleinem Zoom die Noten nicht wieder fast auf 100 %
+       hochskalieren, sonst wirkt der Zoom nicht */
+    var capHi = systems.length < perPage
+      ? (layout.zoom < 0.9 ? 1.15 : 1.35) : 1.18;
+    var factor = Math.max(0.78, Math.min(capHi, hFill / hTyp));
+    if (totalFactor * factor > 1.4) factor = 1.4 / totalFactor;
+    if (totalFactor * factor < 0.75) factor = 0.75 / totalFactor;
+    if (Math.abs(factor - 1) < 0.005) break;
+    totalFactor *= factor;
+    layout.W = Math.max(220, Math.round(layout.W / factor));
+    layout.margin = Math.min(62 + layout.keyCount * 14,
+      Math.round(layout.W * 0.34));
+    layout.maxWeight = Math.max(6,
+      (layout.W - layout.margin - 14) / 22);
+    layout.scale = layout.areaW / layout.W;
+    systems = buildSystemsFor(data, layout);
+  }
+  var last = snapshot();
+  if (better(last, best)) best = last;
+  layout.W = best.W; layout.margin = best.margin;
+  layout.maxWeight = best.maxWeight; layout.maxBars = best.maxBars;
+  layout.scale = best.scale;
+  best.systems.forEach(function(sys, si){
+    sys.forEach(function(bar){ bar.system = si; });
+  });
+  return best.systems;
 }
 function readerBuild(){
   if (!reader.open) return;
@@ -17515,8 +17655,8 @@ function readerBuild(){
   syncZoomUI();
   syncHearUI();
   var layout = readerLayout();
+  var rawSystems = readerFitSystems(data, layout);
   reader.layout = layout;
-  var rawSystems = buildSystemsFor(data, layout);
   reader.systems = rawSystems.map(function(sys, si){
     var svg = drawSystem(piece, sys, si, layout.margin, data.bars,
                          layout.W, data, true);
@@ -17527,16 +17667,19 @@ function readerBuild(){
   reader.systems.forEach(function(s){
     Object.keys(s.geom).forEach(function(k){ reader.geom[k] = s.geom[k]; });
   });
-  /* Seiten: so viele Zeilen, wie in die Höhe passen – nie scrollen */
+  /* Seiten: so viele Zeilen kompakt untereinander, wie in die Höhe
+     passen (inkl. festem Zeilenabstand) – nie scrollen, kein
+     verteilter Leerraum zwischen den Zeilen */
   reader.pages = []; reader.pageOfSys = [];
   var page = [], used = 0;
   reader.systems.forEach(function(s, si){
     var h = s.H * layout.areaW / layout.W + 1;
-    if (page.length && used + h > layout.areaH){
-      reader.pages.push(page); page = []; used = 0;
+    var add = page.length ? layout.gap + h : h;
+    if (page.length && used + add > layout.areaH + 2){
+      reader.pages.push(page); page = []; used = 0; add = h;
     }
     reader.pageOfSys[si] = reader.pages.length;
-    page.push(si); used += h;
+    page.push(si); used += add;
   });
   if (page.length) reader.pages.push(page);
   if (!reader.pages.length) reader.pages = [[0]];
