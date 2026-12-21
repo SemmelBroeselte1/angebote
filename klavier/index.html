@@ -676,6 +676,24 @@
     border-radius:12px; padding:9px 12px; min-height:44px;}
   .archive-empty{border:1.5px dashed var(--panel-brd); border-radius:14px;
     padding:16px; color:var(--ink-soft); font-weight:700; line-height:1.5;}
+  /* Backup / Geräte-Abgleich (JSON-Export & -Import) */
+  .backup-box{margin-top:10px; background:var(--panel); border:2px solid var(--accent);
+    border-radius:14px; padding:11px 12px; min-width:0; scroll-margin-top:10px;}
+  .backup-jump{display:inline-flex; align-items:center; min-height:44px; margin:0 0 10px;
+    text-decoration:none; border-color:var(--accent); color:var(--accent);}
+  .backup-box.drag{border-color:var(--accent); background:var(--chip-on);}
+  .backup-box.drag h4,.backup-box.drag p{color:var(--chip-on-ink);}
+  .backup-box h4{margin:0 0 4px; font-size:15.5px; font-family:Georgia,"Times New Roman",serif;}
+  .backup-box p{font-size:13px; color:var(--ink-soft); font-weight:600;}
+  .backup-modes{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px;}
+  .backup-box .archive-actions{margin-top:8px;}
+  .backup-box .archive-actions .bigbtn{flex:1 1 200px;}
+  .backup-drop{margin-top:8px;}
+  .backup-confirm{margin-top:10px; background:var(--chip); border:1.5px solid var(--panel-brd);
+    border-radius:12px; padding:10px 12px;}
+  .backup-confirm p{color:var(--ink);}
+  .backup-box .archive-status{margin-top:8px;}
+  @media (max-width:560px){ .backup-modes{grid-template-columns:1fr;} }
   @media (max-width:760px){
     /* MIDI laden + Vereinfachen auf dem Handy zuerst, ohne langes Scrollen.
        Intro steht in der eingeklappten Hilfe darunter, deshalb hier weg. */
@@ -1751,6 +1769,7 @@
       </label>
       <span class="wake-status" role="status"></span>
     </div>
+    <a class="chip backup-jump" href="#backupBox">☁️ Backup / Geräte-Abgleich: Archiv exportieren ↓</a>
     <p class="archive-intro">Aufnahme benennen und speichern, später laden, abspielen,
       als <b>MIDI exportieren</b> und <b>Noten ansehen</b> – auch für geladene MIDI-Dateien.</p>
     <details class="help-details">
@@ -1872,15 +1891,54 @@
         <span class="piece-count" id="archiveCount"></span>
       </div>
       <p class="archive-status" id="archiveStorageStatus" aria-live="polite"></p>
+      <div class="backup-box" id="backupBox">
+        <h4>☁️ Backup / Geräte-Abgleich</h4>
+        <div class="archive-actions">
+          <button class="bigbtn" id="btnBackupExport" type="button">⬇ Archiv exportieren (JSON)</button>
+        </div>
+        <div class="backup-modes" role="group" aria-label="Import-Art wählen">
+          <button class="simplify-level on" id="btnBackupMerge" type="button" aria-pressed="true">
+            <b>🔀 Zusammenführen</b>
+            <span>Standard: Neues hinzufügen, bei gleichen Stücken den neueren/
+              besseren Stand nehmen – nichts Lokales wird gelöscht.</span>
+          </button>
+          <button class="simplify-level" id="btnBackupReplace" type="button" aria-pressed="false">
+            <b>⚠️ Vollständig ersetzen</b>
+            <span>Lokales Archiv, eigene Stücke, Bestleistungen und Einstellungen
+              komplett durch die Backup-Datei ersetzen (mit Bestätigung).</span>
+          </button>
+        </div>
+        <button class="midi-drop backup-drop" id="btnBackupImport" type="button">
+          📥 Archiv aus Datei laden (JSON)
+          <small>klavier-backup.json aus Google Drive, Dateimanager oder Downloads wählen –
+            oder die Datei einfach hierher ziehen</small>
+        </button>
+        <input class="hidden" type="file" id="backupFileInput"
+          accept=".json,application/json">
+        <p style="margin-top:8px">Tipp: Lege die Backup-Datei in einem Google-Drive-Ordner ab – so kannst du
+          dein Archiv auf Handy, Tablet und Laptop jederzeit wieder laden. Ins Backup
+          kommen eigene Stücke, alle Archiv-Einträge &amp; MIDI-Stücke, Bestleistungen/
+          Sterne und deine Layout- &amp; Übe-Einstellungen.</p>
+        <div class="backup-confirm hidden" id="backupConfirm">
+          <p id="backupConfirmText"></p>
+          <div class="archive-actions">
+            <button class="bigbtn" id="btnBackupConfirmYes" type="button">⚠️ Ja, vollständig ersetzen</button>
+            <button class="chip" id="btnBackupConfirmNo" type="button">Abbrechen</button>
+          </div>
+        </div>
+        <p class="archive-status" id="backupStatus" aria-live="polite"></p>
+      </div>
       <div class="archive-list" id="archiveList"></div>
     </div>
     <details class="help-details">
       <summary>ℹ️ Hinweis zum Speicherort</summary>
       <p>Gespeichert wird <b>in diesem Browser auf diesem Gerät</b> (IndexedDB, ersatzweise
         localStorage). Die Liste bleibt nach dem Neuladen erhalten, ist aber nicht automatisch
-        auf einem anderen Handy/Tablet verfügbar. Für Backup oder Gerätewechsel die Aufnahme
-        als <b>MIDI-Datei exportieren</b> und dort wieder laden; Browserdaten löschen entfernt
-        auch das Archiv.</p>
+        auf einem anderen Handy/Tablet verfügbar. Für Backup oder Gerätewechsel oben in der
+        Box <b>„☁️ Backup / Geräte-Abgleich“</b> die Datei <code>klavier-backup.json</code>
+        exportieren (z.&nbsp;B. in Google Drive ablegen) und auf dem anderen Gerät wieder
+        laden – eigene Stücke, Archiv/MIDI, Bestleistungen und Einstellungen kommen mit.
+        Browserdaten löschen entfernt auch das Archiv.</p>
     </details>
     <details class="help-details">
       <summary>ℹ️ Hinweis zur Noten-Rekonstruktion</summary>
@@ -9291,8 +9349,9 @@ function applySettingsUI(){
 }
 /* Eigene Stücke: als {id, title, notes} gespeichert, beim Start als
    normale Stücke wieder in PIECES eingehängt. */
-function makeCustomPiece(id, title, text){
+function makeCustomPiece(id, title, text, updatedAt){
   return { id:id, title:title, composer:"Eigenes Stück", diff:1, tempo:100,
+    updatedAt: typeof updatedAt === "number" ? updatedAt : Date.now(),
     time:[4,4], key:"frei", flats:0, sharps:0, autoBass:true, bassPattern:"root",
     source:"Selbst eingegeben", license:"–",
     status:"Eigenes Stück, linke Hand aus Akkorden erzeugt",
@@ -9302,7 +9361,8 @@ function makeCustomPiece(id, title, text){
 }
 function saveCustomPieces(){
   lsSet(CUSTOM_PIECES_KEY, JSON.stringify(PIECES.filter(function(p){ return p.custom; })
-    .map(function(p){ return { id:p.id, title:p.title, notes:p.notesText }; })));
+    .map(function(p){ return { id:p.id, title:p.title, notes:p.notesText,
+      updatedAt:p.updatedAt || 0 }; })));
 }
 (function restoreCustomPieces(){
   var raw = lsGet(CUSTOM_PIECES_KEY);
@@ -9319,7 +9379,8 @@ function saveCustomPieces(){
     } catch (e){ return; }
     var id = (typeof item.id === "string" && item.id) ? item.id : "custom-" + Date.now();
     if (PIECES.some(function(p){ return p.id === id; })) return;
-    PIECES.push(makeCustomPiece(id, item.title.slice(0, 60) || "Mein Stück", item.notes));
+    PIECES.push(makeCustomPiece(id, item.title.slice(0, 60) || "Mein Stück", item.notes,
+      typeof item.updatedAt === "number" ? item.updatedAt : 0));
   });
 })();
 function updateCustomDeleteUI(){
@@ -14279,7 +14340,8 @@ function renderArchiveList(){
     : "lädt …";
   setArchiveStatus("archiveStorageStatus", archiveLoaded
     ? "Gespeichert in diesem Browser auf diesem Gerät (" + archiveStorageMode +
-      ") – bleibt nach dem Neuladen erhalten. Backup: als MIDI exportieren."
+      ") – bleibt nach dem Neuladen erhalten. Backup/Geräte-Abgleich: " +
+      "Box direkt hier darunter, vor den Einträgen."
     : "Archiv wird geladen …", "");
   list.innerHTML = "";
   if (archiveLoaded && !archiveItems.length){
@@ -14655,6 +14717,7 @@ function initArchiveUI(){
     });
   });
   archiveEl("archiveList").addEventListener("click", handleArchiveListClick);
+  initBackupUI();
   updateArchiveCurrentUI();
   updateImportUI();
   renderArchiveList();
@@ -14685,6 +14748,677 @@ function initArchiveUI(){
     archiveLoaded = true;
     renderArchiveList();
   });
+}
+
+/* ----- Backup / Geräte-Abgleich (JSON-Export & -Import) -----
+   Eine Datei klavier-backup.json mit version + exportedAt enthält
+   alles lokal Gespeicherte: eigene Stücke (Notentext), Archiv-
+   Einträge & MIDI-Stücke (IndexedDB/localStorage), Bestleistungen/
+   Sterne/Serien und die Layout-/Übe-Einstellungen. Ablage z. B. in
+   einem Google-Drive-Ordner, Laden per Dateidialog oder Drag&Drop.
+   Import: „Zusammenführen“ (Standard, nichts wird gelöscht, bei
+   gleichen Stücken gewinnt der neuere/bessere Stand) oder
+   „Vollständig ersetzen“ (nur nach Bestätigung). Ungültige Dateien
+   werden vor jeder Änderung geprüft und überschreiben nichts. */
+var backupMode = "merge";        /* "merge" | "replace" */
+var pendingBackup = null;        /* geprüftes Backup, wartet auf Bestätigung */
+var backupBusy = false;
+function setBackupStatus(text, cls){
+  var el = archiveEl("backupStatus");
+  if (!el) return;
+  el.textContent = text;
+  el.className = "archive-status" + (cls ? " " + cls : "");
+}
+function backupIsObj(v){
+  return !!v && typeof v === "object" && !Array.isArray(v);
+}
+function backupNum(v, fallback){
+  v = +v;
+  return isFinite(v) ? v : fallback;
+}
+function backupCount(n, one, many){
+  return n + " " + (n === 1 ? one : many);
+}
+function currentSettingsSnapshot(){
+  return {
+    midiVolume: midiVolume, soundTarget: soundTarget,
+    midiProgram: midiProgram, baseMidi: freeBaseMidi, sound: sound,
+    countIn: countInOn, octavesMode: keyOctavesMode,
+    hearMode: hearMode, lhMode: lhMode,
+    waitMode: waitMode, metronome: metronomeOn, autoTempo: autoTempoOn,
+    readerZoomPct: readerZoomPct, bandZoom: bandZoom,
+    readerAutoPage: readerAutoPage, readerSysPct: readerSysPct,
+    readerGapPx: readerGapPx, readerSettingsOpen: readerSettingsOpen
+  };
+}
+function ensureArchiveLoadedForBackup(){
+  if (archiveLoaded) return Promise.resolve();
+  return storageLoadArchive().then(function(items){
+    var currentIds = {};
+    archiveItems.forEach(function(item){ currentIds[item.id] = true; });
+    archiveItems = archiveItems.concat((items || []).filter(function(item){
+      return item && item.id && item.notes && !currentIds[item.id];
+    })).sort(function(a, b){ return (b.updatedAt || 0) - (a.updatedAt || 0); });
+    archiveLoaded = true;
+    archiveItems.forEach(function(item){
+      try {
+        repairEasyItem(item, true);
+        ensureDynamicPiece(item, "archive-" + item.id);
+      } catch (e) { /* defekter Eintrag blockiert die übrigen nicht */ }
+    });
+    rebuildPieceLists();
+    renderArchiveList();
+  }).catch(function(){ archiveLoaded = true; });
+}
+function exportBackup(){
+  if (backupBusy) return;
+  backupBusy = true;
+  setBackupStatus("Backup wird erstellt …", "");
+  ensureArchiveLoadedForBackup().then(function(){
+    var custom = PIECES.filter(function(p){ return p.custom; })
+      .map(function(p){
+        return {id:p.id, title:p.title, notes:p.notesText,
+                updatedAt:p.updatedAt || 0};
+      });
+    var best = learnBestAll();
+    var data = {
+      app: "klavier",
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      customPieces: custom,
+      archiveItems: archiveItems.map(function(item){ return cloneItem(item); }),
+      learnBest: best,
+      settings: currentSettingsSnapshot()
+    };
+    downloadBytes(JSON.stringify(data, null, 2),
+      "klavier-backup.json", "application/json");
+    setBackupStatus("✓ klavier-backup.json heruntergeladen: " +
+      backupCount(custom.length, "eigenes Stück", "eigene Stücke") + ", " +
+      backupCount(archiveItems.length, "Archiv-Eintrag", "Archiv-Einträge") +
+      ", " + backupCount(Object.keys(best).length,
+        "Bestleistung", "Bestleistungen") +
+      " + Einstellungen. Tipp: Datei in Google Drive ablegen, dann auf " +
+      "Handy/Tablet/Laptop hier wieder laden.", "ok");
+  }).catch(function(err){
+    setBackupStatus("Export fehlgeschlagen: " + err.message, "err");
+  }).then(function(){ backupBusy = false; });
+}
+/* --- Backup-Datei prüfen & bereinigen (noch nichts verändern) --- */
+function sanitizeBackupCustom(raw){
+  if (!backupIsObj(raw) || typeof raw.title !== "string" ||
+      typeof raw.notes !== "string") return null;
+  try {
+    var notes = parseNotes(raw.notes).filter(function(n){ return !n.rest; });
+    if (notes.length < 3) return null;
+    if (notes.some(function(n){ return n.off < 0 || n.off > 24; })) return null;
+  } catch (e){ return null; }
+  return {
+    id: (typeof raw.id === "string" && raw.id) ? raw.id
+        : "custom-" + Date.now() + "-" +
+          Math.floor(Math.random() * 1e9).toString(36),
+    title: raw.title.slice(0, 60) || "Mein Stück",
+    notes: raw.notes,
+    updatedAt: backupNum(raw.updatedAt, 0)
+  };
+}
+function sanitizeBackupArchiveItem(raw){
+  if (!backupIsObj(raw) || typeof raw.id !== "string" || !raw.id ||
+      !Array.isArray(raw.notes)) return null;
+  var item;
+  try { item = cloneItem(raw); } catch (e){ return null; }
+  delete item.archiveId;
+  item.title = (typeof item.title === "string" && item.title.trim())
+    ? item.title.slice(0, 80) : "Ohne Titel";
+  if (["recording", "import", "custom"].indexOf(item.source) < 0)
+    item.source = "import";
+  item.tempoBpm = clampNum(item.tempoBpm, 20, 300, 100);
+  var ts = item.timeSig;
+  item.timeSig = (Array.isArray(ts) && ts.length === 2 &&
+      ts[0] >= 1 && ts[0] <= 12 && [2, 4, 8, 16].indexOf(ts[1]) >= 0)
+    ? [Math.round(ts[0]), ts[1]] : [4, 4];
+  item.notes = item.notes.filter(function(n){
+    return backupIsObj(n) && isFinite(+n.midi) && +n.midi >= 0 && +n.midi <= 127;
+  }).map(function(n){
+    var startBeat = backupNum(n.startBeat, NaN);
+    var startMs = backupNum(n.startMs, NaN);
+    if (!isFinite(startBeat) && isFinite(startMs))
+      startBeat = startMs * item.tempoBpm / 60000;
+    if (!isFinite(startMs) && isFinite(startBeat))
+      startMs = startBeat * 60000 / item.tempoBpm;
+    if (!isFinite(startBeat)) startBeat = 0;
+    if (!isFinite(startMs)) startMs = 0;
+    var durBeat = backupNum(n.durBeat, NaN);
+    var durMs = backupNum(n.durMs, NaN);
+    if (!isFinite(durBeat) && isFinite(durMs))
+      durBeat = durMs * item.tempoBpm / 60000;
+    if (!isFinite(durMs) && isFinite(durBeat))
+      durMs = durBeat * 60000 / item.tempoBpm;
+    var vel = backupNum(n.vel, 0.9);
+    if (vel > 1 && vel <= 127) vel = vel / 127;
+    n.midi = Math.round(+n.midi);
+    n.startBeat = Math.max(0, startBeat);
+    n.startMs = Math.max(0, startMs);
+    n.durBeat = Math.max(0.03, isFinite(durBeat) ? durBeat : 0.5);
+    n.durMs = Math.max(30, isFinite(durMs) ? durMs : 300);
+    n.vel = Math.max(0.05, Math.min(1, vel));
+    n.channel = Math.max(0, Math.min(15, Math.round(backupNum(n.channel, 0))));
+    n.track = Math.max(0, Math.round(backupNum(n.track, 0)));
+    return n;
+  }).sort(function(a, b){
+    return a.startMs - b.startMs || a.midi - b.midi;
+  });
+  if (!item.notes.length) return null;
+  var maxEndMs = item.notes.reduce(function(m, n){
+    return Math.max(m, n.startMs + n.durMs); }, 0);
+  var maxEndBeat = item.notes.reduce(function(m, n){
+    return Math.max(m, n.startBeat + n.durBeat); }, 0);
+  if (!(item.durationMs > 0)) item.durationMs = maxEndMs;
+  if (!(item.durationBeat > 0)) item.durationBeat = maxEndBeat;
+  item.createdAt = backupNum(item.createdAt, backupNum(item.updatedAt, 0));
+  item.updatedAt = backupNum(item.updatedAt, item.createdAt);
+  item.pedals = Array.isArray(item.pedals) ? item.pedals.filter(function(p){
+    return backupIsObj(p) && isFinite(+p.tMs); }) : [];
+  item.programEvents = Array.isArray(item.programEvents)
+    ? item.programEvents.filter(function(p){
+        return backupIsObj(p) && isFinite(+p.tMs); }) : [];
+  item.tracks = Array.isArray(item.tracks) ? item.tracks : [];
+  item.channels = Array.isArray(item.channels)
+    ? item.channels.filter(function(c){ return isFinite(+c); })
+        .map(function(c){ return Math.round(+c); })
+    : Array.from(new Set(item.notes.map(function(n){ return n.channel; })));
+  if (!backupIsObj(item.programsByChannel)) item.programsByChannel = {};
+  if (!Array.isArray(item.tempoMap) || !item.tempoMap.length)
+    item.tempoMap = [{beat:0, bpm:item.tempoBpm}];
+  if (!Array.isArray(item.timeChanges) || !item.timeChanges.length)
+    item.timeChanges = [{beat:0, time:item.timeSig}];
+  if (!backupIsObj(item.keySig))
+    item.keySig = {flats:0, sharps:0, minor:false};
+  if (typeof item.keyName !== "string" || !item.keyName)
+    item.keyName = "C-Dur";
+  if (!Array.isArray(item.keyChanges) || !item.keyChanges.length)
+    item.keyChanges = [{beat:0, flats:item.keySig.flats || 0,
+      sharps:item.keySig.sharps || 0, minor:!!item.keySig.minor,
+      keyName:item.keyName}];
+  return item;
+}
+function sanitizeBackupBest(raw){
+  var out = {};
+  if (!backupIsObj(raw)) return out;
+  Object.keys(raw).forEach(function(key){
+    var v = raw[key];
+    if (!backupIsObj(v)) return;
+    var entry = {
+      points: Math.max(0, Math.round(backupNum(v.points, 0))),
+      bestStreak: Math.max(0, Math.round(backupNum(v.bestStreak, 0))),
+      stars: Math.max(0, Math.min(3, Math.round(backupNum(v.stars, 0)))),
+      accuracy: Math.max(0, Math.min(1, backupNum(v.accuracy, 0)))
+    };
+    if (entry.points || entry.bestStreak || entry.stars || entry.accuracy)
+      out[key] = entry;
+  });
+  return out;
+}
+function parseBackupText(text){
+  var data;
+  try { data = JSON.parse(text); }
+  catch (e){
+    throw new Error("kein gültiges JSON – die Datei ist beschädigt " +
+      "oder keine Backup-Datei.");
+  }
+  if (!backupIsObj(data))
+    throw new Error("die Datei enthält kein Klavier-Backup.");
+  if (typeof data.version === "number" && data.version > 1)
+    throw new Error("Backup-Version " + data.version + " ist neuer als " +
+      "diese App (Version 1) – bitte erst die App aktualisieren.");
+  if (data.version !== 1 ||
+      (data.app !== undefined && data.app !== "klavier"))
+    throw new Error("kein Klavier-Backup (Version/app passen nicht). " +
+      "Bitte eine mit „⬇ Archiv exportieren (JSON)“ erzeugte " +
+      "klavier-backup.json wählen.");
+  var hasCustom = Array.isArray(data.customPieces);
+  var hasArchive = Array.isArray(data.archiveItems);
+  var hasBest = backupIsObj(data.learnBest);
+  var hasSettings = backupIsObj(data.settings);
+  if ((data.customPieces !== undefined && !hasCustom) ||
+      (data.archiveItems !== undefined && !hasArchive) ||
+      (data.learnBest !== undefined && !hasBest) ||
+      (data.settings !== undefined && !hasSettings))
+    throw new Error("die Backup-Datei ist beschädigt (Abschnitte haben " +
+      "das falsche Format).");
+  if (!hasCustom && !hasArchive && !hasBest && !hasSettings)
+    throw new Error("die Backup-Datei enthält keine Daten.");
+  var skipped = 0;
+  var customById = {}, custom = [];
+  (hasCustom ? data.customPieces : []).forEach(function(raw){
+    var piece = sanitizeBackupCustom(raw);
+    if (!piece){ skipped++; return; }
+    var prev = customById[piece.id];
+    if (!prev || (piece.updatedAt || 0) > (prev.updatedAt || 0))
+      customById[piece.id] = piece;
+  });
+  Object.keys(customById).forEach(function(id){ custom.push(customById[id]); });
+  var archiveById = {}, archive = [];
+  (hasArchive ? data.archiveItems : []).forEach(function(raw){
+    var item = sanitizeBackupArchiveItem(raw);
+    if (!item){ skipped++; return; }
+    var prev = archiveById[item.id];
+    if (!prev || (item.updatedAt || 0) > (prev.updatedAt || 0))
+      archiveById[item.id] = item;
+  });
+  Object.keys(archiveById).forEach(function(id){ archive.push(archiveById[id]); });
+  archive.sort(function(a, b){ return (b.updatedAt || 0) - (a.updatedAt || 0); });
+  return {
+    exportedAt: typeof data.exportedAt === "string" ? data.exportedAt : "",
+    customPieces: custom,
+    archiveItems: archive,
+    learnBest: hasBest ? sanitizeBackupBest(data.learnBest) : {},
+    settings: hasSettings ? data.settings : null,
+    hasSettings: hasSettings,
+    skipped: skipped
+  };
+}
+function backupSummary(parsed){
+  return backupCount(parsed.customPieces.length,
+      "eigenes Stück", "eigene Stücke") + ", " +
+    backupCount(parsed.archiveItems.length,
+      "Archiv-Eintrag", "Archiv-Einträge") + ", " +
+    backupCount(Object.keys(parsed.learnBest).length,
+      "Bestleistung", "Bestleistungen") +
+    (parsed.hasSettings ? " + Einstellungen" : "");
+}
+/* --- Einstellungen aus dem Backup übernehmen (geprüft wie beim Start) --- */
+function applyBackupSettings(st){
+  var applied = 0;
+  if (typeof st.midiVolume === "number" && isFinite(st.midiVolume)){
+    midiVolume = Math.max(0, Math.min(100, Math.round(st.midiVolume)));
+    applied++;
+  }
+  if (["app", "midi", "both"].indexOf(st.soundTarget) >= 0){
+    soundTarget = st.soundTarget; soundTargetTouched = true; applied++;
+  }
+  if (st.midiProgram === null){ midiProgram = null; applied++; }
+  else if (typeof st.midiProgram === "number" &&
+           st.midiProgram >= 0 && st.midiProgram <= 127){
+    midiProgram = Math.round(st.midiProgram); applied++;
+  }
+  if (typeof st.baseMidi === "number" && st.baseMidi % 12 === 0 &&
+      st.baseMidi >= 24 && st.baseMidi <= 84){
+    freeBaseMidi = st.baseMidi; applied++;
+  }
+  if (st.octavesMode === "auto" ||
+      [1.5, 2, 3, 4, 5].indexOf(st.octavesMode) >= 0){
+    keyOctavesMode = st.octavesMode; applied++;
+  }
+  if (["piano", "bell", "organ"].indexOf(st.sound) >= 0){
+    sound = st.sound; applied++;
+  }
+  if (typeof st.countIn === "boolean"){ countInOn = st.countIn; applied++; }
+  if (["both", "right", "left", "none"].indexOf(st.hearMode) >= 0){
+    hearMode = st.hearMode; applied++;
+  }
+  if (["auto", "both", "off"].indexOf(st.lhMode) >= 0){
+    lhMode = st.lhMode; applied++;
+  }
+  if (typeof st.waitMode === "boolean"){ waitMode = st.waitMode; applied++; }
+  if (typeof st.metronome === "boolean"){
+    metronomeOn = st.metronome; applied++;
+  }
+  if (typeof st.autoTempo === "boolean"){
+    autoTempoOn = st.autoTempo; applied++;
+  }
+  if (typeof st.readerZoomPct === "number" && isFinite(st.readerZoomPct)){
+    readerZoomPct = Math.max(30, Math.min(200,
+      Math.round(st.readerZoomPct / 5) * 5)); applied++;
+  }
+  if (typeof st.bandZoom === "number" && isFinite(st.bandZoom)){
+    bandZoom = Math.max(0.3, Math.min(2, st.bandZoom)); applied++;
+  }
+  if (typeof st.readerAutoPage === "boolean"){
+    readerAutoPage = st.readerAutoPage; applied++;
+  }
+  if (typeof st.readerSysPct === "number" && isFinite(st.readerSysPct)){
+    readerSysPct = Math.max(60, Math.min(150,
+      Math.round(st.readerSysPct))); applied++;
+  }
+  if (typeof st.readerGapPx === "number" && isFinite(st.readerGapPx)){
+    readerGapPx = Math.max(0, Math.min(64, Math.round(st.readerGapPx)));
+    applied++;
+  }
+  if (typeof st.readerSettingsOpen === "boolean"){
+    readerSettingsOpen = st.readerSettingsOpen; applied++;
+  }
+  return applied;
+}
+function resetSettingsDefaults(){
+  midiVolume = 80; soundTarget = "app"; soundTargetTouched = false;
+  midiProgram = null; freeBaseMidi = 60; keyOctavesMode = "auto";
+  sound = "piano"; countInOn = false; hearMode = "both"; lhMode = "auto";
+  waitMode = false; metronomeOn = false; autoTempoOn = false;
+  readerZoomPct = 100; bandZoom = 1; readerAutoPage = true;
+  readerSysPct = 100; readerGapPx = 12; readerSettingsOpen = false;
+}
+function refreshSettingsAfterBackup(){
+  applySettingsUI();
+  if (typeof syncZoomUI === "function") syncZoomUI();
+  if (typeof syncReaderSettingsUI === "function") syncReaderSettingsUI();
+  if (typeof readerSyncAutoChip === "function") readerSyncAutoChip();
+  if (typeof syncSoundTargetUI === "function") syncSoundTargetUI();
+  if (typeof syncMidiVolumeUI === "function") syncMidiVolumeUI();
+  if (typeof syncMidiInstrumentUI === "function") syncMidiInstrumentUI();
+  if (typeof syncMidiPlayUI === "function") syncMidiPlayUI();
+  applyKeyboardLayout(false);
+}
+/* --- Backup anwenden: Listen in Archiv/Noten/Nachspielen/Visualizer
+       sofort aktualisieren --- */
+function applyBackup(parsed, mode){
+  stopPlayback();
+  var selectedId = PIECES[learn.melody] ? PIECES[learn.melody].id : null;
+  var counts = {customAdded:0, customUpdated:0, customSkipped:0,
+    archiveAdded:0, archiveUpdated:0, archiveSkipped:0, archiveRemoved:0,
+    bestChanged:0, settingsApplied:0};
+  var storageJobs = [], storageError = null;
+  function queueStorage(promise){
+    storageJobs.push(Promise.resolve(promise).catch(function(err){
+      if (!storageError) storageError = err;
+    }));
+  }
+  /* Eigene Stücke */
+  if (mode === "replace"){
+    for (var i = PIECES.length - 1; i >= 0; i--)
+      if (PIECES[i].custom) PIECES.splice(i, 1);
+    parsed.customPieces.forEach(function(piece){
+      if (PIECES.some(function(p){ return p.id === piece.id; }))
+        piece = Object.assign({}, piece, {id:"custom-" + Date.now() + "-" +
+          Math.floor(Math.random() * 1e9).toString(36)});
+      PIECES.push(makeCustomPiece(piece.id, piece.title, piece.notes,
+        piece.updatedAt || 0));
+      counts.customAdded++;
+    });
+  } else {
+    parsed.customPieces.forEach(function(piece){
+      var idx = PIECES.findIndex(function(p){
+        return p.custom && p.id === piece.id; });
+      if (idx >= 0){
+        var local = PIECES[idx];
+        if (local.title === piece.title && local.notesText === piece.notes){
+          counts.customSkipped++;
+        } else if ((piece.updatedAt || 0) > (local.updatedAt || 0)){
+          PIECES[idx] = makeCustomPiece(piece.id, piece.title, piece.notes,
+            piece.updatedAt || 0);
+          counts.customUpdated++;
+        } else counts.customSkipped++;
+        return;
+      }
+      if (PIECES.some(function(p){ return p.id === piece.id; }))
+        piece = Object.assign({}, piece, {id:"custom-" + Date.now() + "-" +
+          Math.floor(Math.random() * 1e9).toString(36)});
+      PIECES.push(makeCustomPiece(piece.id, piece.title, piece.notes,
+        piece.updatedAt || 0));
+      counts.customAdded++;
+    });
+  }
+  saveCustomPieces();
+  /* Archiv-Einträge & MIDI-Stücke */
+  var toPut = [], toDelete = [];
+  if (mode === "replace"){
+    var backupIds = {};
+    parsed.archiveItems.forEach(function(item){ backupIds[item.id] = true; });
+    archiveItems.forEach(function(item){
+      if (!backupIds[item.id]){ toDelete.push(item.id); counts.archiveRemoved++; }
+    });
+    archiveItems = parsed.archiveItems.slice();
+    toPut = parsed.archiveItems.slice();
+    counts.archiveAdded = parsed.archiveItems.length;
+  } else {
+    parsed.archiveItems.forEach(function(item){
+      var idx = archiveItems.findIndex(function(x){ return x.id === item.id; });
+      if (idx < 0){
+        archiveItems.push(item); toPut.push(item); counts.archiveAdded++;
+      } else if ((item.updatedAt || 0) >
+                 (archiveItems[idx].updatedAt || 0)){
+        archiveItems[idx] = item; toPut.push(item); counts.archiveUpdated++;
+      } else counts.archiveSkipped++;
+    });
+  }
+  archiveItems.sort(function(a, b){
+    return (b.updatedAt || 0) - (a.updatedAt || 0); });
+  archiveLoaded = true;
+  /* archiveItems steht schon auf dem Endstand: Der localStorage-
+     Ersatzspeicher schreibt dann genau diesen Stand. */
+  toDelete.forEach(function(id){ queueStorage(storageDeleteArchive(id)); });
+  toPut.forEach(function(item){ queueStorage(storagePutArchive(cloneItem(item))); });
+  /* Dynamische Stücke (Archiv) neu registrieren */
+  PIECES.filter(function(p){
+    return p.dynamic && p.id.indexOf("archive-") === 0;
+  }).map(function(p){ return p.id; }).forEach(function(pieceId){
+    unregisterDynamicPiece(pieceId);
+  });
+  var archiveIds = {};
+  archiveItems.forEach(function(item){
+    archiveIds[item.id] = true;
+    try {
+      repairEasyItem(item, true);
+      ensureDynamicPiece(item, "archive-" + item.id);
+    } catch (e) { /* defekter Eintrag blockiert die übrigen nicht */ }
+  });
+  if (rec.archiveId && !archiveIds[rec.archiveId]) rec.archiveId = null;
+  [importedOriginal, importedSimplifiedEasy, importedSimplifiedClose]
+    .forEach(function(version){
+      if (version && version.archiveId && !archiveIds[version.archiveId])
+        version.archiveId = null;
+    });
+  if (importedItem) registerImportedPiece();
+  /* Bestleistungen / Sterne / Serien */
+  var bestAll = mode === "replace" ? {} : learnBestAll();
+  Object.keys(parsed.learnBest).forEach(function(key){
+    var incoming = parsed.learnBest[key];
+    var prev = bestAll[key];
+    if (!prev){
+      bestAll[key] = incoming; counts.bestChanged++;
+      return;
+    }
+    var merged = {
+      points: Math.max(prev.points || 0, incoming.points || 0),
+      bestStreak: Math.max(prev.bestStreak || 0, incoming.bestStreak || 0),
+      stars: Math.max(prev.stars || 0, incoming.stars || 0),
+      accuracy: Math.max(prev.accuracy || 0, incoming.accuracy || 0)
+    };
+    if (merged.points !== (prev.points || 0) ||
+        merged.bestStreak !== (prev.bestStreak || 0) ||
+        merged.stars !== (prev.stars || 0) ||
+        merged.accuracy !== (prev.accuracy || 0)){
+      bestAll[key] = merged; counts.bestChanged++;
+    }
+  });
+  lsSet(LEARN_BEST_KEY, JSON.stringify(bestAll));
+  /* Layout- & Übe-Einstellungen */
+  if (parsed.hasSettings && parsed.settings)
+    counts.settingsApplied = applyBackupSettings(parsed.settings);
+  else if (mode === "replace"){
+    resetSettingsDefaults();
+    counts.settingsApplied = -1;   /* auf Standard zurückgesetzt */
+  }
+  saveSettings();
+  refreshSettingsAfterBackup();
+  /* Auswahl wiederherstellen + alle Listen aktualisieren */
+  var restored = selectedId
+    ? PIECES.findIndex(function(p){ return p.id === selectedId; }) : -1;
+  selectMelody(restored >= 0 ? restored : 0);
+  rebuildPieceLists();
+  renderArchiveList();
+  updateArchiveCurrentUI();
+  updateImportUI();
+  if (typeof vizRefreshSetup === "function") vizRefreshSetup();
+  return Promise.all(storageJobs).then(function(){
+    renderArchiveList();
+    var parts = [];
+    var customChanged = counts.customAdded + counts.customUpdated;
+    var archiveChanged = mode === "replace"
+      ? counts.archiveAdded : counts.archiveAdded + counts.archiveUpdated;
+    parts.push(backupCount(customChanged, "eigenes Stück", "eigene Stücke") +
+      (mode === "replace" ? " übernommen"
+        : " neu/aktualisiert (" + counts.customAdded + " neu, " +
+          counts.customUpdated + " aktualisiert)"));
+    parts.push(backupCount(archiveChanged,
+        "Archiv-Eintrag", "Archiv-Einträge") +
+      (mode === "replace"
+        ? " übernommen" + (counts.archiveRemoved
+            ? ", " + counts.archiveRemoved + " lokale entfernt" : "")
+        : " neu/aktualisiert (" + counts.archiveAdded + " neu, " +
+          counts.archiveUpdated + " aktualisiert)"));
+    parts.push(backupCount(counts.bestChanged,
+      "Bestleistung", "Bestleistungen") +
+      (mode === "replace" ? " übernommen" : " verbessert/neu"));
+    if (counts.settingsApplied > 0) parts.push("Einstellungen übernommen");
+    else if (counts.settingsApplied < 0)
+      parts.push("Einstellungen auf Standard zurückgesetzt");
+    if (parsed.skipped)
+      parts.push(parsed.skipped + " beschädigte Einträge übersprungen");
+    var msg = "✓ Backup geladen (" +
+      (mode === "replace" ? "vollständig ersetzt" : "zusammengeführt") +
+      "): " + parts.join(", ") +
+      ". Archiv, Noten, Nachspielen und Visualizer sind aktualisiert.";
+    if (storageError)
+      msg += " ⚠️ Dauerhaft speichern hat nicht geklappt (" +
+        storageError.message + ") – bitte Backup erneut exportieren " +
+        "und Speicherplatz/Browser-Einstellungen prüfen.";
+    setBackupStatus(msg, storageError ? "err" : "ok");
+    return counts;
+  });
+}
+function readBackupFileText(file){
+  if (file.text) return file.text();
+  return new Promise(function(resolve, reject){
+    var reader = new FileReader();
+    reader.onload = function(){ resolve(String(reader.result || "")); };
+    reader.onerror = function(){
+      reject(new Error("Datei konnte nicht gelesen werden.")); };
+    reader.readAsText(file);
+  });
+}
+function handleBackupFile(file){
+  if (!file || backupBusy) return;
+  pendingBackup = null;
+  archiveEl("backupConfirm").classList.add("hidden");
+  if (!/\.json$/i.test(file.name) && !/json/i.test(file.type || "")){
+    setBackupStatus("Bitte eine Backup-Datei mit Endung .json wählen " +
+      "(klavier-backup.json) – MIDI-Dateien lädst du oben bei " +
+      "„📥 Andere MIDI-Datei laden“. Nichts wurde verändert.", "err");
+    return;
+  }
+  if (file.size > 100 * 1024 * 1024){
+    setBackupStatus("Die Datei ist zu groß für ein Klavier-Backup " +
+      "(über 100 MB). Nichts wurde verändert.", "err");
+    return;
+  }
+  setBackupStatus("„" + file.name + "“ wird geprüft …", "");
+  readBackupFileText(file).then(function(text){
+    var parsed = parseBackupText(text);   /* wirft bei ungültiger Datei */
+    var exported = parsed.exportedAt
+      ? formatArchiveDate(Date.parse(parsed.exportedAt)) : "";
+    if (backupMode === "replace"){
+      pendingBackup = parsed;
+      archiveEl("backupConfirmText").textContent =
+        "⚠️ Wirklich alles ersetzen? Die Datei" +
+        (exported ? " (exportiert am " + exported + ")" : "") +
+        " enthält " + backupSummary(parsed) + ". Dabei werden " +
+        backupCount(PIECES.filter(function(p){ return p.custom; }).length,
+          "eigenes Stück", "eigene Stücke") + " und " +
+        backupCount(archiveItems.length,
+          "Archiv-Eintrag", "Archiv-Einträge") +
+        " auf diesem Gerät samt Bestleistungen und Einstellungen " +
+        "komplett durch die Datei ersetzt. Tipp: Vorher oben ein " +
+        "eigenes Backup exportieren.";
+      archiveEl("backupConfirm").classList.remove("hidden");
+      setBackupStatus("Datei geprüft: " + backupSummary(parsed) +
+        ". Bitte unten bestätigen oder abbrechen – noch ist nichts " +
+        "verändert.", "");
+      return null;
+    }
+    backupBusy = true;
+    return ensureArchiveLoadedForBackup().then(function(){
+      return applyBackup(parsed, "merge");
+    }).then(function(){ backupBusy = false; });
+  }).catch(function(err){
+    backupBusy = false;
+    pendingBackup = null;
+    archiveEl("backupConfirm").classList.add("hidden");
+    setBackupStatus("❌ Backup konnte nicht geladen werden: " +
+      err.message + " Nichts wurde verändert.", "err");
+  });
+}
+function setBackupMode(next){
+  backupMode = next === "replace" ? "replace" : "merge";
+  pendingBackup = null;
+  var confirm = archiveEl("backupConfirm");
+  if (confirm) confirm.classList.add("hidden");
+  [["btnBackupMerge", "merge"], ["btnBackupReplace", "replace"]]
+    .forEach(function(pair){
+      var b = archiveEl(pair[0]);
+      if (!b) return;
+      var on = backupMode === pair[1];
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", on);
+    });
+}
+function initBackupUI(){
+  var box = archiveEl("backupBox");
+  if (!box || box.dataset.wired) return;
+  box.dataset.wired = "1";
+  var fileInput = archiveEl("backupFileInput");
+  archiveEl("btnBackupExport").addEventListener("click", exportBackup);
+  archiveEl("btnBackupImport").addEventListener("click", function(){
+    fileInput.click();
+  });
+  fileInput.addEventListener("change", function(){
+    handleBackupFile(fileInput.files && fileInput.files[0]);
+    fileInput.value = "";
+  });
+  archiveEl("btnBackupMerge").addEventListener("click", function(){
+    setBackupMode("merge");
+  });
+  archiveEl("btnBackupReplace").addEventListener("click", function(){
+    setBackupMode("replace");
+  });
+  archiveEl("btnBackupConfirmYes").addEventListener("click", function(){
+    if (!pendingBackup || backupBusy) return;
+    var parsed = pendingBackup;
+    pendingBackup = null;
+    archiveEl("backupConfirm").classList.add("hidden");
+    backupBusy = true;
+    setBackupStatus("Backup wird übernommen …", "");
+    ensureArchiveLoadedForBackup().then(function(){
+      return applyBackup(parsed, "replace");
+    }).then(function(){
+      backupBusy = false;
+    }).catch(function(err){
+      backupBusy = false;
+      setBackupStatus("❌ Ersetzen fehlgeschlagen: " + err.message, "err");
+    });
+  });
+  archiveEl("btnBackupConfirmNo").addEventListener("click", function(){
+    pendingBackup = null;
+    archiveEl("backupConfirm").classList.add("hidden");
+    setBackupStatus("Abgebrochen – nichts wurde verändert.", "");
+  });
+  ["dragenter", "dragover"].forEach(function(name){
+    box.addEventListener(name, function(e){
+      e.preventDefault();
+      box.classList.add("drag");
+    });
+  });
+  ["dragleave", "drop"].forEach(function(name){
+    box.addEventListener(name, function(e){
+      e.preventDefault();
+      box.classList.remove("drag");
+    });
+  });
+  box.addEventListener("drop", function(e){
+    var file = e.dataTransfer && e.dataTransfer.files &&
+      e.dataTransfer.files[0];
+    handleBackupFile(file);
+  });
+  setBackupMode("merge");
 }
 
 /* ---------- MIDI (Web MIDI API, Casio Digital Piano) ---------- */
