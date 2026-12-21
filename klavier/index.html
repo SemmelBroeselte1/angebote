@@ -992,6 +992,212 @@
     #panelLearn .loop-ctl input{min-height:32px;}
     #panelLearn .hand-legend{display:none;}
   }
+  /* ===== 📖 Großer Noten-Viewer + 🎼 Notenband (Nachspielen) =====
+     Viewer: seitenweise sehr große Noten zum Alleinspielen am Klavier.
+     Notenband: Klaviatur oben, Notenblatt als laufendes Band darunter,
+     aktuelle Noten immer an der festen Cursor-Linie in der Mitte. */
+  .overlay{z-index:120;}
+  .view-open-row{display:flex; gap:6px; margin-top:7px;}
+  .view-open-row .chip{flex:1; min-height:38px; padding:6px 10px; font-size:13.5px;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  @media (orientation:landscape) and (max-height:560px){
+    .view-open-row{margin-top:5px;}
+    .view-open-row .chip{min-height:32px; font-size:12.5px;}
+  }
+  #btnBandOpen{background:var(--chip-on); color:var(--chip-on-ink); border-color:transparent;}
+  #readerStage,#bandStage{position:fixed; inset:0; z-index:86; display:none;
+    flex-direction:column; overflow:hidden; color:#3a2a18;
+    background:radial-gradient(120% 90% at 50% 0%, #f7ecd4, #e8d5b5);
+    padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));}
+  #bandStage{z-index:87; background:radial-gradient(120% 90% at 50% 0%, #2a2140, #14101f 60%, #0b0814);
+    color:#f5ecd7;}
+  #readerStage.open,#bandStage.open{display:flex;}
+  #readerStage:fullscreen,#bandStage:fullscreen{padding-bottom:0;}
+  .stage-head{display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px;
+    padding:8px 10px; background:rgba(255,248,236,.94);
+    border-bottom:1.5px solid var(--panel-brd);}
+  #bandStage .stage-head{background:rgba(16,12,28,.9); border-bottom-color:rgba(245,158,11,.3);}
+  #readerStage.head-hidden .stage-head,#readerStage.head-hidden .reader-bottom,
+  #bandStage.head-hidden .stage-head{display:none;}
+  .stage-btn{border:1.5px solid var(--panel-brd); background:#fff8ec; color:#3a2a18;
+    border-radius:999px; padding:7px 13px; font-weight:800; font-size:14px;
+    min-height:40px; white-space:nowrap;}
+  #bandStage .stage-btn{background:rgba(255,248,236,.1); color:#f5ecd7;
+    border-color:rgba(245,236,215,.35);}
+  .stage-btn:active{transform:scale(.96);}
+  .stage-btn.on{background:#b45309; color:#fff7e8; border-color:transparent;}
+  #bandStage .stage-btn.on{background:#f59e0b; color:#2a1c05;}
+  .stage-btn.primary{background:#b45309; color:#fff7e8; border-color:transparent;}
+  #bandStage .stage-btn.primary{background:#f59e0b; color:#2a1c05;}
+  .stage-title{font-family:Georgia,"Times New Roman",serif; font-weight:800; font-size:17px;
+    flex:1 1 150px; min-width:110px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .stage-head .tempo{font-size:12.5px; gap:5px;}
+  .stage-head .tempo input[type=range]{width:76px;}
+  #bandStage .stage-head .tempo,#bandStage .stage-head .hear-label{color:#d8c9a8;}
+  #bandStage .stage-head .mini-select{background:rgba(255,248,236,.1); color:#f5ecd7;
+    border-color:rgba(245,236,215,.35); max-width:126px;}
+  #bandStage .stage-head .mini-select option{color:#241a33;}
+  .stage-show-head{position:absolute; top:8px; right:10px; z-index:9; display:none;
+    background:rgba(43,33,24,.82); color:#fff7e8; border-color:transparent;}
+  #readerStage.head-hidden .stage-show-head,#bandStage.head-hidden .stage-show-head{display:block;}
+  .stage-toast{position:absolute; left:50%; top:10px; transform:translateX(-50%) translateY(-8px);
+    z-index:10; max-width:min(92vw,640px); padding:9px 16px; border-radius:999px;
+    background:rgba(43,33,24,.92); color:#fff7e8; font-weight:800; font-size:14.5px;
+    text-align:center; opacity:0; pointer-events:none; transition:opacity .25s, transform .25s;}
+  .stage-toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+  .stage-toast.bad{background:rgba(153,27,27,.94);}
+  .stage-toast.good{background:rgba(21,101,52,.94);}
+
+  /* --- Viewer-Seite --- */
+  #readerPage{flex:1 1 auto; min-height:0; position:relative; overflow:hidden;
+    background:#fffdf4; touch-action:pan-y;}
+  #readerSystems{position:absolute; inset:0; display:flex; flex-direction:column;
+    justify-content:space-evenly;}
+  #readerSystems svg{display:block; width:100%; height:auto; flex:none;
+    border-bottom:1px solid #eadfc6;}
+  #readerSystems .sheet-note{cursor:pointer;}
+  #readerSystems .sheet-note.reader-current ellipse{fill:#f59e0b !important;
+    stroke:#92400e !important; stroke-width:3.6;
+    filter:drop-shadow(0 0 5px rgba(245,158,11,.95));}
+  #readerSystems .sheet-note.reader-current-lh ellipse{fill:#3b82f6 !important;
+    stroke:#172554 !important; stroke-width:3.6;
+    filter:drop-shadow(0 0 5px rgba(59,130,246,.95));}
+  .reader-edge{position:absolute; top:50%; transform:translateY(-50%); z-index:6;
+    width:46px; height:96px; border-radius:14px; border:1.5px solid rgba(180,83,9,.4);
+    background:rgba(255,248,236,.72); color:#92400e; font-size:30px; font-weight:800;
+    display:flex; align-items:center; justify-content:center; padding:0;}
+  .reader-edge:active{background:rgba(245,185,33,.85);}
+  .reader-edge:disabled{opacity:.28;}
+  #readerPrev{left:6px;} #readerNext{right:6px;}
+  .reader-bottom{display:flex; align-items:center; gap:10px; padding:7px 12px;
+    background:rgba(255,248,236,.94); border-top:1.5px solid var(--panel-brd);
+    font-weight:800; font-size:13.5px;}
+  .reader-bottom .reader-info{white-space:nowrap;}
+  .reader-progress{flex:1; height:8px; border-radius:999px; background:#eadfc6; overflow:hidden;}
+  .reader-progress > div{height:100%; width:0%; background:linear-gradient(90deg,#d97706,#f59e0b);}
+  .reader-hint{font-size:12px; color:#7a6440; font-weight:700; white-space:nowrap;
+    overflow:hidden; text-overflow:ellipsis;}
+
+  /* --- Notenband --- */
+  .band-status-row{display:flex; flex-wrap:wrap; align-items:center; gap:4px 14px;
+    padding:5px 12px 7px; background:rgba(16,12,28,.9); font-size:13.5px; font-weight:700;}
+  #bandStage.head-hidden .band-status-row{display:none;}
+  #bandMsg{flex:1 1 260px; min-width:0; line-height:1.3;}
+  #bandMsg.good{color:#4ade80;} #bandMsg.bad{color:#fca5a5;}
+  .band-stats{display:flex; gap:12px; white-space:nowrap; color:#d8c9a8;}
+  .band-stats b{color:#fbbf24;}
+  #bandKeysWrap{flex:0 0 23%; min-height:86px; max-height:230px; display:flex;
+    padding:8px 10px 0;}
+  #bandKeys{flex:1; position:relative; border-radius:12px 12px 0 0; overflow:hidden;
+    border-top:6px solid #991b1b; background:linear-gradient(180deg,#3d2b1c,#241708);
+    touch-action:none; user-select:none; -webkit-user-select:none;}
+  .band-key{position:absolute; top:0; padding:0; border:0; font:inherit; cursor:pointer;}
+  .band-key.white{height:100%; z-index:1;
+    background:linear-gradient(180deg,#fffdf6 0%,#f7efdd 78%,#e9dcc0 100%);
+    border-right:1px solid #c9b48c; border-bottom:3px solid #b39b6d; border-radius:0 0 6px 6px;}
+  .band-key.black{height:62%; z-index:2; border-radius:0 0 5px 5px;
+    background:linear-gradient(180deg,#4a4a52 0%,#17171c 18%,#050507 100%);
+    box-shadow:0 6px 8px rgba(0,0,0,.45);}
+  .band-key .band-nm{position:absolute; left:0; right:0; bottom:5px; text-align:center;
+    font-weight:800; pointer-events:none; color:#8a6d3f; font-size:clamp(10px,1.6vw,14px);}
+  .band-key.down.white{background:linear-gradient(180deg,#ffe9b8,#f6cf7d 80%,#eab54f);}
+  .band-key.down.black{background:linear-gradient(180deg,#8a6a2f,#5c431a 30%,#3a2a0e);}
+  .band-key.target.white{background:linear-gradient(180deg,#fff3c4,#ffd95e 75%,#f5b921);
+    box-shadow:inset 0 0 0 3px #b45309; animation:pulse 1s infinite;}
+  .band-key.target.black{background:linear-gradient(180deg,#f5b921,#b45309 60%,#7c3a06);
+    box-shadow:inset 0 0 0 3px #fbbf24; animation:pulse 1s infinite;}
+  .band-key.target.hand-lh.white{background:linear-gradient(180deg,#dbeafe,#93c5fd 55%,#3b82f6);
+    box-shadow:inset 0 0 0 3px #1d4ed8;}
+  .band-key.target.hand-lh.black{background:linear-gradient(180deg,#60a5fa,#2563eb 60%,#1e3a8a);
+    box-shadow:inset 0 0 0 3px #93c5fd;}
+  .band-key.target::before{content:"▼"; position:absolute; top:4px; left:0; right:0;
+    text-align:center; font-size:15px; color:#92400e; pointer-events:none;
+    animation:bob .6s infinite alternate;}
+  .band-key.target.hand-lh::before{content:"◆"; color:#1e3a8a;}
+  .band-key.target.hand-both.white{background:linear-gradient(90deg,#ffd95e 50%,#93c5fd 50%);
+    box-shadow:inset 0 0 0 3px #7c3a06;}
+  .band-key.target.hand-both.black{background:linear-gradient(90deg,#d97706 50%,#2563eb 50%);
+    box-shadow:inset 0 0 0 3px #fbbf24;}
+  .band-key.target.hand-both::before{content:"▼◆"; font-size:11px; color:#3a2a18;}
+  .band-key.black.target::before{color:#fff7e8; font-size:12px;}
+  .band-key.black.target.hand-lh::before{color:#eff6ff;}
+  #bandSheet{flex:1 1 auto; min-height:0; position:relative; overflow:hidden;
+    background:#fffdf4; margin:0 10px; border-radius:0 0 14px 14px;
+    box-shadow:0 10px 28px rgba(0,0,0,.5);}
+  #bandTrack{position:absolute; left:0; top:50%; display:flex; align-items:center;
+    will-change:transform;}
+  #bandTrack svg{display:block; flex:none;}
+  #bandTrack .sheet-note{cursor:default;}
+  #bandTrack .sheet-note.band-past{opacity:.34;}
+  #bandTrack .sheet-note.band-current ellipse{fill:#f59e0b !important;
+    stroke:#92400e !important; stroke-width:4;
+    filter:drop-shadow(0 0 7px rgba(245,158,11,1));}
+  #bandTrack .sheet-note.band-current-lh ellipse{fill:#3b82f6 !important;
+    stroke:#172554 !important; stroke-width:4;
+    filter:drop-shadow(0 0 7px rgba(59,130,246,1));}
+  #bandTrack .sheet-note.band-hit ellipse{fill:#22c55e !important;
+    stroke:#14532d !important; stroke-width:3.6;}
+  #bandCursor{position:absolute; left:50%; top:0; bottom:0; width:3px; margin-left:-1.5px;
+    background:rgba(220,38,38,.88); z-index:5; pointer-events:none;
+    box-shadow:0 0 8px rgba(220,38,38,.55);}
+  #bandCursor::before{content:""; position:absolute; top:0; left:50%;
+    transform:translateX(-50%); border:9px solid transparent; border-top:13px solid #dc2626;}
+  #bandCursor::after{content:""; position:absolute; bottom:0; left:50%;
+    transform:translateX(-50%); border:9px solid transparent; border-bottom:13px solid #dc2626;}
+  #bandStage.band-wrong #bandCursor{background:#ef4444; width:5px; margin-left:-2.5px;}
+  #bandStage.band-wrong #bandSheet{animation:bandShake .32s ease-in-out;}
+  @keyframes bandShake{20%{transform:translateX(-5px);} 45%{transform:translateX(5px);}
+    70%{transform:translateX(-3px);} 90%{transform:translateX(2px);}}
+  #bandNow{position:absolute; left:10px; top:10px; z-index:6; max-width:min(72vw,520px);
+    background:rgba(43,33,24,.88); color:#fff7e8; border-radius:14px; padding:7px 13px;
+    font-weight:800; font-size:15px; line-height:1.35; pointer-events:none;}
+  #bandNow .band-next{display:block; font-size:12.5px; color:#d8c9a8; font-weight:700;}
+  #bandNow:empty{display:none;}
+  .band-progress{flex:none; height:9px; margin:8px 10px 10px; border-radius:999px;
+    background:rgba(255,248,236,.18); overflow:hidden;}
+  .band-progress > div{height:100%; width:0%;
+    background:linear-gradient(90deg,#ea580c,#f59e0b); transition:width .3s;}
+  @media (orientation:landscape) and (max-height:560px){
+    .stage-head{padding:5px 8px; gap:4px 6px;}
+    .stage-btn{min-height:34px; padding:5px 10px; font-size:13px;}
+    .stage-title{font-size:14.5px;}
+    .stage-head .tempo input[type=range]{width:56px;}
+    .stage-head .mini-select{min-height:34px; font-size:12.5px; max-width:104px;}
+    .band-status-row{padding:3px 10px 5px; font-size:12.5px;}
+    #bandKeysWrap{flex-basis:24%; min-height:64px; padding-top:5px;}
+    #bandNow{font-size:13.5px; padding:5px 10px;}
+    .reader-edge{height:76px; width:40px;}
+    .reader-bottom{padding:5px 10px;}
+  }
+  @media (max-width:560px){
+    .stage-head{gap:5px 6px; padding:7px 8px;}
+    .stage-title{flex:1 1 70px; min-width:0; font-size:15px;}
+    .stage-btn{padding:6px 10px; font-size:13px; min-height:38px;}
+    .stage-head .tempo{font-size:0; gap:4px;}
+    .stage-head .tempo span{font-size:12.5px;}
+    .stage-head .tempo input[type=range]{width:48px;}
+    .stage-head .hear-label{font-size:0; gap:0;}
+    .stage-head .mini-select{max-width:104px; font-size:12.5px; padding:5px 4px;}
+    #bandStage .viz-legend{display:none;}
+    /* Kopfzeilen in zwei Zeilen: Schließen/Titel/Zoom oben,
+       Start bzw. Tempo/Hören/Auto darunter – Noten bekommen die Höhe. */
+    #readerClose{order:1;} #readerTitle{order:2;} #readerPlay{order:3;}
+    #readerHideHead{order:4;} #readerStage .tempo{order:5;}
+    #readerStage .hear-label{order:6;} #readerAutoPage{order:7;}
+    #readerStage .stage-head .row{order:8;}
+    #readerVersion{order:9;}
+    #bandClose{order:1;} #bandTitle{order:2;}
+    #bandStage .stage-head .row{order:3;} #bandHideHead{order:4;}
+    #bandStart{order:5;} #bandStage .hear-label{order:6;}
+    #bandKeysWrap{flex-basis:21%;}
+    #bandNow{font-size:14px;}
+    .reader-hint{display:none;}
+  }
+  @media (prefers-reduced-motion:reduce){
+    #bandTrack{transition:none !important;}
+    .band-key.target{animation:none;}
+    #bandStage.band-wrong #bandSheet{animation:none;}
+  }
 </style>
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1b1b2f"><link rel="apple-touch-icon" href="icon.svg"></head>
 <body>
@@ -1178,6 +1384,12 @@
       <span><span class="sw sw-rh" aria-hidden="true">▼</span>Rechts – Melodie</span>
       <span><span class="sw sw-lh" aria-hidden="true">◆</span>Links – Begleitung</span>
     </div>
+    <div class="view-open-row">
+      <button class="chip" id="btnBandOpen" type="button"
+        title="Notenband-Ansicht: Klaviatur oben, großes Notenblatt darunter – die aktuellen Noten stehen an der Linie in der Mitte und warten, bis alle Ziel-Tasten richtig sind">🎼 Notenband-Ansicht</button>
+      <button class="chip" id="btnReaderOpenLearn" type="button"
+        title="Großer Noten-Viewer: seitenweise Riesen-Noten zum Alleinspielen am Klavier, mit Auto-Blättern beim Abspielen">📖 Groß-Viewer</button>
+    </div>
     <div class="progress" role="progressbar" aria-label="Fortschritt im Stück"
       aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="learnProgress">
       <div id="progFill"></div></div>
@@ -1197,7 +1409,7 @@
     <div class="piece-search"><input type="search" id="sheetSearch" placeholder="🔎 Stück oder Komponist suchen …" aria-label="Stück suchen"><span class="piece-count" id="sheetCount"></span></div>
     <div class="sheet-toprow">
       <label class="sheet-select-wrap">Stück <select id="sheetPieceSelect" aria-label="Stück für das Notenblatt"></select></label>
-      <button id="btnFullscreen" type="button">⛶ Vollbild</button>
+      <button id="btnFullscreen" type="button" title="Großer Noten-Viewer: seitenweise Riesen-Noten zum Alleinspielen am Klavier – Auto-Blättern beim Abspielen, wischen oder Rand tippen zum Blättern">📖 Noten-Viewer ⛶</button>
     </div>
     <div class="version-row hidden" id="versionRow" role="group" aria-label="Fassung wählen">
       <span class="lbl">Fassung</span>
@@ -1277,7 +1489,8 @@
     </div>
     <details class="help-details">
       <summary>ℹ️ Notenblatt: Vollbild, Hände &amp; Fassung</summary>
-      <p>Zum Spielen am echten Klavier: <b>⛶ Vollbild</b> antippen und Handy quer drehen – dann sind die Noten am größten und der Bildschirm bleibt automatisch an (☀️-Status oben), damit Musik und Noten nicht im Stromsparmodus stoppen. Oben Violinschlüssel (rechte Hand), unten Bassschlüssel (linke Hand). Bei Stücken mit Originalsatz lässt sich oben zwischen „Vereinfacht“ und „Originalsatz“ (beide Hände wie in der Ausgabe) umschalten. Beim Abspielen läuft die aktuelle Note farbig mit (gold = rechte Hand, blau = linke Hand), eine Note antippen spielt sie einzeln.</p>
+      <p>Zum Alleinspielen am echten Klavier: <b>📖 Noten-Viewer</b> antippen – seitenweise Riesen-Noten mit nur wenigen Takten pro Zeile, kein ständiges Scrollen. Blättern geht per Wischen, Rand-Tippen oder ‹ ›, beim <b>Abspielen blättert es automatisch weiter</b> und ein Cursor läuft mit (gold = rechte Hand, blau = linke Hand); Zoom über − / ＋, Steuerung über ▴ ausblendbar, Bildschirm bleibt an. Eine Note antippen spielt sie und setzt den Cursor dorthin. Bei Stücken mit Originalsatz lässt sich im Viewer zwischen „Vereinfacht“ und „Originalsatz“ umschalten.</p>
+      <p>Zum <b>Nachspielen</b> gibt es im Tab „Nachspielen“ die <b>🎼 Notenband-Ansicht</b>: Klaviatur oben (Ziel-Tasten gold ▼ rechts, blau ◆ links), großes Notenblatt darunter als Band. Die aktuellen Noten stehen immer an der roten Linie in der Mitte, vergangene links, kommende rechts – und das Band <b>wartet dort, bis alle Ziel-Tasten beider Hände richtig gedrückt sind</b>, erst dann wandert es weiter. Falsche Tasten lassen es stehen bleiben.</p>
     </details>
   </section>
 
@@ -1842,6 +2055,109 @@
   <div class="viz-sheet-wrap"><div id="vizSheet" aria-label="Synchrones Notenblatt"></div></div>
   <div class="viz-canvas-wrap"><canvas id="vizCanvas" aria-label="Fallende Notenbalken"></canvas></div>
   <div id="vizKeys" aria-label="Klaviatur – Tasten zum Mitspielen antippen"></div>
+</div>
+
+<!-- 📖 Großer Noten-Viewer: seitenweise Riesen-Noten zum Alleinspielen -->
+<div id="readerStage" role="dialog" aria-label="Großer Noten-Viewer zum Alleinspielen am Klavier">
+  <div class="stage-head">
+    <button class="stage-btn" id="readerClose" type="button">✕ Schließen</button>
+    <div class="stage-title" id="readerTitle">Noten-Viewer</div>
+    <button class="stage-btn primary" id="readerPlay" type="button">▶ Abspielen</button>
+    <label class="tempo">Tempo
+      <input type="range" id="readerTempo" min="20" max="300" value="100" step="1"
+        aria-label="Tempo im Noten-Viewer">
+      <span id="readerTempoVal">100</span>
+    </label>
+    <label class="hear-label">Hören
+      <select class="mini-select hear-select" id="readerHear"
+        aria-label="Hören: welche Hand beim Abspielen erklingt"
+        title="Welche Hand erklingt – Keine = stumm mitlesen und selbst spielen">
+        <option value="both">Beide Hände</option>
+        <option value="right">Nur rechts</option>
+        <option value="left">Nur links</option>
+        <option value="none">Keine (nur selbst)</option>
+      </select>
+    </label>
+    <button class="stage-btn hidden" id="readerVersion" type="button"
+      title="Zwischen vereinfachter Fassung und Originalsatz umschalten">Originalsatz</button>
+    <button class="stage-btn on" id="readerAutoPage" type="button" aria-pressed="true"
+      title="Auto-Blättern: Beim Abspielen automatisch zur nächsten Seite blättern">📄 Auto</button>
+    <span class="row" style="gap:4px">
+      <button class="stage-btn" id="readerZoomOut" type="button" aria-label="Noten kleiner, mehr Takte">−</button>
+      <button class="stage-btn" id="readerZoomIn" type="button" aria-label="Noten größer, weniger Takte">＋</button>
+    </span>
+    <button class="stage-btn" id="readerHideHead" type="button"
+      aria-label="Steuerung ausblenden" title="Steuerung ausblenden">▴</button>
+  </div>
+  <button class="stage-btn stage-show-head" id="readerShowHead" type="button">▾ Steuerung</button>
+  <div class="stage-toast" id="readerToast" role="status"></div>
+  <div id="readerPage" aria-label="Notenseite – wischen oder Rand tippen zum Blättern">
+    <div id="readerSystems"></div>
+    <button class="reader-edge" id="readerPrev" type="button" aria-label="Vorige Seite">‹</button>
+    <button class="reader-edge" id="readerNext" type="button" aria-label="Nächste Seite">›</button>
+  </div>
+  <div class="reader-bottom">
+    <span class="reader-info" id="readerPageInfo">Seite 1 / 1</span>
+    <div class="reader-progress" aria-hidden="true"><div id="readerProgFill"></div></div>
+    <span class="reader-info" id="readerBarInfo">Takt –</span>
+    <span class="reader-hint">Wischen / Rand tippen = blättern · Note tippen = ab dort spielen</span>
+  </div>
+</div>
+
+<!-- 🎼 Notenband: Klaviatur oben, laufendes Notenblatt darunter.
+     Die aktuellen Noten stehen an der Cursor-Linie in der Mitte und
+     warten, bis alle Ziel-Tasten richtig gedrückt sind. -->
+<div id="bandStage" role="dialog" aria-label="Nachspielen mit Notenband: Klaviatur oben, Notenblatt darunter">
+  <div class="stage-head">
+    <button class="stage-btn" id="bandClose" type="button">✕ Schließen</button>
+    <div class="stage-title" id="bandTitle">Notenband</div>
+    <button class="stage-btn primary" id="bandStart" type="button">🎯 Nachspielen starten</button>
+    <label class="hear-label">Linke Hand
+      <select class="mini-select" id="bandLhSelect" aria-label="Linke Hand beim Nachspielen"
+        title="Linke Hand: automatisch, selbst mitspielen (beide Hände warten an der Linie) oder aus">
+        <option value="auto">Auto</option>
+        <option value="both">Mitspielen</option>
+        <option value="off">Aus</option>
+      </select>
+    </label>
+    <label class="hear-label">Hören
+      <select class="mini-select hear-select" id="bandHear"
+        aria-label="Hören: welche Hand erklingt">
+        <option value="both">Beide Hände</option>
+        <option value="right">Nur rechts</option>
+        <option value="left">Nur links</option>
+        <option value="none">Keine (nur selbst)</option>
+      </select>
+    </label>
+    <span class="viz-legend" aria-label="Hände: gold mit Dreieck rechts, blau mit Raute links">
+      <span><span class="sw sw-rh" aria-hidden="true">▼</span>Rechts</span>
+      <span><span class="sw sw-lh" aria-hidden="true">◆</span>Links</span>
+    </span>
+    <span class="row" style="gap:4px">
+      <button class="stage-btn" id="bandZoomOut" type="button" aria-label="Noten kleiner, mehr Takte sichtbar">−</button>
+      <button class="stage-btn" id="bandZoomIn" type="button" aria-label="Noten größer">＋</button>
+    </span>
+    <button class="stage-btn" id="bandHideHead" type="button"
+      aria-label="Steuerung ausblenden" title="Steuerung ausblenden">▴</button>
+  </div>
+  <div class="band-status-row">
+    <span id="bandMsg" role="status"></span>
+    <span class="band-stats">
+      <span>Takt <b id="bandStatBar">–</b></span>
+      <span>Punkte <b id="bandStatPoints">0</b></span>
+      <span>Fehler <b id="bandStatErrors">0</b></span>
+      <span>Serie <b id="bandStatStreak">0</b> 🔥</span>
+    </span>
+  </div>
+  <button class="stage-btn stage-show-head" id="bandShowHead" type="button">▾ Steuerung</button>
+  <div class="stage-toast" id="bandToast" role="status"></div>
+  <div id="bandKeysWrap"><div id="bandKeys" aria-label="Klaviatur – Ziel-Tasten gold rechts, blau links"></div></div>
+  <div id="bandSheet" aria-label="Laufendes Notenblatt – aktuelle Noten an der roten Linie in der Mitte">
+    <div id="bandTrack"></div>
+    <div id="bandCursor" aria-hidden="true"></div>
+    <div id="bandNow"></div>
+  </div>
+  <div class="band-progress" aria-hidden="true"><div id="bandProgFill"></div></div>
 </div>
 
 <div class="overlay hidden" id="overlay">
@@ -8782,6 +9098,11 @@ var lhMode = "auto";
 var waitMode = false;
 var metronomeOn = false;
 var autoTempoOn = false;
+/* 📖 Noten-Viewer / 🎼 Notenband: Zustand + gespeicherte Zoom-Werte.
+   bandOpen heißt: Das Band wartet an der Linie auf die richtigen
+   Tasten (wie Warte-Modus), auch wenn der Warte-Schalter aus ist. */
+var readerOpen = false, bandOpen = false;
+var readerZoomIdx = null, bandZoom = 1, readerAutoPage = true;
 function hearHand(hand){
   return hearMode === "both" ||
     (hearMode === "right" && hand === "rh") ||
@@ -8797,6 +9118,8 @@ function syncHearUI(){
   });
   var lh = document.getElementById("lhModeSelect");
   if (lh && lh.value !== lhMode) lh.value = lhMode;
+  var blh = document.getElementById("bandLhSelect");
+  if (blh && blh.value !== lhMode) blh.value = lhMode;
 }
 function lsGet(key){ try { return localStorage.getItem(key); } catch (e){ return null; } }
 function lsSet(key, value){ try { localStorage.setItem(key, value); } catch (e){} }
@@ -8805,7 +9128,9 @@ function saveSettings(){
     midiVolume: midiVolume, soundTarget: soundTarget, midiProgram: midiProgram,
     baseMidi: freeBaseMidi, sound: sound, countIn: countInOn,
     octavesMode: keyOctavesMode, hearMode: hearMode, lhMode: lhMode,
-    waitMode: waitMode, metronome: metronomeOn, autoTempo: autoTempoOn
+    waitMode: waitMode, metronome: metronomeOn, autoTempo: autoTempoOn,
+    readerZoomIdx: readerZoomIdx, bandZoom: bandZoom,
+    readerAutoPage: readerAutoPage
   }));
 }
 (function loadSettings(){
@@ -8835,6 +9160,11 @@ function saveSettings(){
   waitMode = !!st.waitMode;
   metronomeOn = !!st.metronome;
   autoTempoOn = !!st.autoTempo;
+  if (typeof st.readerZoomIdx === "number" && st.readerZoomIdx >= 0 &&
+      st.readerZoomIdx <= 4) readerZoomIdx = Math.round(st.readerZoomIdx);
+  if (typeof st.bandZoom === "number" && isFinite(st.bandZoom))
+    bandZoom = Math.max(0.65, Math.min(1.9, st.bandZoom));
+  if (typeof st.readerAutoPage === "boolean") readerAutoPage = st.readerAutoPage;
 })();
 var freeBaseMidi = baseMidi;   // gewählte Oktave im Tab „Frei“ (Anker, Nachspielen nutzt C4)
 function applySettingsUI(){
@@ -9286,6 +9616,8 @@ function pressMidi(midi, vel, opts){
     keyEls[off].classList.add("down");
     (highlightStack[midi] = highlightStack[midi] || []).push(off);
   }
+  if (opts.byUser && typeof bandKeyVisual === "function")
+    bandKeyVisual(midi, true);
   if (opts.byUser){
     document.getElementById("lastNote").textContent = NAMES[((midi % 12) + 12) % 12];
     document.getElementById("lastNoteSub").textContent = midiName(midi) +
@@ -9318,6 +9650,8 @@ function releaseMidi(midi, opts){
     keyDownCount[off] = Math.max(0, (keyDownCount[off] || 1) - 1);
     if (!keyDownCount[off] && keyEls[off]) keyEls[off].classList.remove("down");
   }
+  if (opts.byUser && typeof bandKeyVisual === "function")
+    bandKeyVisual(midi, false);
   if (opts.byUser && rec.recording)
     rec.events.push({ t: performance.now() - rec.t0, midi: midi,
       off: midi - baseMidi, on: false, channel: opts.channel || 0 });
@@ -9514,6 +9848,7 @@ function stopPlayback(){
      damit die Zeit nicht weiterläuft; Warte-Modus bleibt unberührt. */
   if (typeof pauseLearnClock === "function") pauseLearnClock();
   if (typeof vizStopPlayback === "function") vizStopPlayback();
+  if (typeof readerStopPlayback === "function") readerStopPlayback();
   wakeSetReason("playback", false);
   timers.forEach(clearTimeout); timers = [];
   if (sheetSched){ clearInterval(sheetSched); sheetSched = null; }
@@ -9703,6 +10038,8 @@ function prepareLearnData(){
     });
   });
   syncPracticeUI();
+  /* 🎼 Notenband an Stück/Abschnitt/Hand anpassen */
+  if (typeof bandRebuildIfOpen === "function") bandRebuildIfOpen();
 }
 function effectiveTempo(){
   var base = +document.getElementById("tempo").value || 100;
@@ -9743,6 +10080,7 @@ function updateLearnProgress(beat){
       ? (barIndexForBeat(Math.min(beat, Math.max(0, total - 1e-6))) + 1) +
         " / " + learn.bars.length
       : "–";
+  if (typeof bandSyncStatus === "function") bandSyncStatus();
 }
 function currentLearnBeat(){
   if (learn.clockPaused || !learn.clockTimer) return learn.beatPos || 0;
@@ -9759,7 +10097,7 @@ function pauseLearnClock(){
   stopLearnClock();
 }
 function resumeLearnClock(){
-  if (!learn.active || waitMode || mode !== "learn" || playing) return;
+  if (!learn.active || waitMode || bandOpen || mode !== "learn" || playing) return;
   if (learn.clockTimer) return;
   learn.clockT0 = performance.now();
   learn.clockBeat0 = learn.beatPos || 0;
@@ -9815,7 +10153,7 @@ function playDueAutoBass(beat){
   }
 }
 function learnTick(){
-  if (!learn.active || waitMode){ stopLearnClock(); return; }
+  if (!learn.active || waitMode || bandOpen){ stopLearnClock(); return; }
   var beat = currentLearnBeat();
   learn.beatPos = beat;
   var r = loopRange();
@@ -9869,7 +10207,7 @@ function setLoop(a, b, quiet){
              : "Loop noch nicht vollständig: A und B setzen.", "");
   /* Läuft das Stück schon hinter dem Loop-Ende, gleich zurückspringen */
   if (r && learn.active && currentLearnBeat() >= r.end - 1e-6 &&
-      !(waitMode && learn.groups[learn.gidx] &&
+      !((waitMode || bandOpen) && learn.groups[learn.gidx] &&
         learn.groups[learn.gidx].start < r.end - 1e-6))
     wrapLearnLoop();
 }
@@ -9877,7 +10215,7 @@ function clearLoop(quiet){
   var beat = currentLearnBeat();
   learn.loopA = null; learn.loopB = null; learn.loopFactor = 1;
   learn.beatPos = beat;
-  if (learn.active && !waitMode){
+  if (learn.active && !waitMode && !bandOpen){
     learn.clockBeat0 = beat; learn.clockT0 = performance.now();
     learn.lastBeatMs = learnBeatMs();
   }
@@ -9911,7 +10249,7 @@ function wrapLearnLoop(){
     return e[2] >= r.start - 1e-6; });
   if (learn.bassIdx < 0) learn.bassIdx = learn.bassList.length;
   learn.beatPos = r.start;
-  if (!waitMode) startLearnClock(r.start);
+  if (!waitMode && !bandOpen) startLearnClock(r.start);
   setStats(0, learn.runTotal, learn.points, learn.errors, learn.streak);
   updateLearnProgress(r.start);
   syncPracticeUI();
@@ -10255,12 +10593,17 @@ function selectMelody(i){
   document.getElementById("btnStart").textContent = "🎯 Nachspielen starten";
   renderSheet(true);
   updateCustomDeleteUI();
+  if (typeof readerRebuildIfOpen === "function" && readerOpen){
+    reader.beat = 0;
+    readerRebuildIfOpen();
+  }
 }
 function setStats(pos, total, points, errors, streak){
   document.getElementById("statPos").textContent = pos + " / " + total;
   document.getElementById("statPoints").textContent = points;
   document.getElementById("statErrors").textContent = errors;
   document.getElementById("statStreak").textContent = streak;
+  if (typeof bandSyncStatus === "function") bandSyncStatus();
   if (learn.totalBeats) updateLearnProgress(learn.beatPos || 0);
   else document.getElementById("progFill").style.width =
     (total ? Math.round(pos / total * 100) : 0) + "%";
@@ -10268,6 +10611,7 @@ function setStats(pos, total, points, errors, streak){
 function setMsg(text, cls){
   var m = document.getElementById("learnMsg");
   m.textContent = text; m.className = "message " + (cls || "");
+  if (typeof bandSyncStatus === "function") bandSyncStatus();
 }
 function clearTarget(){
   for (var o = 0; o < OFFSETS; o++)
@@ -10285,6 +10629,7 @@ function groupLabel(group){
 }
 function showTarget(){
   clearTarget();
+  if (typeof bandSync === "function") bandSync(false);
   if (!learn.active) return;
   var group = learn.groups[learn.gidx];
   if (!group) return;
@@ -10389,7 +10734,10 @@ function beginLearn(){
   var first = learn.groups[learn.gidx];
   setMsg("Los geht's! " +
     (r ? "🔁 Loop Takt " + (r.a + 1) + "–" + (r.b + 1) + ". " : "") +
-    (waitMode
+    (bandOpen
+      ? "🎼 Notenband: Spiel die Noten an der Linie: " + groupLabel(first) +
+        " – das Band wartet, bis alle Tasten richtig sind."
+      : waitMode
       ? "⏸ Warte-Modus: Spiel die leuchtende(n) Taste(n): " + groupLabel(first) +
         " – das Stück wartet."
       : "Im Tempo (" + Math.round(effectiveTempo()) + " BPM): Spiel die " +
@@ -10397,7 +10745,8 @@ function beginLearn(){
         (metronomeOn ? " 🥁 Metronom läuft." : "")) +
     (midiConnected ? " Gern auf dem Casio 🎹, deine Anschläge werden geprüft." : ""), "");
   document.getElementById("btnStart").textContent = "↻ Von vorne";
-  if (waitMode){ stopLearnClock(); learn.beatPos = first.start; }
+  if (typeof band !== "undefined") band.finished = false;
+  if (waitMode || bandOpen){ stopLearnClock(); learn.beatPos = first.start; }
   else startLearnClock(startBeat);
   showTarget();
 }
@@ -10423,6 +10772,10 @@ document.getElementById("btnWaitMode").addEventListener("click", function(){
       setMsg("⏸ Warte-Modus an: Das Stück hält jetzt an jeder Note / jedem " +
         "Akkord an, bis die richtige(n) Taste(n) gedrückt werden" +
         (metronomeOn ? " – das Metronom pausiert beim Warten." : "."), "");
+    } else if (bandOpen) {
+      if (group) learn.beatPos = group.start;
+      setMsg("Warte-Modus aus – das 🎼 Notenband wartet trotzdem an der " +
+        "Linie, bis alle Ziel-Tasten richtig sind. Erst dann wandert es weiter.", "");
     } else {
       var startBeat = group ? group.start : learn.beatPos || 0;
       learn.bassIdx = learn.bassList.findIndex(function(e){
@@ -10537,7 +10890,8 @@ function missCurrentGroup(silent){
 function advanceLearnGroup(){
   var group = learn.groups[learn.gidx];
   var r = loopRange();
-  if (waitMode && group){
+  var waiting = waitMode || bandOpen;   /* Band wartet an der Linie */
+  if (waiting && group){
     var next = learn.groups[learn.gidx + 1];
     playAutoBass(group.entries[0],
       next && (!r || next.start < r.end - 1e-6) ? next.entries[0] : null);
@@ -10545,16 +10899,16 @@ function advanceLearnGroup(){
   learn.gidx++; learn.groupHit = {}; learn.errOnNote = 0;
   var nextGroup = learn.groups[learn.gidx];
   if (r && (!nextGroup || nextGroup.start >= r.end - 1e-6)){
-    if (waitMode){ wrapLearnLoop(); return; }
+    if (waiting){ wrapLearnLoop(); return; }
     clearTarget();   /* Tempo-Modus: Loop springt am Taktende zurück */
     return;
   }
   if (!nextGroup){
-    if (waitMode){ finishLearn(); return; }
+    if (waiting){ finishLearn(); return; }
     clearTarget();   /* letzter Ton: Uhr beendet das Stück am Taktende */
     return;
   }
-  if (waitMode){
+  if (waiting){
     learn.beatPos = nextGroup.start;
     updateLearnProgress(nextGroup.start);
   }
@@ -10570,7 +10924,7 @@ function learnPress(offset, midi){
   if (r && group.start >= r.end - 1e-6) return;
   if (group.offsets.indexOf(offset) >= 0){
     if (learn.groupHit[offset]) return;   /* Akkord-Taste schon getroffen */
-    if (!waitMode){
+    if (!waitMode && !bandOpen){
       var beat = currentLearnBeat();
       var early = Math.min(0.45, 350 / learnBeatMs());
       if (beat < group.start - early){
@@ -10603,12 +10957,13 @@ function learnPress(offset, midi){
   }
   /* Richtige Taste der nächsten Gruppe, nur zu früh: kein Fehler */
   var nextGroup = learn.groups[learn.gidx + 1];
-  if (!waitMode && nextGroup && nextGroup.offsets.indexOf(offset) >= 0 &&
+  if (!waitMode && !bandOpen && nextGroup && nextGroup.offsets.indexOf(offset) >= 0 &&
       currentLearnBeat() < nextGroup.start){
     setMsg("Etwas zu früh – erst " + groupLabel(group) + "!", "");
     return;
   }
   flash(keyEls[60 + offset - baseMidi], "bad", 400);
+  if (typeof bandWrong === "function") bandWrong();   /* Band bleibt stehen */
   learn.wrong++; learn.streak = 0; learn.errOnNote++;
   noteLearnError(group.bar);
   learn.points = Math.max(0, learn.points - 3);
@@ -10641,6 +10996,7 @@ function hardestBarRange(){
 function finishLearn(){
   if (!learn.active) return;
   learn.active = false; stopLearnClock(); clearTarget();
+  if (typeof bandOnFinish === "function") bandOnFinish();
   var m = PIECES[learn.melody];
   var secs = Math.round((performance.now() - learn.startTime) / 1000);
   var attempts = learn.hits + learn.misses + learn.wrong;
@@ -11314,6 +11670,9 @@ function playSheet(){
 document.getElementById("btnSheetPlay").addEventListener("click", playSheet);
 document.getElementById("sheetTempo").addEventListener("input", function(){
   document.getElementById("sheetTempoVal").textContent = this.value;
+  var rt = document.getElementById("readerTempo");
+  if (rt){ rt.value = this.value;
+           document.getElementById("readerTempoVal").textContent = this.value; }
 });
 document.getElementById("zoomIn").addEventListener("click", function(){
   sheetZoom = Math.min(220, sheetZoom + 10); applyZoom();
@@ -11351,7 +11710,7 @@ function closeSheetFullscreen(){
   }
   if (sheetFull) setSheetFull(false);
 }
-document.getElementById("btnFullscreen").addEventListener("click", openSheetFullscreen);
+document.getElementById("btnFullscreen").addEventListener("click", readerOpenView);
 document.getElementById("btnCloseFullscreen").addEventListener("click", closeSheetFullscreen);
 document.addEventListener("fullscreenchange", function(){
   /* Nutzer hat das echte Vollbild per Systemgeste/ESC verlassen */
@@ -11384,6 +11743,7 @@ function setSheetVersion(v){
   sheetVersion = v;
   stopPlayback();
   renderSheet(true);
+  if (typeof readerRebuildIfOpen === "function") readerRebuildIfOpen();
 }
 document.getElementById("btnVersionSimple").addEventListener("click", function(){
   setSheetVersion("simple");
@@ -16880,8 +17240,1040 @@ document.addEventListener("fullscreenchange", function(){
 vizRefreshSetup();
 
 
+
+/* ============================================================
+   📖 Großer Noten-Viewer (allein am Klavier) +
+   🎼 Notenband (Nachspielen wie im Bild, ohne Hände):
+   Klaviatur oben, Notenblatt als Band darunter. Die aktuellen
+   Noten stehen immer an der festen Cursor-Linie in der Mitte,
+   vergangene links (abgedunkelt), kommende rechts. Das Band
+   wartet dort, bis alle Tasten des aktuellen Akkords / der
+   aktuellen Noten (beide Hände) richtig gedrückt sind – erst
+   dann wandert es weiter. Falsche Tasten lassen es stehen.
+   ============================================================ */
+var READER_ZOOMS = [0.78, 0.92, 1.08, 1.28, 1.5];
+var reader = { open:false, piece:null, data:null, systems:[], pages:[],
+  page:0, beat:0, playing:false, sched:null, timers:[], notes:[], ni:0,
+  t0:0, startMs:0, startBeat:0, fns:null, noteEls:{idx:{},bidx:{}},
+  evByKind:{idx:{},bidx:{}}, eventsAll:[], maxDur:4, hiActive:{},
+  cursorBySys:{}, pageOfSys:[], geom:{}, toastTimer:null, suppressClick:false };
+var band = { open:false, piece:null, data:null, offset:0, bars:[], segments:[],
+  geom:{}, noteEls:{idx:{},bidx:{}}, noteList:[], pastPtr:0, curEls:[],
+  targetMap:{}, keyEls:{}, keyRange:"", beat:0, finished:false,
+  scaleX:1, scaleY:1, areaW:0, building:false, toastTimer:null, wrongTimer:null };
+
+function stageEl(id){ return document.getElementById(id); }
+function stageFullscreen(el){
+  try {
+    if (el.requestFullscreen){
+      var r = el.requestFullscreen();
+      if (r && r.catch) r.catch(function(){ /* maximierte Ansicht bleibt */ });
+    }
+  } catch (e) { /* maximierte Ansicht bleibt */ }
+}
+function stageExitFullscreen(el){
+  if (document.fullscreenElement === el && document.exitFullscreen){
+    try {
+      var r = document.exitFullscreen();
+      if (r && r.catch) r.catch(function(){});
+    } catch (e) {}
+  }
+}
+function stageToast(id, text, cls, store){
+  var t = stageEl(id); if (!t) return;
+  t.textContent = text;
+  t.className = "stage-toast show" + (cls ? " " + cls : "");
+  clearTimeout(store.toastTimer);
+  store.toastTimer = setTimeout(function(){
+    t.classList.remove("show");
+  }, 2600);
+}
+function barOnsetWeight(bar){
+  return Math.max(
+    new Set(bar.rh.map(function(e){ return Math.round(e.startInBar * 24); })).size,
+    new Set(bar.bass.map(function(e){ return Math.round(e.startInBar * 24); })).size, 3);
+}
+function buildSystemsFor(data, layout){
+  var systems = [], cur = [], curW = 0;
+  data.bars.forEach(function(bar){
+    bar.weight = barOnsetWeight(bar);
+    var breakHere = cur.length && (bar.section ||
+      bar.flats !== cur[0].flats || bar.sharps !== cur[0].sharps ||
+      bar.time[0] !== cur[0].time[0] || bar.time[1] !== cur[0].time[1]);
+    if (cur.length && (breakHere || curW + bar.weight > layout.maxWeight ||
+        cur.length >= layout.maxBars)){
+      systems.push(cur); cur = []; curW = 0;
+    }
+    bar.system = systems.length;
+    cur.push(bar); curW += bar.weight;
+  });
+  if (cur.length) systems.push(cur);
+  return systems;
+}
+function geomFor(sys, margin, W, segX){
+  var avail = W - margin - 14;
+  var totalW = sys.reduce(function(a, b){ return a + b.weight; }, 0);
+  var x = margin, out = {};
+  sys.forEach(function(bar){
+    var barW = avail * bar.weight / totalW;
+    out[bar.number] = { x:(segX || 0) + x, w:barW, bar:bar };
+    x += barW;
+  });
+  return out;
+}
+function noteXInBar(geom, beatAbs){
+  var bar = geom.bar;
+  var frac = bar.cap ? Math.max(0, Math.min(1, (beatAbs - bar.start) / bar.cap)) : 0;
+  return geom.x + 22 + Math.max(0, geom.w - 44) * frac;
+}
+function barAtBeat(data, beat){
+  var bars = data.bars, lo = 0, hi = bars.length - 1;
+  while (lo < hi){
+    var mid = (lo + hi + 1) >> 1;
+    if (bars[mid].start <= beat + 1e-6) lo = mid; else hi = mid - 1;
+  }
+  return bars[lo];
+}
+function collectNoteEls(container){
+  var out = { idx:{}, bidx:{} };
+  container.querySelectorAll(".sheet-note").forEach(function(el){
+    if (el.hasAttribute("data-idx")) out.idx[el.getAttribute("data-idx")] = el;
+    if (el.hasAttribute("data-bidx")) out.bidx[el.getAttribute("data-bidx")] = el;
+  });
+  return out;
+}
+function decorateSvg(svg, withCursor){
+  if (!svg) return null;
+  var texts = svg.querySelectorAll(":scope > text");
+  if (texts[0]) texts[0].setAttribute("fill", "#b45309");   /* Violinschlüssel gold ▼ */
+  if (texts[1]) texts[1].setAttribute("fill", "#1d4ed8");   /* Bassschlüssel blau ◆ */
+  if (!withCursor) return null;
+  var vb = (svg.getAttribute("viewBox") || "0 0 920 214").split(/\s+/).map(Number);
+  var line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+  line.setAttribute("y1", 24);
+  line.setAttribute("y2", Math.max(60, (vb[3] || 214) - 20));
+  line.setAttribute("stroke", "#dc2626");
+  line.setAttribute("stroke-width", "3");
+  line.setAttribute("stroke-linecap", "round");
+  line.setAttribute("opacity", "0.9");
+  line.style.display = "none";
+  svg.appendChild(line);
+  return line;
+}
+function svgHeightOf(svgText){
+  var m = /viewBox="0 0 [\d.]+ ([\d.]+)"/.exec(svgText);
+  return m ? parseFloat(m[1]) : 214;
+}
+
+/* ---------- 📖 Noten-Viewer ---------- */
+function readerLayout(){
+  var page = stageEl("readerPage");
+  var areaW = page.clientWidth || window.innerWidth;
+  var areaH = page.clientHeight || window.innerHeight;
+  if (readerZoomIdx === null)
+    readerZoomIdx = areaW > areaH ? 1 : 2;   /* quer etwas kleiner, dafür mehr Zeilen */
+  var scale = READER_ZOOMS[Math.max(0, Math.min(READER_ZOOMS.length - 1, readerZoomIdx))];
+  var W = Math.max(320, Math.round(areaW / scale));
+  var keyCount = 0;
+  if (reader.data) reader.data.bars.forEach(function(b){
+    keyCount = Math.max(keyCount, b.flats || 0, b.sharps || 0);
+  });
+  var margin = Math.min(62 + keyCount * 14, Math.round(W * 0.34));
+  var avail = W - margin - 14;
+  return { areaW:areaW, areaH:areaH, scale:scale, W:W, margin:margin,
+           maxBars:Math.max(1, Math.min(5, Math.floor(avail / 215))),
+           maxWeight:Math.max(6, avail / 24) };
+}
+function readerBuild(){
+  if (!reader.open) return;
+  var piece = PIECES[learn.melody];
+  if (!piece) return;
+  reader.piece = piece;
+  var version = sheetVersionOf(piece);
+  reader.data = piece.customData || pieceBars(piece, version);
+  var data = reader.data;
+  stageEl("readerTitle").textContent = piece.title +
+    (version === "original" ? " · Originalsatz" :
+     piece.dynamic ? " · rekonstruiert" : "");
+  var vBtn = stageEl("readerVersion");
+  vBtn.classList.toggle("hidden", !piece.original);
+  vBtn.textContent = version === "original" ? "Vereinfacht" : "Originalsatz";
+  stageEl("readerTempo").value = stageEl("sheetTempo").value;
+  stageEl("readerTempoVal").textContent = stageEl("sheetTempo").value;
+  readerSyncAutoChip();
+  syncHearUI();
+  var layout = readerLayout();
+  reader.layout = layout;
+  var rawSystems = buildSystemsFor(data, layout);
+  reader.systems = rawSystems.map(function(sys, si){
+    var svg = drawSystem(piece, sys, si, layout.margin, data.bars,
+                         layout.W, data, true);
+    return { bars:sys, svg:svg, H:svgHeightOf(svg),
+             geom:geomFor(sys, layout.margin, layout.W, 0) };
+  });
+  reader.geom = {};
+  reader.systems.forEach(function(s){
+    Object.keys(s.geom).forEach(function(k){ reader.geom[k] = s.geom[k]; });
+  });
+  /* Seiten: so viele Zeilen, wie in die Höhe passen – nie scrollen */
+  reader.pages = []; reader.pageOfSys = [];
+  var page = [], used = 0;
+  reader.systems.forEach(function(s, si){
+    var h = s.H * layout.areaW / layout.W + 1;
+    if (page.length && used + h > layout.areaH){
+      reader.pages.push(page); page = []; used = 0;
+    }
+    reader.pageOfSys[si] = reader.pages.length;
+    page.push(si); used += h;
+  });
+  if (page.length) reader.pages.push(page);
+  if (!reader.pages.length) reader.pages = [[0]];
+  /* Ereignisse für Markierung + Antippen */
+  reader.evByKind = { idx:{}, bidx:{} };
+  reader.eventsAll = []; reader.maxDur = 0.25;
+  [["idx", data.events], ["bidx", data.bassEvents]].forEach(function(pair){
+    (pair[1] || []).forEach(function(ev){
+      reader.evByKind[pair[0]][ev.idx] = ev;
+      if (ev.note.rest) return;
+      var dur = ev.soundDur || ev.note.dur || 0.25;
+      reader.maxDur = Math.max(reader.maxDur, dur);
+      reader.eventsAll.push({ kind:pair[0], idx:ev.idx, start:ev.start,
+                              end:ev.start + dur });
+    });
+  });
+  reader.eventsAll.sort(function(a, b){ return a.start - b.start; });
+  reader.beat = Math.max(0, Math.min(data.total || 0, reader.beat || 0));
+  var bar = barAtBeat(data, Math.min(reader.beat, Math.max(0, (data.total || 0) - 1e-6)));
+  reader.page = reader.pageOfSys[bar.system] || 0;
+  readerRenderPage();
+  readerUpdatePlayBtn();
+}
+function readerSyncAutoChip(){
+  var b = stageEl("readerAutoPage");
+  b.classList.toggle("on", readerAutoPage);
+  b.setAttribute("aria-pressed", readerAutoPage);
+}
+function readerRenderPage(){
+  var sysIdx = reader.pages[reader.page] || [];
+  stageEl("readerSystems").innerHTML = sysIdx.map(function(si){
+    return reader.systems[si].svg;
+  }).join("");
+  reader.noteEls = collectNoteEls(stageEl("readerSystems"));
+  reader.cursorBySys = {};
+  var svgs = stageEl("readerSystems").querySelectorAll("svg");
+  sysIdx.forEach(function(si, i){
+    reader.cursorBySys[si] = decorateSvg(svgs[i], true);
+  });
+  reader.hiActive = {};
+  var firstBar = reader.systems[sysIdx[0]].bars[0];
+  var lastSys = reader.systems[sysIdx[sysIdx.length - 1]];
+  var lastBar = lastSys.bars[lastSys.bars.length - 1];
+  stageEl("readerPageInfo").textContent =
+    "Seite " + (reader.page + 1) + " / " + reader.pages.length +
+    " · Takt " + firstBar.number + (lastBar.number !== firstBar.number
+      ? "–" + lastBar.number : "");
+  stageEl("readerPrev").disabled = reader.page <= 0;
+  stageEl("readerNext").disabled = reader.page >= reader.pages.length - 1;
+  readerApplyBeat();
+}
+function readerApplyBeat(){
+  if (!reader.data) return;
+  var data = reader.data;
+  var beat = reader.beat;
+  var bar = barAtBeat(data, Math.min(beat, Math.max(0, (data.total || 0) - 1e-6)));
+  Object.keys(reader.cursorBySys).forEach(function(si){
+    var line = reader.cursorBySys[si];
+    if (!line) return;
+    if (+si === bar.system && reader.geom[bar.number]){
+      var x = noteXInBar(reader.geom[bar.number], beat);
+      line.setAttribute("x1", x); line.setAttribute("x2", x);
+      line.style.display = "";
+    } else line.style.display = "none";
+  });
+  /* Klingende Noten groß markieren: rechts gold, links blau */
+  var want = {}, evs = reader.eventsAll;
+  var lo = 0, hi = evs.length;
+  while (lo < hi){
+    var mid = (lo + hi) >> 1;
+    if (evs[mid].start <= beat + 1e-6) lo = mid + 1; else hi = mid;
+  }
+  for (var i = lo - 1; i >= 0 && evs[i].start >= beat - reader.maxDur; i--){
+    if (evs[i].start <= beat + 1e-6 && beat < evs[i].end - 1e-6)
+      want[evs[i].kind + ":" + evs[i].idx] = evs[i];
+  }
+  Object.keys(reader.hiActive).forEach(function(k){
+    if (!want[k]){
+      var el = reader.hiActive[k];
+      if (el) el.classList.remove("reader-current", "reader-current-lh");
+      delete reader.hiActive[k];
+    }
+  });
+  Object.keys(want).forEach(function(k){
+    if (reader.hiActive[k]) return;
+    var h = want[k];
+    var el = reader.noteEls[h.kind] && reader.noteEls[h.kind][h.idx];
+    reader.hiActive[k] = el || null;
+    if (el) el.classList.add(h.kind === "bidx"
+      ? "reader-current-lh" : "reader-current");
+  });
+  stageEl("readerBarInfo").textContent =
+    "Takt " + bar.number + " / " + data.bars.length;
+  stageEl("readerProgFill").style.width =
+    (data.total ? Math.max(0, Math.min(100, beat / data.total * 100)) : 0) + "%";
+}
+function readerSetBeat(beat, forcePage){
+  if (!reader.data) return;
+  reader.beat = Math.max(0, Math.min(reader.data.total || 0, beat));
+  var bar = barAtBeat(reader.data,
+    Math.min(reader.beat, Math.max(0, (reader.data.total || 0) - 1e-6)));
+  var p = reader.pageOfSys[bar.system] || 0;
+  if (p !== reader.page && (forcePage || readerAutoPage)){
+    reader.page = p;
+    readerRenderPage();
+    return;
+  }
+  readerApplyBeat();
+}
+function readerPageTo(p, manual){
+  p = Math.max(0, Math.min(reader.pages.length - 1, p));
+  if (p === reader.page) return;
+  if (manual && reader.playing && readerAutoPage){
+    readerAutoPage = false;
+    saveSettings(); readerSyncAutoChip();
+    stageToast("readerToast",
+      "Auto-Blättern aus – du blätterst jetzt selbst. Oben wieder einschaltbar.",
+      "", reader);
+  }
+  reader.page = p;
+  if (!reader.playing){
+    var sys = reader.systems[reader.pages[p][0]];
+    reader.beat = sys.bars[0].start;
+  }
+  readerRenderPage();
+}
+function readerTempoFns(data, sliderBpm){
+  var tempoMap = data.tempoMap && data.tempoMap.length ? data.tempoMap : null;
+  if (!tempoMap){
+    var msPerBeat = 60000 / sliderBpm;
+    return { beatToMs:function(b){ return b * msPerBeat; },
+             msToBeat:function(ms){ return ms / msPerBeat; } };
+  }
+  var baseBpm = tempoMap[0].bpm, scale = baseBpm / sliderBpm;
+  var segs = [], ms = 0;
+  for (var i = 0; i < tempoMap.length; i++){
+    var segStart = Math.max(0, tempoMap[i].beat);
+    var segEnd = i + 1 < tempoMap.length
+      ? Math.max(segStart, tempoMap[i + 1].beat) : Infinity;
+    var mpb = 60000 / tempoMap[i].bpm * scale;
+    segs.push({ beat:segStart, end:segEnd, ms:ms, mpb:mpb });
+    if (segEnd !== Infinity) ms += (segEnd - segStart) * mpb;
+  }
+  return {
+    beatToMs:function(b){
+      var s = segs[0];
+      segs.forEach(function(x){ if (b >= x.beat) s = x; });
+      return s.ms + Math.max(0, b - s.beat) * s.mpb;
+    },
+    msToBeat:function(m){
+      var s = segs[0];
+      segs.forEach(function(x){ if (m >= x.ms) s = x; });
+      return s.beat + Math.max(0, m - s.ms) / s.mpb;
+    }
+  };
+}
+function readerUpdatePlayBtn(){
+  stageEl("readerPlay").textContent = reader.playing ? "⏸ Pause" : "▶ Abspielen";
+}
+function readerPause(){
+  if (!reader.playing) return;
+  var elapsedMs = reader.startMs + (performance.now() - reader.t0);
+  reader.beat = Math.max(0, Math.min(reader.data.total || 0,
+    reader.fns.msToBeat(elapsedMs)));
+  reader.playing = false;
+  if (reader.sched){ clearInterval(reader.sched); reader.sched = null; }
+  reader.timers.forEach(clearTimeout); reader.timers = [];
+  wakeSetReason("playback", false);
+  clearHeldNotes();
+  readerUpdatePlayBtn();
+  readerApplyBeat();
+}
+function readerStopPlayback(){
+  if (reader.open && reader.playing) readerPause();
+}
+function readerPlay(){
+  if (!reader.open || !reader.data) return;
+  if (reader.playing){ readerPause(); return; }
+  var piece = reader.piece, data = reader.data;
+  if (reader.beat >= (data.total || 0) - 0.01) readerSetBeat(0, true);
+  reader.playing = false;
+  stopPlayback();   /* andere Wiedergabe beenden */
+  audio();
+  if (piece.dynamic && piece.archiveItem && piece.archiveItem.programsByChannel &&
+      Object.keys(piece.archiveItem.programsByChannel).length &&
+      typeof sendArchivePrograms === "function")
+    sendArchivePrograms(piece.archiveItem.programsByChannel);
+  else ensureMidiProgram();
+  var sliderBpm = +stageEl("readerTempo").value || piece.tempo || 100;
+  reader.fns = readerTempoFns(data, sliderBpm);
+  var fns = reader.fns;
+  var plays = {};
+  function collect(list, vel){
+    (list || []).forEach(function(ev){
+      if (ev.note.rest || ev.tie) return;
+      var pitches = ev.note.pitches && ev.note.pitches.length
+        ? ev.note.pitches : [ev.note];
+      var soundBeats = ev.soundDur || ev.note.dur;
+      var durMs = Math.max(130,
+        (fns.beatToMs(ev.start + soundBeats) - fns.beatToMs(ev.start)) * 0.92);
+      pitches.forEach(function(p){
+        var channel = ev.channel || 0;
+        var key = Math.round(ev.start * 48) + ":" + channel + ":" + p.off;
+        var v = (ev.vel || vel) / Math.sqrt(pitches.length);
+        if (!plays[key] || plays[key].dur < durMs)
+          plays[key] = { at:fns.beatToMs(ev.start), dur:durMs,
+                         midi:60 + p.off, vel:v, channel:channel };
+      });
+    });
+  }
+  collect(hearHand("rh") ? data.events : [], 0.9);
+  collect(hearHand("bass") ? data.bassEvents : [],
+          (data.original || data.dynamic) ? 0.74 : 0.55);
+  reader.notes = Object.keys(plays).map(function(k){ return plays[k]; })
+    .sort(function(a, b){ return a.at - b.at; });
+  reader.startBeat = reader.beat;
+  reader.startMs = fns.beatToMs(reader.startBeat);
+  reader.ni = 0;
+  while (reader.ni < reader.notes.length &&
+         reader.notes[reader.ni].at + reader.notes[reader.ni].dur <= reader.startMs)
+    reader.ni++;
+  reader.playing = true;
+  wakeSetReason("playback", true);
+  reader.t0 = performance.now() + 160;
+  readerUpdatePlayBtn();
+  var totalMs = fns.beatToMs(data.total || 0);
+  reader.sched = setInterval(function(){
+    var elapsedMs = reader.startMs + (performance.now() - reader.t0);
+    var horizon = elapsedMs + 320;
+    while (reader.ni < reader.notes.length &&
+           reader.notes[reader.ni].at <= horizon){
+      (function(pl){
+        var delay = Math.max(0, pl.at - elapsedMs);
+        var remain = Math.max(90, pl.at + pl.dur - Math.max(elapsedMs, pl.at));
+        reader.timers.push(setTimeout(function(){
+          pressMidi(pl.midi, pl.vel, { source:"auto", highlightOffset:null,
+                                       midiChannel:pl.channel });
+        }, delay));
+        reader.timers.push(setTimeout(function(){
+          releaseMidi(pl.midi, { midiChannel:pl.channel });
+        }, delay + remain));
+      })(reader.notes[reader.ni++]);
+    }
+    if (elapsedMs >= totalMs + 500){
+      reader.beat = data.total || 0;
+      reader.playing = false;
+      clearInterval(reader.sched); reader.sched = null;
+      reader.timers.forEach(clearTimeout); reader.timers = [];
+      wakeSetReason("playback", false);
+      clearHeldNotes();
+      readerUpdatePlayBtn();
+      readerSetBeat(reader.beat, true);
+      return;
+    }
+    readerSetBeat(fns.msToBeat(Math.max(reader.startMs, elapsedMs)), false);
+  }, 40);
+}
+function readerRestartIfPlaying(){
+  if (!reader.open || !reader.playing) return;
+  readerPause();
+  readerPlay();
+}
+function readerOpenView(){
+  var piece = PIECES[learn.melody];
+  if (!piece) return;
+  if (band.open) bandClose();
+  stopPlayback();
+  audio();
+  if (reader.piece !== piece) reader.beat = 0;
+  reader.open = true; readerOpen = true;
+  stageEl("readerStage").classList.add("open");
+  stageEl("readerStage").classList.remove("head-hidden");
+  wakeSetReason("fullscreen", true);
+  stageFullscreen(stageEl("readerStage"));
+  requestAnimationFrame(function(){ requestAnimationFrame(readerBuild); });
+}
+function readerClose(){
+  if (!reader.open) return;
+  if (reader.playing) readerPause();
+  reader.open = false; readerOpen = false;
+  stageEl("readerStage").classList.remove("open", "head-hidden");
+  stageExitFullscreen(stageEl("readerStage"));
+  if (!band.open && !sheetFull) wakeSetReason("fullscreen", false);
+}
+function readerRebuildIfOpen(){
+  if (reader.open) requestAnimationFrame(readerBuild);
+}
+
+/* ---------- 🎼 Notenband ---------- */
+function bandDataSlice(piece){
+  var full = piece.customData || pieceBars(piece, "simple");
+  var offset = 0, end = full.total || 0;
+  if (learn.section >= 0 && !piece.dynamic){
+    var markers = full.bars.filter(function(b){ return b.section; });
+    if (markers.length > learn.section){
+      offset = markers[learn.section].start;
+      end = markers[learn.section + 1]
+        ? markers[learn.section + 1].start : full.total;
+    }
+  }
+  var bars = full.bars.filter(function(b){
+    return b.start >= offset - 1e-6 && b.start < end - 1e-6;
+  });
+  return { full:full, bars:bars, offset:offset, totalRel:Math.max(0, end - offset) };
+}
+function bandBuild(){
+  if (!band.open || band.building) return;
+  var piece = PIECES[learn.melody];
+  if (!piece) return;
+  band.building = true;
+  band.piece = piece;
+  band.section = learn.section;
+  band.lhMode = lhMode;
+  var slice = bandDataSlice(piece);
+  band.data = slice.full;
+  band.bars = slice.bars.length ? slice.bars : slice.full.bars;
+  band.offset = slice.bars.length ? slice.offset : 0;
+  band.totalRel = slice.totalRel || slice.full.total || 0;
+  stageEl("bandTitle").textContent = piece.title +
+    (learn.section >= 0 && piece.sections[learn.section]
+      ? " · " + piece.sections[learn.section].name : "");
+  /* Segmente an Abschnitts-/Tonart-/Taktwechsel: jedes mit eigenem
+     Schlüssel + Vorzeichen, nebeneinander als ein langes Band. */
+  var segments = [], cur = null;
+  band.bars.forEach(function(bar){
+    var startNew = !cur || bar.section ||
+      bar.flats !== cur[0].flats || bar.sharps !== cur[0].sharps ||
+      bar.time[0] !== cur[0].time[0] || bar.time[1] !== cur[0].time[1];
+    if (startNew){ cur = []; segments.push(cur); }
+    cur.push(bar);
+  });
+  band.geom = {};
+  var segX = 0;
+  band.segments = segments.map(function(sys, si){
+    var keyCount = 0;
+    sys.forEach(function(bar){
+      keyCount = Math.max(keyCount, bar.flats || 0, bar.sharps || 0);
+      var w = Math.max(190, Math.min(360, 150 + barOnsetWeight(bar) * 13));
+      w *= Math.max(0.72, Math.min(1.15, Math.sqrt((bar.cap || 4) / 4)));
+      bar.weight = w;
+    });
+    var margin = 62 + keyCount * 14;
+    var W = margin + 14 + sys.reduce(function(a, b){ return a + b.weight; }, 0);
+    var svg = drawSystem(piece, sys, si, margin, band.bars, W, band.data, true);
+    var geom = geomFor(sys, margin, W, segX);
+    Object.keys(geom).forEach(function(k){ band.geom[k] = geom[k]; });
+    var seg = { bars:sys, svg:svg, W:W, H:svgHeightOf(svg), x:segX };
+    segX += W;
+    return seg;
+  });
+  band.trackUnits = segX;
+  var track = stageEl("bandTrack");
+  track.innerHTML = band.segments.map(function(s){ return s.svg; }).join("");
+  track.querySelectorAll("svg").forEach(function(svg){ decorateSvg(svg, false); });
+  band.noteEls = collectNoteEls(track);
+  /* Notenliste (für „vergangen“ links) + Ziel-Lookup je Gruppe */
+  var evByKind = { idx:{}, bidx:{} };
+  [["idx", band.data.events], ["bidx", band.data.bassEvents]].forEach(function(pair){
+    (pair[1] || []).forEach(function(ev){ evByKind[pair[0]][ev.idx] = ev; });
+  });
+  band.noteList = []; band.targetMap = {};
+  [["idx", "rh"], ["bidx", "bass"]].forEach(function(pair){
+    Object.keys(band.noteEls[pair[0]]).forEach(function(idx){
+      var ev = evByKind[pair[0]][idx];
+      if (!ev) return;
+      var startRel = ev.start - band.offset;
+      var el = band.noteEls[pair[0]][idx];
+      band.noteList.push({ start:startRel, el:el, hand:pair[1] });
+      var key = Math.round(startRel * 48) + ":" + pair[1];
+      (band.targetMap[key] = band.targetMap[key] || []).push(el);
+    });
+  });
+  band.noteList.sort(function(a, b){ return a.start - b.start; });
+  band.pastPtr = 0;
+  band.curEls = [];
+  band.keyRange = "";
+  band.building = false;
+  bandLayout();
+  bandSync(true);
+  bandSyncStatus();
+}
+function bandLayout(){
+  if (!band.open || !band.segments.length) return;
+  var sheet = stageEl("bandSheet");
+  var areaW = sheet.clientWidth || window.innerWidth;
+  var areaH = sheet.clientHeight || Math.round(window.innerHeight / 2);
+  band.areaW = areaW;
+  var visibleUnits = (areaW > areaH ? 780 : 460) / bandZoom;
+  band.scaleX = areaW / visibleUnits;
+  var maxH = Math.max.apply(null, band.segments.map(function(s){ return s.H; }));
+  band.scaleY = Math.min(areaH / maxH, band.scaleX * 1.7);
+  var track = stageEl("bandTrack");
+  var svgs = track.querySelectorAll("svg");
+  band.segments.forEach(function(seg, i){
+    if (!svgs[i]) return;
+    svgs[i].setAttribute("preserveAspectRatio", "none");
+    svgs[i].style.width = (seg.W * band.scaleX) + "px";
+    svgs[i].style.height = (seg.H * band.scaleY) + "px";
+  });
+  track.style.height = (maxH * band.scaleY) + "px";
+  track.style.marginTop = (-maxH * band.scaleY / 2) + "px";
+  bandPosition(band.beat || 0, false);
+}
+function bandBeatX(beatRel){
+  if (!band.bars.length) return 0;
+  var beatAbs = beatRel + band.offset;
+  var first = band.bars[0], last = band.bars[band.bars.length - 1];
+  if (beatAbs >= last.start + last.cap - 1e-6){
+    var gEnd = band.geom[last.number];
+    return gEnd ? gEnd.x + gEnd.w - 10 : 0;
+  }
+  var bar = first;
+  band.bars.forEach(function(b){ if (b.start <= beatAbs + 1e-6) bar = b; });
+  var geom = band.geom[bar.number];
+  return geom ? noteXInBar(geom, Math.max(bar.start, beatAbs)) : 0;
+}
+function bandPosition(beatRel, animate){
+  band.beat = beatRel;
+  var track = stageEl("bandTrack");
+  if (!track) return;
+  var reduced = window.matchMedia &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  track.style.transition = animate && !reduced
+    ? "transform .55s cubic-bezier(.22,.9,.28,1)" : "none";
+  var x = bandBeatX(beatRel);
+  track.style.transform =
+    "translate3d(" + (band.areaW / 2 - x * band.scaleX) + "px,0,0)";
+}
+function bandCurrentGroup(){
+  if (!learn.groups.length) return null;
+  var gidx;
+  if (learn.active) gidx = Math.min(learn.gidx, learn.groups.length - 1);
+  else {
+    var r = loopRange();
+    var from = r ? r.start : 0;
+    gidx = learn.groups.findIndex(function(g){ return g.start >= from - 1e-6; });
+    if (gidx < 0) gidx = 0;
+  }
+  return { group:learn.groups[gidx], gidx:gidx };
+}
+function bandSync(force){
+  if (!band.open || band.building) return;
+  if (!band.data || band.piece !== PIECES[learn.melody] ||
+      band.section !== learn.section || band.lhMode !== lhMode){
+    bandBuild();
+    return;
+  }
+  band.curEls.forEach(function(el){
+    el.classList.remove("band-current", "band-current-lh", "band-hit");
+  });
+  band.curEls = [];
+  if (band.finished){
+    bandPosition(band.totalRel, !force);
+    bandUpdatePast(band.totalRel + 1);
+    stageEl("bandNow").innerHTML = "🎉 Geschafft!";
+    bandSyncKeys(null, []);
+    bandSyncStatus();
+    return;
+  }
+  var cur = bandCurrentGroup();
+  if (!cur){ bandSyncStatus(); return; }
+  var group = cur.group;
+  var animate = !force && Math.abs(group.start - band.beat) > 1e-6;
+  bandPosition(group.start, animate);
+  bandUpdatePast(group.start);
+  var open = learn.active
+    ? group.offsets.filter(function(o){ return !learn.groupHit[o]; })
+    : group.offsets.slice();
+  var hit = learn.active
+    ? group.offsets.filter(function(o){ return learn.groupHit[o]; }) : [];
+  ["rh", "bass"].forEach(function(hand){
+    var key = Math.round(group.start * 48) + ":" + hand;
+    (band.targetMap[key] || []).forEach(function(el){
+      var midis = (el.getAttribute("data-midis") || "").split(",").map(Number);
+      var isOpen = midis.some(function(m){ return open.indexOf(m - 60) >= 0; });
+      var isHit = midis.some(function(m){ return hit.indexOf(m - 60) >= 0; });
+      if (isOpen){
+        el.classList.add(hand === "bass" ? "band-current-lh" : "band-current");
+        band.curEls.push(el);
+      } else if (isHit){
+        el.classList.add("band-hit");
+        band.curEls.push(el);
+      }
+    });
+  });
+  /* „Jetzt“-Anzeige: offene Ziel-Tasten beider Hände + nächste Noten */
+  function labelFor(g, offsets){
+    var seen = {}, parts = [];
+    g.entries.forEach(function(e){
+      if (offsets && offsets.indexOf(e[0]) < 0) return;
+      var k = e[0] + ":" + e[3];
+      if (seen[k]) return;
+      seen[k] = true;
+      parts.push(midiName(60 + e[0]) + (e[3] === "bass" ? " ◆" : " ▼"));
+    });
+    return parts.join(" + ");
+  }
+  var next = learn.groups[cur.gidx + 1];
+  stageEl("bandNow").innerHTML =
+    (learn.active ? "Jetzt: " : "Bereit: ") +
+    escHtml(labelFor(group, open.length ? open : group.offsets)) +
+    '<span class="band-next">' +
+    (next ? "Danach: " + escHtml(labelFor(next, null)) +
+            " · Takt " + (next.bar + 1)
+          : "Letzte Noten – gleich geschafft!") +
+    "</span>";
+  bandSyncKeys(group, open);
+  bandSyncStatus();
+}
+function bandUpdatePast(beatRel){
+  var list = band.noteList;
+  while (band.pastPtr < list.length &&
+         list[band.pastPtr].start < beatRel - 1e-6){
+    list[band.pastPtr].el.classList.add("band-past");
+    band.pastPtr++;
+  }
+  while (band.pastPtr > 0 &&
+         list[band.pastPtr - 1].start >= beatRel - 1e-6){
+    band.pastPtr--;
+    list[band.pastPtr].el.classList.remove("band-past");
+  }
+}
+function bandBuildKeys(){
+  var box = stageEl("bandKeys");
+  box.innerHTML = ""; band.keyEls = {};
+  var positions = {}, wi = 0, o;
+  for (o = 0; o < OFFSETS; o++)
+    if (WHITE.indexOf(o % 12) >= 0) positions[o] = wi++;
+  var whiteCount = wi;
+  for (o = 0; o < OFFSETS; o++){
+    (function(off){
+      var midi = baseMidi + off;
+      var isWhite = WHITE.indexOf(off % 12) >= 0;
+      var el = document.createElement("button");
+      el.type = "button";
+      el.className = "band-key " + (isWhite ? "white" : "black");
+      el.setAttribute("aria-label", "Taste " + midiName(midi));
+      if (isWhite){
+        el.style.left = (positions[off] * 100 / whiteCount) + "%";
+        el.style.width = (100 / whiteCount) + "%";
+      } else {
+        el.style.width = "calc(100% / " + whiteCount + " * 0.62)";
+        el.style.left = "calc(" + ((positions[off - 1] + 1) * 100 / whiteCount) +
+          "% - 100% / " + whiteCount + " * 0.31)";
+      }
+      if (midi % 12 === 0){
+        var nm = document.createElement("span");
+        nm.className = "band-nm";
+        nm.textContent = midiName(midi);
+        el.appendChild(nm);
+      }
+      el.addEventListener("pointerdown", function(e){
+        e.preventDefault(); audio();
+        var rect = el.getBoundingClientRect();
+        var vel = 0.65 + 0.35 * Math.min(1, Math.max(0,
+          (e.clientY - rect.top) / rect.height));
+        pressMidi(midi, vel, { source:"screen", byUser:true,
+          highlightOffset:off, learnOffset:midi - 60 });
+      });
+      function release(){
+        releaseMidi(midi, { byUser:true });
+      }
+      el.addEventListener("pointerup", release);
+      el.addEventListener("pointercancel", release);
+      el.addEventListener("pointerleave", release);
+      box.appendChild(el);
+      band.keyEls[midi] = el;
+    })(o);
+  }
+  band.keyRange = baseMidi + ":" + OFFSETS;
+}
+function bandSyncKeys(group, open){
+  if (band.keyRange !== baseMidi + ":" + OFFSETS) bandBuildKeys();
+  Object.keys(band.keyEls).forEach(function(m){
+    band.keyEls[m].classList.remove("target", "hand-rh", "hand-lh", "hand-both");
+  });
+  if (!group || !open.length) return;
+  open.forEach(function(off){
+    var el = band.keyEls[60 + off];
+    if (!el) return;
+    var isBass = group.entries.some(function(e){
+      return e[0] === off && e[3] === "bass"; });
+    var isRh = group.entries.some(function(e){
+      return e[0] === off && e[3] !== "bass"; });
+    el.classList.add("target",
+      isRh && isBass ? "hand-both" : isBass ? "hand-lh" : "hand-rh");
+  });
+}
+function bandKeyVisual(midi, down){
+  if (!band.open) return;
+  var el = band.keyEls[midi];
+  if (el) el.classList.toggle("down", !!down);
+}
+function bandSyncStatus(){
+  if (!band.open) return;
+  var msg = stageEl("learnMsg"), bmsg = stageEl("bandMsg");
+  if (msg && bmsg){
+    bmsg.textContent = msg.textContent;
+    bmsg.className = msg.className.replace("message", "").trim();
+    bmsg.id = "bandMsg";
+    if (stageEl("bandStage").classList.contains("head-hidden") &&
+        band.lastToastMsg !== msg.textContent){
+      band.lastToastMsg = msg.textContent;
+      stageToast("bandToast", msg.textContent,
+        msg.classList.contains("bad") ? "bad" :
+        msg.classList.contains("good") ? "good" : "", band);
+    }
+  }
+  stageEl("bandStatBar").textContent = stageEl("statBar").textContent;
+  stageEl("bandStatPoints").textContent = stageEl("statPoints").textContent;
+  stageEl("bandStatErrors").textContent = stageEl("statErrors").textContent;
+  stageEl("bandStatStreak").textContent = stageEl("statStreak").textContent;
+  stageEl("bandStart").textContent = stageEl("btnStart").textContent
+    .replace("Nachspielen starten", "Start")
+    .replace("Nochmal spielen", "Nochmal");
+  var total = learn.totalBeats || 0;
+  var beat = band.finished ? total : band.beat;
+  stageEl("bandProgFill").style.width =
+    (total ? Math.max(0, Math.min(100, beat / total * 100)) : 0) + "%";
+}
+function bandWrong(){
+  if (!band.open) return;
+  var stage = stageEl("bandStage");
+  stage.classList.remove("band-wrong");
+  void stage.offsetWidth;   /* Animation neu starten */
+  stage.classList.add("band-wrong");
+  clearTimeout(band.wrongTimer);
+  band.wrongTimer = setTimeout(function(){
+    stage.classList.remove("band-wrong");
+  }, 380);
+}
+function bandOnFinish(){
+  if (!band.open) return;
+  band.finished = true;
+  bandSync(false);
+}
+function bandRebuildIfOpen(){
+  if (band.open && !band.building){
+    band.finished = false;
+    bandBuild();
+  }
+}
+function bandOpenView(){
+  var piece = PIECES[learn.melody];
+  if (!piece) return;
+  if (reader.open) readerClose();
+  stopPlayback();   /* pausiert ggf. die Tempo-Uhr: Band wartet an der Linie */
+  audio();
+  if (learn.active){
+    var cur = bandCurrentGroup();
+    if (cur) learn.beatPos = cur.group.start;
+  } else band.finished = false;
+  band.open = true; bandOpen = true;
+  stageEl("bandStage").classList.add("open");
+  stageEl("bandStage").classList.remove("head-hidden");
+  wakeSetReason("fullscreen", true);
+  stageFullscreen(stageEl("bandStage"));
+  syncHearUI();
+  requestAnimationFrame(function(){
+    requestAnimationFrame(function(){
+      bandBuild();
+      showTarget();
+      if (!learn.active){
+        setMsg("🎼 Notenband: Die Noten stehen an der roten Linie in der " +
+          "Mitte und warten, bis alle leuchtenden Tasten richtig sind " +
+          "(gold ▼ rechts, blau ◆ links). Start antippen und losspielen!", "");
+      } else {
+        setMsg("🎼 Notenband: Es wartet an der Linie, bis alle leuchtenden " +
+          "Tasten richtig sind – erst dann wandert es weiter.", "");
+      }
+    });
+  });
+}
+function bandClose(){
+  if (!band.open) return;
+  band.open = false; bandOpen = false;
+  stageEl("bandStage").classList.remove("open", "head-hidden", "band-wrong");
+  stageExitFullscreen(stageEl("bandStage"));
+  if (!reader.open && !sheetFull) wakeSetReason("fullscreen", false);
+  if (learn.active && !waitMode && mode === "learn"){
+    var cur = bandCurrentGroup();
+    if (cur){
+      learn.beatPos = cur.group.start;
+      learn.bassIdx = learn.bassList.findIndex(function(e){
+        return e[2] >= learn.beatPos - 1e-6; });
+      if (learn.bassIdx < 0) learn.bassIdx = learn.bassList.length;
+    }
+    resumeLearnClock();
+  }
+}
+
+/* ---------- Viewer-/Band-Bedienung ---------- */
+stageEl("readerClose").addEventListener("click", readerClose);
+stageEl("readerPlay").addEventListener("click", readerPlay);
+stageEl("readerPrev").addEventListener("click", function(){
+  readerPageTo(reader.page - 1, true);
+});
+stageEl("readerNext").addEventListener("click", function(){
+  readerPageTo(reader.page + 1, true);
+});
+stageEl("readerZoomIn").addEventListener("click", function(){
+  readerZoomIdx = Math.min(READER_ZOOMS.length - 1,
+    (readerZoomIdx === null ? 2 : readerZoomIdx) + 1);
+  saveSettings(); readerBuild();
+});
+stageEl("readerZoomOut").addEventListener("click", function(){
+  readerZoomIdx = Math.max(0, (readerZoomIdx === null ? 2 : readerZoomIdx) - 1);
+  saveSettings(); readerBuild();
+});
+stageEl("readerAutoPage").addEventListener("click", function(){
+  readerAutoPage = !readerAutoPage;
+  saveSettings(); readerSyncAutoChip();
+  stageToast("readerToast", readerAutoPage
+    ? "📄 Auto-Blättern an: Beim Abspielen blättert es von selbst weiter."
+    : "Auto-Blättern aus: Du blätterst selbst (wischen oder Rand tippen).",
+    "", reader);
+  if (readerAutoPage && reader.playing) readerSetBeat(reader.beat, true);
+});
+stageEl("readerVersion").addEventListener("click", function(){
+  setSheetVersion(sheetVersion === "original" ? "simple" : "original");
+});
+stageEl("readerTempo").addEventListener("input", function(){
+  stageEl("readerTempoVal").textContent = this.value;
+  stageEl("sheetTempo").value = this.value;
+  stageEl("sheetTempoVal").textContent = this.value;
+});
+stageEl("readerTempo").addEventListener("change", readerRestartIfPlaying);
+stageEl("readerHear").addEventListener("change", readerRestartIfPlaying);
+stageEl("readerHideHead").addEventListener("click", function(){
+  stageEl("readerStage").classList.add("head-hidden");
+  requestAnimationFrame(readerBuild);
+});
+stageEl("readerShowHead").addEventListener("click", function(){
+  stageEl("readerStage").classList.remove("head-hidden");
+  requestAnimationFrame(readerBuild);
+});
+/* Wischen blättert, Note antippen spielt sie und setzt den Cursor,
+   leere Stelle antippen zeigt/versteckt die Steuerung. */
+var readerPointer = null;
+stageEl("readerPage").addEventListener("pointerdown", function(e){
+  readerPointer = { x:e.clientX, y:e.clientY };
+});
+stageEl("readerPage").addEventListener("pointerup", function(e){
+  if (!readerPointer) return;
+  var dx = e.clientX - readerPointer.x, dy = e.clientY - readerPointer.y;
+  readerPointer = null;
+  if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4){
+    reader.suppressClick = true;
+    setTimeout(function(){ reader.suppressClick = false; }, 350);
+    readerPageTo(reader.page + (dx < 0 ? 1 : -1), true);
+  }
+});
+stageEl("readerPage").addEventListener("click", function(e){
+  if (reader.suppressClick) return;
+  if (e.target.closest && e.target.closest(".reader-edge")) return;
+  var el = e.target.closest ? e.target.closest(".sheet-note") : null;
+  if (el){
+    audio();
+    var kind = el.hasAttribute("data-bidx") ? "bidx" : "idx";
+    var ev = reader.evByKind[kind] &&
+      reader.evByKind[kind][el.getAttribute("data-" + kind)];
+    if (ev && !reader.playing) readerSetBeat(ev.start, false);
+    var midis = el.getAttribute("data-midis").split(",").map(Number);
+    var lead = ensureMidiProgram() ? 130 : 0;
+    setTimeout(function(){
+      midis.forEach(function(midi){
+        pressMidi(midi, 0.9 / Math.sqrt(midis.length),
+          { source:"auto", highlightOffset:null });
+      });
+    }, lead);
+    setTimeout(function(){
+      midis.forEach(function(midi){ releaseMidi(midi, {}); });
+    }, lead + 650);
+    return;
+  }
+  var stage = stageEl("readerStage");
+  stage.classList.toggle("head-hidden");
+  requestAnimationFrame(readerBuild);
+});
+
+stageEl("bandClose").addEventListener("click", bandClose);
+stageEl("bandStart").addEventListener("click", function(){
+  band.finished = false;
+  startLearn();
+  bandSync(true);
+});
+stageEl("bandZoomIn").addEventListener("click", function(){
+  bandZoom = Math.min(1.9, Math.round(bandZoom * 1.18 * 100) / 100);
+  saveSettings(); bandLayout();
+});
+stageEl("bandZoomOut").addEventListener("click", function(){
+  bandZoom = Math.max(0.65, Math.round(bandZoom / 1.18 * 100) / 100);
+  saveSettings(); bandLayout();
+});
+stageEl("bandHideHead").addEventListener("click", function(){
+  stageEl("bandStage").classList.add("head-hidden");
+  band.lastToastMsg = null;
+  requestAnimationFrame(bandLayout);
+});
+stageEl("bandShowHead").addEventListener("click", function(){
+  stageEl("bandStage").classList.remove("head-hidden");
+  requestAnimationFrame(bandLayout);
+});
+stageEl("bandLhSelect").addEventListener("change", function(){
+  var sel = stageEl("lhModeSelect");
+  sel.value = this.value;
+  sel.dispatchEvent(new Event("change"));
+});
+document.getElementById("btnBandOpen").addEventListener("click", bandOpenView);
+document.getElementById("btnReaderOpenLearn").addEventListener("click", readerOpenView);
+
+document.addEventListener("keydown", function(e){
+  var tag = e.target && e.target.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+  if (reader.open){
+    if (e.key === "Escape" && !document.fullscreenElement) readerClose();
+    else if (e.key === "ArrowRight" || e.key === "PageDown" || e.key === " "){
+      e.preventDefault(); readerPageTo(reader.page + 1, true);
+    } else if (e.key === "ArrowLeft" || e.key === "PageUp"){
+      e.preventDefault(); readerPageTo(reader.page - 1, true);
+    } else if (e.key === "Home"){
+      e.preventDefault(); readerPageTo(0, true);
+    } else if (e.key.toLowerCase() === "p"){
+      e.preventDefault(); readerPlay();
+    }
+  } else if (band.open && e.key === "Escape" && !document.fullscreenElement){
+    bandClose();
+  }
+});
+var stageResizeTimer = null;
+window.addEventListener("resize", function(){
+  if (!reader.open && !band.open) return;
+  clearTimeout(stageResizeTimer);
+  stageResizeTimer = setTimeout(function(){
+    if (reader.open) readerBuild();
+    if (band.open) bandLayout();
+  }, 160);
+});
+document.addEventListener("fullscreenchange", function(){
+  if (reader.open) requestAnimationFrame(readerBuild);
+  if (band.open) requestAnimationFrame(bandLayout);
+});
+readerSyncAutoChip();
+
+
 /* ---------- Tabs ---------- */
 function setMode(next){
+  if (typeof readerClose === "function") readerClose();
+  if (typeof bandClose === "function") bandClose();
   if (next !== "sheet" && sheetFull) closeSheetFullscreen();
   if (next !== "viz" && typeof vizClose === "function") vizClose(true);
   mode = next; stopPlayback();
