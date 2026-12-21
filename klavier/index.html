@@ -60,7 +60,7 @@
     }
     /* Auf schnellen Geräten gar nicht erst aufblitzen lassen */
     if (boot.error || Date.now() - t0 > 700) p.style.opacity = "1";
-    if (boot.error || Date.now() - t0 > 20000){
+    if (boot.error || Date.now() - t0 > 8000){
       p.classList.add("boot-stuck");
       var acts = document.getElementById("bootActs");
       if (acts) acts.style.display = "flex";
@@ -4535,11 +4535,17 @@ function saveSettings(){
   }));
 }
 (function loadSettings(){
+  /* Gespeicherte Einstellungen (auch MIDI: Klangziel, Instrument,
+     Lautstärke) dürfen den Start nie blockieren: Schritt in der
+     Start-Pille zeigen, Übergroßes/Kaputtes einfach ignorieren und
+     mit den Standardwerten weiterlaufen. */
+  try { __bootStep("Einstellungen laden …"); } catch (e) {}
+  try {
   var raw = lsGet(SETTINGS_KEY);
-  if (!raw) return;
+  if (!raw || typeof raw !== "string" || raw.length > 200000) return;
   var st;
   try { st = JSON.parse(raw); } catch (e){ return; }
-  if (!st || typeof st !== "object") return;
+  if (!st || typeof st !== "object" || Array.isArray(st)) return;
   if (typeof st.midiVolume === "number" && isFinite(st.midiVolume))
     midiVolume = Math.max(0, Math.min(100, Math.round(st.midiVolume)));
   if (st.soundTarget === "app" || st.soundTarget === "midi" || st.soundTarget === "both"){
@@ -4593,6 +4599,7 @@ function saveSettings(){
     readerGapPx = Math.max(0, Math.min(64, Math.round(st.readerGapPx)));
   if (typeof st.readerSettingsOpen === "boolean")
     readerSettingsOpen = st.readerSettingsOpen;
+  } catch (e) { /* defekte Einstellungen: Standardwerte behalten */ }
 })();
 var freeBaseMidi = baseMidi;   // gewählte Oktave im Tab „Frei“ (Anker, Nachspielen nutzt C4)
 function syncInstrumentUI(){
@@ -4769,11 +4776,12 @@ function restoreCustomPieces(){
   if (customRestored) return;
   customRestored = true;
   var raw = lsGet(CUSTOM_PIECES_KEY);
-  if (!raw) return;
+  if (!raw || typeof raw !== "string" || raw.length > 4000000) return;
   var list;
   try { list = JSON.parse(raw); } catch (e){ return; }
   if (!Array.isArray(list)) return;
-  list.forEach(function(item){
+  list.slice(0, 200).forEach(function(item){
+   try {
     if (!item || typeof item.title !== "string" || typeof item.notes !== "string") return;
     var editorData = item.editor ? sanitizeEditorData(item.editor) : null;
     if (!editorData){
@@ -4792,6 +4800,7 @@ function restoreCustomPieces(){
        editorData:editorData, time:item.time, tempo:item.tempo,
        flats:item.flats, sharps:item.sharps, beatValue:item.beatValue,
        key:item.key, diff:item.diff, sourceId:item.sourceId}));
+   } catch (e) { /* defekter Eintrag blockiert die übrigen nicht */ }
   });
 }
 function ensureCustomPieces(){ restoreCustomPieces(); }
@@ -4826,6 +4835,14 @@ var keyDownCount = {}, highlightStack = {};
    das ehrlich im Status statt still zu scheitern. */
 var wakeReasons = {};
 var wakeManual = false;
+/* Wake Lock und AudioContext werden nie automatisch beim Start
+   angefordert/erzeugt (kann nach USB-MIDI-Nutzung den nächsten
+   Start blockieren) – erst nach einer echten Bedienung (Tippen,
+   Taste, Klick) oder einem Anschlag am Casio. */
+var userInteracted = false;
+["pointerdown", "keydown", "click"].forEach(function(name){
+  document.addEventListener(name, function(){ userInteracted = true; }, true);
+});
 var wakeSentinel = null, wakeRequesting = false;
 var wakeDenied = false, wakeUnsupported = false, wakeLastTry = 0;
 var WAKE_LABELS = { manual:"Schalter an", fullscreen:"Vollbild",
@@ -4869,6 +4886,7 @@ function wakeRelease(){
 }
 function wakeSync(){
   if (!wakeWanted()){ wakeRelease(); wakeDenied = false; updateWakeUI(); return; }
+  if (!userInteracted){ updateWakeUI(); return; }
   if (!navigator.wakeLock || !navigator.wakeLock.request){
     wakeUnsupported = true; updateWakeUI(); return;
   }
@@ -4936,6 +4954,7 @@ updateWakeUI();
 /* ---------- Audio ---------- */
 var AC = null, master = null;
 function audio(){
+  if (!AC && !userInteracted) return null;  /* nie automatisch erzeugen */
   if (!AC){
     AC = new (window.AudioContext || window.webkitAudioContext)();
     master = AC.createGain(); master.gain.value = 0.9;
@@ -5027,6 +5046,7 @@ function instrumentRecipe(inst){
 }
 function startVoice(midi, vel, inst){
   audio();
+  if (!AC) return;
   inst = validInstrument(inst) || "piano";
   var r = instrumentRecipe(inst);
   /* Wiederholte gleiche Note: alte Stimme dieser Tonhöhe (auch
@@ -5319,6 +5339,7 @@ function routeToMidi(source){
 function pressMidi(midi, vel, opts){
   opts = opts || {};
   var source = opts.source || "auto";
+  if (source === "midi" && opts.byUser) userInteracted = true;
   vel = vel || 0.9;
   if (routeToApp(source)){
     var hand = opts.hand;
@@ -5640,7 +5661,7 @@ function learnBestAll(){
   if (learnBestCache) return learnBestCache;
   try {
     var v = JSON.parse(lsGet(LEARN_BEST_KEY) || "{}");
-    learnBestCache = v && typeof v === "object" ? v : {};
+    learnBestCache = v && typeof v === "object" && !Array.isArray(v) ? v : {};
   } catch (e){ learnBestCache = {}; }
   return learnBestCache;
 }
@@ -6445,6 +6466,7 @@ function showTarget(){
 }
 function countInClick(accent){
   audio();
+  if (!AC) return;
   var t = AC.currentTime;
   var o = AC.createOscillator(), g = AC.createGain();
   o.type = "sine"; o.frequency.value = accent ? 1568 : 1046;
@@ -10959,6 +10981,12 @@ function idbOpen(){
     request.onblocked = function(){
       reject(new Error("IndexedDB blockiert"));
     };
+    /* Antwortet IndexedDB gar nicht (z. B. nach USB-/Browser-
+       Problemen), nach 5 s auf localStorage zurückfallen statt
+       das Archiv – oder gar den Start – hängen zu lassen. */
+    setTimeout(function(){
+      reject(new Error("IndexedDB-Timeout"));
+    }, 5000);
   });
 }
 function idbRequest(mode, run){
@@ -11006,7 +11034,8 @@ function storageLoadArchive(){
     .catch(function(){
       archiveStorageMode = "localStorage";
       try {
-        return JSON.parse(localStorage.getItem("klavier-archiv-v1") || "[]");
+        var parsed = JSON.parse(localStorage.getItem("klavier-archiv-v1") || "[]");
+        return Array.isArray(parsed) ? parsed : [];
       } catch (e) { return []; }
     });
 }
@@ -13528,6 +13557,7 @@ function onMidiMessage(e){
   }
 }
 var midiConnectPending = false;
+var midiConnectSeq = 0;  /* nur der jüngste Versuch darf übernehmen */
 function connectMidi(fromUser){
   /* Fehlertolerant gekapselt: Browser ohne Web MIDI (Silk,
      DuckDuckGo, Safari), blockierte Berechtigung, synchron
@@ -13567,20 +13597,28 @@ function connectMidi(fromUser){
     return;
   }
   if (midiConnectPending) return;
-  if (fromUser){ try { audio(); } catch (e) {} }
+  if (fromUser){ userInteracted = true; try { audio(); } catch (e) {} }
   midiConnectPending = true;
+  var seq = ++midiConnectSeq;
   if (btn){ btn.disabled = true; btn.textContent = "⏳ Verbinde …"; }
   var settled = false;
-  /* Hängt der Browser in der Anfrage, Button nach 8 s wieder
-     freigeben; ein später Erfolg wird trotzdem noch übernommen. */
+  /* Timeout 5 s: Antwortet der Browser/das USB-Gerät nicht (z. B.
+     beim nächsten Start nach USB-MIDI-Nutzung), läuft die App
+     normal weiter und der MIDI-Button ist wieder frei – nichts
+     wartet auf MIDI. Ein später Erfolg desselben Versuchs wird
+     noch übernommen, ein überholter Versuch nie. */
   var hangTimer = setTimeout(function(){
-    if (settled) return;
+    if (settled || seq !== midiConnectSeq) return;
     midiConnectPending = false;
     if (btn){ btn.disabled = false; btn.textContent = "🔌 Verbinden"; }
+    setMidiStatus("MIDI antwortet nicht – App läuft weiter", "err");
+    try { syncLearnCasioChip(); } catch (e) {}
     if (activity) activity.textContent =
-      "MIDI-Anfrage dauert ungewöhnlich lange – die App läuft normal weiter. " +
-      "Ggf. Browser neu starten oder erneut „Verbinden“ antippen.";
-  }, 8000);
+      "MIDI hat in 5 Sekunden nicht geantwortet – die App läuft " +
+      "normal weiter (Bildschirmtasten, Üben, Noten). Ggf. Kabel/" +
+      "OTG-Adapter prüfen, Browser neu starten oder erneut " +
+      "„Verbinden“ antippen.";
+  }, 5000);
   var request;
   try {
     request = navigator.requestMIDIAccess({ sysex: false });
@@ -13589,6 +13627,7 @@ function connectMidi(fromUser){
   }
   /* Manche alte Browser liefern kein Promise zurück. */
   Promise.resolve(request).then(function(access){
+    if (seq !== midiConnectSeq) return;  /* überholter Versuch */
     settled = true; clearTimeout(hangTimer);
     midiConnectPending = false;
     if (!access || !access.inputs || !access.outputs){
@@ -13612,25 +13651,37 @@ function connectMidi(fromUser){
       syncMidiPlayUI();
     }
   }).catch(function(err){
+    if (seq !== midiConnectSeq) return;  /* überholter Versuch */
     settled = true; clearTimeout(hangTimer); fail(err);
   });
 }
-/* Auto-Verbinden nur, wenn der Zugriff schon einmal erlaubt war
-   (kein Prompt beim Start) und erst nach dem ersten Bild in einer
-   Leerlaufphase – nie im kritischen Startpfad. Jede Stufe ist
-   gekapselt: permissions.query kann in manchen Browsern synchron
-   werfen oder den Namen "midi" nicht kennen. */
+/* Auto-Verbinden bleibt, aber nie im kritischen Startpfad: nur,
+   wenn der Zugriff schon einmal erlaubt war (kein Prompt beim
+   Start), erst wenn die Seite fertig geladen ist (Start-Pille
+   durch) und in einer Leerlaufphase. Hängt die Erlaubnis-Abfrage
+   oder requestMIDIAccess (z. B. USB-Gerät nach dem letzten Mal
+   in schlechtem Zustand), greift der 5-s-Timeout in connectMidi:
+   App läuft normal weiter, MIDI-Button ist wieder frei. Kein
+   AudioContext/WakeLock beim Auto-Verbinden. */
 var midiAutoTried = false;
 function scheduleMidiAutoConnect(){
   if (midiAutoTried) return;
   midiAutoTried = true;
+  var waits = 0;
   function tryAuto(){
+    /* Seite muss erst fertig laden – MIDI wartet, nicht umgekehrt */
+    if (window.__boot && !window.__boot.done && waits++ < 40){
+      setTimeout(tryAuto, 500); return;
+    }
     try {
       if (!navigator.requestMIDIAccess || midiAccess ||
           window.isSecureContext === false) return;
       if (!navigator.permissions || !navigator.permissions.query) return;
+      var answered = false;
+      setTimeout(function(){ answered = true; }, 5000);
       Promise.resolve(navigator.permissions.query({ name: "midi" }))
         .then(function(st){
+          if (answered) return;  /* zu spät: App läuft schon weiter */
           if (st && st.state === "granted" && !midiAccess)
             connectMidi(false);
         }).catch(function(){});
@@ -13703,7 +13754,8 @@ function initMidiUI(){
 }
 applySettingsUI();
 /* MIDI-Tab erst beim Öffnen aufbauen; Auto-Verbinden (nur bei
-   schon erteilter Erlaubnis) erst nach dem ersten Bild. */
+   schon erteilter Erlaubnis) erst nach fertigem Start, mit
+   5-s-Timeout – blockiert das Laden nie. */
 scheduleMidiAutoConnect();
 
 
