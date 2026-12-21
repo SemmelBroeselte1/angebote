@@ -5029,6 +5029,11 @@ function startVoice(midi, vel, inst){
   audio();
   inst = validInstrument(inst) || "piano";
   var r = instrumentRecipe(inst);
+  /* Wiederholte gleiche Note: alte Stimme dieser Tonhöhe (auch
+     pedal-/sustain-gehalten) sauber beenden und durch den neuen
+     Anschlag ersetzen – Sustain darf den Retrigger nie schlucken.
+     Der verspätete Release des alten Anschlags läuft über den
+     appHeld-Zähler bzw. die Stimm-Identität ins Leere. */
   delete pedalHeld[midi];
   stopVoice(midi, 0.03);
   var t = AC.currentTime, f = freq(midi);
@@ -5333,6 +5338,11 @@ function pressMidi(midi, vel, opts){
     appHeld[midi] = (appHeld[midi] || 0) + 1;
   }
   if (routeToMidi(source) && !opts.skipMidiOut){
+    /* Kanal 0 (midiChannel falsy) läuft bewusst über denselben
+       Zähler wie Bildschirm/Thru/Vorhören – physikalisch ist das
+       alles Kanal 1 am Casio, so greift der Note-Off-vor-Note-On-
+       Retrigger bei wiederholten gleichen Tönen quellenübergreifend.
+       Archiv-Kanäle 1–15 zählen getrennt pro Kanal. */
     if (opts.midiChannel) archiveMidiNoteOn(midi, vel, opts.midiChannel);
     else midiNoteOn(midi, vel);
   }
@@ -10806,8 +10816,15 @@ function refreshDynamicPiece(item){
 function archiveMidiNoteOn(midi, vel, channel){
   if (!midiOutput) return;
   var key = channel + ":" + midi;
+  /* Wiederholte gleiche Note: Durch Legato/Sustain klingt der
+     vorige Anschlag oft noch, wenn derselbe Ton erneut kommt.
+     Dann erst Note Off, dann Note On senden – sonst schluckt der
+     Halte-Zähler den Neuanschlag und aus zwei Tönen wird einer.
+     Der Zähler bleibt: Der verspätete Note Off des ersten Tons
+     darf den zweiten nicht mit abschalten. */
+  var retrigger = !!archiveMidiHeld[key];
   archiveMidiHeld[key] = (archiveMidiHeld[key] || 0) + 1;
-  if (archiveMidiHeld[key] > 1) return;
+  if (retrigger) midiSend([0x80 | channel, midi, 64]);
   midiSend([0x90 | channel, midi,
     Math.max(1, Math.min(127, Math.round((vel || 0.9) * 127)))]);
 }
@@ -12582,10 +12599,17 @@ function midiSend(bytes){
 /* Referenzzähler: Derselbe Ton kann gleichzeitig vom Abspielen,
    Bildschirm und per Thru vom Casio gehalten werden – Note Off geht
    erst raus, wenn alle losgelassen haben. Raw = Velocity 0–127
-   unverändert (Thru erhält die echte Anschlagstärke). */
+   unverändert (Thru erhält die echte Anschlagstärke).
+   Wiederholte gleiche Note hintereinander (Studio/Abspielen, durch
+   Legato/Sustain überlappt der vorige Anschlag den nächsten):
+   erst Note Off, dann Note On, damit der Ton am Casio neu
+   anschlägt statt verschluckt zu werden. Der Zähler sorgt dafür,
+   dass der verspätete Note Off des ersten Anschlags den zweiten
+   nicht mit abschaltet. */
 function midiNoteOnRaw(midi, rawVel){
+  var retrigger = !!midiOutHeld[midi];
   midiOutHeld[midi] = (midiOutHeld[midi] || 0) + 1;
-  if (midiOutHeld[midi] > 1) return;
+  if (retrigger) midiSend([0x80, midi, 64]);
   var v = Math.max(1, Math.min(127, Math.round(rawVel)));
   midiSend([0x90, midi, v]);
 }
