@@ -1077,6 +1077,16 @@
   .reader-progress > div{height:100%; width:0%; background:linear-gradient(90deg,#d97706,#f59e0b);}
   .reader-hint{font-size:12px; color:#7a6440; font-weight:700; white-space:nowrap;
     overflow:hidden; text-overflow:ellipsis;}
+  /* Zoom-Level: Slider + −/＋, Prozentanzeige. Kleiner = mehr Takte
+     pro Zeile, größer = größere Noten. Einstellung wird gespeichert. */
+  .zoom-ctl{display:flex; align-items:center; gap:3px; flex:none;}
+  .zoom-ctl .stage-btn{padding:6px 10px; min-height:36px;}
+  .zoom-ctl input[type=range]{width:clamp(52px,14vw,110px);
+    accent-color:#b45309; cursor:pointer;}
+  #bandStage .zoom-ctl input[type=range]{accent-color:#f59e0b;}
+  .zoom-label{font-size:12.5px; font-weight:800; opacity:.75;}
+  .zoom-pct{min-width:42px; text-align:center; font-weight:800; font-size:13px;
+    font-variant-numeric:tabular-nums;}
 
   /* --- Notenband --- */
   .band-status-row{display:flex; flex-wrap:wrap; align-items:center; gap:4px 14px;
@@ -1153,7 +1163,8 @@
     font-weight:800; font-size:15px; line-height:1.35; pointer-events:none;}
   #bandNow .band-next{display:block; font-size:12.5px; color:#d8c9a8; font-weight:700;}
   #bandNow:empty{display:none;}
-  .band-progress{flex:none; height:9px; margin:8px 10px 10px; border-radius:999px;
+  .band-bottom{display:flex; align-items:center; gap:10px; padding:8px 10px 10px;}
+  .band-progress{flex:1; height:9px; border-radius:999px;
     background:rgba(255,248,236,.18); overflow:hidden;}
   .band-progress > div{height:100%; width:0%;
     background:linear-gradient(90deg,#ea580c,#f59e0b); transition:width .3s;}
@@ -1184,14 +1195,20 @@
     #readerClose{order:1;} #readerTitle{order:2;} #readerPlay{order:3;}
     #readerHideHead{order:4;} #readerStage .tempo{order:5;}
     #readerStage .hear-label{order:6;} #readerAutoPage{order:7;}
-    #readerStage .stage-head .row{order:8;}
-    #readerVersion{order:9;}
-    #bandClose{order:1;} #bandTitle{order:2;}
-    #bandStage .stage-head .row{order:3;} #bandHideHead{order:4;}
-    #bandStart{order:5;} #bandStage .hear-label{order:6;}
+    #readerVersion{order:8;}
+    #bandClose{order:1;} #bandTitle{order:2;} #bandHideHead{order:3;}
+    #bandStart{order:4;} #bandStage .hear-label{order:5;}
     #bandKeysWrap{flex-basis:21%;}
     #bandNow{font-size:14px;}
     .reader-hint{display:none;}
+    /* Zoom-Regler in der Fußzeile kompakt, damit er neben Seiten-/
+       Taktanzeige und Fortschritt in eine Zeile passt */
+    .reader-bottom{gap:6px; padding:6px 8px;}
+    #readerBarInfo{display:none;}
+    .zoom-label{display:none;}
+    .zoom-ctl input[type=range]{width:52px;}
+    .zoom-ctl .stage-btn{padding:5px 8px; min-height:34px;}
+    .zoom-pct{min-width:36px; font-size:12px;}
   }
   @media (prefers-reduced-motion:reduce){
     #bandTrack{transition:none !important;}
@@ -1388,7 +1405,7 @@
       <button class="chip" id="btnBandOpen" type="button"
         title="Notenband-Ansicht: Klaviatur oben, großes Notenblatt darunter – die aktuellen Noten stehen an der Linie in der Mitte und warten, bis alle Ziel-Tasten richtig sind">🎼 Notenband-Ansicht</button>
       <button class="chip" id="btnReaderOpenLearn" type="button"
-        title="Großer Noten-Viewer: seitenweise Riesen-Noten zum Alleinspielen am Klavier, mit Auto-Blättern beim Abspielen">📖 Groß-Viewer</button>
+        title="Großer Noten-Viewer: seitenweise große Noten, mehrere Takte pro Zeile, Zoom-Regler unten – zum Alleinspielen am Klavier, mit Auto-Blättern beim Abspielen">📖 Groß-Viewer</button>
     </div>
     <div class="progress" role="progressbar" aria-label="Fortschritt im Stück"
       aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="learnProgress">
@@ -1409,7 +1426,7 @@
     <div class="piece-search"><input type="search" id="sheetSearch" placeholder="🔎 Stück oder Komponist suchen …" aria-label="Stück suchen"><span class="piece-count" id="sheetCount"></span></div>
     <div class="sheet-toprow">
       <label class="sheet-select-wrap">Stück <select id="sheetPieceSelect" aria-label="Stück für das Notenblatt"></select></label>
-      <button id="btnFullscreen" type="button" title="Großer Noten-Viewer: seitenweise Riesen-Noten zum Alleinspielen am Klavier – Auto-Blättern beim Abspielen, wischen oder Rand tippen zum Blättern">📖 Noten-Viewer ⛶</button>
+      <button id="btnFullscreen" type="button" title="Großer Noten-Viewer: seitenweise große Noten, mehrere Takte pro Zeile, Zoom-Regler unten – zum Alleinspielen am Klavier, Auto-Blättern beim Abspielen, wischen oder Rand tippen zum Blättern">📖 Noten-Viewer ⛶</button>
     </div>
     <div class="version-row hidden" id="versionRow" role="group" aria-label="Fassung wählen">
       <span class="lbl">Fassung</span>
@@ -1489,8 +1506,8 @@
     </div>
     <details class="help-details">
       <summary>ℹ️ Notenblatt: Vollbild, Hände &amp; Fassung</summary>
-      <p>Zum Alleinspielen am echten Klavier: <b>📖 Noten-Viewer</b> antippen – seitenweise Riesen-Noten mit nur wenigen Takten pro Zeile, kein ständiges Scrollen. Blättern geht per Wischen, Rand-Tippen oder ‹ ›, beim <b>Abspielen blättert es automatisch weiter</b> und ein Cursor läuft mit (gold = rechte Hand, blau = linke Hand); Zoom über − / ＋, Steuerung über ▴ ausblendbar, Bildschirm bleibt an. Eine Note antippen spielt sie und setzt den Cursor dorthin. Bei Stücken mit Originalsatz lässt sich im Viewer zwischen „Vereinfacht“ und „Originalsatz“ umschalten.</p>
-      <p>Zum <b>Nachspielen</b> gibt es im Tab „Nachspielen“ die <b>🎼 Notenband-Ansicht</b>: Klaviatur oben (Ziel-Tasten gold ▼ rechts, blau ◆ links), großes Notenblatt darunter als Band. Die aktuellen Noten stehen immer an der roten Linie in der Mitte, vergangene links, kommende rechts – und das Band <b>wartet dort, bis alle Ziel-Tasten beider Hände richtig gedrückt sind</b>, erst dann wandert es weiter. Falsche Tasten lassen es stehen bleiben.</p>
+      <p>Zum Alleinspielen am echten Klavier: <b>📖 Noten-Viewer</b> antippen – seitenweise große Noten wie im gedruckten Heft, mehrere Takte pro Zeile (Handy hoch ca. 4, quer/Tablet mehr), kein ständiges Scrollen. Blättern geht per Wischen, Rand-Tippen oder ‹ ›, beim <b>Abspielen blättert es automatisch weiter</b> und ein Cursor läuft mit (gold = rechte Hand, blau = linke Hand). Unten gibt es einen <b>Zoom-Regler (50–200 %)</b> mit − / ＋: kleiner zeigt mehr Takte pro Zeile, größer macht die Noten größer – stell ihn so ein, wie es für dich gut lesbar ist, die Einstellung wird gespeichert. Steuerung über ▴ ausblendbar, Bildschirm bleibt an. Eine Note antippen spielt sie und setzt den Cursor dorthin. Bei Stücken mit Originalsatz lässt sich im Viewer zwischen „Vereinfacht“ und „Originalsatz“ umschalten.</p>
+      <p>Zum <b>Nachspielen</b> gibt es im Tab „Nachspielen“ die <b>🎼 Notenband-Ansicht</b>: Klaviatur oben (Ziel-Tasten gold ▼ rechts, blau ◆ links), großes Notenblatt darunter als Band. Die aktuellen Noten stehen immer an der roten Linie in der Mitte, vergangene links, kommende rechts – und das Band <b>wartet dort, bis alle Ziel-Tasten beider Hände richtig gedrückt sind</b>, erst dann wandert es weiter. Falsche Tasten lassen es stehen bleiben. Auch hier stellt der <b>Zoom-Regler</b> unten ein, wie viele Takte im Band sichtbar sind (kleiner = mehr Takte, größer = größere Noten); die Einstellung wird gespeichert.</p>
     </details>
   </section>
 
@@ -2057,7 +2074,7 @@
   <div id="vizKeys" aria-label="Klaviatur – Tasten zum Mitspielen antippen"></div>
 </div>
 
-<!-- 📖 Großer Noten-Viewer: seitenweise Riesen-Noten zum Alleinspielen -->
+<!-- 📖 Großer Noten-Viewer: seitenweise große Noten, mehrere Takte/Zeile, Zoom-Regler -->
 <div id="readerStage" role="dialog" aria-label="Großer Noten-Viewer zum Alleinspielen am Klavier">
   <div class="stage-head">
     <button class="stage-btn" id="readerClose" type="button">✕ Schließen</button>
@@ -2082,10 +2099,6 @@
       title="Zwischen vereinfachter Fassung und Originalsatz umschalten">Originalsatz</button>
     <button class="stage-btn on" id="readerAutoPage" type="button" aria-pressed="true"
       title="Auto-Blättern: Beim Abspielen automatisch zur nächsten Seite blättern">📄 Auto</button>
-    <span class="row" style="gap:4px">
-      <button class="stage-btn" id="readerZoomOut" type="button" aria-label="Noten kleiner, mehr Takte">−</button>
-      <button class="stage-btn" id="readerZoomIn" type="button" aria-label="Noten größer, weniger Takte">＋</button>
-    </span>
     <button class="stage-btn" id="readerHideHead" type="button"
       aria-label="Steuerung ausblenden" title="Steuerung ausblenden">▴</button>
   </div>
@@ -2097,10 +2110,23 @@
     <button class="reader-edge" id="readerNext" type="button" aria-label="Nächste Seite">›</button>
   </div>
   <div class="reader-bottom">
-    <span class="reader-info" id="readerPageInfo">Seite 1 / 1</span>
+    <span class="reader-info" id="readerPageInfo">Seite 1/1</span>
     <div class="reader-progress" aria-hidden="true"><div id="readerProgFill"></div></div>
     <span class="reader-info" id="readerBarInfo">Takt –</span>
-    <span class="reader-hint">Wischen / Rand tippen = blättern · Note tippen = ab dort spielen</span>
+    <span class="reader-hint">Wischen = blättern · Note tippen = ab dort · Zoom kleiner = mehr Takte/Zeile</span>
+    <span class="zoom-ctl" role="group"
+      aria-label="Zoom-Level: kleiner zeigt mehr Takte pro Zeile, größer zeigt größere Noten">
+      <span class="zoom-label" aria-hidden="true">Zoom</span>
+      <button class="stage-btn" id="readerZoomOut" type="button"
+        aria-label="Zoom kleiner: mehr Takte pro Zeile"
+        title="Zoom kleiner: mehr Takte pro Zeile">−</button>
+      <input type="range" id="readerZoom" min="50" max="200" step="5" value="100"
+        aria-label="Zoom-Level in Prozent: kleiner = mehr Takte pro Zeile, größer = größere Noten">
+      <span class="zoom-pct" id="readerZoomVal">100%</span>
+      <button class="stage-btn" id="readerZoomIn" type="button"
+        aria-label="Zoom größer: größere Noten, weniger Takte pro Zeile"
+        title="Zoom größer: größere Noten, weniger Takte pro Zeile">＋</button>
+    </span>
   </div>
 </div>
 
@@ -2133,10 +2159,6 @@
       <span><span class="sw sw-rh" aria-hidden="true">▼</span>Rechts</span>
       <span><span class="sw sw-lh" aria-hidden="true">◆</span>Links</span>
     </span>
-    <span class="row" style="gap:4px">
-      <button class="stage-btn" id="bandZoomOut" type="button" aria-label="Noten kleiner, mehr Takte sichtbar">−</button>
-      <button class="stage-btn" id="bandZoomIn" type="button" aria-label="Noten größer">＋</button>
-    </span>
     <button class="stage-btn" id="bandHideHead" type="button"
       aria-label="Steuerung ausblenden" title="Steuerung ausblenden">▴</button>
   </div>
@@ -2157,7 +2179,22 @@
     <div id="bandCursor" aria-hidden="true"></div>
     <div id="bandNow"></div>
   </div>
-  <div class="band-progress" aria-hidden="true"><div id="bandProgFill"></div></div>
+  <div class="band-bottom">
+    <div class="band-progress" aria-hidden="true"><div id="bandProgFill"></div></div>
+    <span class="zoom-ctl" role="group"
+      aria-label="Zoom-Level: kleiner zeigt mehr Takte im Band, größer zeigt größere Noten">
+      <span class="zoom-label" aria-hidden="true">Zoom</span>
+      <button class="stage-btn" id="bandZoomOut" type="button"
+        aria-label="Zoom kleiner: mehr Takte im Band sichtbar"
+        title="Zoom kleiner: mehr Takte im Band sichtbar">−</button>
+      <input type="range" id="bandZoom" min="50" max="200" step="5" value="100"
+        aria-label="Zoom-Level in Prozent: kleiner = mehr Takte sichtbar, größer = größere Noten">
+      <span class="zoom-pct" id="bandZoomVal">100%</span>
+      <button class="stage-btn" id="bandZoomIn" type="button"
+        aria-label="Zoom größer: größere Noten"
+        title="Zoom größer: größere Noten">＋</button>
+    </span>
+  </div>
 </div>
 
 <div class="overlay hidden" id="overlay">
@@ -9102,7 +9139,9 @@ var autoTempoOn = false;
    bandOpen heißt: Das Band wartet an der Linie auf die richtigen
    Tasten (wie Warte-Modus), auch wenn der Warte-Schalter aus ist. */
 var readerOpen = false, bandOpen = false;
-var readerZoomIdx = null, bandZoom = 1, readerAutoPage = true;
+/* Zoom-Level in Prozent (50–200, 5er-Schritte): kleiner = mehr
+   Takte pro Zeile / im Band, größer = größere Noten. */
+var readerZoomPct = 100, bandZoom = 1, readerAutoPage = true;
 function hearHand(hand){
   return hearMode === "both" ||
     (hearMode === "right" && hand === "rh") ||
@@ -9129,7 +9168,7 @@ function saveSettings(){
     baseMidi: freeBaseMidi, sound: sound, countIn: countInOn,
     octavesMode: keyOctavesMode, hearMode: hearMode, lhMode: lhMode,
     waitMode: waitMode, metronome: metronomeOn, autoTempo: autoTempoOn,
-    readerZoomIdx: readerZoomIdx, bandZoom: bandZoom,
+    readerZoomPct: readerZoomPct, bandZoom: bandZoom,
     readerAutoPage: readerAutoPage
   }));
 }
@@ -9160,10 +9199,15 @@ function saveSettings(){
   waitMode = !!st.waitMode;
   metronomeOn = !!st.metronome;
   autoTempoOn = !!st.autoTempo;
-  if (typeof st.readerZoomIdx === "number" && st.readerZoomIdx >= 0 &&
-      st.readerZoomIdx <= 4) readerZoomIdx = Math.round(st.readerZoomIdx);
+  if (typeof st.readerZoomPct === "number" && isFinite(st.readerZoomPct))
+    readerZoomPct = Math.max(50, Math.min(200,
+      Math.round(st.readerZoomPct / 5) * 5));
+  else if (typeof st.readerZoomIdx === "number" && st.readerZoomIdx >= 0 &&
+           st.readerZoomIdx <= 4)
+    /* alte grobe Zoom-Stufen auf Prozent abbilden (Standard war Stufe 2) */
+    readerZoomPct = [70, 85, 100, 125, 150][Math.round(st.readerZoomIdx)];
   if (typeof st.bandZoom === "number" && isFinite(st.bandZoom))
-    bandZoom = Math.max(0.65, Math.min(1.9, st.bandZoom));
+    bandZoom = Math.max(0.5, Math.min(2, st.bandZoom));
   if (typeof st.readerAutoPage === "boolean") readerAutoPage = st.readerAutoPage;
 })();
 var freeBaseMidi = baseMidi;   // gewählte Oktave im Tab „Frei“ (Anker, Nachspielen nutzt C4)
@@ -17251,7 +17295,8 @@ vizRefreshSetup();
    aktuellen Noten (beide Hände) richtig gedrückt sind – erst
    dann wandert es weiter. Falsche Tasten lassen es stehen.
    ============================================================ */
-var READER_ZOOMS = [0.78, 0.92, 1.08, 1.28, 1.5];
+/* Zoom-Level (Prozent) für Viewer + Notenband: siehe readerZoomPct /
+   bandZoom oben bei den Einstellungen. */
 var reader = { open:false, piece:null, data:null, systems:[], pages:[],
   page:0, beat:0, playing:false, sched:null, timers:[], notes:[], ni:0,
   t0:0, startMs:0, startBeat:0, fns:null, noteEls:{idx:{},bidx:{}},
@@ -17308,6 +17353,30 @@ function buildSystemsFor(data, layout){
     cur.push(bar); curW += bar.weight;
   });
   if (cur.length) systems.push(cur);
+  /* Zeilen ausgleichen: Eine fast leere letzte Zeile (z. B. 2 Takte
+     nach einer vollen 8er-Zeile) wird sonst über die ganze Breite
+     auseinandergezogen. Takte aus der vollen Zeile davor nachrücken
+     lassen, bis beide ähnlich dicht sind – aber nie über einen
+     Abschnitts-/Tonart-/Taktwechsel hinweg. */
+  function sysWeight(sys){
+    return sys.reduce(function(a, b){ return a + b.weight; }, 0);
+  }
+  for (var si = 1; si < systems.length; si++){
+    var prev = systems[si - 1], next = systems[si];
+    var boundary = next[0].section ||
+      next[0].flats !== prev[0].flats || next[0].sharps !== prev[0].sharps ||
+      next[0].time[0] !== prev[0].time[0] || next[0].time[1] !== prev[0].time[1];
+    if (boundary) continue;
+    while (prev.length > 2 && next.length < layout.maxBars &&
+           sysWeight(next) < sysWeight(prev) * 0.45 &&
+           sysWeight(next) + prev[prev.length - 1].weight <=
+             layout.maxWeight * 1.2){
+      next.unshift(prev.pop());
+    }
+  }
+  systems.forEach(function(sys, idx){
+    sys.forEach(function(bar){ bar.system = idx; });
+  });
   return systems;
 }
 function geomFor(sys, margin, W, segX){
@@ -17365,15 +17434,56 @@ function svgHeightOf(svgText){
   return m ? parseFloat(m[1]) : 214;
 }
 
+/* ---------- Zoom-Level (Viewer + Notenband) ---------- */
+function syncZoomUI(){
+  var r = stageEl("readerZoom");
+  if (r){
+    r.value = readerZoomPct;
+    stageEl("readerZoomVal").textContent = readerZoomPct + "%";
+  }
+  var b = stageEl("bandZoom");
+  if (b){
+    var pct = Math.round(bandZoom * 100 / 5) * 5;
+    b.value = pct;
+    stageEl("bandZoomVal").textContent = pct + "%";
+  }
+}
+var readerZoomTimer = null;
+function setReaderZoom(pct){
+  readerZoomPct = Math.max(50, Math.min(200, Math.round(pct / 5) * 5));
+  syncZoomUI();
+  saveSettings();
+  if (!reader.open) return;
+  /* kurz bündeln, damit der Slider flüssig zieht; Zeilen werden
+     dann mit der neuen Dichte (Takte/Zeile + Notengröße) neu gesetzt */
+  clearTimeout(readerZoomTimer);
+  readerZoomTimer = setTimeout(readerBuild, 50);
+}
+function setBandZoom(pct){
+  pct = Math.max(50, Math.min(200, Math.round(pct / 5) * 5));
+  bandZoom = pct / 100;
+  syncZoomUI();
+  saveSettings();
+  if (band.open) bandLayout();
+}
+
 /* ---------- 📖 Noten-Viewer ---------- */
+/* Dichte wie gedruckte Noten statt 1 Takt pro Zeile: Bei 100 %
+   stehen auf dem Handy hoch ca. 4 Takte in einer Zeile (quer und
+   auf dem Tablet mehr, bis 8), die Zeile füllt immer die Breite.
+   Zoom kleiner (z. B. 70 %) = kleinere Noten, ca. 6 Takte/Zeile;
+   Zoom größer (150 %) = große Noten, ca. 2 Takte/Zeile. Dichte
+   Takte (viele Anschläge) bekommen über maxWeight automatisch
+   mehr Platz, sparse Takte rücken enger zusammen. */
 function readerLayout(){
   var page = stageEl("readerPage");
   var areaW = page.clientWidth || window.innerWidth;
   var areaH = page.clientHeight || window.innerHeight;
-  if (readerZoomIdx === null)
-    readerZoomIdx = areaW > areaH ? 1 : 2;   /* quer etwas kleiner, dafür mehr Zeilen */
-  var scale = READER_ZOOMS[Math.max(0, Math.min(READER_ZOOMS.length - 1, readerZoomIdx))];
-  var W = Math.max(320, Math.round(areaW / scale));
+  var zoom = readerZoomPct / 100;
+  var baseScale = Math.max(0.55, Math.min(1,
+    Math.min(areaW, areaH * 1.15) / 575));
+  var scale = baseScale * zoom;
+  var W = Math.max(280, Math.round(areaW / scale));
   var keyCount = 0;
   if (reader.data) reader.data.bars.forEach(function(b){
     keyCount = Math.max(keyCount, b.flats || 0, b.sharps || 0);
@@ -17381,8 +17491,9 @@ function readerLayout(){
   var margin = Math.min(62 + keyCount * 14, Math.round(W * 0.34));
   var avail = W - margin - 14;
   return { areaW:areaW, areaH:areaH, scale:scale, W:W, margin:margin,
-           maxBars:Math.max(1, Math.min(5, Math.floor(avail / 215))),
-           maxWeight:Math.max(6, avail / 24) };
+           maxBars:Math.max(1, Math.min(8, Math.floor(avail / 120),
+             Math.floor(areaW / (92 * zoom)))),
+           maxWeight:Math.max(6, avail / 29) };
 }
 function readerBuild(){
   if (!reader.open) return;
@@ -17401,6 +17512,7 @@ function readerBuild(){
   stageEl("readerTempo").value = stageEl("sheetTempo").value;
   stageEl("readerTempoVal").textContent = stageEl("sheetTempo").value;
   readerSyncAutoChip();
+  syncZoomUI();
   syncHearUI();
   var layout = readerLayout();
   reader.layout = layout;
@@ -17469,7 +17581,7 @@ function readerRenderPage(){
   var lastSys = reader.systems[sysIdx[sysIdx.length - 1]];
   var lastBar = lastSys.bars[lastSys.bars.length - 1];
   stageEl("readerPageInfo").textContent =
-    "Seite " + (reader.page + 1) + " / " + reader.pages.length +
+    "Seite " + (reader.page + 1) + "/" + reader.pages.length +
     " · Takt " + firstBar.number + (lastBar.number !== firstBar.number
       ? "–" + lastBar.number : "");
   stageEl("readerPrev").disabled = reader.page <= 0;
@@ -17762,7 +17874,9 @@ function bandBuild(){
     var keyCount = 0;
     sys.forEach(function(bar){
       keyCount = Math.max(keyCount, bar.flats || 0, bar.sharps || 0);
-      var w = Math.max(190, Math.min(360, 150 + barOnsetWeight(bar) * 13));
+      /* kompakter Notenabstand: Taktbreite nach Anschlägen, nicht
+         pauschal breit – so passen mehr Takte ins Band */
+      var w = Math.max(118, Math.min(340, 92 + barOnsetWeight(bar) * 16));
       w *= Math.max(0.72, Math.min(1.15, Math.sqrt((bar.cap || 4) / 4)));
       bar.weight = w;
     });
@@ -17812,10 +17926,15 @@ function bandLayout(){
   var areaW = sheet.clientWidth || window.innerWidth;
   var areaH = sheet.clientHeight || Math.round(window.innerHeight / 2);
   band.areaW = areaW;
-  var visibleUnits = (areaW > areaH ? 780 : 460) / bandZoom;
+  /* Bei 100 % ca. 5–6 Takte im Band sichtbar (Handy hoch), quer
+     mehr; Zoom kleiner zeigt noch mehr Takte, größer macht die
+     Noten größer und zeigt weniger. */
+  var visibleUnits = (areaW > areaH ? 860 : 600) / bandZoom;
   band.scaleX = areaW / visibleUnits;
   var maxH = Math.max.apply(null, band.segments.map(function(s){ return s.H; }));
-  band.scaleY = Math.min(areaH / maxH, band.scaleX * 1.7);
+  /* Höhe gut ausnutzen (Noten vertikal etwas gestreckt), damit das
+     dichtere Band nicht verloren in der Fläche steht */
+  band.scaleY = Math.min(areaH / maxH, band.scaleX * 2);
   var track = stageEl("bandTrack");
   var svgs = track.querySelectorAll("svg");
   band.segments.forEach(function(seg, i){
@@ -18126,13 +18245,13 @@ stageEl("readerNext").addEventListener("click", function(){
   readerPageTo(reader.page + 1, true);
 });
 stageEl("readerZoomIn").addEventListener("click", function(){
-  readerZoomIdx = Math.min(READER_ZOOMS.length - 1,
-    (readerZoomIdx === null ? 2 : readerZoomIdx) + 1);
-  saveSettings(); readerBuild();
+  setReaderZoom(readerZoomPct + 10);
 });
 stageEl("readerZoomOut").addEventListener("click", function(){
-  readerZoomIdx = Math.max(0, (readerZoomIdx === null ? 2 : readerZoomIdx) - 1);
-  saveSettings(); readerBuild();
+  setReaderZoom(readerZoomPct - 10);
+});
+stageEl("readerZoom").addEventListener("input", function(){
+  setReaderZoom(+this.value);
 });
 stageEl("readerAutoPage").addEventListener("click", function(){
   readerAutoPage = !readerAutoPage;
@@ -18212,12 +18331,13 @@ stageEl("bandStart").addEventListener("click", function(){
   bandSync(true);
 });
 stageEl("bandZoomIn").addEventListener("click", function(){
-  bandZoom = Math.min(1.9, Math.round(bandZoom * 1.18 * 100) / 100);
-  saveSettings(); bandLayout();
+  setBandZoom(Math.round(bandZoom * 100) + 10);
 });
 stageEl("bandZoomOut").addEventListener("click", function(){
-  bandZoom = Math.max(0.65, Math.round(bandZoom / 1.18 * 100) / 100);
-  saveSettings(); bandLayout();
+  setBandZoom(Math.round(bandZoom * 100) - 10);
+});
+stageEl("bandZoom").addEventListener("input", function(){
+  setBandZoom(+this.value);
 });
 stageEl("bandHideHead").addEventListener("click", function(){
   stageEl("bandStage").classList.add("head-hidden");
@@ -18249,9 +18369,18 @@ document.addEventListener("keydown", function(e){
       e.preventDefault(); readerPageTo(0, true);
     } else if (e.key.toLowerCase() === "p"){
       e.preventDefault(); readerPlay();
+    } else if (e.key === "+" || e.key === "="){
+      e.preventDefault(); setReaderZoom(readerZoomPct + 10);
+    } else if (e.key === "-" || e.key === "_"){
+      e.preventDefault(); setReaderZoom(readerZoomPct - 10);
     }
-  } else if (band.open && e.key === "Escape" && !document.fullscreenElement){
-    bandClose();
+  } else if (band.open){
+    if (e.key === "Escape" && !document.fullscreenElement) bandClose();
+    else if (e.key === "+" || e.key === "="){
+      e.preventDefault(); setBandZoom(Math.round(bandZoom * 100) + 10);
+    } else if (e.key === "-" || e.key === "_"){
+      e.preventDefault(); setBandZoom(Math.round(bandZoom * 100) - 10);
+    }
   }
 });
 var stageResizeTimer = null;
@@ -18268,6 +18397,7 @@ document.addEventListener("fullscreenchange", function(){
   if (band.open) requestAnimationFrame(bandLayout);
 });
 readerSyncAutoChip();
+syncZoomUI();   /* gespeicherte Zoom-Level an Slider + Anzeige geben */
 
 
 /* ---------- Tabs ---------- */
