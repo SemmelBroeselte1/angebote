@@ -1428,6 +1428,37 @@
   .help-sheet code{background:rgba(255,255,255,.09); border-radius:6px; padding:1px 5px;}
   .help-sheet a{color:var(--gold);}
   .help-store{display:none;}
+  /* Zentrales Hilfe-Sheet: Abschnitts-Chips + Akkordeons pro Tab */
+  .help-nav{display:flex; flex-wrap:wrap; gap:6px; margin:4px 0 10px;}
+  /* Kopf mit ✕ bleibt beim Springen/Scrollen im Sheet sichtbar */
+  .help-sheet-head{position:sticky; top:-10px; z-index:3;
+    background:#1d1f27; padding:8px 0 6px;}
+  .help-nav button{border:1px solid transparent; background:var(--chip);
+    color:var(--ink-soft); border-radius:999px; padding:7px 12px;
+    font-weight:700; font-size:13px; min-height:36px; cursor:pointer;}
+  .help-nav button.on{background:var(--chip-on); color:var(--chip-on-ink);}
+  .help-section{border-top:1px solid rgba(255,255,255,.1); padding:2px 0 6px;}
+  .help-section > summary{cursor:pointer; list-style:none; font-weight:800;
+    font-size:16px; padding:12px 2px 8px; color:var(--ink);}
+  .help-section > summary::-webkit-details-marker{display:none;}
+  .help-section > summary::after{content:"▸"; float:right; color:var(--ink-soft);}
+  .help-section[open] > summary::after{content:"▾";}
+  .help-section .help-details{border-top:1px solid rgba(255,255,255,.06);}
+  /* Studio-Warte-Modus: Ziel-Anzeige + Ziel-Tasten */
+  #vizWaitHint{position:absolute; left:50%; bottom:23%; transform:translateX(-50%);
+    z-index:6; max-width:94vw; padding:8px 16px; border-radius:999px;
+    background:rgba(16,12,28,.88); border:1.5px solid #f59e0b; color:#fff7e8;
+    font-weight:800; font-size:15px; text-align:center; pointer-events:none;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  #vizWaitHint.hidden{display:none;}
+  #vizStage[data-view="marble"] #vizWaitHint{bottom:17%;}
+  .viz-key.wait-target{box-shadow:inset 0 0 0 3px #f59e0b, inset 0 -14px 0 rgba(245,158,11,.55);}
+  .viz-key.wait-hit{box-shadow:inset 0 0 0 3px #4ade80;}
+  @media (prefers-reduced-motion:no-preference){
+    .viz-key.wait-target{animation:vizWaitPulse 1s ease-in-out infinite alternate;}
+    @keyframes vizWaitPulse{from{filter:brightness(1);} to{filter:brightness(1.18);}}
+  }
+  #edMidiRec.no-midi{opacity:.62;}
   /* Groß-Viewer: dunkle Chrome, helles Notenpapier */
   #readerStage{background:radial-gradient(120% 90% at 50% 0%, #171922, #0c0d11); color:var(--ink);}
   #readerStage .stage-head,#readerStage .reader-bottom,#readerStage .reader-settings{
@@ -1835,6 +1866,29 @@
       <span>Serie <b id="statStreak">0</b> 🔥</span>
     </div>
     <div class="message" id="learnMsg">Stück wählen und ▶ Start – gold ▼ rechts, blau ◆ links.</div>
+    <details class="help-details">
+      <summary>ℹ️ Üben: Warten, Metronom, Loop, Band &amp; Viewer</summary>
+      <p><b>▶ Start</b> spielt das Stück zum Nachspielen: Ziel-Tasten leuchten
+        <b>gold ▼ rechts</b> und <b>blau ◆ links</b> – per Casio (MIDI),
+        Bildschirmtasten oder Computertastatur (<b>A W S E D F T G Z H U J K</b> …).
+        <b>▶ Vorhören</b> spielt das Stück einmal vor.</p>
+      <p><b>⏸ Warten</b>: Das Stück hält an jeder Note / jedem Akkord an, bis die
+        richtige(n) Taste(n) gedrückt sind. Aus = es läuft im Tempo weiter und
+        verpasste Töne zählen als Fehler. <b>🥁 Metronom</b> klickt dezent im
+        Tempo (Schlag 1 betont) und pausiert im Warte-Modus beim Warten.</p>
+      <p><b>A/B-Loop</b>: Aktuellen Takt als Loop-Start (A) und Loop-Ende (B)
+        setzen, dann wiederholt sich nur diese Stelle; <b>Loop aus</b> beendet
+        das. <b>🐢→🐇 Auto-Tempo</b> (in ⚙ Optionen) startet im Loop bei 80 %
+        und wird nach jedem fehlerfreien Durchlauf 5 % schneller bis 100 %.
+        <b>⏱ Vorzählen</b> zählt vor dem Start 1–2–3–4 im Tempo vor.</p>
+      <p><b>🎼 Band</b>: Klaviatur oben, großes Notenblatt darunter als Band –
+        die aktuellen Noten stehen an der roten Linie in der Mitte und warten,
+        bis alle Ziel-Tasten richtig sind. <b>📖 Viewer</b>: seitenweise große
+        Noten zum Alleinspielen am Klavier. In <b>⚙ Optionen</b> stehen Suche,
+        Stufe, Abschnitt, <b>Hören</b> (Beide | R▼ | L◆ | Aus), Klang pro Hand,
+        linke Hand (Auto / Mitspielen / Aus), Tasten-Oktaven und Wach halten.
+        Sterne und Bestleistung pro Stück werden gespeichert.</p>
+    </details>
   </section>
 
   <!-- Notenblatt -->
@@ -1865,6 +1919,8 @@
         <button class="chip" id="zoomIn" type="button" aria-label="Noten größer">+</button>
       </span>
       <button class="chip on" id="btnSheetNames" type="button" aria-pressed="true">Namen</button>
+      <button class="chip on chords-toggle" id="btnSheetChords" type="button" aria-pressed="true"
+        title="Akkordnamen über dem System anzeigen (erkannt pro Takt: Dur, Moll, 7, maj7, sus, dim)">Akkorde</button>
       <button class="chip" id="btnSheetMidi" type="button" title="Klangziel umschalten: App, MIDI-Piano oder beides (verbinden im MIDI-Tab)">🔊 App</button>
       <label class="hear-label">Hören
         <select class="mini-select hear-select" aria-label="Hören: welche Hand beim Abspielen erklingt"
@@ -1904,6 +1960,10 @@
         <button class="chip" id="edAddTone" type="button" aria-pressed="false" title="Akkord: danach Taste antippen = Ton dazu">＋Ton</button>
         <button class="chip" id="edDelTone" type="button" title="Höchsten Akkordton entfernen">−Ton</button>
         <button class="chip" id="edMoveHand" type="button" title="Note in die andere Hand (gold ▼ / blau ◆)">⇄ Hand</button>
+        <button class="chip on" id="edMidiRec" type="button" aria-pressed="true"
+          title="MIDI-Aufnahme: Casio-Tasten schreiben in den Editor. Aus = Casio klingt nur normal mit.">🎹 MIDI-Aufnahme</button>
+        <button class="chip" id="edInsertMode" type="button" aria-pressed="false"
+          title="＋Note-Modus: Gespielte Töne/Akkorde werden mit der gewählten Dauer eingefügt, der Cursor springt weiter. Aus + 🎹 Tasten offen + Note ausgewählt = Tonhöhe ersetzen.">＋Note-Modus</button>
       </div>
       <div class="ed-keys-wrap hidden" id="edKeysWrap">
         <button class="chip" id="edKeyOctDown" type="button" title="Klaviatur eine Oktave tiefer" aria-label="Klaviatur eine Oktave tiefer">−</button>
@@ -1994,6 +2054,27 @@
         bearbeitet wird immer eine Kopie. <b>Archiv</b> legt den Stand zusätzlich
         ins Archiv, <b>⬇ MIDI</b> lädt ihn als MIDI-Datei herunter.</p>
       <p>Zum <b>Nachspielen</b> gibt es im Tab „Nachspielen“ die <b>🎼 Notenband-Ansicht</b>: Klaviatur oben (Ziel-Tasten gold ▼ rechts, blau ◆ links), großes Notenblatt darunter als Band. Die aktuellen Noten stehen immer an der roten Linie in der Mitte, vergangene links, kommende rechts – und das Band <b>wartet dort, bis alle Ziel-Tasten beider Hände richtig gedrückt sind</b>, erst dann wandert es weiter. Falsche Tasten lassen es stehen bleiben. Auch hier stellt der <b>Zoom-Regler</b> unten ein, wie viele Takte im Band sichtbar sind (kleiner = mehr Takte, größer = größere Noten); die Einstellung wird gespeichert.</p>
+      <p><b>Akkorde:</b> Über dem oberen System steht pro Takt der erkannte
+        Akkordname (z. B. <b>C</b>, <b>Am</b>, <b>F</b>, <b>G7</b>, auch
+        maj7, sus2/sus4 und dim) – aus dem Zusammenklang beider Hände,
+        die linke Hand zählt dabei stärker. Wechselt der Akkord mitten im
+        Takt (linke Hand wechselt den Grundton), stehen beide Namen da.
+        Der Schalter <b>Akkorde</b> (hier, im Viewer unter ⚙ Zeilen und im
+        Band oben) blendet die Namen ein/aus; die Einstellung wird
+        gespeichert und geht ins Backup. Wo ein Stück feste Akkorde
+        vorgibt, stehen diese wie bisher.</p>
+      <p><b>🎹 MIDI-Aufnahme im Editor:</b> Ist der Editor offen und der
+        Chip <b>🎹 MIDI-Aufnahme</b> an, schreiben Tasten am Casio (oder
+        Bildschirm-/Computertastatur) direkt in den Editor – gleichzeitig
+        gedrückte Tasten werden ein Akkord. Ist eine Note ausgewählt und
+        <b>🎹 Tasten</b> offen, ersetzt der Anschlag ihre Tonhöhe (mit
+        <b>＋Ton</b> kommt er als Akkordton dazu). Sonst – oder mit aktivem
+        <b>＋Note-Modus</b> – wird der Ton/Akkord mit der gewählten
+        <b>Dauer</b> (4, 2, 1, ½, ¼) hinter der ausgewählten Note
+        eingefügt und der Cursor springt weiter, sodass du eine Melodie
+        einfach einspielen kannst. Chip aus = das Casio klingt nur normal
+        mit und schreibt nichts. Voraussetzung wie überall: Casio im
+        MIDI-Tab verbinden (Chrome/Android, USB-OTG).</p>
     </details>
   </section>
 
@@ -2108,7 +2189,7 @@
           <button class="chip sound-target" data-target="midi" type="button" aria-pressed="false">🎹 MIDI-Piano</button>
           <button class="chip sound-target" data-target="both" type="button" aria-pressed="false">🔊+🎹 Beides</button>
         </div>
-        <p id="midiTargetHint" style="margin-top:9px"></p>
+        <p class="to-help" id="midiTargetHint" style="margin-top:9px"></p>
         <p><b>Instrument:</b> <span id="midiCurrentInstrumentSmall">am Casio eingestellter Klang</span></p>
         <p><b>Lautstärke:</b> <span id="midiVolumeSmall">80&nbsp;%</span></p>
         <details class="help-details">
@@ -2502,6 +2583,8 @@
           <span class="lbl">Klang</span>
           <button class="chip" id="vizSoundChip" type="button"
             title="Klangziel umschalten: App, MIDI-Piano (Casio) oder beides – verbinden im MIDI-Tab">🔊 App</button>
+          <button class="chip" id="vizWaitChip" type="button" aria-pressed="false"
+            title="Warte-Modus: Balken und Cursor pausieren an der Tastenlinie, bis alle Ziel-Tasten der aktiven Hand/Hände (Hören: Beide/R/L) per Casio, Bildschirmtasten oder Computertastatur gedrückt sind. Gilt bei Noten+Balken und Nur Balken.">⏸ Warten</button>
         </div>
         <div class="viz-row">
           <span class="lbl">Ansicht</span>
@@ -2534,6 +2617,18 @@
         kleinere blaue Kugel (linke Hand ◆) fällt daneben mit abwärts. Die Tasten unten lassen sich
         zum Mitspielen antippen. Ist das Casio per
         MIDI verbunden und als Klangziel gewählt, spielt es mit.</p>
+      <p><b>⏸ Warten</b> (in den Wiedergabe-Einstellungen und in der
+        Kopfzeile im Vollbild): Bei <b>Noten+Balken</b> und <b>Nur
+        Balken</b> pausieren die fallenden Balken und der Noten-Cursor
+        exakt an der Tastenlinie, sobald eine Note/ein Akkord erreicht
+        ist. Weiter geht es erst, wenn <b>alle Ziel-Tasten der aktiven
+        Hand/Hände</b> gedrückt wurden – per Casio (MIDI),
+        Bildschirmtasten oder Computertastatur. Welche Hände zählen,
+        bestimmt <b>Hören</b>: <b>Beide</b> = beide Hände, <b>R▼</b> =
+        nur rechts, <b>L◆</b> = nur links, <b>Aus</b> = beide selbst
+        spielen. Die offenen Ziel-Tasten stehen in der Anzeige über der
+        Klaviatur und leuchten an den Tasten. Der Schalter wird
+        gespeichert und geht ins Backup.</p>
     </details>
   </section>
 </div>
@@ -2582,6 +2677,8 @@
       <button class="viz-btn viz-view-chip" type="button" data-view="sheet" data-short="🎼 Noten" aria-pressed="false">Noten</button>
       <button class="viz-btn viz-view-chip" type="button" data-view="marble" data-short="🔮 Marble" aria-pressed="false">🔮 Marble</button>
     </span>
+    <button class="viz-btn" id="vizWaitHead" type="button" aria-pressed="false"
+      title="Warte-Modus: Balken/Cursor pausieren an der Tastenlinie, bis alle Ziel-Tasten der aktiven Hand/Hände gedrückt sind">⏸ Warten</button>
     <span class="viz-legend" aria-label="Hände: gold mit Dreieck rechts, blau mit Raute links">
       <span><span class="sw sw-rh" aria-hidden="true">▼</span><span class="viz-leg-long">Rechts</span></span>
       <span><span class="sw sw-lh" aria-hidden="true">◆</span><span class="viz-leg-long">Links</span></span>
@@ -2591,6 +2688,7 @@
     <button class="viz-btn" id="vizClose" type="button">✕</button>
   </div>
   <button class="viz-btn" id="vizShowHead" type="button" aria-label="Kopfzeile einblenden" title="Kopfzeile einblenden">▾ Steuerung</button>
+  <div id="vizWaitHint" class="hidden" role="status"></div>
   <div class="viz-sheet-wrap"><div id="vizSheet" aria-label="Synchrones Notenblatt"></div></div>
   <div class="viz-canvas-wrap"><canvas id="vizCanvas" aria-label="Fallende Notenbalken"></canvas></div>
   <div id="vizKeys" aria-label="Klaviatur – Tasten zum Mitspielen antippen"></div>
@@ -2668,6 +2766,8 @@
     </label>
     <span class="reader-rows-info" id="readerRowsInfo"
       title="Aus Bildschirmhöhe, Systemgröße und Zeilenabstand berechnet">max. – Zeilen/Seite</span>
+    <button class="stage-btn on chords-toggle" id="readerChords" type="button" aria-pressed="true"
+      title="Akkordnamen über dem System anzeigen (erkannt pro Takt)">Akkorde</button>
     <button class="stage-btn" id="readerOptimal" type="button"
       title="Systemgröße und Zeilenabstand so einstellen, dass die maximale Zeilenzahl die Seitenhöhe genau füllt – proportional, ohne das System zu strecken">⤢ Optimal füllen</button>
   </div>
@@ -2702,6 +2802,8 @@
       <span><span class="sw sw-rh" aria-hidden="true">▼</span>Rechts</span>
       <span><span class="sw sw-lh" aria-hidden="true">◆</span>Links</span>
     </span>
+    <button class="stage-btn on chords-toggle" id="bandChords" type="button" aria-pressed="true"
+      title="Akkordnamen über dem System anzeigen (erkannt pro Takt)">Akkorde</button>
     <button class="stage-btn" id="bandHideHead" type="button"
       aria-label="Steuerung ausblenden" title="Steuerung ausblenden">▴</button>
   </div>
@@ -9761,6 +9863,12 @@ var lhMode = "auto";
 var waitMode = false;
 var metronomeOn = false;
 var autoTempoOn = false;
+/* Studio-Warte-Modus (🎬, getrennt vom Üben-Warten), Akkordnamen
+   über dem System (Standard an) und MIDI-Aufnahme im Editor
+   (Standard an) – alle gespeichert und im Backup enthalten. */
+var vizWaitMode = false;
+var chordsOn = true;
+var editorMidiRec = true;
 /* 📖 Noten-Viewer / 🎼 Notenband: Zustand + gespeicherte Zoom-Werte.
    bandOpen heißt: Das Band wartet an der Linie auf die richtigen
    Tasten (wie Warte-Modus), auch wenn der Warte-Schalter aus ist. */
@@ -9802,6 +9910,8 @@ function saveSettings(){
     soundLh: soundLh, countIn: countInOn,
     octavesMode: keyOctavesMode, hearMode: hearMode, lhMode: lhMode,
     waitMode: waitMode, metronome: metronomeOn, autoTempo: autoTempoOn,
+    vizWaitMode: vizWaitMode, chordsOn: chordsOn,
+    editorMidiRec: editorMidiRec,
     readerZoomPct: readerZoomPct, bandZoom: bandZoom,
     readerAutoPage: readerAutoPage, readerSysPct: readerSysPct,
     readerGapPx: readerGapPx, readerSettingsOpen: readerSettingsOpen
@@ -9839,6 +9949,10 @@ function saveSettings(){
   waitMode = !!st.waitMode;
   metronomeOn = !!st.metronome;
   autoTempoOn = !!st.autoTempo;
+  vizWaitMode = !!st.vizWaitMode;
+  if (typeof st.chordsOn === "boolean") chordsOn = st.chordsOn;
+  if (typeof st.editorMidiRec === "boolean")
+    editorMidiRec = st.editorMidiRec;
   if (typeof st.readerZoomPct === "number" && isFinite(st.readerZoomPct))
     readerZoomPct = Math.max(30, Math.min(200,
       Math.round(st.readerZoomPct / 5) * 5));
@@ -10581,6 +10695,9 @@ function pressMidi(midi, vel, opts){
         on: true, vel: vel, channel: opts.channel || 0 });
     if (mode === "learn" && learn.active)
       learnPress(opts.learnOffset !== undefined ? opts.learnOffset : midi - 60, midi);
+    if (typeof vizUserPress === "function") vizUserPress(midi);
+    if (typeof editorMidiPress === "function")
+      editorMidiPress(midi, source);
   }
 }
 function releaseMidi(midi, opts){
@@ -11814,6 +11931,7 @@ document.querySelectorAll(".hear-select").forEach(function(sel){
   sel.addEventListener("change", function(){
     hearMode = this.value;
     syncHearUI(); saveSettings();
+    if (typeof vizWaitHearChanged === "function") vizWaitHearChanged();
     if (mode === "learn" && !learn.active)
       setMsg("Hören: " + hearLabel() +
         " – gilt beim Vorspielen, Abspielen und für die automatische Begleitung.", "");
@@ -12297,6 +12415,155 @@ document.getElementById("sheetInner").addEventListener("click", function(e){
     el.classList.remove("playing");
   }, lead + 650);
 });
+
+/* ---------- Akkordnamen über dem System ----------
+   Erkennung pro Takt aus dem Zusammenklang beider Hände; die linke
+   Hand (Grundton/Begleitung) zählt deutlich stärker als Melodie-
+   Durchgangstöne, lange Töne und Anschläge auf dem Schlag zählen
+   mehr. Erkannt werden Dur, Moll, 7, maj7, m7, sus2, sus4 und dim.
+   Wechselt die linke Hand mitten im Takt den Grundton und ergibt
+   jede Takthälfte einen anderen Akkord, stehen beide Namen da
+   („Gm – Cm“). Feste Akkorde eines Stücks (bar.chord) haben Vorrang.
+   Schalter „Akkorde“ (Noten/Viewer/Band), Standard an, gespeichert. */
+var CHORD_TEMPLATES = [
+  {suffix:"",     iv:[0,4,7],    bonus:0.06},
+  {suffix:"m",    iv:[0,3,7],    bonus:0.06},
+  {suffix:"7",    iv:[0,4,7,10], bonus:0,    need:10},
+  {suffix:"maj7", iv:[0,4,7,11], bonus:0,    need:11},
+  {suffix:"m7",   iv:[0,3,7,10], bonus:0,    need:10},
+  {suffix:"sus4", iv:[0,5,7],    bonus:0.03, need:5},
+  {suffix:"sus2", iv:[0,2,7],    bonus:0.03, need:2},
+  {suffix:"dim",  iv:[0,3,6],    bonus:0.03, need:6}
+];
+var CHORD_ROOT_SHARP = ["C","Cis","D","Dis","E","F","Fis","G","Gis","A","Ais","H"];
+var CHORD_ROOT_FLAT  = ["C","Des","D","Es","E","F","Ges","G","As","A","B","H"];
+function chordSegmentWeights(bar, from, to){
+  var w = [0,0,0,0,0,0,0,0,0,0,0,0], bassW = w.slice();
+  [["rh",1],["bass",2.6]].forEach(function(pair){
+    (bar[pair[0]] || []).forEach(function(ev){
+      if (!ev.note || ev.note.rest || ev.note.grace) return;
+      var start = ev.startInBar || 0;
+      var overlap = Math.min(start + (ev.note.dur || 0), to) -
+                    Math.max(start, from);
+      if (overlap <= 1e-6) return;
+      var pitches = ev.note.pitches && ev.note.pitches.length
+        ? ev.note.pitches : [ev.note];
+      var weight = pair[1] * (0.35 + Math.sqrt(overlap)) /
+                   Math.sqrt(pitches.length);
+      /* Anschlag genau am Segment-/Schlaganfang zählt mehr */
+      if (Math.abs(start - from) < 1e-6 ||
+          Math.abs(start - Math.round(start)) < 1e-6) weight *= 1.25;
+      pitches.forEach(function(pt){
+        var pc = ((60 + pt.off) % 12 + 12) % 12;
+        w[pc] += weight;
+        if (pair[0] === "bass") bassW[pc] += weight;
+      });
+    });
+  });
+  return {w:w, bassW:bassW};
+}
+function detectChordInSegment(bar, from, to){
+  var seg = chordSegmentWeights(bar, from, to), w = seg.w;
+  var total = w.reduce(function(a, b){ return a + b; }, 0);
+  if (!(total > 0)) return "";
+  var distinct = w.filter(function(v){ return v > total * 0.02; }).length;
+  var names = (bar.flats || 0) > 0 ? CHORD_ROOT_FLAT : CHORD_ROOT_SHARP;
+  if (distinct <= 1){
+    var only = 0;
+    w.forEach(function(v, pc){ if (v > w[only]) only = pc; });
+    return names[only];
+  }
+  var best = null;
+  for (var root = 0; root < 12; root++){
+    CHORD_TEMPLATES.forEach(function(tpl){
+      var covered = 0, present = {};
+      tpl.iv.forEach(function(iv){
+        var pc = (root + iv) % 12;
+        covered += w[pc];
+        if (w[pc] > total * 0.02) present[iv] = true;
+      });
+      if (tpl.need != null && !present[tpl.need]) return;
+      if (!present[0]) return;
+      var score = covered - (total - covered) * 0.85 +
+                  seg.bassW[root] * 0.9 + w[root] * 0.25 +
+                  total * tpl.bonus;
+      /* Fehlende Terz/Quinte abwerten, aber Quintklänge zulassen */
+      var third = tpl.iv[1];
+      if (!present[third]) score -= total * 0.18;
+      if (!present[tpl.iv[2]]) score -= total * 0.08;
+      if (!best || score > best.score)
+        best = {score:score, root:root, tpl:tpl, covered:covered,
+                present:present};
+    });
+  }
+  if (!best || best.covered / total < 0.5) return "";
+  /* Nur Grundton + Quinte: ehrlich nur den Grundton zeigen */
+  if (distinct <= 2 && !best.present[best.tpl.iv[1]] &&
+      best.present[best.tpl.iv[2]] && best.tpl.iv.length === 3)
+    return names[best.root];
+  return names[best.root] + best.tpl.suffix;
+}
+function barBassRootPc(bar, from, to){
+  var best = null;
+  (bar.bass || []).forEach(function(ev){
+    if (!ev.note || ev.note.rest) return;
+    var start = ev.startInBar || 0;
+    if (start < from - 1e-6 || start >= to - 1e-6) return;
+    var pitches = ev.note.pitches && ev.note.pitches.length
+      ? ev.note.pitches : [ev.note];
+    var low = Math.min.apply(null, pitches.map(function(pt){
+      return 60 + pt.off; }));
+    if (!best || start < best.start) best = {start:start, pc:((low % 12) + 12) % 12};
+  });
+  return best ? best.pc : null;
+}
+function detectBarChord(bar){
+  if (!bar) return "";
+  var sigParts = [(bar.flats || 0) + "/" + (bar.sharps || 0)];
+  ["rh","bass"].forEach(function(hand){
+    (bar[hand] || []).forEach(function(ev){
+      if (!ev.note || ev.note.rest) return;
+      var pitches = ev.note.pitches && ev.note.pitches.length
+        ? ev.note.pitches : [ev.note];
+      sigParts.push(hand[0] + (ev.startInBar || 0) + ":" +
+        (ev.note.dur || 0) + ":" +
+        pitches.map(function(pt){ return pt.off; }).join(","));
+    });
+  });
+  var sig = sigParts.join("|");
+  if (bar._chordSig === sig) return bar._chordLabel || "";
+  var cap = bar.cap || 4, label = detectChordInSegment(bar, 0, cap);
+  if (cap >= 2){
+    var half = cap / 2;
+    var rootA = barBassRootPc(bar, 0, half);
+    var rootB = barBassRootPc(bar, half, cap);
+    if (rootA !== null && rootB !== null && rootA !== rootB){
+      var a = detectChordInSegment(bar, 0, half);
+      var b = detectChordInSegment(bar, half, cap);
+      if (a && b && a !== b) label = a + " – " + b;
+    }
+  }
+  bar._chordSig = sig; bar._chordLabel = label;
+  return label;
+}
+function syncChordsUI(){
+  document.querySelectorAll(".chords-toggle").forEach(function(b){
+    b.classList.toggle("on", chordsOn);
+    b.setAttribute("aria-pressed", chordsOn);
+  });
+}
+function setChordsOn(on){
+  chordsOn = !!on;
+  saveSettings();
+  syncChordsUI();
+  renderSheet(false);
+  if (typeof reader !== "undefined" && reader.open) readerBuild();
+  if (typeof band !== "undefined" && band.open) bandBuild();
+  if (typeof viz !== "undefined" && viz.open && viz.prep){
+    viz.sheetSys = -1;
+    vizUpdateSheet(vizPos());
+  }
+}
 function drawSystem(piece, sys, si, margin, allBars, W, data, showTime){
   W = W || 920;
   data = data || {};
@@ -12375,9 +12642,14 @@ function drawSystem(piece, sys, si, margin, allBars, W, data, showTime){
     if (bar.section)
       out.push('<text x="' + (x + 4) + '" y="17" font-size="15.5" font-weight="800" fill="#b45309">' +
         escHtml(bar.section) + '</text>');
-    if (bar.chord)
-      out.push('<text x="' + (x + 6) + '" y="' + (trebleTop - 11) + '" font-size="16.5" font-weight="800" fill="#92400e">' +
-        escHtml(bar.chord.split("+").join(" – ")) + '</text>');
+    var chordLabel = !chordsOn ? ""
+      : bar.chord ? bar.chord.split("+").join(" – ")
+      : detectBarChord(bar);
+    if (chordLabel)
+      out.push('<text class="chord-name" x="' + (x + 6) + '" y="' + (trebleTop - 11) + '" font-size="' +
+        (chordLabel.length > 7 ? "13.5" : "16.5") +
+        '" font-weight="800" fill="#92400e">' +
+        escHtml(chordLabel) + '</text>');
     /* Zwei Stimmen nur in Takten, in denen die zweite Stimme vorkommt;
        sonst Halsrichtung nach Tonhöhe wie üblich. */
     out.push(drawStaffNotes(piece, bar.rh, x, barW, bar.cap, trebleTop, 38, 30, false,
@@ -12759,6 +13031,10 @@ document.getElementById("btnSheetNames").addEventListener("click", function(){
   this.setAttribute("aria-pressed", sheetNames);
   renderSheet(false);
 });
+document.querySelectorAll(".chords-toggle").forEach(function(b){
+  b.addEventListener("click", function(){ setChordsOn(!chordsOn); });
+});
+syncChordsUI();
 /* Fassung: Vereinfacht / Originalsatz (wo vorhanden) */
 function setSheetVersion(v){
   if (sheetVersion === v) return;
@@ -13054,7 +13330,8 @@ document.getElementById("btnCustomDelete").addEventListener("click", function(){
    Viewer, Band, Studio) und wird gespeichert (Backup inklusive). */
 var editor = {open:false, piece:null, bars:[], selBar:0, selHand:"rh",
               selEv:null, clipboard:null, undo:[], addTone:false,
-              keysOpen:false, keyBase:60};
+              keysOpen:false, keyBase:60, insertMode:false, dur:1,
+              midiPending:[], midiTimer:0};
 function edEl(id){ return document.getElementById(id); }
 function edClone(o){ return JSON.parse(JSON.stringify(o)); }
 function edPitch(midi, bar){
@@ -13163,10 +13440,12 @@ function editorInfo(){
       " · <b>" + escHtml(what) + "</b> · Dauer " +
       ({0.25:"¼",0.5:"½",0.75:"¾",1.5:"1½",3:"3"}[ev.dur] ||
        edDurText(ev.dur)) +
-      (editor.addTone ? " · ＋Ton: Taste antippen" : "");
+      (editor.addTone ? " · ＋Ton: Taste antippen" : "") +
+      (editor.insertMode ? " · ＋Note-Modus: einspielen" : "");
   } else {
     info.innerHTML = "Takt " + barNo + "/" + total +
-      " · Note antippen (gold ▼ / blau ◆)";
+      " · Note antippen (gold ▼ / blau ◆)" +
+      (editor.insertMode ? " · ＋Note-Modus: einspielen" : "");
   }
   var bar = editor.bars[editor.selBar];
   [["edRepStart", bar && bar.repeatStart],
@@ -13178,10 +13457,13 @@ function editorInfo(){
     b.classList.toggle("on", !!pair[1]);
     b.setAttribute("aria-pressed", !!pair[1]);
   });
+  var durWant = editor.insertMode || !editor.selEv
+    ? editor.dur : editor.selEv.dur;
   document.querySelectorAll(".ed-dur").forEach(function(b){
-    b.classList.toggle("on", !!editor.selEv &&
-      Math.abs(editor.selEv.dur - (+b.dataset.dur)) < 1e-6);
+    b.classList.toggle("on",
+      Math.abs(durWant - (+b.dataset.dur)) < 1e-6);
   });
+  editorSyncMidiChip();
   var restBtn = edEl("edRest");
   if (restBtn) restBtn.classList.toggle("on",
     !!(editor.selEv && editor.selEv.rest));
@@ -13341,7 +13623,8 @@ function edBuildKeys(){
       }
       el.addEventListener("pointerdown", function(e){
         e.preventDefault();
-        editorSetPitch(midi);
+        if (editor.insertMode){ editorMidiApply([midi]); edPlaySel(); }
+        else editorSetPitch(midi);
       });
       box.appendChild(el);
     })(o);
@@ -13446,6 +13729,9 @@ function editorLoad(piece, bars, statusText){
   editor.selEv = null;
   editor.undo = [];
   editor.addTone = false;
+  editor.insertMode = false;
+  editor.midiPending = [];
+  clearTimeout(editor.midiTimer);
   editor.keysOpen = false;   /* Mini-Klaviatur startet eingeklappt */
   for (var i = 0; i < bars.length && !editor.selEv; i++){
     var first = (bars[i].rh || []).filter(function(ev){ return !ev.rest; })[0] ||
@@ -13459,6 +13745,7 @@ function editorLoad(piece, bars, statusText){
   if (editor.selEv && editor.selEv.pitches.length)
     editor.keyBase = Math.max(24, Math.min(84,
       Math.floor(editor.selEv.pitches[0].midi / 12) * 12));
+  editor.dur = editor.selEv ? editor.selEv.dur : 1;
   editor.open = true;
   edEl("edTitle").value = piece.title || "";
   edEl("editorBox").classList.remove("hidden");
@@ -13523,6 +13810,9 @@ function editorClose(){
   if (!editor.open) return;
   editor.open = false;
   editor.addTone = false;
+  editor.insertMode = false;
+  editor.midiPending = [];
+  clearTimeout(editor.midiTimer);
   var box = edEl("editorBox");
   if (box) box.classList.add("hidden");
   document.body.classList.remove("editor-open");
@@ -13605,6 +13895,99 @@ function editorSetPitch(midi){
   edBuildKeys();
   edPlaySel();
 }
+
+/* ----- 🎹 MIDI-Eingabe (Casio) im Editor -----
+   Chip „🎹 MIDI-Aufnahme“ an + Editor offen: Anschläge am Casio
+   (Fallback: Bildschirm-/Computertastatur) schreiben in den Editor.
+   Gleichzeitig gedrückte Tasten (70-ms-Fenster) werden ein Akkord.
+   Ausgewählte Note + 🎹 Tasten offen = Tonhöhe ersetzen (mit
+   ＋Ton: Akkordton dazu). Sonst / ＋Note-Modus = Ton/Akkord mit
+   der gewählten Dauer hinter der Auswahl einfügen, Cursor springt
+   weiter – so lässt sich eine Melodie einfach einspielen.
+   Chip aus = Casio klingt nur normal mit, schreibt nichts. */
+function editorSyncMidiChip(){
+  var chip = edEl("edMidiRec");
+  if (chip){
+    chip.classList.toggle("on", editorMidiRec);
+    chip.classList.toggle("no-midi", !(typeof midiInputCount !== "undefined" &&
+                                       midiInputCount > 0));
+    chip.setAttribute("aria-pressed", editorMidiRec);
+    chip.title = editorMidiRec
+      ? "MIDI-Aufnahme an: Casio-Tasten schreiben in den Editor" +
+        (midiInputCount > 0 ? " (Eingang verbunden)."
+          : " – noch kein MIDI-Eingang verbunden (MIDI-Tab), " +
+            "Bildschirm-/Computertastatur geht auch.")
+      : "MIDI-Aufnahme aus: Casio klingt nur normal mit. Antippen = " +
+        "Tasten schreiben in den Editor.";
+  }
+  var ins = edEl("edInsertMode");
+  if (ins){
+    ins.classList.toggle("on", editor.insertMode);
+    ins.setAttribute("aria-pressed", editor.insertMode);
+  }
+}
+function editorMidiPress(midi, source){
+  if (!editor.open || !editorMidiRec || mode !== "sheet") return;
+  if (bandOpen || readerOpen || sheetFull) return;
+  if (typeof viz !== "undefined" && viz.open) return;
+  var ae = document.activeElement;
+  if (ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA" ||
+             ae.tagName === "SELECT")) return;
+  if (editor.midiPending.indexOf(midi) < 0)
+    editor.midiPending.push(midi);
+  clearTimeout(editor.midiTimer);
+  editor.midiTimer = setTimeout(function(){
+    var midis = editor.midiPending.slice();
+    editor.midiPending = [];
+    if (midis.length) editorMidiApply(midis);
+  }, 70);
+}
+function editorMidiApply(midis){
+  if (!editor.open || !midis.length) return;
+  midis = midis.slice().sort(function(a, b){ return a - b; });
+  var bar = editor.bars[editor.selBar];
+  var names = midis.map(function(m){ return midiName(m); }).join(" + ");
+  var replace = editor.selEv && editor.keysOpen && !editor.insertMode;
+  if (replace){
+    var ev = editor.selEv;
+    edSnapshot();
+    if (editor.addTone && !ev.rest && ev.pitches.length){
+      midis.forEach(function(m){
+        if (!ev.pitches.some(function(pt){ return pt.midi === m; }))
+          ev.pitches.push(edPitch(m, bar));
+      });
+      ev.pitches.sort(function(a, b){
+        return a.step - b.step || a.acc - b.acc;
+      });
+    } else {
+      ev.pitches = midis.map(function(m){ return edPitch(m, bar); });
+      ev.rest = false;
+    }
+    editorApply("🎹 " + (midis.length > 1 ? "Akkord" : "Tonhöhe") +
+      " ersetzt: " + names);
+    if (editor.keysOpen) edBuildKeys();
+    return;
+  }
+  var hand = editor.selHand;
+  var dur = editor.dur || (editor.selEv ? editor.selEv.dur : 1);
+  var abs = editor.selEv ? edSelAbs() + editor.selEv.dur
+                         : edBarStarts()[editor.selBar];
+  edSnapshot();
+  var newEv = {start:0, dur:dur, rest:false, voice:1,
+    pitches:midis.map(function(m){ return edPitch(m, bar); })};
+  var flat = edFlatten(hand);
+  flat.forEach(function(item){
+    if (item.abs >= abs - 1e-6) item.abs += dur;
+  });
+  flat.push({ev:newEv, abs:abs});
+  editor.selEv = newEv;
+  edRedistribute(hand, flat);
+  editorApply("🎹 Eingefügt: " + names + " · Dauer " +
+    ({0.25:"¼",0.5:"½",0.75:"¾",1.5:"1½",3:"3"}[dur] || edDurText(dur)) +
+    " · Cursor weiter" +
+    (hand === "bass" ? " (links ◆)" : " (rechts ▼)"));
+  if (editor.keysOpen) edBuildKeys();
+}
 function editorSetDur(dur){
   if (!edNeedSel()) return;
   var ev = editor.selEv;
@@ -13656,6 +14039,28 @@ edEl("edKeysToggle").addEventListener("click", function(){
   editor.keysOpen = !editor.keysOpen;
   edSyncKeys();
 });
+edEl("edMidiRec").addEventListener("click", function(){
+  editorMidiRec = !editorMidiRec;
+  saveSettings();
+  editorSyncMidiChip();
+  editorStatus(editorMidiRec
+    ? "🎹 MIDI-Aufnahme an: Casio-Tasten schreiben in den Editor" +
+      (midiInputCount > 0 ? "."
+        : " – Casio noch im MIDI-Tab verbinden; Bildschirm-/" +
+          "Computertastatur geht auch.")
+    : "🎹 MIDI-Aufnahme aus: Casio klingt nur normal mit.");
+});
+edEl("edInsertMode").addEventListener("click", function(){
+  editor.insertMode = !editor.insertMode;
+  if (editor.insertMode && editor.selEv) editor.dur = editor.selEv.dur;
+  editorInfo();
+  editorStatus(editor.insertMode
+    ? "＋Note-Modus an: Gespielte Töne/Akkorde werden mit Dauer " +
+      edDurText(editor.dur) + " eingefügt, Cursor springt weiter. " +
+      "Dauer unten wählen."
+    : "＋Note-Modus aus: Mit 🎹 Tasten offen ersetzt ein Anschlag " +
+      "die ausgewählte Note.");
+});
 edEl("edKeyOctUp").addEventListener("click", function(){
   editor.keyBase = Math.min(84, editor.keyBase + 12);
   edBuildKeys();
@@ -13706,10 +14111,30 @@ edEl("edMoveHand").addEventListener("click", function(){
   edPlaySel();
 });
 document.querySelectorAll(".ed-dur").forEach(function(b){
-  b.addEventListener("click", function(){ editorSetDur(+b.dataset.dur); });
+  b.addEventListener("click", function(){
+    if (editor.insertMode || !editor.selEv){
+      editor.dur = +b.dataset.dur;
+      editorInfo();
+      editorStatus("Dauer " + b.textContent.trim() +
+        " für eingefügte Noten.");
+      return;
+    }
+    editor.dur = +b.dataset.dur;
+    editorSetDur(+b.dataset.dur);
+  });
 });
 edEl("edDot").addEventListener("click", function(){
-  if (!edNeedSel()) return;
+  if (editor.insertMode || !editor.selEv){
+    var bases0 = [4, 2, 1, 0.5, 0.25];
+    var dotted0 = bases0.some(function(v){
+      return Math.abs(editor.dur - v * 1.5) < 1e-6;
+    });
+    editor.dur = dotted0 ? editor.dur / 1.5 : editor.dur * 1.5;
+    editorInfo();
+    editorStatus("Dauer " + edDurText(editor.dur) +
+      " für eingefügte Noten.");
+    return;
+  }
   var dur = editor.selEv.dur;
   var bases = [4, 2, 1, 0.5, 0.25];
   var dotted = bases.some(function(v){
@@ -16475,6 +16900,8 @@ function currentSettingsSnapshot(){
     countIn: countInOn, octavesMode: keyOctavesMode,
     hearMode: hearMode, lhMode: lhMode,
     waitMode: waitMode, metronome: metronomeOn, autoTempo: autoTempoOn,
+    vizWaitMode: vizWaitMode, chordsOn: chordsOn,
+    editorMidiRec: editorMidiRec,
     readerZoomPct: readerZoomPct, bandZoom: bandZoom,
     readerAutoPage: readerAutoPage, readerSysPct: readerSysPct,
     readerGapPx: readerGapPx, readerSettingsOpen: readerSettingsOpen
@@ -16773,6 +17200,13 @@ function applyBackupSettings(st){
   if (typeof st.autoTempo === "boolean"){
     autoTempoOn = st.autoTempo; applied++;
   }
+  if (typeof st.vizWaitMode === "boolean"){
+    vizWaitMode = st.vizWaitMode; applied++;
+  }
+  if (typeof st.chordsOn === "boolean"){ chordsOn = st.chordsOn; applied++; }
+  if (typeof st.editorMidiRec === "boolean"){
+    editorMidiRec = st.editorMidiRec; applied++;
+  }
   if (typeof st.readerZoomPct === "number" && isFinite(st.readerZoomPct)){
     readerZoomPct = Math.max(30, Math.min(200,
       Math.round(st.readerZoomPct / 5) * 5)); applied++;
@@ -16802,6 +17236,7 @@ function resetSettingsDefaults(){
   sound = "piano"; soundRh = "piano"; soundLh = "piano";
   countInOn = false; hearMode = "both"; lhMode = "auto";
   waitMode = false; metronomeOn = false; autoTempoOn = false;
+  vizWaitMode = false; chordsOn = true; editorMidiRec = true;
   readerZoomPct = 100; bandZoom = 1; readerAutoPage = true;
   readerSysPct = 100; readerGapPx = 12; readerSettingsOpen = false;
 }
@@ -16814,6 +17249,9 @@ function refreshSettingsAfterBackup(){
   if (typeof syncMidiVolumeUI === "function") syncMidiVolumeUI();
   if (typeof syncMidiInstrumentUI === "function") syncMidiInstrumentUI();
   if (typeof syncMidiPlayUI === "function") syncMidiPlayUI();
+  if (typeof syncChordsUI === "function") syncChordsUI();
+  if (typeof vizSyncWaitUI === "function") vizSyncWaitUI();
+  if (typeof editorSyncMidiChip === "function") editorSyncMidiChip();
   applyKeyboardLayout(false);
 }
 /* --- Backup anwenden: Listen in Archiv/Noten/Nachspielen/Visualizer
@@ -18364,6 +18802,7 @@ var viz = {
   hiKeys:{}, keyState:{}, keyEls:{}, pointerKeys:{},
   marbleTrails:{rh:[], lh:[]}, marbleLastPos:null,
   marbleCamSpeed:0, marbleCamDepthPrev:null,
+  waiting:null, waitDone:-Infinity, waitNext:null,
   cw:0, ch:0, dragging:false, lastHeadMove:0,
   reduced: !!(window.matchMedia &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches)
@@ -18377,6 +18816,7 @@ function vizFmtTime(sec){
 /* Position in Stück-Sekunden (Originaltempo). Beim Abspielen allein
    aus der Audio-Uhr – dieselbe Quelle für Ton, Cursor und Canvas. */
 function vizPos(){
+  if (viz.waiting) return viz.pos;   /* Warte-Modus: Zeit steht am Anschlag */
   if (viz.playing && AC)
     return viz.anchorPos + (AC.currentTime - viz.anchorCtx) * viz.rate;
   return viz.pos;
@@ -18390,6 +18830,163 @@ function vizAudible(note){
   if (note.channel === 9) return hearMode === "both";   // Schlagzeug
   return hearHand(note.hand);
 }
+/* ----- ⏸ Warte-Modus im Studio -----
+   Bei Noten+Balken / Nur Balken pausieren Balken und Cursor exakt
+   an der Tastenlinie (Position = Anschlagzeit), bis alle Ziel-
+   Tasten der aktiven Hand/Hände gedrückt sind. Aktiv bestimmt
+   Hören: Beide = beide Hände, R = nur rechts, L = nur links,
+   Aus = beide selbst spielen. Eingabe per Casio (MIDI),
+   Bildschirmtasten der Bühne oder Computertastatur – alles läuft
+   über vizUserPress. Ziel-Noten erklingen durch den eigenen
+   Anschlag; die App spielt sie beim Weiterlaufen nicht doppelt. */
+function vizWaitViewActive(){
+  return viz.view === "both" || viz.view === "bars";
+}
+function vizWaitHandActive(hand){
+  return hearMode === "both" || hearMode === "none" ||
+    (hearMode === "right" && hand === "rh") ||
+    (hearMode === "left" && hand === "bass");
+}
+function vizWaitTargetsAt(start){
+  var targets = {};
+  if (!viz.prep) return targets;
+  viz.prep.notes.forEach(function(n){
+    if (!n.visual || n.channel === 9) return;
+    if (Math.abs(n.start - start) > 0.004) return;
+    if (!vizWaitHandActive(n.hand)) return;
+    targets[n.midi] = (targets[n.midi] || 0) | (n.hand === "rh" ? 1 : 2);
+  });
+  return targets;
+}
+function vizWaitRefreshNext(){
+  viz.waitNext = null;
+  if (!vizWaitMode || !viz.prep || viz.waiting) return;
+  var pos = vizPos(), notes = viz.prep.notes;
+  for (var i = 0; i < notes.length; i++){
+    var start = notes[i].start;
+    if (start <= viz.waitDone + 0.004) continue;
+    if (start < pos - 0.004) continue;
+    if (Object.keys(vizWaitTargetsAt(start)).length){
+      viz.waitNext = start;
+      return;
+    }
+  }
+}
+function vizWaitHintUpdate(){
+  var hint = vizEl("vizWaitHint");
+  if (!hint) return;
+  if (!viz.waiting){ hint.classList.add("hidden"); hint.textContent = ""; return; }
+  var open = Object.keys(viz.waiting.targets)
+    .filter(function(m){ return !viz.waiting.hit[m]; })
+    .sort(function(a, b){ return a - b; })
+    .map(function(m){
+      var mask = viz.waiting.targets[m];
+      return midiName(+m) + (mask === 3 ? " ▼◆" : mask & 1 ? " ▼" : " ◆");
+    });
+  hint.textContent = "⏸ Warten: " + open.join(" + ");
+  hint.classList.remove("hidden");
+}
+function vizEnterWait(start){
+  var targets = vizWaitTargetsAt(start);
+  if (!Object.keys(targets).length){
+    viz.waitDone = start;
+    vizWaitRefreshNext();
+    return false;
+  }
+  viz.pos = start;
+  viz.lastPos = start;
+  viz.waiting = {start:start, targets:targets, hit:{}};
+  viz.waitNext = null;
+  vizWaitHintUpdate();
+  return true;
+}
+function vizCompleteWait(){
+  if (!viz.waiting) return;
+  var start = viz.waiting.start, targets = viz.waiting.targets;
+  viz.waiting = null;
+  viz.waitDone = start;
+  viz.pos = start;
+  viz.lastPos = start;
+  vizWaitHintUpdate();
+  if (viz.playing) vizAnchor();
+  /* Nicht-Ziel-Töne desselben Anschlags (z. B. Schlagzeug bei
+     Hören=Beide) erklingen jetzt; Ziel-Töne hat der Spieler selbst
+     angeschlagen und werden nicht doppelt gespielt. */
+  if (viz.playing && viz.prep){
+    viz.prep.notes.forEach(function(n){
+      if (Math.abs(n.start - start) > 0.004) return;
+      if (n.visual && !targets[n.midi]) vizSpawnParticles(n);
+      if (targets[n.midi] || !vizAudible(n)) return;
+      vizPressNote(n, Math.max(0.12, (n.end - n.start) / viz.rate * 0.92));
+    });
+    viz.nextIdx = vizUpperBound(viz.prep.notes, start + 0.004, "start");
+  }
+  vizWaitRefreshNext();
+}
+function vizReleaseWait(){
+  /* Warten abbrechen (Aus/View-Wechsel): ab hier normal weiter */
+  if (!viz.waiting) return;
+  var start = viz.waiting.start;
+  viz.waiting = null;
+  viz.waitDone = start;
+  viz.pos = start;
+  viz.lastPos = start;
+  vizWaitHintUpdate();
+  if (viz.playing){
+    vizAnchor();
+    if (viz.prep)
+      viz.nextIdx = vizUpperBound(viz.prep.notes, start + 0.004, "start");
+  }
+  vizWaitRefreshNext();
+}
+function vizClearWait(resetDone){
+  viz.waiting = null;
+  viz.waitNext = null;
+  if (resetDone) viz.waitDone = -Infinity;
+  vizWaitHintUpdate();
+}
+function vizUserPress(midi){
+  if (!viz.open || !viz.playing || !viz.waiting) return;
+  if (!viz.waiting.targets[midi] || viz.waiting.hit[midi]) return;
+  viz.waiting.hit[midi] = true;
+  var done = Object.keys(viz.waiting.targets).every(function(m){
+    return viz.waiting.hit[m];
+  });
+  if (done) vizCompleteWait();
+  else vizWaitHintUpdate();
+}
+function vizWaitHearChanged(){
+  if (typeof viz === "undefined" || !viz.open || !viz.prep) return;
+  if (viz.waiting){
+    var targets = vizWaitTargetsAt(viz.waiting.start);
+    var hit = {};
+    Object.keys(targets).forEach(function(m){
+      if (viz.waiting.hit[m]) hit[m] = true;
+    });
+    viz.waiting.targets = targets;
+    viz.waiting.hit = hit;
+    if (!Object.keys(targets).length ||
+        Object.keys(targets).every(function(m){ return hit[m]; }))
+      vizCompleteWait();
+    else vizWaitHintUpdate();
+  } else vizWaitRefreshNext();
+}
+function vizSyncWaitUI(){
+  ["vizWaitChip", "vizWaitHead"].forEach(function(id){
+    var b = vizEl(id);
+    if (!b) return;
+    b.classList.toggle("on", vizWaitMode);
+    b.setAttribute("aria-pressed", vizWaitMode);
+  });
+}
+function setVizWaitMode(on){
+  vizWaitMode = !!on;
+  saveSettings();
+  vizSyncWaitUI();
+  if (!vizWaitMode) vizReleaseWait();
+  else vizWaitRefreshNext();
+}
+
 
 /* Stück für den Visualizer aufbereiten: Noten beider Hände in
    Stück-Sekunden (Tempo-Karte einer MIDI-Datei inklusive), dazu
@@ -18638,6 +19235,7 @@ function vizRefreshSetup(){
   vizRebuildList();
   syncHearUI();
   vizSyncSoundChip();
+  vizSyncWaitUI();
   var piece = PIECES[learn.melody];
   var info = vizEl("vizInfo"), startBtn = vizEl("vizStart");
   var vRow = vizEl("vizVersionRow");
@@ -18717,6 +19315,8 @@ function vizSetTempo(pct, applyNow){
 function vizSetView(view){
   if (["both", "bars", "sheet", "marble"].indexOf(view) < 0) view = "both";
   viz.view = view;
+  if (viz.waiting && !vizWaitViewActive()) vizReleaseWait();
+  else if (vizWaitViewActive()) vizWaitRefreshNext();
   viz.marbleTrails = {rh:[], lh:[]}; viz.marbleLastPos = null;
   vizEl("vizCanvas").setAttribute("aria-label",
     view === "marble"
@@ -18757,6 +19357,7 @@ function vizBuildKeys(){
         audio();
         viz.pointerKeys[midi] = (viz.pointerKeys[midi] || 0) + 1;
         pressMidi(midi, 0.88, {source:"screen", highlightOffset:null});
+        vizUserPress(midi);
       });
       function release(){
         if (!viz.pointerKeys[midi]) return;
@@ -18917,6 +19518,7 @@ function vizReleaseActive(){
   viz.active = {};
 }
 function vizPressNote(note, offDelaySec){
+  if (viz.waiting && note.start >= viz.waiting.start - 0.004) return;
   pressMidi(note.midi, note.vel,
     {source:"auto", highlightOffset:null, midiChannel:note.channel,
      hand:note.hand});
@@ -18934,6 +19536,11 @@ function vizReschedule(retrigger){
   vizClearTimers();
   vizReleaseActive();
   if (!viz.prep) return;
+  if (viz.waiting){
+    viz.nextIdx = vizUpperBound(viz.prep.notes,
+      viz.waiting.start + 0.004, "start");
+    return;
+  }
   var pos = vizPos(), notes = viz.prep.notes;
   viz.nextIdx = vizUpperBound(notes, pos, "start");
   if (retrigger && viz.playing){
@@ -18946,14 +19553,22 @@ function vizReschedule(retrigger){
   }
 }
 function vizScheduleAhead(pos){
+  if (viz.waiting) return;
   var notes = viz.prep.notes;
   var horizon = pos + 0.18 * viz.rate;    // 180 ms Lookahead (Echtzeit)
+  /* Warte-Modus: nichts ab dem nächsten Ziel-Anschlag vorplanen,
+     sonst erklänge die Ziel-Note, bevor der Spieler sie drückt. */
+  if (vizWaitMode && vizWaitViewActive() && viz.waitNext !== null)
+    horizon = Math.min(horizon, viz.waitNext - 0.004);
   while (viz.nextIdx < notes.length && notes[viz.nextIdx].start <= horizon){
     (function(note){
       var delay = (note.start - pos) / viz.rate;
       if (delay >= -0.25 && vizAudible(note)){
         viz.timers.push(setTimeout(function(){
-          if (viz.playing)
+          if (viz.playing && !(vizWaitMode && vizWaitViewActive() &&
+              viz.waitNext !== null &&
+              note.start >= viz.waitNext - 0.004 &&
+              vizWaitTargetsAt(note.start)[note.midi]))
             vizPressNote(note,
               Math.max(0.12, (note.end - note.start) / viz.rate * 0.92));
         }, Math.max(0, delay * 1000)));
@@ -18985,6 +19600,16 @@ function vizPlay(){
   audio();
   wakeSetReason("visualizer", true);
   vizSendPrograms();
+  if (viz.waiting){
+    /* Aus der Pause zurück ins Warten: Ziel-Tasten fehlen noch */
+    viz.playing = true;
+    vizAnchor();
+    vizUpdatePlayBtn();
+    vizShowHead(true);
+    vizWaitHintUpdate();
+    return;
+  }
+  vizWaitRefreshNext();
   viz.playing = true;
   vizAnchor();
   vizReschedule(true);
@@ -19001,6 +19626,7 @@ function vizPause(){
 }
 function vizStopToStart(){
   vizPause();
+  vizClearWait(true);
   viz.pos = -VIZ_LEAD * viz.rate;
   viz.lastPos = viz.pos;
   viz.particles = []; viz.particleCount = {};
@@ -19012,11 +19638,14 @@ function vizStopToStart(){
 }
 function vizSeek(sec){
   if (!viz.prep) return;
+  vizClearWait(false);
   viz.pos = Math.max(0, Math.min(viz.prep.totalSec, sec));
+  viz.waitDone = viz.pos;   /* Anschläge bis hierher nicht mehr abwarten */
   viz.lastPos = viz.pos;
   viz.marbleTrails = {rh:[], lh:[]}; viz.marbleLastPos = null;
   vizAnchor();
   vizReschedule(viz.playing);
+  vizWaitRefreshNext();
 }
 /* Von stopPlayback() gerufen: andere Tabs/Wiedergaben stoppen den
    Visualizer-Ton, die Bühne bleibt offen und kann fortsetzen. */
@@ -19041,6 +19670,7 @@ function vizOpen(){
   viz.pos = -VIZ_LEAD * viz.rate;
   viz.lastPos = viz.pos;
   viz.playing = false;
+  vizClearWait(true);
   viz.particles = []; viz.particleCount = {}; viz.pointerKeys = {};
   viz.marbleTrails = {rh:[], lh:[]}; viz.marbleLastPos = null;
   vizEl("vizTitle").textContent = prep.piece.title +
@@ -19072,6 +19702,7 @@ function vizOpen(){
 function vizClose(skipRefresh){
   if (!viz.open) return;
   vizPause();
+  vizClearWait(true);
   viz.open = false;
   cancelAnimationFrame(viz.raf);
   clearTimeout(viz.headTimer);
@@ -19789,6 +20420,12 @@ function vizUpdateKeys(pos){
   Object.keys(viz.pointerKeys).forEach(function(midi){
     want[midi] = (want[midi] || 0) | 4;
   });
+  if (viz.waiting){
+    Object.keys(viz.waiting.targets).forEach(function(midi){
+      want[midi] = (want[midi] || 0) | viz.waiting.targets[midi] |
+        (viz.waiting.hit[midi] ? 16 : 8);
+    });
+  }
   var all = {};
   Object.keys(want).forEach(function(k){ all[k] = true; });
   Object.keys(viz.keyState).forEach(function(k){ all[k] = true; });
@@ -19803,7 +20440,9 @@ function vizUpdateKeys(pos){
       ((mask & 3) === 3 ? " on-both"
         : mask & 1 ? " on-rh"
         : mask & 2 ? " on-lh"
-        : mask & 4 ? " on-pointer" : "");
+        : mask & 4 ? " on-pointer" : "") +
+      (mask & 8 ? " wait-target" : "") +
+      (mask & 16 ? " wait-hit" : "");
   });
 }
 function vizFrame(ts){
@@ -19812,7 +20451,15 @@ function vizFrame(ts){
   var dt = viz.lastFrame ? Math.min(0.05, (ts - viz.lastFrame) / 1000) : 0.016;
   viz.lastFrame = ts;
   var pos = vizPos();
-  if (viz.playing){
+  if (viz.playing && !viz.waiting && vizWaitMode && vizWaitViewActive()){
+    var guard = 0;
+    while (viz.waitNext !== null && pos >= viz.waitNext - 0.001 &&
+           guard++ < 8){
+      if (vizEnterWait(viz.waitNext)) break;
+    }
+    if (viz.waiting) pos = viz.pos;
+  }
+  if (viz.playing && !viz.waiting){
     vizScheduleAhead(pos);
     /* Aufprall-Partikel, wenn ein Balken seine Taste trifft */
     if (pos > viz.lastPos){
@@ -19822,7 +20469,7 @@ function vizFrame(ts){
       for (var i = from; i < to; i++)
         if (notes[i].visual) vizSpawnParticles(notes[i]);
     }
-    if (pos >= viz.prep.totalSec + viz.rate * 0.9){
+    if (!viz.waiting && pos >= viz.prep.totalSec + viz.rate * 0.9){
       vizPause();
       viz.pos = viz.prep.totalSec;
       pos = viz.pos;
@@ -19908,6 +20555,13 @@ vizEl("vizSoundChip").addEventListener("click", function(){
   vizSyncSoundChip();
 });
 vizEl("vizStart").addEventListener("click", vizOpen);
+["vizWaitChip", "vizWaitHead"].forEach(function(id){
+  vizEl(id).addEventListener("click", function(){
+    setVizWaitMode(!vizWaitMode);
+    vizShowHead(viz.playing);
+  });
+});
+vizSyncWaitUI();
 vizEl("vizPlay").addEventListener("click", function(){
   if (viz.playing) vizPause(); else vizPlay();
   vizShowHead(viz.playing);
@@ -21283,28 +21937,101 @@ initArchiveUI();
 <script>
 (function(){
   "use strict";
-  /* --- Hilfetexte aus dem Hauptfluss ins Bottom-Sheet sammeln --- */
+  /* --- Zentrales Hilfe-Sheet: alle Erklärtexte aller Tabs in
+     einem Bottom-Sheet, gegliedert in Abschnitte (Akkordeons) mit
+     Abschnitts-Chips oben. Öffnen springt zum Abschnitt des
+     aktuell aktiven Tabs. Nichts wird gelöscht: Die bisherigen
+     .help-details/.to-help-Blöcke werden aus den Tabs hierher
+     verschoben, auf den Tabs bleibt nur die ruhige Bühne. --- */
   var PANELS = [
-    ["panelFree", "🎹 Frei"], ["panelLearn", "🎯 Üben"], ["panelSheet", "🎼 Noten"],
-    ["panelViz", "🎬 Studio"], ["panelMidi", "🎛 MIDI"], ["panelArchive", "💾 Archiv"],
-    ["panelSources", "📚 Quellen"]
+    ["panelFree", "🎹 Frei", "Frei"],
+    ["panelLearn", "🎯 Üben", "Üben"],
+    ["panelSheet", "🎼 Noten", "Noten"],
+    ["panelViz", "🎬 Studio", "Studio"],
+    ["panelMidi", "🎛 MIDI", "MIDI"],
+    ["panelArchive", "💾 Archiv", "Archiv"],
+    ["panelSources", "📚 Quellen", "Quellen"]
   ];
-  var stores = {};
-  PANELS.forEach(function(pair){
-    var panel = document.getElementById(pair[0]);
-    if (!panel) return;
-    var store = document.createElement("div");
-    store.className = "help-store";
-    panel.querySelectorAll(".help-details, .to-help").forEach(function(el){
-      store.appendChild(el);
-    });
-    document.body.appendChild(store);
-    stores[pair[0]] = { title: pair[1], store: store };
-  });
   var backdrop = document.getElementById("helpBackdrop");
   var helpBody = document.getElementById("helpBody");
-  var helpTitle = document.getElementById("helpTitle");
-  var currentStore = null;
+  var helpSheet = backdrop.querySelector(".help-sheet");
+  var nav = document.createElement("div");
+  nav.className = "help-nav";
+  nav.setAttribute("role", "group");
+  nav.setAttribute("aria-label", "Hilfe-Abschnitt wählen");
+  helpBody.appendChild(nav);
+  var sections = {}, navBtns = {}, jumpGuard = false;
+  PANELS.forEach(function(pair){
+    var panel = document.getElementById(pair[0]);
+    var section = document.createElement("details");
+    section.className = "help-section";
+    section.id = "helpSec-" + pair[0];
+    var summary = document.createElement("summary");
+    summary.textContent = pair[1];
+    section.appendChild(summary);
+    var body = document.createElement("div");
+    body.className = "help-section-body";
+    section.appendChild(body);
+    if (panel){
+      panel.querySelectorAll(".help-details, .to-help").forEach(function(el){
+        body.appendChild(el);
+      });
+    }
+    if (!body.children.length){
+      var hint = document.createElement("p");
+      hint.textContent = pair[0] === "panelSources"
+        ? "Quelle, Lizenz und Status stehen bei jedem Stück im " +
+          "Noten-Tab unter „Quelle · Lizenz · Status“ und gesammelt " +
+          "im Quellen-Bereich (⋮-Menü oben rechts)."
+        : "Alles Wichtige steht direkt hier im Bereich.";
+      body.appendChild(hint);
+    }
+    helpBody.appendChild(section);
+    sections[pair[0]] = section;
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = pair[2];
+    btn.setAttribute("aria-label", "Hilfe: " + pair[1]);
+    btn.addEventListener("click", function(){ showSection(pair[0], true); });
+    nav.appendChild(btn);
+    navBtns[pair[0]] = btn;
+    section.addEventListener("toggle", function(){
+      if (jumpGuard || !section.open) return;
+      /* Akkordeon: nur ein Abschnitt offen */
+      PANELS.forEach(function(other){
+        if (other[0] !== pair[0]) sections[other[0]].open = false;
+      });
+      syncNav(pair[0]);
+    });
+  });
+  function syncNav(activeId){
+    PANELS.forEach(function(pair){
+      var on = pair[0] === activeId;
+      navBtns[pair[0]].classList.toggle("on", on);
+      navBtns[pair[0]].setAttribute("aria-pressed", on);
+    });
+  }
+  function showSection(panelId, scroll){
+    var section = sections[panelId] || sections.panelFree;
+    jumpGuard = true;
+    PANELS.forEach(function(pair){
+      sections[pair[0]].open = sections[pair[0]] === section;
+    });
+    jumpGuard = false;
+    syncNav(panelId);
+    /* Ersten Hilfepunkt gleich aufklappen, damit Inhalt sichtbar ist */
+    var first = section.querySelector(".help-details");
+    if (first && !section.querySelector(".help-details[open]"))
+      first.open = true;
+    if (scroll){
+      requestAnimationFrame(function(){
+        var top = section.getBoundingClientRect().top -
+                  helpSheet.getBoundingClientRect().top +
+                  helpSheet.scrollTop - 56;
+        helpSheet.scrollTop = Math.max(0, top);
+      });
+    }
+  }
   function activePanelId(){
     var found = "panelFree";
     PANELS.forEach(function(pair){
@@ -21314,26 +22041,12 @@ initArchiveUI();
     return found;
   }
   function openHelp(){
-    var info = stores[activePanelId()];
-    if (!info) return;
-    if (currentStore && currentStore !== info.store)
-      document.body.appendChild(currentStore);
-    currentStore = info.store;
-    helpTitle.textContent = "ℹ️ " + info.title;
-    helpBody.innerHTML = "";
-    if (info.store.children.length) helpBody.appendChild(info.store);
-    else helpBody.innerHTML = "<p>Alles Wichtige steht direkt hier im Bereich.</p>";
-    info.store.classList.remove("help-store");
     backdrop.classList.remove("hidden");
+    showSection(activePanelId(), true);
     document.getElementById("helpClose").focus();
   }
   function closeHelp(){
     backdrop.classList.add("hidden");
-    if (currentStore){
-      currentStore.classList.add("help-store");
-      document.body.appendChild(currentStore);
-      currentStore = null;
-    }
   }
   document.getElementById("btnHelp").addEventListener("click", openHelp);
   document.querySelectorAll("[data-help-open]").forEach(function(b){
