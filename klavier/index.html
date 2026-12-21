@@ -1051,14 +1051,28 @@
   /* --- Viewer-Seite --- */
   #readerPage{flex:1 1 auto; min-height:0; position:relative; overflow:hidden;
     background:#fffdf4; touch-action:pan-y;}
-  /* Zeilen kompakt untereinander (kleiner, fester Abstand wie im
-     gedruckten Heft) – NICHT über die Höhe verteilen, sonst entstehen
-     bei wenigen Zeilen riesige Leerflächen dazwischen. Dass die Seite
-     trotzdem gefüllt ist, regelt die Auto-Fit-Skalierung in
-     readerBuild (Zeilenhöhe an Seitenhöhe angepasst). Der gap-Wert
-     muss zu READER_SYS_GAP im Skript passen. */
+  /* Zeilen kompakt untereinander, oben beginnend. Der Abstand ist
+     einstellbar (readerGapPx, setzt readerBuild als gap). NIEMALS
+     über die Höhe verteilen oder Systeme zum Füllen strecken: Bei
+     einem kurzen Stück bleibt lieber Leerraum unten, bei einem
+     langen füllen mehr Zeilen die Seite. */
   #readerSystems{position:absolute; inset:0; display:flex; flex-direction:column;
-    justify-content:flex-start; gap:6px;}
+    justify-content:flex-start; gap:12px;}
+  /* Einklappbare Zeilen-Einstellungen in der Fußzeile: Systemgröße
+     und Zeilenabstand getrennt vom Noten-Zoom (Takte/Zeile). */
+  .reader-settings{display:none; flex-wrap:wrap; align-items:center;
+    gap:6px 14px; padding:7px 12px 9px; font-weight:800; font-size:13px;
+    background:rgba(255,248,236,.94); border-top:1px solid var(--panel-brd);}
+  .reader-settings.open{display:flex;}
+  #readerStage.head-hidden .reader-settings{display:none;}
+  .reader-set-ctl{display:flex; align-items:center; gap:6px; flex:1 1 210px;
+    min-width:0; white-space:nowrap;}
+  .reader-set-ctl input[type=range]{flex:1; min-width:56px;
+    accent-color:#b45309; cursor:pointer;}
+  .reader-set-val{min-width:44px; text-align:right;
+    font-variant-numeric:tabular-nums;}
+  .reader-rows-info{color:#7a6440; white-space:nowrap;}
+  .reader-settings .stage-btn{min-height:34px; padding:5px 11px; font-size:13px;}
   #readerSystems svg{display:block; width:100%; height:auto; flex:none;
     border-bottom:1px solid #eadfc6;}
   #readerSystems .sheet-note{cursor:pointer;}
@@ -1211,6 +1225,8 @@
        Beschriftung Rauszoomen/Reinzoomen – so ist sofort klar,
        in welche Richtung mehr Takte + Zeilen kommen. */
     .reader-bottom{gap:5px 6px; padding:6px 8px; flex-wrap:wrap;}
+    .reader-settings{gap:5px 10px; padding:6px 8px 8px; font-size:12.5px;}
+    .reader-set-ctl{flex:1 1 100%;}
     #readerBarInfo{display:none;}
     .reader-bottom .zoom-ctl{flex:1 1 100%; justify-content:space-between;}
     .reader-bottom .zoom-ctl input[type=range]{flex:1; width:auto; min-width:44px;}
@@ -1516,7 +1532,7 @@
     </div>
     <details class="help-details">
       <summary>ℹ️ Notenblatt: Vollbild, Hände &amp; Fassung</summary>
-      <p>Zum Alleinspielen am echten Klavier: <b>📖 Noten-Viewer</b> antippen – seitenweise große Noten wie im gedruckten Heft, mehrere Takte pro Zeile (Handy hoch ca. 3, quer/Tablet mehr), die Zeilen stehen kompakt untereinander und füllen die Seite, kein ständiges Scrollen. Blättern geht per Wischen, Rand-Tippen oder ‹ ›, beim <b>Abspielen blättert es automatisch weiter</b> und ein Cursor läuft mit (gold = rechte Hand, blau = linke Hand). Unten gibt es einen <b>Zoom-Regler (30–200 %)</b> mit <b>Rauszoomen −</b> und <b>Reinzoomen ＋</b>: Rauszoomen zeigt deutlich mehr Takte pro Zeile <b>und mehr Zeilen pro Seite</b> (Handy hoch z. B. 50 % = ca. 6 Takte/Zeile und doppelt so viele Zeilen wie 100 %, 40 % = ca. 8 Takte/Zeile), Reinzoomen macht die Noten größer. Die Seite wird immer in der Höhe gefüllt – bei einem kurzen Stück werden die Zeilen dafür größer gesetzt, statt Leerfläche unten zu lassen. Stell den Zoom so ein, wie es für dich gut lesbar ist, die Einstellung wird gespeichert. Steuerung über ▴ ausblendbar, Bildschirm bleibt an. Eine Note antippen spielt sie und setzt den Cursor dorthin. Bei Stücken mit Originalsatz lässt sich im Viewer zwischen „Vereinfacht“ und „Originalsatz“ umschalten.</p>
+      <p>Zum Alleinspielen am echten Klavier: <b>📖 Noten-Viewer</b> antippen – seitenweise große Noten wie im gedruckten Heft, mehrere Takte pro Zeile (Handy hoch ca. 4, quer/Tablet mehr), die Zeilen stehen kompakt untereinander wie im gedruckten Heft, kein ständiges Scrollen. Blättern geht per Wischen, Rand-Tippen oder ‹ ›, beim <b>Abspielen blättert es automatisch weiter</b> und ein Cursor läuft mit (gold = rechte Hand, blau = linke Hand). Unten gibt es einen <b>Zoom-Regler (30–200 %)</b> mit <b>Rauszoomen −</b> und <b>Reinzoomen ＋</b>: Rauszoomen zeigt deutlich mehr Takte pro Zeile (Handy hoch z. B. 70 % = bis ca. 5 Takte/Zeile, 50 % = bis ca. 7, 30 % = bis ca. 12), Reinzoomen zeigt weniger Takte pro Zeile. Getrennt davon stellst du über <b>⚙ Zeilen</b> in der Fußzeile die <b>Systemgröße</b> (Notengröße, 60–150 %) und den <b>Zeilenabstand</b> (0–64 px) ein; dort steht auch die für deinen Bildschirm berechnete <b>maximale Zeilenzahl pro Seite</b> (aus Höhe, Systemgröße und Abstand). <b>⤢ Optimal füllen</b> stellt Systemgröße/Abstand so ein, dass diese Zeilenzahl die Höhe genau füllt – immer proportional, nie gestreckt: Der Abstand zwischen Violin- und Bassschlüssel bleibt fest zur Notengröße. Bei einem langen Stück füllen mehr Zeilen die Seite; bei einem kurzen Stück stehen die Zeilen kompakt oben und unten kann Leerraum bleiben. Alle drei Einstellungen werden gespeichert, stell sie so ein, wie es für dich gut lesbar ist. Steuerung über ▴ ausblendbar, Bildschirm bleibt an. Eine Note antippen spielt sie und setzt den Cursor dorthin. Bei Stücken mit Originalsatz lässt sich im Viewer zwischen „Vereinfacht“ und „Originalsatz“ umschalten.</p>
       <p>Zum <b>Nachspielen</b> gibt es im Tab „Nachspielen“ die <b>🎼 Notenband-Ansicht</b>: Klaviatur oben (Ziel-Tasten gold ▼ rechts, blau ◆ links), großes Notenblatt darunter als Band. Die aktuellen Noten stehen immer an der roten Linie in der Mitte, vergangene links, kommende rechts – und das Band <b>wartet dort, bis alle Ziel-Tasten beider Hände richtig gedrückt sind</b>, erst dann wandert es weiter. Falsche Tasten lassen es stehen bleiben. Auch hier stellt der <b>Zoom-Regler</b> unten ein, wie viele Takte im Band sichtbar sind (kleiner = mehr Takte, größer = größere Noten); die Einstellung wird gespeichert.</p>
     </details>
   </section>
@@ -2123,21 +2139,41 @@
     <span class="reader-info" id="readerPageInfo">Seite 1/1</span>
     <div class="reader-progress" aria-hidden="true"><div id="readerProgFill"></div></div>
     <span class="reader-info" id="readerBarInfo">Takt –</span>
-    <span class="reader-hint">Wischen = blättern · Note tippen = ab dort · Rauszoomen = mehr Takte + Zeilen</span>
+    <span class="reader-hint">Wischen = blättern · Note tippen = ab dort · Zoom = Takte/Zeile</span>
+    <button class="stage-btn" id="readerSettingsBtn" type="button" aria-expanded="false"
+      aria-controls="readerSettings"
+      title="Zeilen-Einstellungen: Systemgröße und Zeilenabstand getrennt vom Zoom einstellen">⚙ Zeilen</button>
     <span class="zoom-ctl" role="group"
-      aria-label="Zoom: Rauszoomen zeigt mehr Takte pro Zeile und mehr Zeilen pro Seite, Reinzoomen zeigt größere Noten">
+      aria-label="Noten-Zoom: Rauszoomen zeigt mehr Takte pro Zeile, Reinzoomen weniger Takte pro Zeile. Systemgröße und Zeilenabstand stehen unter Zeilen.">
       <span class="zoom-side" aria-hidden="true">Rauszoomen</span>
       <button class="stage-btn" id="readerZoomOut" type="button"
-        aria-label="Rauszoomen: mehr Takte pro Zeile und mehr Zeilen pro Seite"
-        title="Rauszoomen: mehr Takte pro Zeile und mehr Zeilen pro Seite">−</button>
+        aria-label="Rauszoomen: mehr Takte pro Zeile"
+        title="Rauszoomen: mehr Takte pro Zeile">−</button>
       <input type="range" id="readerZoom" min="30" max="200" step="5" value="100"
-        aria-label="Zoom-Level in Prozent: links rauszoomen = mehr Takte und Zeilen, rechts reinzoomen = größere Noten">
+        aria-label="Noten-Zoom in Prozent: links rauszoomen = mehr Takte pro Zeile, rechts reinzoomen = weniger Takte pro Zeile">
       <span class="zoom-pct" id="readerZoomVal">100%</span>
       <button class="stage-btn" id="readerZoomIn" type="button"
-        aria-label="Reinzoomen: größere Noten, weniger Takte pro Zeile"
-        title="Reinzoomen: größere Noten, weniger Takte pro Zeile">＋</button>
+        aria-label="Reinzoomen: weniger Takte pro Zeile"
+        title="Reinzoomen: weniger Takte pro Zeile">＋</button>
       <span class="zoom-side" aria-hidden="true">Reinzoomen</span>
     </span>
+  </div>
+  <div class="reader-settings" id="readerSettings"
+    aria-label="Zeilen-Einstellungen: Systemgröße und Zeilenabstand">
+    <label class="reader-set-ctl">Systemgröße
+      <input type="range" id="readerSysSize" min="60" max="150" step="1" value="100"
+        aria-label="Systemgröße in Prozent: kleiner = kleinere Noten und mehr Zeilen pro Seite, größer = größere Noten und weniger Zeilen">
+      <span class="reader-set-val" id="readerSysSizeVal">100%</span>
+    </label>
+    <label class="reader-set-ctl">Zeilenabstand
+      <input type="range" id="readerGap" min="0" max="64" step="2" value="12"
+        aria-label="Zeilenabstand in Pixeln zwischen den Notenzeilen">
+      <span class="reader-set-val" id="readerGapVal">12 px</span>
+    </label>
+    <span class="reader-rows-info" id="readerRowsInfo"
+      title="Aus Bildschirmhöhe, Systemgröße und Zeilenabstand berechnet">max. – Zeilen/Seite</span>
+    <button class="stage-btn" id="readerOptimal" type="button"
+      title="Systemgröße und Zeilenabstand so einstellen, dass die maximale Zeilenzahl die Seitenhöhe genau füllt – proportional, ohne das System zu strecken">⤢ Optimal füllen</button>
   </div>
 </div>
 
@@ -9151,10 +9187,15 @@ var autoTempoOn = false;
    bandOpen heißt: Das Band wartet an der Linie auf die richtigen
    Tasten (wie Warte-Modus), auch wenn der Warte-Schalter aus ist. */
 var readerOpen = false, bandOpen = false;
-/* Zoom-Level in Prozent (30–200, 5er-Schritte): Rauszoomen =
-   mehr Takte pro Zeile und mehr Zeilen pro Seite / mehr Takte im
-   Band, Reinzoomen = größere Noten. */
+/* Drei getrennte, gespeicherte Einstellungen im Noten-Viewer:
+   - readerZoomPct (30–200 %): Noten-Zoom = Takte pro Zeile
+     (raus = mehr Takte/Zeile, rein = weniger).
+   - readerSysPct (60–150 %): Zeilen-/Systemgröße = Notengröße,
+     bestimmt zusammen mit dem Abstand die Zeilen pro Seite.
+   - readerGapPx (0–64 px): Zeilenabstand zwischen den Systemen.
+   bandZoom gilt nur fürs Notenband. */
 var readerZoomPct = 100, bandZoom = 1, readerAutoPage = true;
+var readerSysPct = 100, readerGapPx = 12, readerSettingsOpen = false;
 function hearHand(hand){
   return hearMode === "both" ||
     (hearMode === "right" && hand === "rh") ||
@@ -9182,7 +9223,8 @@ function saveSettings(){
     octavesMode: keyOctavesMode, hearMode: hearMode, lhMode: lhMode,
     waitMode: waitMode, metronome: metronomeOn, autoTempo: autoTempoOn,
     readerZoomPct: readerZoomPct, bandZoom: bandZoom,
-    readerAutoPage: readerAutoPage
+    readerAutoPage: readerAutoPage, readerSysPct: readerSysPct,
+    readerGapPx: readerGapPx, readerSettingsOpen: readerSettingsOpen
   }));
 }
 (function loadSettings(){
@@ -9222,6 +9264,17 @@ function saveSettings(){
   if (typeof st.bandZoom === "number" && isFinite(st.bandZoom))
     bandZoom = Math.max(0.3, Math.min(2, st.bandZoom));
   if (typeof st.readerAutoPage === "boolean") readerAutoPage = st.readerAutoPage;
+  if (typeof st.readerSysPct === "number" && isFinite(st.readerSysPct))
+    readerSysPct = Math.max(60, Math.min(150, Math.round(st.readerSysPct)));
+  else
+    /* Migration: Früher skalierte der Zoom die Noten mit – als
+       Start-Systemgröße den gespeicherten Zoom übernehmen, damit
+       das Bild beim ersten Öffnen gleich bleibt. */
+    readerSysPct = Math.max(60, Math.min(150, readerZoomPct));
+  if (typeof st.readerGapPx === "number" && isFinite(st.readerGapPx))
+    readerGapPx = Math.max(0, Math.min(64, Math.round(st.readerGapPx)));
+  if (typeof st.readerSettingsOpen === "boolean")
+    readerSettingsOpen = st.readerSettingsOpen;
 })();
 var freeBaseMidi = baseMidi;   // gewählte Oktave im Tab „Frei“ (Anker, Nachspielen nutzt C4)
 function applySettingsUI(){
@@ -11365,10 +11418,9 @@ document.getElementById("sheetInner").addEventListener("click", function(e){
     el.classList.remove("playing");
   }, lead + 650);
 });
-function drawSystem(piece, sys, si, margin, allBars, W, data, showTime, vExtra){
+function drawSystem(piece, sys, si, margin, allBars, W, data, showTime){
   W = W || 920;
   data = data || {};
-  vExtra = vExtra || 0;   /* Zusatzhöhe: Luft über/zwischen den Systemen */
   /* Platz für sehr hohe rechte Hand (Für Elise Triolenlauf bis E7)
      und sehr tiefe linke Hand (Passacaglia bis G1) */
   var maxRhStep = -99, minBassStep = 99;
@@ -11383,12 +11435,14 @@ function drawSystem(piece, sys, si, margin, allBars, W, data, showTime, vExtra){
   });
   var extraTop = Math.max(0, maxRhStep - 39) * 5.5;
   var extraBottom = Math.max(0, 16 - minBassStep) * 5.5;
-  /* Zusatzhöhe überwiegend über dem Violinsystem (wie Zeilenabstand im
-     Heft), nur ein Teil zwischen den Händen, damit rechte und
-     linke Hand nah beieinander lesbar bleiben */
-  var trebleTop = 48 + extraTop + vExtra * 0.5,
-      bassTop = trebleTop + 82 + vExtra * 0.38, gap = 11, ink = "#2b2118";
-  var H = (sheetNames ? 214 : 190) + extraTop + extraBottom + vExtra;
+  /* Feste System-Geometrie, immer proportional zur Notengröße:
+     Abstand Violin-/Basssystem fest 82 Einheiten (Linienabstand 11),
+     egal welcher Zoom und wie viel Platz auf der Seite ist. Nie
+     zum Füllen strecken – sonst reißen die beiden Hände optisch
+     auseinander und die Noten wirken verloren (30-%-Screenshot). */
+  var trebleTop = 48 + extraTop,
+      bassTop = trebleTop + 82, gap = 11, ink = "#2b2118";
+  var H = (sheetNames ? 214 : 190) + extraTop + extraBottom;
   var namesY = H - 9;
   var avail = W - margin - 14;
   var totalW = sys.reduce(function(a, b){ return a + b.weight; }, 0);
@@ -17386,7 +17440,7 @@ function buildSystemsFor(data, layout){
       next[0].time[0] !== prev[0].time[0] || next[0].time[1] !== prev[0].time[1];
     if (boundary) continue;
     while (prev.length > 2 && next.length < layout.maxBars &&
-           sysWeight(next) < sysWeight(prev) * 0.35 &&
+           sysWeight(next) < sysWeight(prev) * 0.55 &&
            sysWeight(next) + prev[prev.length - 1].weight <=
              layout.maxWeight * 1.2){
       next.unshift(prev.pop());
@@ -17477,6 +17531,74 @@ function setReaderZoom(pct){
   clearTimeout(readerZoomTimer);
   readerZoomTimer = setTimeout(readerBuild, 50);
 }
+var readerSetTimer = null;
+function readerSettingsChanged(){
+  syncReaderSettingsUI();
+  saveSettings();
+  if (!reader.open) return;
+  clearTimeout(readerSetTimer);
+  readerSetTimer = setTimeout(readerBuild, 50);
+}
+function setReaderSysPct(pct){
+  readerSysPct = Math.max(60, Math.min(150, Math.round(pct)));
+  readerSettingsChanged();
+}
+function setReaderGapPx(px){
+  readerGapPx = Math.max(0, Math.min(64, Math.round(px)));
+  readerSettingsChanged();
+}
+function syncReaderSettingsUI(){
+  var sys = stageEl("readerSysSize"), gap = stageEl("readerGap");
+  if (sys){
+    sys.value = readerSysPct;
+    stageEl("readerSysSizeVal").textContent = readerSysPct + "%";
+  }
+  if (gap){
+    gap.value = readerGapPx;
+    stageEl("readerGapVal").textContent = readerGapPx + " px";
+  }
+  var panel = stageEl("readerSettings"), btn = stageEl("readerSettingsBtn");
+  if (panel) panel.classList.toggle("open", readerSettingsOpen);
+  if (btn){
+    btn.classList.toggle("on", readerSettingsOpen);
+    btn.setAttribute("aria-expanded", readerSettingsOpen);
+  }
+  var info = stageEl("readerRowsInfo");
+  if (info && reader.layout)
+    info.textContent = "max. " + reader.layout.maxRows +
+      " Zeilen/Seite · bis " + reader.layout.maxBars + " Takte/Zeile";
+}
+/* ⤢ Optimal füllen: Beste (maximale) Zeilenzahl für diesen
+   Bildschirm bei aktueller Einstellung nehmen und Systemgröße
+   (notfalls zusätzlich den Abstand) so einstellen, dass genau
+   diese Zeilenzahl die Seitenhöhe füllt. Skaliert wird nur
+   proportional – das System wird nie gestreckt, und ein kurzes
+   Stück wird nicht aufgeblasen (maßgeblich ist die maximale
+   Zeilenzahl, nicht die Zeilenzahl des Stücks). */
+function readerOptimalFill(){
+  if (!reader.open) return;
+  var layout = readerLayout();
+  var rows = Math.max(1, layout.maxRows);
+  var sysH = sheetNames ? 214 : 190;
+  var targetRowH = (layout.areaH - (rows - 1) * readerGapPx) / rows;
+  /* Abrunden und die 1px-Trennlinie je Zeile mitrechnen, sonst
+     sprengt die letzte Zeile die Höhe und fällt auf die nächste
+     Seite. Resthöhe über den Abstand ausgleichen (ebenfalls
+     abgerundet, damit die Zeilenzahl sicher erhalten bleibt). */
+  var pct = Math.floor(((targetRowH - 1) / sysH) / layout.baseScale * 100);
+  readerSysPct = Math.max(60, Math.min(150, pct));
+  if (rows > 1){
+    var rowH = sysH * layout.baseScale * readerSysPct / 100 + 1;
+    var gap = Math.floor((layout.areaH - rows * rowH) / (rows - 1));
+    readerGapPx = Math.max(0, Math.min(64, gap));
+  }
+  syncReaderSettingsUI();
+  saveSettings();
+  readerBuild();
+  stageToast("readerToast",
+    "⤢ Optimal: " + (reader.layout ? reader.layout.maxRows : rows) +
+    " Zeilen/Seite", "", reader);
+}
 function setBandZoom(pct){
   pct = Math.max(30, Math.min(200, Math.round(pct / 5) * 5));
   bandZoom = pct / 100;
@@ -17486,23 +17608,21 @@ function setBandZoom(pct){
 }
 
 /* ---------- 📖 Noten-Viewer ---------- */
-/* Echter Zoom in beide Richtungen: Rauszoomen macht die Noten
-   kleiner UND zeigt mehr Takte pro Zeile UND mehr Zeilen pro
-   Seite; Reinzoomen umgekehrt. Handy hoch ca.: 100 % = 3 Takte/
-   Zeile + 4 Zeilen/Seite, 70 % = 5 Takte + 6 Zeilen, 50 % =
-   6 Takte + 8 Zeilen (doppelt so viele Zeilen wie 100 %),
-   40 % = 8 Takte + 10 Zeilen, 30 % = 11 Takte + 13 Zeilen;
-   quer/Tablet entsprechend mehr Takte. Dichte Takte (viele
-   Anschläge) bekommen über maxWeight automatisch mehr Platz,
-   der Notenabstand ist eng wie im gedruckten Heft (avail/16).
-   Die Zeilen stehen kompakt untereinander (fester kleiner
-   Abstand, siehe #readerSystems). Dass die Seite in der Höhe
-   immer gefüllt ist, regelt readerFitSystems: bei langen
-   Stücken wird die Zeilenhöhe auf eine ganze Zeilenzahl
-   eingerastet (kein Rest unten, keine fehlende Reihe), bei
-   kurzen Stücken werden die Zeilen größer gesetzt statt
-   Leerfläche unten zu lassen. */
-var READER_SYS_GAP = 6;   /* px zwischen den Zeilen, wie im CSS */
+/* Drei getrennte Regler, immer proportional, nie gestreckt:
+   - Noten-Zoom (readerZoomPct): Takte pro Zeile. Rauszoomen =
+     mehr Takte/Zeile (Handy hoch ca. 100 % = bis 4, 70 % = bis 5,
+     50 % = bis 7, 30 % = bis 12), Reinzoomen = weniger.
+   - Systemgröße (readerSysPct): Notengröße. Kleiner = mehr
+     Zeilen/Seite, größer = größere Noten, weniger Zeilen.
+   - Zeilenabstand (readerGapPx): Abstand zwischen den Zeilen.
+   Die beste maximale Zeilenzahl für den Bildschirm wird aus
+   Höhe, Systemgröße und Abstand berechnet (maxRows) und begrenzt
+   die Seiten. Dichte Takte (viele Anschläge) bekommen über
+   maxWeight automatisch mehr Platz, damit Noten nie überlappen,
+   egal wie die Regler kombiniert werden. Die Seite wird NIE
+   durch Strecken gefüllt: Langes Stück = mehr Zeilen füllen die
+   Seite; kurzes Stück = kompakte Zeilen oben, Leerraum unten ist
+   in Ordnung und ehrlicher als ein auseinandergezogenes System. */
 function readerLayout(){
   var page = stageEl("readerPage");
   var areaW = page.clientWidth || window.innerWidth;
@@ -17510,7 +17630,7 @@ function readerLayout(){
   var zoom = readerZoomPct / 100;
   var baseScale = Math.max(0.5, Math.min(1.25,
     Math.min(areaW, areaH * 1.15) / 520));
-  var scale = baseScale * zoom;
+  var scale = baseScale * readerSysPct / 100;
   var W = Math.max(220, Math.round(areaW / scale));
   var keyCount = 0;
   if (reader.data) reader.data.bars.forEach(function(b){
@@ -17520,123 +17640,13 @@ function readerLayout(){
   var avail = W - margin - 14;
   var maxBars = Math.max(1, Math.min(16,
     Math.round(areaW / (112 * zoom))));
-  return { areaW:areaW, areaH:areaH, scale:scale, W:W, margin:margin,
-           keyCount:keyCount, gap:READER_SYS_GAP, zoom:zoom, vExtra:0,
-           maxBars:maxBars, maxBars0:maxBars,
+  var gap = readerGapPx;
+  var rowH = (sheetNames ? 214 : 190) * scale + 1;
+  var maxRows = Math.max(1, Math.floor((areaH + gap) / (rowH + gap)));
+  return { areaW:areaW, areaH:areaH, scale:scale, baseScale:baseScale,
+           W:W, margin:margin, keyCount:keyCount, zoom:zoom, gap:gap,
+           rowH:rowH, maxRows:maxRows, maxBars:maxBars,
            maxWeight:Math.max(6, avail / 16) };
-}
-/* Gerenderte Höhe einer Zeile in px, ohne sie zu zeichnen – gleiche
-   Rechnung wie in drawSystem (Platz für sehr hohe/tiefe Töne). */
-function readerSysHeightPx(sys, layout){
-  var maxRhStep = -99, minBassStep = 99;
-  sys.forEach(function(bar){
-    bar.rh.forEach(function(e){
-      (e.note.pitches || []).forEach(function(p){
-        maxRhStep = Math.max(maxRhStep, p.step);
-      });
-    });
-    bar.bass.forEach(function(e){
-      if (!e.note.clefTreble)
-        (e.note.pitches || []).forEach(function(p){
-          minBassStep = Math.min(minBassStep, p.step);
-        });
-    });
-  });
-  var H = (sheetNames ? 214 : 190) + (layout.vExtra || 0) +
-    Math.max(0, maxRhStep - 39) * 5.5 +
-    Math.max(0, 16 - minBassStep) * 5.5;
-  return H * layout.areaW / layout.W + 1;   /* +1: Trennlinie unten */
-}
-/* Seitenhöhe immer füllen, ohne den Zoom zu schlucken:
-   - Langes Stück (mehr Zeilen, als auf eine Seite passen): Die
-     Zeilenhöhe wird nur leicht eingerastet, damit eine ganze
-     Zeilenzahl die Höhe exakt füllt – kein Rest unten („fehlende
-     Reihe“) und keine Zeile, die halb abgeschnitten wirkt. Die
-     Zeilenzahl selbst kommt vom Zoom (50 % = doppelt so viele
-     Zeilen wie 100 %), sie wird hier NICHT wieder hochskaliert.
-     Eine einzige Zeile auf der nächsten Seite wird vermieden:
-     Passt das ganze Stück mit höchstens 20 % kleineren Zeilen
-     auf eine Seite, wird es so gesetzt.
-   - Kurzes Stück (alles passt auf eine Seite): Die Zeilen werden
-     größer gesetzt, bis die Seite gefüllt ist – erst gleichmäßig
-     (größere Noten, solange der Notenabstand nicht zu eng wird),
-     der Rest als vertikale Zusatzhöhe der Systeme (vExtra, Luft
-     über/zwischen Violin- und Basssystem, Noten unverzerrt).
-     Takte pro Zeile bleibt die vom Zoom gewählte Zahl; nur wenn
-     die Zusatzhöhe absurd groß würde (extrem rausgezoomt bei
-     wenigen Takten), wird auf eine Zeile mehr verteilt. */
-function readerFitSystems(data, layout){
-  layout.vExtra = 0;
-  var systems = buildSystemsFor(data, layout);
-  function applyFactor(factor){
-    layout.W = Math.max(220, Math.round(layout.W / factor));
-    layout.margin = Math.min(62 + layout.keyCount * 14,
-      Math.round(layout.W * 0.34));
-    layout.maxWeight = Math.max(6,
-      (layout.W - layout.margin - 14) / 16);
-    layout.scale = layout.areaW / layout.W;
-    systems = buildSystemsFor(data, layout);
-  }
-  function typicalH(){
-    if (!systems.length) return 1;
-    return systems.reduce(function(a, sys){
-      return a + readerSysHeightPx(sys, layout);
-    }, 0) / systems.length;
-  }
-  if (!systems.length) return systems;
-  var hTyp = typicalH();
-  var rowsFit = Math.max(1, Math.round(
-    (layout.areaH + layout.gap) / (hTyp + layout.gap)));
-  if (systems.length <= rowsFit){
-    /* Kurzes Stück: Seite mit größeren Zeilen füllen */
-    for (var guard = 0; guard < 12; guard++){
-      var S = systems.length;
-      hTyp = typicalH();
-      var targetH = (layout.areaH - 2 - (S - 1) * layout.gap) / S;
-      var f = targetH / hTyp;
-      if (f <= 1){
-        if (f >= 0.82) applyFactor(f);   /* exakt auf Höhe einrasten */
-        break;
-      }
-      var maxSysWeight = Math.max.apply(null, systems.map(function(sys){
-        return sys.reduce(function(a, b){ return a + b.weight; }, 0);
-      }));
-      /* Gleichmäßig hochskalieren, solange je Anschlag noch ca.
-         22 Einheiten Abstand bleiben (sonst quetschen sich die
-         Noten wie früher bei 70 % auf 4 Takten) */
-      var uMax = layout.W / (22 * maxSysWeight + layout.margin + 14);
-      if (f <= uMax && f <= 2.6){ applyFactor(f); break; }
-      var u = Math.max(1, Math.min(f, uMax, 2.6));
-      var Wnew = layout.W / u;
-      var hVirt = hTyp * layout.W / layout.areaW;
-      var vExtra = targetH / (layout.areaW / Wnew) - hVirt;
-      if (vExtra > 420 && layout.maxBars > 3){
-        layout.maxBars--;   /* eine Zeile mehr statt riesiger Luft */
-        systems = buildSystemsFor(data, layout);
-        continue;
-      }
-      if (u > 1.005) applyFactor(u);
-      layout.vExtra = Math.max(0, Math.round(vExtra));
-      break;
-    }
-    return systems;
-  }
-  /* Langes Stück: ganze Zeilenzahl exakt auf die Höhe einrasten */
-  var targetRows = rowsFit;
-  if (systems.length === rowsFit + 1){
-    var hAll = (layout.areaH - (systems.length - 1) * layout.gap) /
-      systems.length;
-    if (hAll / hTyp >= 0.8) targetRows = systems.length;
-  }
-  for (var iter = 0; iter < 3; iter++){
-    hTyp = typicalH();
-    var targetRowH = (layout.areaH - 2 - (targetRows - 1) * layout.gap) /
-      targetRows;
-    var factor = Math.max(0.78, Math.min(1.4, targetRowH / hTyp));
-    if (Math.abs(factor - 1) < 0.0015) break;
-    applyFactor(factor);
-  }
-  return systems;
 }
 function readerBuild(){
   if (!reader.open) return;
@@ -17658,11 +17668,12 @@ function readerBuild(){
   syncZoomUI();
   syncHearUI();
   var layout = readerLayout();
-  var rawSystems = readerFitSystems(data, layout);
+  stageEl("readerSystems").style.gap = layout.gap + "px";
+  var rawSystems = buildSystemsFor(data, layout);
   reader.layout = layout;
   reader.systems = rawSystems.map(function(sys, si){
     var svg = drawSystem(piece, sys, si, layout.margin, data.bars,
-                         layout.W, data, true, layout.vExtra);
+                         layout.W, data, true);
     return { bars:sys, svg:svg, H:svgHeightOf(svg),
              geom:geomFor(sys, layout.margin, layout.W, 0) };
   });
@@ -17670,15 +17681,20 @@ function readerBuild(){
   reader.systems.forEach(function(s){
     Object.keys(s.geom).forEach(function(k){ reader.geom[k] = s.geom[k]; });
   });
-  /* Seiten: so viele Zeilen kompakt untereinander, wie in die Höhe
-     passen (inkl. festem Zeilenabstand) – nie scrollen, kein
-     verteilter Leerraum zwischen den Zeilen */
+  /* Seiten: höchstens maxRows Zeilen (aus Höhe, Systemgröße und
+     Abstand berechnet) in natürlicher Höhe kompakt untereinander –
+     nie scrollen, kein verteilter Leerraum zwischen den Zeilen,
+     kein Strecken zum Füllen. Resthöhe bleibt unten leer (kurzes
+     Stück / letzte Seite) statt die Systeme auseinanderzuziehen.
+     Überhohe Systeme (sehr hohe/tiefe Töne) können eine Seite
+     zusätzlich früher umbrechen lassen. */
   reader.pages = []; reader.pageOfSys = [];
   var page = [], used = 0;
   reader.systems.forEach(function(s, si){
     var h = s.H * layout.areaW / layout.W + 1;
     var add = page.length ? layout.gap + h : h;
-    if (page.length && used + add > layout.areaH + 2){
+    if (page.length && (page.length >= layout.maxRows ||
+        used + add > layout.areaH + 2)){
       reader.pages.push(page); page = []; used = 0; add = h;
     }
     reader.pageOfSys[si] = reader.pages.length;
@@ -17703,6 +17719,7 @@ function readerBuild(){
   reader.beat = Math.max(0, Math.min(data.total || 0, reader.beat || 0));
   var bar = barAtBeat(data, Math.min(reader.beat, Math.max(0, (data.total || 0) - 1e-6)));
   reader.page = reader.pageOfSys[bar.system] || 0;
+  syncReaderSettingsUI();   /* max. Zeilen/Takte für diesen Bildschirm */
   readerRenderPage();
   readerUpdatePlayBtn();
 }
@@ -18078,14 +18095,19 @@ function bandLayout(){
   var visibleUnits = (areaW > areaH ? 860 : 600) / bandZoom;
   band.scaleX = areaW / visibleUnits;
   var maxH = Math.max.apply(null, band.segments.map(function(s){ return s.H; }));
-  /* Höhe gut ausnutzen (Noten vertikal etwas gestreckt), damit das
-     dichtere Band nicht verloren in der Fläche steht */
-  band.scaleY = Math.min(areaH / maxH, band.scaleX * 2);
+  /* Immer proportional skalieren (scaleY = scaleX): Das System wird
+     nie vertikal gestreckt, der Abstand Violin-/Bassschlüssel
+     bleibt fest zur Notengröße. Reicht die Höhe nicht (quer /
+     stark reingezoomt), begrenzt sie den Maßstab in BEIDE
+     Richtungen – dann sind eben etwas mehr Takte sichtbar, statt
+     dass die Noten verzerrt werden. */
+  band.scaleX = Math.min(band.scaleX, areaH / maxH);
+  band.scaleY = band.scaleX;
   var track = stageEl("bandTrack");
   var svgs = track.querySelectorAll("svg");
   band.segments.forEach(function(seg, i){
     if (!svgs[i]) return;
-    svgs[i].setAttribute("preserveAspectRatio", "none");
+    svgs[i].removeAttribute("preserveAspectRatio");
     svgs[i].style.width = (seg.W * band.scaleX) + "px";
     svgs[i].style.height = (seg.H * band.scaleY) + "px";
   });
@@ -18399,6 +18421,20 @@ stageEl("readerZoomOut").addEventListener("click", function(){
 stageEl("readerZoom").addEventListener("input", function(){
   setReaderZoom(+this.value);
 });
+stageEl("readerSettingsBtn").addEventListener("click", function(){
+  readerSettingsOpen = !readerSettingsOpen;
+  syncReaderSettingsUI();
+  saveSettings();
+  /* Fußzeile wird höher/niedriger: Zeilenzahl neu berechnen */
+  requestAnimationFrame(readerBuild);
+});
+stageEl("readerSysSize").addEventListener("input", function(){
+  setReaderSysPct(+this.value);
+});
+stageEl("readerGap").addEventListener("input", function(){
+  setReaderGapPx(+this.value);
+});
+stageEl("readerOptimal").addEventListener("click", readerOptimalFill);
 stageEl("readerAutoPage").addEventListener("click", function(){
   readerAutoPage = !readerAutoPage;
   saveSettings(); readerSyncAutoChip();
@@ -18544,6 +18580,7 @@ document.addEventListener("fullscreenchange", function(){
 });
 readerSyncAutoChip();
 syncZoomUI();   /* gespeicherte Zoom-Level an Slider + Anzeige geben */
+syncReaderSettingsUI();   /* Systemgröße/Abstand/Einstellungen offen */
 
 
 /* ---------- Tabs ---------- */
