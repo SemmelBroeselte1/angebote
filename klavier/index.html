@@ -14,6 +14,13 @@
    Start hängen oder gibt es einen Fehler, bleibt die Pille mit
    Schritt + Fehler stehen (Screenshot genügt zur Diagnose). */
 (function(){
+  /* Versionsinfo: bei jedem Build erhöhen/aktualisieren.
+     Sichtbar klein in der Start-Pille und unten im ⋮-Menü,
+     damit man sofort sieht, ob die neue Version geladen ist. */
+  var APP_VERSION = "v52";
+  var APP_BUILD = "22.12.2026, 08:15 Uhr";
+  window.__appVersion = APP_VERSION;
+  window.__appBuild = APP_BUILD;
   var t0 = Date.now();
   var lite = false, liteWhy = "";
   try {
@@ -52,7 +59,7 @@
     var secs = ((Date.now() - t0) / 1000).toFixed(1).replace(".", ",");
     var txt = document.getElementById("bootStep");
     if (txt) txt.textContent = "🎹 " + boot.step + " · " + secs + " s" +
-      (lite ? " · Lite" : "");
+      (lite ? " · Lite" : "") + " · " + APP_VERSION + " · " + APP_BUILD;
     var err = document.getElementById("bootErr");
     if (err){
       err.textContent = boot.error;
@@ -92,6 +99,8 @@
   });
   var timer = setInterval(function(){ if (!boot.done) render(); }, 300);
   document.addEventListener("DOMContentLoaded", function(){
+    var mv = document.getElementById("menuVersion");
+    if (mv) mv.textContent = "Version " + APP_VERSION + " · " + APP_BUILD;
     render();
     var bLite = document.getElementById("bootLite");
     if (bLite) bLite.addEventListener("click", function(){
@@ -1450,6 +1459,15 @@
     padding:11px 12px; border-radius:11px; min-height:44px; font-size:14.5px;}
   .menu-pop button:active,.menu-pop button.on{background:rgba(255,255,255,.09);}
   .menu-pop button.on{color:var(--gold);}
+  .menu-pop .menu-version{padding:9px 12px 7px; margin-top:4px;
+    border-top:1px solid rgba(255,255,255,.1); font-size:12px;
+    font-weight:600; color:var(--ink-soft); white-space:nowrap;}
+  /* Sichtbarer MIDI-Hinweis direkt unter Status/Verbinden –
+     die Erklärung darf nicht erst weit unten in einer Karte stehen */
+  .midi-hint{margin:10px 0 0; padding:11px 14px; border-radius:14px;
+    background:rgba(248,113,113,.13); border:1.5px solid rgba(248,113,113,.4);
+    color:var(--ink); font-size:14px; font-weight:600; line-height:1.5;}
+  .midi-hint[hidden]{display:none;}
   body .menu-pop #btnLabels{display:flex !important; font-size:14.5px;}
   body .menu-pop #btnLabels::after{content:none;}
   /* Hören-Pill: Beide | R ▼ | L ◆ | Aus */
@@ -1857,7 +1875,7 @@
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#101018"><link rel="apple-touch-icon" href="icon.svg"></head>
 <body>
 <div id="bootPill" role="status" aria-live="polite">
-  <span id="bootStep">🎹 Seite lädt …</span>
+  <span id="bootStep">🎹 Seite lädt … · v52 · 22.12.2026, 08:15 Uhr</span>
   <span id="bootErr" style="display:none"></span>
   <span id="bootActs" style="display:none">
     <button id="bootLite" type="button">🐢 Lite-Modus</button>
@@ -1881,6 +1899,7 @@
     <button id="btnLabels" class="on" type="button" aria-pressed="true" role="menuitem" title="Notennamen auf den Tasten ein/aus">Aa&nbsp; Notennamen</button>
     <button id="btnReload" type="button" role="menuitem" title="Neu laden">🔄 Neu laden</button>
     <button id="btnLite" type="button" role="menuitem" aria-pressed="false" title="Lite-Modus für schwache Geräte (Fire HD): keine Schatten, Filter und Animationen, flache Farben">🐢 Lite-Modus</button>
+    <div class="menu-version" id="menuVersion">Version v52 · 22.12.2026, 08:15 Uhr</div>
   </div>
 </div>
 
@@ -2332,6 +2351,7 @@
         <span class="midi-status"><span class="midi-dot" id="midiDot"></span><span id="midiStatus">Nicht verbunden</span></span>
       <button class="bigbtn" id="btnMidiConnect" type="button">🔌 Verbinden</button>
     </div>
+    <p class="midi-hint" id="midiHint" role="status" aria-live="polite" hidden></p>
     <div class="midi-card playmode-card" id="midiPlayCard">
       <div class="playmode-head">
         <div class="playmode-text">
@@ -13624,6 +13644,32 @@ function setMidiStatus(text, state){
   var dot = document.getElementById("midiDot");
   dot.className = "midi-dot" + (state ? " " + state : "");
 }
+/* Erklärung direkt unter Status/Verbinden (sichtbar ohne Scrollen).
+   Leerer Text blendet den Hinweis aus. */
+function setMidiHint(text){
+  var hint = document.getElementById("midiHint");
+  if (!hint) return;
+  hint.textContent = text || "";
+  hint.hidden = !text;
+}
+/* Browser, in denen Web MIDI auf dem Fire-Tablet erfahrungsgemäß
+   blockiert wird oder den Browser abstürzen lässt. */
+function midiProblemBrowser(){
+  var ua = navigator.userAgent || "";
+  if (/DuckDuckGo/i.test(ua)) return "DuckDuckGo";
+  if (/Silk\//i.test(ua)) return "Silk";
+  return "";
+}
+function midiChromeHint(){
+  var browser = midiProblemBrowser();
+  return "⚠️ MIDI geht in diesem Browser gerade nicht" +
+    (browser ? " (" + browser + " auf dem Fire-Tablet blockiert Web MIDI " +
+      "oft bzw. stürzt dabei ab)" : "") +
+    ". Fürs Casio bitte diese Seite in Chrome (Android) öffnen und dort " +
+    "🔌 Verbinden antippen. Die App läuft hier ohne MIDI normal weiter – " +
+    "Bildschirmtasten, Üben und Noten gehen. Es gibt keinen automatischen " +
+    "Neuversuch; ein weiterer Versuch geht nur per Antippen.";
+}
 function updateMidiDevices(force){
   if (midiUpdatingDevices || midiReleasedForUnload) return;
   midiUpdatingDevices = true;
@@ -13756,6 +13802,7 @@ function updateMidiDevicesNow(force){
   connectBtn.disabled = false;
   connectBtn.textContent = midiConnected
     ? "🔄 Geräte erneut suchen" : "🔌 Verbinden";
+  if (midiConnected) setMidiHint("");
   if (inputs.length && outputs.length)
     setMidiStatus("Verbunden: " + midiLabel(midiOutput), "on");
   else if (inputs.length)
@@ -13775,8 +13822,12 @@ function updateMidiDevicesNow(force){
       "MIDI getrennt (Klavier aus?). Die App läuft normal weiter " +
       "und Neu laden geht jederzeit. Klavier wieder einschalten – " +
       "es wird automatisch erkannt, sonst oben 🔌 Verbinden antippen.";
-  } else
+  } else {
     setMidiStatus("Kein Klavier gefunden – einschalten, Kabel/OTG prüfen, dann 🔌 Verbinden", "err");
+    setMidiHint("MIDI-Zugriff ist da, aber kein Klavier gefunden: Casio " +
+      "einschalten, Kabel in USB-to-Host und OTG-Adapter prüfen, dann " +
+      "einmal 🔌 Verbinden antippen. Die App läuft ohne MIDI weiter.");
+  }
   /* Ausgang weg, aber Eingang noch da und Klang ging ans Piano:
      Wiedergabe stoppen statt Timer ins Leere laufen zu lassen. */
   if (wasConnected && prevOutputId && !midiOutput && midiConnected &&
@@ -13868,6 +13919,8 @@ function onMidiMessage(e){
 }
 var midiConnectPending = false;
 var midiConnectSeq = 0;  /* nur der jüngste Versuch darf übernehmen */
+var midiConnectZombie = false; /* Timeout, aber Browser hat noch nicht geantwortet */
+var midiConnectLastFailAt = 0; /* Entprellen: Doppeltipp = kein 2. nativer Aufruf */
 /* Instrument/Lautstärke/Spielmodus ans verbundene Casio senden. */
 function resendMidiSettings(){
   if (!midiOutput) return;
@@ -13881,44 +13934,89 @@ function resendMidiSettings(){
   syncMidiPlayUI();
 }
 function connectMidi(fromUser){
-  /* Fehlertolerant gekapselt: Browser ohne Web MIDI (Silk,
-     DuckDuckGo, Safari), blockierte Berechtigung, synchron
-     werfende oder nie antwortende requestMIDIAccess-Implementierung
-     dürfen die App niemals einfrieren oder abbrechen – alles
-     andere (Bildschirmtasten, Üben, Noten) läuft weiter. */
+  /* Fehlertolerant gekapselt (Fire-Tablet/DuckDuckGo: „MIDI-Zugriff
+     nicht möglich“, keine Reaktion, dann Browser-Absturz):
+     - requestMIDIAccess() ganz ohne Optionen, also ohne SysEx
+       (sysex:true war nie gesetzt, es stand sysex:false da; ohne
+       Argument gibt es gar keinen SysEx-/Erlaubnis-Sonderpfad).
+     - Genau ein nativer Aufruf pro Antippen, nie eine Retry-
+       Schleife und nie zwei Aufrufe gleichzeitig: Läuft ein
+       Versuch oder hat der Browser nach dem 5-s-Timeout noch gar
+       nicht geantwortet, startet ein weiterer Tipp keinen zweiten
+       nativen Aufruf (das Stapeln lässt DuckDuckGo abstürzen),
+       sondern zeigt nur die Erklärung. Nach einem Fehler ist der
+       Button sofort wieder frei; nur ein Doppeltipp innerhalb von
+       1,5 s wird entprellt.
+     - „Verbinde …“ wird erst gezeichnet, dann (60 ms später) der
+       native Aufruf gemacht – so gibt es immer eine sichtbare
+       Reaktion, auch wenn der Browser danach hängt.
+     - Timeout 5 s: Danach läuft die App normal weiter, Button
+       frei, klare Meldung, welcher Browser geht (Chrome).
+     Alles andere (Bildschirmtasten, Üben, Noten) läuft immer. */
   var btn = document.getElementById("btnMidiConnect");
   var activity = document.getElementById("midiActivity");
+  function freeBtn(){
+    if (btn){ btn.disabled = false; btn.textContent = "🔌 Verbinden"; }
+  }
   function fail(err){
     midiConnectPending = false;
-    if (btn){ btn.disabled = false; btn.textContent = "🔌 Verbinden"; }
+    midiConnectZombie = false;
+    midiConnectLastFailAt = Date.now();
+    freeBtn();
     try { syncLearnCasioChip(); } catch (e) {}
-    setMidiStatus("MIDI-Zugriff nicht möglich", "err");
-    if (activity) activity.textContent =
-      (err && (err.name === "NotAllowedError" || err.name === "SecurityError"))
-      ? "Zugriff abgelehnt: In Chrome unter Website-Einstellungen den MIDI-Zugriff " +
-        "für diese Seite erlauben und erneut verbinden. In der installierten App/PWA " +
-        "ggf. stattdessen im Chrome-Browser öffnen."
-      : "Verbindung fehlgeschlagen" + (err && err.message ? ": " + err.message : "") +
-        " – Kabel/OTG-Adapter prüfen und erneut versuchen.";
+    setMidiStatus("MIDI-Zugriff nicht möglich – bitte Chrome nutzen", "err");
+    var msg = midiChromeHint();
+    if (err && (err.name === "NotAllowedError" || err.name === "SecurityError"))
+      msg += " In Chrome zusätzlich unter Website-Einstellungen den " +
+        "MIDI-Zugriff für diese Seite erlauben.";
+    if (err && (err.name || err.message))
+      msg += " (Fehler: " + (err.name || "") +
+        (err.message ? " – " + err.message : "") + ")";
+    setMidiHint(msg);
+    if (activity) activity.textContent = msg;
+  }
+  if (midiConnectPending) return;   /* ein Versuch läuft schon */
+  if (midiConnectZombie){
+    /* Browser hat auf den letzten Versuch noch nicht geantwortet:
+       kein zweiter nativer Aufruf obendrauf (Absturz-Gefahr). */
+    freeBtn();
+    setMidiStatus("MIDI antwortet nicht – bitte Chrome nutzen", "err");
+    var zmsg = "⚠️ Der Browser hat auf den letzten MIDI-Versuch noch " +
+      "nicht geantwortet, deshalb startet die App keinen zweiten " +
+      "(das lässt DuckDuckGo auf dem Fire-Tablet abstürzen). Die App " +
+      "läuft ohne MIDI normal weiter. Fürs Casio bitte diese Seite " +
+      "in Chrome (Android) öffnen; hier hilft sonst nur Seite neu laden.";
+    setMidiHint(zmsg);
+    if (activity) activity.textContent = zmsg;
+    return;
   }
   if (!navigator.requestMIDIAccess ||
       typeof navigator.requestMIDIAccess !== "function"){
-    setMidiStatus("Web MIDI wird von diesem Browser nicht unterstützt", "err");
-    if (activity) activity.textContent =
-      "Bitte Chrome auf Android verwenden – auf iPhone/iPad kann Safari kein Web MIDI. " +
-      "Alles andere in der App geht auch ohne MIDI.";
-    if (btn) btn.disabled = true;
+    freeBtn();
+    setMidiStatus("Web MIDI geht in diesem Browser nicht – bitte Chrome nutzen", "err");
+    var umsg = midiChromeHint();
+    setMidiHint(umsg);
+    if (activity) activity.textContent = umsg;
     try { syncLearnCasioChip(); } catch (e) {}
     return;
   }
   if (window.isSecureContext === false){
+    freeBtn();
     setMidiStatus("MIDI braucht eine sichere Verbindung (https)", "err");
-    if (activity) activity.textContent =
-      "Diese Seite über https öffnen, dann geht Web MIDI in Chrome auf Android.";
-    if (btn) btn.disabled = true;
+    var smsg = "⚠️ Diese Seite über https in Chrome (Android) öffnen, " +
+      "dann geht Web MIDI. Die App läuft ohne MIDI normal weiter.";
+    setMidiHint(smsg);
+    if (activity) activity.textContent = smsg;
     return;
   }
-  if (midiConnectPending) return;
+  if (fromUser && Date.now() - midiConnectLastFailAt < 1500){
+    /* Doppeltipp direkt nach einem Fehler: kein zweiter nativer
+       Aufruf, nur Erklärung. Button bleibt frei. */
+    freeBtn();
+    setMidiHint(midiChromeHint() +
+      " (Gerade erst fehlgeschlagen – kurz warten, dann ggf. einmal antippen.)");
+    return;
+  }
   if (fromUser){ userInteracted = true; try { audio(); } catch (e) {} }
   /* Verbindung besteht schon: nur Geräteliste frisch lesen statt
      requestMIDIAccess erneut nativ aufzurufen. Findet sich dabei
@@ -13936,52 +14034,69 @@ function connectMidi(fromUser){
   midiConnectPending = true;
   var seq = ++midiConnectSeq;
   if (btn){ btn.disabled = true; btn.textContent = "⏳ Verbinde …"; }
-  var settled = false;
-  /* Timeout 5 s: Antwortet der Browser/das USB-Gerät nicht (z. B.
-     beim nächsten Start nach USB-MIDI-Nutzung), läuft die App
-     normal weiter und der MIDI-Button ist wieder frei – nichts
+  setMidiStatus("Verbinde … (ein Versuch, max. 5 s)", "");
+  setMidiHint("");
+  var settled = false, timedOut = false;
+  /* Timeout 5 s: Antwortet der Browser/das USB-Gerät nicht, läuft
+     die App normal weiter und der Button ist wieder frei – nichts
      wartet auf MIDI. Ein später Erfolg desselben Versuchs wird
-     noch übernommen, ein überholter Versuch nie. */
+     noch übernommen; bis der Browser antwortet, startet aber kein
+     zweiter nativer Aufruf (siehe midiConnectZombie). */
   midiConnectTimer = setTimeout(function(){
     if (settled || seq !== midiConnectSeq) return;
+    timedOut = true;
     midiConnectPending = false;
-    if (btn){ btn.disabled = false; btn.textContent = "🔌 Verbinden"; }
-    setMidiStatus("MIDI antwortet nicht – App läuft weiter", "err");
+    midiConnectZombie = true;
+    freeBtn();
+    setMidiStatus("MIDI antwortet nicht – bitte Chrome nutzen", "err");
     try { syncLearnCasioChip(); } catch (e) {}
-    if (activity) activity.textContent =
-      "MIDI hat in 5 Sekunden nicht geantwortet – die App läuft " +
-      "normal weiter (Bildschirmtasten, Üben, Noten). Ggf. Kabel/" +
-      "OTG-Adapter prüfen, Browser neu starten oder erneut " +
-      "„Verbinden“ antippen.";
+    var tmsg = "⚠️ MIDI hat in 5 Sekunden nicht geantwortet – die App " +
+      "läuft normal weiter (Bildschirmtasten, Üben, Noten) und der " +
+      "Button ist wieder frei. " + midiChromeHint();
+    setMidiHint(tmsg);
+    if (activity) activity.textContent = tmsg;
   }, 5000);
-  var request;
-  try {
-    request = navigator.requestMIDIAccess({ sysex: false });
-  } catch (err){
-    clearTimeout(midiConnectTimer); midiConnectTimer = 0; settled = true; fail(err); return;
-  }
-  /* Manche alte Browser liefern kein Promise zurück. */
-  Promise.resolve(request).then(function(access){
-    if (seq !== midiConnectSeq) return;  /* überholter Versuch */
-    settled = true; clearTimeout(midiConnectTimer); midiConnectTimer = 0;
-    midiConnectPending = false;
-    if (!access || !access.inputs || !access.outputs){
-      fail(new Error("Keine MIDI-Geräte-Liste erhalten")); return;
+  /* Erst „Verbinde …“ zeichnen lassen, dann genau einmal nativ
+     aufrufen – ohne Optionen/SysEx. */
+  setTimeout(function(){
+    if (seq !== midiConnectSeq || midiReleasedForUnload){
+      settled = true;
+      clearTimeout(midiConnectTimer); midiConnectTimer = 0;
+      midiConnectPending = false;
+      return;
     }
-    midiAccess = access;
-    midiReleasedForUnload = false;
-    midiDeviceSig = "";
-    try { access.onstatechange = onMidiStateChange; } catch (e) {}
-    if (btn) btn.disabled = false;
-    updateMidiDevices(true);
-    /* Von Hand verbunden: Instrumenten-Auswahl und Lautstärke
-       sicherheitshalber noch einmal senden, falls am Casio etwas
-       verstellt wurde (auch wenn es derselbe Ausgang wie vorher ist). */
-    if (fromUser && midiOutput) resendMidiSettings();
-  }).catch(function(err){
-    if (seq !== midiConnectSeq) return;  /* überholter Versuch */
-    settled = true; clearTimeout(midiConnectTimer); midiConnectTimer = 0; fail(err);
-  });
+    var request;
+    try {
+      request = navigator.requestMIDIAccess();
+    } catch (err){
+      clearTimeout(midiConnectTimer); midiConnectTimer = 0;
+      settled = true; fail(err); return;
+    }
+    /* Manche alte Browser liefern kein Promise zurück. */
+    Promise.resolve(request).then(function(access){
+      if (seq !== midiConnectSeq) return;  /* überholter Versuch */
+      settled = true; clearTimeout(midiConnectTimer); midiConnectTimer = 0;
+      midiConnectPending = false;
+      midiConnectZombie = false;
+      if (!access || !access.inputs || !access.outputs){
+        fail(new Error("Keine MIDI-Geräte-Liste erhalten")); return;
+      }
+      midiAccess = access;
+      midiReleasedForUnload = false;
+      midiDeviceSig = "";
+      try { access.onstatechange = onMidiStateChange; } catch (e) {}
+      freeBtn();
+      updateMidiDevices(true);
+      /* Von Hand verbunden: Instrumenten-Auswahl und Lautstärke
+         sicherheitshalber noch einmal senden, falls am Casio etwas
+         verstellt wurde (auch wenn es derselbe Ausgang wie vorher ist). */
+      if (fromUser && midiOutput) resendMidiSettings();
+    }).catch(function(err){
+      if (seq !== midiConnectSeq) return;  /* überholter Versuch */
+      settled = true; clearTimeout(midiConnectTimer); midiConnectTimer = 0;
+      fail(err);
+    });
+  }, 60);
 }
 /* Auto-Verbinden bleibt, aber nie im kritischen Startpfad: nur,
    wenn der Zugriff schon einmal erlaubt war (kein Prompt beim
@@ -14077,6 +14192,7 @@ function releaseMidiForUnload(){
   if (midiRefreshTimer){ clearTimeout(midiRefreshTimer); midiRefreshTimer = 0; }
   if (midiConnectTimer){ clearTimeout(midiConnectTimer); midiConnectTimer = 0; }
   midiConnectPending = false;
+  midiConnectZombie = false;
   midiConnectSeq++;            // späte Antworten ignorieren
   try { stopPlayback(); } catch (e) {}
   try { wakeSetReason("midi", false); wakeRelease(); } catch (e) {}
@@ -14130,21 +14246,28 @@ function initMidiUI(){
   initMidiPlayUI();
   syncSoundTargetUI();
   refreshPedalUI();
+  /* Button bleibt frei: Antippen zeigt die Erklärung, statt
+     kommentarlos deaktiviert zu sein. */
   if (window.isSecureContext === false){
     setMidiStatus("MIDI braucht eine sichere Verbindung (https)", "err");
-    document.getElementById("btnMidiConnect").disabled = true;
-    document.getElementById("midiActivity").textContent =
-      "Diese Seite über https öffnen, dann geht Web MIDI in Chrome auf Android.";
+    var imsg = "⚠️ Diese Seite über https in Chrome (Android) öffnen, " +
+      "dann geht Web MIDI. Die App läuft ohne MIDI normal weiter.";
+    setMidiHint(imsg);
+    document.getElementById("midiActivity").textContent = imsg;
     return;
   }
   if (!navigator.requestMIDIAccess){
-    setMidiStatus("Web MIDI wird von diesem Browser nicht unterstützt", "err");
-    document.getElementById("btnMidiConnect").disabled = true;
-    document.getElementById("midiActivity").textContent =
-      "Bitte Chrome auf Android verwenden – auf iPhone/iPad kann Safari kein Web MIDI. " +
-      "Alles andere in der App geht auch ohne MIDI.";
+    setMidiStatus("Web MIDI geht in diesem Browser nicht – bitte Chrome nutzen", "err");
+    var bmsg = midiChromeHint();
+    setMidiHint(bmsg);
+    document.getElementById("midiActivity").textContent = bmsg;
     return;
   }
+  if (midiProblemBrowser() && !midiAccess && !midiConnected)
+    setMidiHint("Hinweis: In " + midiProblemBrowser() + " auf dem " +
+      "Fire-Tablet geht Web MIDI oft nicht bzw. der Browser stürzt " +
+      "dabei ab. Ein Versuch per 🔌 Verbinden ist ok (genau einer, " +
+      "max. 5 s) – fürs Casio am besten Chrome (Android) nutzen.");
   if (!midiAccess) scheduleMidiAutoConnect();
 }
 applySettingsUI();
