@@ -19,8 +19,8 @@
      Kopfzeile neben den Tabs (immer sichtbar), zusätzlich in
      der Start-Pille beim Laden und unten im ⋮-Menü – so sieht
      man sofort, ob die neue Version geladen ist. */
-  var APP_VERSION = "v58";
-  var APP_BUILD = "22.12.2026, 11:54 Uhr";
+  var APP_VERSION = "v59";
+  var APP_BUILD = "22.12.2026, 12:00 Uhr";
   window.__appVersion = APP_VERSION;
   window.__appBuild = APP_BUILD;
   /* Kein Browser-Ausschluss für MIDI: Auch DuckDuckGo/Silk auf dem
@@ -1959,7 +1959,7 @@
 </head>
 <body>
 <div id="bootPill" role="status" aria-live="polite">
-  <span id="bootStep">🎹 Seite lädt … · v58 · 22.12.2026, 11:54 Uhr</span>
+  <span id="bootStep">🎹 Seite lädt … · v59 · 22.12.2026, 12:00 Uhr</span>
   <span id="bootErr" style="display:none"></span>
   <span id="bootActs" style="display:none">
     <button id="bootLite" type="button">🐢 Lite-Modus</button>
@@ -1977,7 +1977,7 @@
     <button id="tabArchive" type="button"><span class="tab-ico">💾 </span>Archiv</button>
   </div>
   <span class="app-version" id="headVersion" role="status"
-        aria-label="Version v58" title="Version v58 · 22.12.2026, 11:54 Uhr">v58</span>
+        aria-label="Version v59" title="Version v59 · 22.12.2026, 12:00 Uhr">v59</span>
   <button id="btnHelp" class="iconbtn" type="button" aria-label="Hilfe zu diesem Bereich" title="Hilfe">ℹ️</button>
   <button id="btnMenu" class="iconbtn" type="button" aria-label="Menü" aria-expanded="false" title="Menü">⋮</button>
   <div class="menu-pop hidden" id="menuPop" role="menu">
@@ -1985,7 +1985,7 @@
     <button id="btnLabels" class="on" type="button" aria-pressed="true" role="menuitem" title="Notennamen auf den Tasten ein/aus">Aa&nbsp; Notennamen</button>
     <button id="btnReload" type="button" role="menuitem" title="Neu laden">🔄 Neu laden</button>
     <button id="btnLite" type="button" role="menuitem" aria-pressed="false" title="Lite-Modus für schwache Geräte (Fire HD): keine Schatten, Filter und Animationen, flache Farben">🐢 Lite-Modus</button>
-    <div class="menu-version" id="menuVersion">Version v58 · 22.12.2026, 11:54 Uhr</div>
+    <div class="menu-version" id="menuVersion">Version v59 · 22.12.2026, 12:00 Uhr</div>
   </div>
 </div>
 
@@ -13170,8 +13170,15 @@ var midiManualOnlyBrowser =
 /* ---------- MIDI-Gerät aus/abgezogen: darf nie hängen ----------
    Klavier ausschalten darf den Browser nicht
    einfrieren und Neu laden muss immer gehen. Darum:
-   - statechange wird entprellt (Burst = eine Aktualisierung nach
-     250 ms, keine Reconnect-Schleife, kein Auto-Neuversuch).
+   - statechange wird stark entprellt (jeder Burst schiebt die
+     Aktualisierung weiter, erst 1,2 s Ruhe löst sie aus; keine
+     Reconnect-Schleife, kein Auto-Neuversuch, kein Testton von
+     selbst). In DuckDuckGo/Silk (Fire) löst statechange gar
+     keine Geräte-Neusuche aus und öffnet keine Ports: Kabel
+     anstecken fror dort den Browser ein, wenn die Seite sofort
+     Ports geöffnet/geschlossen und gesendet hat. Dort steht nur
+     ein Hinweis da, Ports öffnen sich erst nach dem Tipp auf
+     🔌 Verbinden. Kein genereller Ausschluss.
    - An ein ausgeschaltetes/abgezogenes Gerät wird nichts mehr
      gesendet: Der erste fehlgeschlagene/tote Send markiert den
      Ausgang als tot, alle weiteren Sends laufen ins Leere, statt
@@ -13189,7 +13196,8 @@ var midiManualOnlyBrowser =
      an (keine Permission-Query), erst der Tipp auf Verbinden
      startet es, sonst stürzt Neu laden mit Kabel ab. Wird das
      Klavier wieder eingeschaltet, erkennt die offene Verbindung
-     es per statechange von selbst. */
+     es per statechange von selbst (auf dem Fire: Hinweis zeigen,
+     neu gesucht wird erst per Tipp). */
 var midiKnownPorts = {};        // "in:id"/"out:id" -> Port (zum Schließen)
 var midiDeviceSig = "";         // Signatur der Geräteliste (Dedup)
 var midiRefreshTimer = 0;       // Entprell-Timer für statechange
@@ -13198,7 +13206,7 @@ var midiDeadOutputId = null;    // Ausgang, an den nichts mehr geht
 var midiDisconnectAllOffDone = false; // All Notes Off pro Trennung 1×
 var midiReleasedForUnload = false;
 var midiConnectTimer = 0;       // 5-s-Timeout des Verbindens
-var midiAutoTestTimer = 0;      // Testton kurz nach dem Verbinden
+var midiStateChangePending = false; // Gerät geändert, Tipp nötig (Fire)
 /* Null-sichere Ports: DuckDuckGo/Silk liefern in inputs/outputs
    teils null-Einträge (und Ports ohne id/manufacturer/name).
    Darum wird hier nie direkt auf Port-Eigenschaften zugegriffen:
@@ -13290,15 +13298,39 @@ function midiOpenPort(p){
   } catch (e) {}
 }
 function scheduleMidiDeviceRefresh(){
-  if (midiReleasedForUnload || midiRefreshTimer) return;
+  if (midiReleasedForUnload) return;
+  /* Echte Entprellung: Jeder weitere statechange (Kabel anstecken
+     meldet Eingang, Ausgang, ggf. mehrfach) schiebt die Reaktion
+     weiter nach hinten, statt sofort Geräte neu zu suchen und
+     Ports zu öffnen – genau das fror den Fire-Browser ein. */
+  if (midiRefreshTimer) clearTimeout(midiRefreshTimer);
   midiRefreshTimer = setTimeout(function(){
     midiRefreshTimer = 0;
+    if (midiReleasedForUnload) return;
+    if (midiManualOnlyBrowser){
+      /* DuckDuckGo/Silk: keine automatische Neusuche, keine Ports
+         öffnen/schließen, nichts senden. Nur Hinweis + Button
+         frei – neu gesucht wird erst mit dem Tipp. */
+      midiStateChangePending = true;
+      try {
+        var btn = document.getElementById("btnMidiConnect");
+        if (btn){ btn.disabled = false; btn.textContent = "🔌 Verbinden"; }
+        setMidiHint("🔌 MIDI-Gerät geändert (Kabel angesteckt oder " +
+          "Klavier ein-/ausgeschaltet). Damit der Browser nicht " +
+          "einfriert, sucht die App nicht automatisch neu und " +
+          "öffnet keine Ports von selbst. Einmal 🔌 Verbinden " +
+          "antippen – dann wird neu gesucht. Die App läuft " +
+          "bis dahin normal weiter.");
+        midiEnsureTappable();
+      } catch (e) {}
+      return;
+    }
     try { updateMidiDevices(false); } catch (e) {}
-  }, 250);
+  }, midiManualOnlyBrowser ? 1500 : 1200);
 }
 function onMidiStateChange(){
-  /* Burst beim Aus-/Einschalten zu einer Aktualisierung bündeln;
-     die liest dann den aktuellen Stand. Kein Reconnect-Versuch. */
+  /* Nur entprellen, hier nichts lesen/öffnen/senden. Kein
+     Reconnect-Versuch, kein Testton von selbst. */
   scheduleMidiDeviceRefresh();
 }
 function handleMidiOutputDead(out){
@@ -14137,6 +14169,7 @@ function updateMidiDevices(force){
 }
 function updateMidiDevicesNow(force){
   if (!midiAccess) return;
+  midiStateChangePending = false;  /* Neusuche läuft (per Tipp/Auto) */
   var prevInputCount = midiInputCount;
   var wasConnected = midiConnected;
   /* null-Einträge herausfiltern (DuckDuckGo/Silk) */
@@ -14278,20 +14311,9 @@ function updateMidiDevicesNow(force){
     midiPortId(midiOutput) !== prevOutputId);
   if (newOutput && soundTarget === "app")
     setSoundTarget(soundTargetTouched ? "both" : "midi", false);
-  if (newOutput){
-    /* Testton ans Klavier senden, damit man sofort hört, ob der
-       Ausgang wirklich klingt. Kurz warten, bis Instrument und
-       Lautstärke oben gesendet sind; bei Reload/Trennung in der
-       Zwischenzeit nichts mehr senden. */
-    var testOutId = midiPortId(midiOutput);
-    if (midiAutoTestTimer) clearTimeout(midiAutoTestTimer);
-    midiAutoTestTimer = setTimeout(function(){
-      midiAutoTestTimer = 0;
-      if (midiReleasedForUnload || !midiOutput ||
-          midiPortId(midiOutput) !== testOutId) return;
-      try { playMidiTestNotes(); } catch (e) {}
-    }, 600);
-  }
+  /* Kein Testton automatisch: Gesendet wird erst, wenn der Nutzer
+     🎵 Testton antippt oder abspielt – nichts Unerwartetes ans
+     Gerät, gerade nach Kabel-Anstecken auf dem Fire. */
   /* Wake Lock nur mit verbundenem Klavier im Spielmodus. */
   wakeSetReason("midi", pianoPlayMode && midiConnected);
   document.getElementById("btnMidiTest").disabled = !midiOutput;
@@ -14342,7 +14364,7 @@ function updateMidiDevicesNow(force){
         ? " Ausgang: " + midiLabel(midiOutput) + ", Klangziel: " +
           (soundTarget === "midi" ? "🎹 MIDI-Piano"
             : soundTarget === "both" ? "🔊+🎹 Beides" : "🔊 App") +
-          " – Testton kommt gleich ans Klavier."
+          " – 🎵 Testton antippen, wenn du den Ausgang hören willst."
         : " Kein Ausgang gefunden – Ton nur auf dem Tablet.");
   }
   /* Beim ersten erkannten Piano gleich aufs Piano routen (App stumm,
@@ -14356,7 +14378,7 @@ function updateMidiDevicesNow(force){
         ? " Ausgang: " + midiLabel(midiOutput) + ", Klangziel: " +
           (soundTarget === "midi" ? "🎹 MIDI-Piano"
             : soundTarget === "both" ? "🔊+🎹 Beides" : "🔊 App") +
-          " – gleich kommt ein Testton ans Klavier."
+          " – 🎵 Testton antippen, wenn du den Ausgang hören willst."
         : " Kein Ausgang gefunden – Ton nur auf dem Tablet, " +
           "Kabel/OTG prüfen und 🔌 Verbinden antippen.") +
       (pianoPlayMode && inputs.length && outputs.length
@@ -14713,9 +14735,9 @@ function releaseMidiForUnload(){
   midiReleasedForUnload = true;
   if (midiRefreshTimer){ clearTimeout(midiRefreshTimer); midiRefreshTimer = 0; }
   if (midiConnectTimer){ clearTimeout(midiConnectTimer); midiConnectTimer = 0; }
-  if (midiAutoTestTimer){ clearTimeout(midiAutoTestTimer); midiAutoTestTimer = 0; }
   midiConnectPending = false;
   midiConnectZombie = false;
+  midiStateChangePending = false;
   midiConnectSeq++;            // späte Antworten ignorieren
   try { stopPlayback(); } catch (e) {}
   /* Piano nicht stumm zurücklassen: War Local Control aus
