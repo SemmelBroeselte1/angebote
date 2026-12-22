@@ -7,7 +7,12 @@
 <link rel="icon" href="data:," />
 <title>Klavier</title>
 <script>
-/* Diagnose-Balken (v63, Fire HD): unabhaengiges Mini-Skript,
+/* Diagnose-Balken (v64, Fire HD): unabhaengiges Mini-Skript,
+   v64: Puls stoppte nach „Init fertig" (~2,5 s). Darum in Lite
+   nach Init kein Hintergrund mehr (Auto-MIDI, WakeLock, Archiv-
+   IndexedDB, Pieces/Originals, Timer/rAF, ServiceWorker aus,
+   nur Frei) und vor jedem Schritt eine Marke (__diagMark), damit
+   ein Foto zeigt, welcher Schritt zuletzt lief bzw. ausblieb.
    laeuft vor allem anderen (auch vor dem Start-Skript unten),
    nur ES5, keine Abhaengigkeiten, alles in try/catch.
    Zeigt ganz oben: Herzschlag (lebt der Hauptthread?),
@@ -78,7 +83,7 @@
       if (!ensureBar()) return;
       var boot = window.__boot;
       var step = boot ? (boot.done ? "fertig" : boot.step) : "-";
-      var txt = "DIAG " + (window.__appVersion || "v63") +
+      var txt = "DIAG " + (window.__appVersion || "v64") +
         " \u00b7 Puls " + beats +
         " \u00b7 l\u00e4uft " + secs(Date.now() - t0) +
         " \u00b7 max. Blockade " + secs(maxGap) +
@@ -191,8 +196,8 @@
      Kopfzeile neben den Tabs (immer sichtbar), zusaetzlich in
      der Start-Pille beim Laden und unten im ⋮-Menü – so sieht
      man sofort, ob die neue Version geladen ist. */
-  var APP_VERSION = "v63";
-  var APP_BUILD = "22.12.2026, 12:29 Uhr";
+  var APP_VERSION = "v64";
+  var APP_BUILD = "22.12.2026, 13:10 Uhr";
   window.__appVersion = APP_VERSION;
   window.__appBuild = APP_BUILD;
   /* Kein Browser-Ausschluss fuer MIDI: Auch DuckDuckGo/Silk auf
@@ -287,6 +292,8 @@
   }
   window.__bootStep = function(s){
     boot.step = shortErr(s); boot.done = false;
+    try { if (window.__diagMark) window.__diagMark("Start: " + s); }
+    catch (e) {}
     boot.lastBeat = Date.now();
     var p = pill();
     if (p){ p.classList.remove("boot-done", "boot-stuck"); p.style.display = "";
@@ -317,6 +324,9 @@
     p.classList.add("boot-done");
     setTimeout(function(){
       if (boot.done && p.parentNode) p.parentNode.removeChild(p);
+      try { if (window.__diagMark) window.__diagMark(lite
+        ? "Bereit: nur Frei, Hintergrund aus (Lite)"
+        : "Bereit"); } catch (e) {}
     }, 500);
   };
   window.addEventListener("error", function(e){
@@ -334,6 +344,8 @@
     location.replace(base + "?" + params + "&_r=" + Date.now());
   }
   document.addEventListener("DOMContentLoaded", function(){
+    try { if (window.__diagMark)
+      window.__diagMark("DOMContentLoaded"); } catch (e) {}
     var mv = document.getElementById("menuVersion");
     if (mv) mv.textContent = "Version " + APP_VERSION + " · " + APP_BUILD;
     var hv = document.getElementById("headVersion");
@@ -350,33 +362,17 @@
     });
     var bRel = document.getElementById("bootReload");
     if (bRel) bRel.addEventListener("click", function(){
-      reloadWith(lite ? "lite=1" : "v=63");
+      reloadWith(lite ? "lite=1" : "v=64");
     });
-    /* Service Worker in Lite deaktivieren: Ein alter SW der PWA
-       darf auf dem Fire weder alte Staende ausliefern noch den
-       Reload endlos kreisen lassen. Abmelden + Caches leeren,
-       asynchron und fehler-tolerant, blockiert den Start nicht.
-       (Diese Seite registriert selbst keinen Service Worker.) */
-    if (lite){
-      setTimeout(function(){
-        try {
-          if (navigator.serviceWorker &&
-              navigator.serviceWorker.getRegistrations){
-            navigator.serviceWorker.getRegistrations()
-              .then(function(regs){
-                regs.forEach(function(r){ try { r.unregister(); } catch (e) {} });
-              }).catch(function(){});
-          }
-        } catch (e) {}
-        try {
-          if (window.caches && caches.keys){
-            caches.keys().then(function(keys){
-              keys.forEach(function(k){ try { caches.delete(k); } catch (e) {} });
-            }).catch(function(){});
-          }
-        } catch (e) {}
-      }, 0);
-    }
+    /* Service Worker (v64): In Lite wird er nach Init gar nicht
+       mehr angefasst – kein getRegistrations, kein Abmelden, kein
+       Cache-Leeren. Das lief frueher hier im DOMContentLoaded
+       (also nach „Init fertig") und ist ein Hauptverdaechtiger
+       fuers Einfrieren auf dem Fire. Diese Seite registriert
+       selbst keinen Service Worker. */
+    try { if (window.__diagMark) window.__diagMark(lite
+      ? "ServiceWorker: nicht angefasst (Lite)"
+      : "ServiceWorker: nichts zu tun"); } catch (e) {}
   });
 })();
 </script>
@@ -2274,7 +2270,7 @@
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#101018"><link rel="apple-touch-icon" href="icon.svg"></head>
 <body>
 <div id="bootPill" role="status" aria-live="polite">
-  <span id="bootStep">🎹 Seite lädt … · v63 · 22.12.2026, 12:29 Uhr</span>
+  <span id="bootStep">🎹 Seite lädt … · v64 · 22.12.2026, 13:10 Uhr</span>
   <span id="bootErr" style="display:none"></span>
   <span id="bootActs" style="display:none">
     <button id="bootLite" type="button">🐢 Lite · nur Frei</button>
@@ -2292,7 +2288,7 @@
     <button id="tabArchive" type="button"><span class="tab-ico">💾 </span>Archiv</button>
   </div>
   <span class="app-version" id="headVersion" role="status"
-        aria-label="Version v63" title="Version v63 · 22.12.2026, 12:29 Uhr">v63</span>
+        aria-label="Version v64" title="Version v64 · 22.12.2026, 13:10 Uhr">v64</span>
   <button id="btnHelp" class="iconbtn" type="button" aria-label="Hilfe zu diesem Bereich" title="Hilfe">ℹ️</button>
   <button id="btnMenu" class="iconbtn" type="button" aria-label="Menü" aria-expanded="false" title="Menü">⋮</button>
   <div class="menu-pop hidden" id="menuPop" role="menu">
@@ -2300,7 +2296,7 @@
     <button id="btnLabels" class="on" type="button" aria-pressed="true" role="menuitem" title="Notennamen auf den Tasten ein/aus">Aa&nbsp; Notennamen</button>
     <button id="btnReload" type="button" role="menuitem" title="Neu laden">🔄 Neu laden</button>
     <button id="btnLite" type="button" role="menuitem" aria-pressed="false" title="Lite-Modus für schwache Geräte (Fire HD): keine Schatten, Filter und Animationen, flache Farben">🐢 Lite-Modus</button>
-    <div class="menu-version" id="menuVersion">Version v63 · 22.12.2026, 12:29 Uhr</div>
+    <div class="menu-version" id="menuVersion">Version v64 · 22.12.2026, 13:10 Uhr</div>
   </div>
 </div>
 
@@ -4503,10 +4499,27 @@ function customPieceRecord(p){
 }
 function saveCustomPieces(){
   /* Nie gespeicherte eigene Stücke überschreiben, nur weil sie in
-     dieser Sitzung noch nicht lazy geladen wurden. */
+     dieser Sitzung noch nicht lazy geladen wurden. In Lite werden
+     eigene Stücke nicht geladen (v64) – dann gespeicherte Einträge
+     beim Speichern zusammenführen statt sie zu löschen. */
+  var mine = PIECES.filter(function(p){ return p.custom; })
+    .map(customPieceRecord);
+  if (window.__lite && !customRestored){
+    var keep = [];
+    try {
+      var rawList = JSON.parse(lsGet(CUSTOM_PIECES_KEY) || "[]");
+      if (Array.isArray(rawList))
+        keep = rawList.filter(function(r){
+          return r && !mine.some(function(m){ return m.id === r.id; });
+        });
+    } catch (e) {}
+    lsSet(CUSTOM_PIECES_KEY, JSON.stringify(keep.concat(mine)));
+    return;
+  }
   if (!customRestored) restoreCustomPieces();
-  lsSet(CUSTOM_PIECES_KEY, JSON.stringify(PIECES.filter(function(p){ return p.custom; })
-    .map(customPieceRecord)));
+  mine = PIECES.filter(function(p){ return p.custom; })
+    .map(customPieceRecord);
+  lsSet(CUSTOM_PIECES_KEY, JSON.stringify(mine));
 }
 function restoreCustomPieces(){
   if (customRestored) return;
@@ -4539,7 +4552,20 @@ function restoreCustomPieces(){
    } catch (e) { /* defekter Eintrag blockiert die übrigen nicht */ }
   });
 }
-function ensureCustomPieces(){ restoreCustomPieces(); }
+var customLiteMarked = false;
+function ensureCustomPieces(){
+  /* v64 Lite: eigene Stücke (Pieces) nicht laden – nur Frei,
+     kein localStorage-Parse/parseNotes im Hintergrund. */
+  if (window.__lite){
+    if (!customLiteMarked){
+      customLiteMarked = true;
+      try { if (window.__diagMark)
+        window.__diagMark("Eigene Stücke aus (Lite)"); } catch (e) {}
+    }
+    return;
+  }
+  restoreCustomPieces();
+}
 function updateCustomDeleteUI(){
   /* Löschen, MIDI-Export und Archiv-Speichern nur beim ausgewählten
      eigenen (eingetippten) Stück zeigen – im Notenblatt und im
@@ -4597,7 +4623,9 @@ function updateWakeUI(){
     b.setAttribute("aria-pressed", wakeManual);
   });
   var text = "", warn = false;
-  if (wakeWanted()){
+  if (window.__lite && wakeWanted())
+    text = "☀️ Wach halten ist im Lite-Modus aus.";
+  else if (wakeWanted()){
     if (wakeSentinel)
       text = "☀️ Bildschirm bleibt an (" + wakeReasonText() + ").";
     else if (wakeUnsupported){
@@ -4620,7 +4648,18 @@ function wakeRelease(){
   var s = wakeSentinel; wakeSentinel = null;
   if (s){ try { var r = s.release(); if (r && r.catch) r.catch(function(){}); } catch (e) {} }
 }
+var wakeLiteMarked = false;
 function wakeSync(){
+  /* v64 Lite: WakeLock komplett aus – nie navigator.wakeLock
+     anfassen (auch nicht bei visibilitychange/pageshow/Tipp). */
+  if (window.__lite){
+    if (wakeWanted() && !wakeLiteMarked){
+      wakeLiteMarked = true;
+      try { if (window.__diagMark)
+        window.__diagMark("WakeLock aus (Lite)"); } catch (e) {}
+    }
+    updateWakeUI(); return;
+  }
   if (!wakeWanted()){ wakeRelease(); wakeDenied = false; updateWakeUI(); return; }
   if (!userInteracted){ updateWakeUI(); return; }
   if (!navigator.wakeLock || !navigator.wakeLock.request){
@@ -4631,6 +4670,8 @@ function wakeSync(){
   if (wakeSentinel || wakeRequesting){ updateWakeUI(); return; }
   wakeRequesting = true; wakeLastTry = Date.now();
   updateWakeUI();
+  try { if (window.__diagMark)
+    window.__diagMark("WakeLock anfragen …"); } catch (e) {}
   navigator.wakeLock.request("screen").then(function(sentinel){
     wakeRequesting = false;
     if (!wakeWanted()){
@@ -6614,9 +6655,22 @@ var PIECES = [
    parst einmal synchron, danach gilt der Originalsatz; bis
    dahin ehrlich die vereinfachte Fassung. Kein Nachladen, keine
    ausgelagerte Datei. */
-var ORIGINALS = null;
+var ORIGINALS = null, originalsLiteMarked = false;
 function loadOriginals(){
   if (ORIGINALS) return ORIGINALS;
+  /* v64 Lite: Originalsätze (~470 KB JSON) nicht parsen – die
+     vereinfachte Fassung gilt, ehrlich als solche angezeigt. */
+  if (window.__lite){
+    if (!originalsLiteMarked){
+      originalsLiteMarked = true;
+      try { if (window.__diagMark)
+        window.__diagMark("Originals aus (Lite), vereinfacht"); }
+      catch (e) {}
+    }
+    return null;
+  }
+  try { if (window.__diagMark)
+    window.__diagMark("Originals parsen …"); } catch (e) {}
   try {
     var el = document.getElementById("originalsData");
     if (!el) return null;
@@ -7150,6 +7204,7 @@ function resumeLearnClock(){
   learn.nextClickBeat = nextClickAfter(learn.beatPos || 0);
   learn.lastBeatMs = learnBeatMs();
   learn.clockPaused = false;
+  try { if (window.__diagMark) window.__diagMark("Timer: Üben-Uhr"); } catch (e) {}
   learn.clockTimer = setInterval(learnTick, 30);
 }
 function startLearnClock(startBeat){
@@ -7161,6 +7216,7 @@ function startLearnClock(startBeat){
     clickStepBeats();
   learn.lastBeatMs = learnBeatMs();
   learn.clockPaused = false;
+  try { if (window.__diagMark) window.__diagMark("Timer: Üben-Uhr"); } catch (e) {}
   learn.clockTimer = setInterval(learnTick, 30);
 }
 function adjustLearnClockTempo(){
@@ -8972,6 +9028,7 @@ function playSheet(){
   var t0 = performance.now() + 180, ni = 0, hi = 0;
   var ctx0 = AC ? AC.currentTime + 0.18 : 0;
   var totalMs = beatToMs(data.total);
+  try { if (window.__diagMark) window.__diagMark("Timer: Noten-Abspielen"); } catch (e) {}
   sheetSched = setInterval(function(){
     if (AC && AC.state === "suspended") audio();
     var elapsed = performance.now() - t0, horizon = elapsed + 450;
@@ -12207,6 +12264,7 @@ function playMsEvents(events, durationMs, opts){
   var total = Math.max(durationMs || 0,
     sorted.reduce(function(m, ev){ return Math.max(m, ev.t); }, 0));
   var t0 = performance.now() + lead, index = 0;
+  try { if (window.__diagMark) window.__diagMark("Timer: Archiv-Abspielen"); } catch (e) {}
   eventSched = setInterval(function(){
     var elapsed = performance.now() - t0, horizon = elapsed + 450;
     while (index < sorted.length && sorted[index].t <= horizon){
@@ -12355,7 +12413,7 @@ function saveItemToArchive(item){
   /* Erst lazy geladenes Archiv abwarten, damit ein Speichern aus
      Noten/Üben heraus nie einen noch nicht geladenen Bestand
      (v. a. im localStorage-Fallback) überschreibt. */
-  return loadArchiveOnce().then(function(){
+  return loadArchiveOnce(true).then(function(){
     var existing = archiveItems.findIndex(function(x){ return x.id === item.id; });
     if (existing >= 0){
       item.createdAt = archiveItems[existing].createdAt || item.createdAt;
@@ -12787,9 +12845,24 @@ function registerArchiveItemsChunked(items){
     step();
   });
 }
-function loadArchiveOnce(){
+var archiveLiteMarked = false;
+function loadArchiveOnce(explicit){
   if (archiveLoadPromise) return archiveLoadPromise;
   if (archiveLoaded) return Promise.resolve();
+  /* v64 Lite: Archiv/IndexedDB nie im Hintergrund laden (nicht
+     beim Öffnen von Üben/Noten/Studio, nicht in der Liedauswahl).
+     Nur ein ausdrücklicher Archiv-/Speicher-/Backup-Schritt
+     (explicit) darf laden. */
+  if (window.__lite && !explicit){
+    if (!archiveLiteMarked){
+      archiveLiteMarked = true;
+      try { if (window.__diagMark)
+        window.__diagMark("Archiv-IndexedDB aus (Lite)"); } catch (e) {}
+    }
+    return Promise.resolve();
+  }
+  try { if (window.__diagMark)
+    window.__diagMark("Archiv laden (IndexedDB) …"); } catch (e) {}
   archiveLoadPromise = storageLoadArchive().then(function(items){
     var loaded = (items || []).filter(function(item){
       return item && item.id && item.notes;
@@ -12840,7 +12913,7 @@ function wireArchiveNavButtons(){
 function ensureArchiveUI(){
   ensureCustomPieces();
   if (!archiveUiInit) initArchiveUI();
-  loadArchiveOnce();
+  loadArchiveOnce(true);
 }
 function initArchiveUI(){
   if (archiveUiInit) return;
@@ -13021,7 +13094,7 @@ function initArchiveUI(){
   updateArchiveCurrentUI();
   updateImportUI();
   renderArchiveList();
-  loadArchiveOnce();
+  loadArchiveOnce(true);
 }
 
 /* ----- Backup / Geräte-Abgleich (JSON-Export & -Import) -----
@@ -13072,7 +13145,7 @@ function currentSettingsSnapshot(){
 }
 function ensureArchiveLoadedForBackup(){
   ensureCustomPieces();
-  return loadArchiveOnce();
+  return loadArchiveOnce(true);
 }
 function exportBackup(){
   if (backupBusy) return;
@@ -15368,6 +15441,8 @@ function connectMidi(fromUser){
       return;
     }
     var request;
+    try { if (window.__diagMark) window.__diagMark(
+      "MIDI: requestMIDIAccess …"); } catch (e) {}
     try {
       request = navigator.requestMIDIAccess();
     } catch (err){
@@ -15388,6 +15463,8 @@ function connectMidi(fromUser){
          ggf. leere Liste – dann steht da ehrlich „Kein Klavier
          gefunden“ statt eines Absturzes, und alles bleibt tippbar. */
       midiAccess = access;
+      try { if (window.__diagMark)
+        window.__diagMark("MIDI: Zugriff erhalten"); } catch (e) {}
       midiReleasedForUnload = false;
       midiDeviceSig = "";
       try { access.onstatechange = onMidiStateChange; } catch (e) {}
@@ -15421,6 +15498,14 @@ var midiAutoTried = false;
 function scheduleMidiAutoConnect(){
   if (midiAutoTried) return;
   midiAutoTried = true;
+  /* v64 Lite: Auto-MIDI komplett aus – keine Permission-Query,
+     kein requestMIDIAccess, kein Idle-/Timer-Warten nach Init.
+     Manuell per 🔌 Verbinden geht weiterhin (kein Ausschluss). */
+  if (window.__lite){
+    try { if (window.__diagMark)
+      window.__diagMark("Auto-MIDI aus (Lite)"); } catch (e) {}
+    return;
+  }
   /* DuckDuckGo/Silk (Fire): Start fasst MIDI gar nicht an – kein
      Auto-Verbinden und auch keine Permission-Query. Neu laden mit
      verbundenem MIDI stürzte sonst ab / Browser reagierte nicht
@@ -15441,6 +15526,9 @@ function scheduleMidiAutoConnect(){
           window.isSecureContext === false) return;
       if (!navigator.permissions || !navigator.permissions.query) return;
       var answered = false;
+      try { if (window.__diagMark)
+        window.__diagMark("Auto-MIDI: Erlaubnis prüfen …"); }
+      catch (e) {}
       setTimeout(function(){ answered = true; }, 5000);
       Promise.resolve(navigator.permissions.query({ name: "midi" }))
         .then(function(st){
@@ -16520,6 +16608,7 @@ function vizOpen(){
   } catch (e) { /* maximierte Ansicht bleibt */ }
   cancelAnimationFrame(viz.raf);
   viz.lastFrame = 0;
+  try { if (window.__diagMark) window.__diagMark("rAF: Studio"); } catch (e) {}
   viz.raf = requestAnimationFrame(vizFrame);
   vizPlay();
 }
@@ -18096,6 +18185,7 @@ function readerPlay(){
      Geht der Klang ans Casio (MIDI), bleibt es beim Timer, damit
      keine zukünftigen MIDI-Noten unlöschbar in der Warteschlange
      stehen und nach Pause noch erklingen. */
+  try { if (window.__diagMark) window.__diagMark("Timer: Viewer-Abspielen"); } catch (e) {}
   reader.sched = setInterval(function(){
     if (AC && AC.state === "suspended") audio();
     var elapsedMs = reader.startMs + (performance.now() - reader.t0);
@@ -19020,6 +19110,8 @@ syncReaderSettingsUI();   /* Systemgröße/Abstand/Einstellungen offen */
 
 /* ---------- Tabs ---------- */
 function setMode(next){
+  try { if (window.__diagMark)
+    window.__diagMark("Tab: " + next); } catch (e) {}
   if (typeof readerPickClose === "function") readerPickClose();
   if (typeof readerClose === "function") readerClose();
   if (typeof bandClose === "function") bandClose();
@@ -19054,7 +19146,9 @@ function setMode(next){
   if (next !== "free") ensureCustomPieces();
   if (next === "learn" || next === "sheet" || next === "viz" ||
       next === "archive")
-    loadArchiveOnce();   /* async + chunked, Listen frischen danach auf */
+    /* Lite: nur der Archiv-Tab selbst lädt das Archiv (explicit),
+       Üben/Noten/Studio lösen kein IndexedDB aus (v64). */
+    loadArchiveOnce(next === "archive");
   if (next === "learn" || next === "sheet"){
     if (!pieceInitDone){
       buildDiffFilters();
@@ -19100,10 +19194,14 @@ try { if (window.__diagMark) window.__diagMark("Tabs verdrahtet"); } catch (e) {
 /* Start-Init: alle Bloecke sind gelaufen. */
 (function(){
   "use strict";
+  try { if (window.__diagMark)
+    window.__diagMark("Init: Archiv-Knöpfe"); } catch (e) {}
   try {
     if (typeof wireArchiveNavButtons === "function")
       wireArchiveNavButtons();
   } catch (e) {}
+  try { if (window.__diagMark)
+    window.__diagMark("Init: Klaviatur"); } catch (e) {}
   try {
     if (typeof applyKeyboardLayout === "function")
       applyKeyboardLayout(!window.__freeReady);
@@ -19112,6 +19210,8 @@ try { if (window.__diagMark) window.__diagMark("Tabs verdrahtet"); } catch (e) {
     window.__bootError("Klaviatur: " +
       window.__shortErr(e && e.message ? e.message : e));
   }
+  try { if (window.__diagMark)
+    window.__diagMark("Init: App bereit melden"); } catch (e) {}
   if (window.__flushFullApp) window.__flushFullApp();
   /* Gab es unterwegs einen Fehler, bleibt die kurze Meldung
      mit den Knoepfen stehen statt still zu verschwinden. */
@@ -19121,5 +19221,5 @@ try { if (window.__diagMark) window.__diagMark("Tabs verdrahtet"); } catch (e) {
   try { if (window.__diagMark) window.__diagMark("Init fertig"); } catch (e) {}
 })();
 </script>
-</body>
+<script>if('serviceWorker' in navigator && !location.search.includes('lite=1')){navigator.serviceWorker.register('sw.js').catch(()=>{})}</script></body>
 </html>
