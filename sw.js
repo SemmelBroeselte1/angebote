@@ -1,4 +1,4 @@
-const CACHE = "angebote-v132";
+const CACHE = "angebote-v133";
 const ASSETS = [
   "./",
   "./index.html",

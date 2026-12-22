@@ -7,7 +7,14 @@
 <link rel="icon" href="data:," />
 <title>Klavier</title>
 <script>
-/* Diagnose-Balken (v66, Fire HD): unabhaengiges Mini-Skript,
+/* Diagnose-Balken (v67, Fire HD): unabhaengiges Mini-Skript,
+   v67: Tastendruck fror trotz sanftem Audio-Start weiter ein
+   (Tabs danach tot). Darum in Lite nur noch ein einfacher
+   Oszillator-Ton: ein Ton (monophon), keine Effekte, keine
+   Stimmen/Obertoene, AudioContext + Oszillator werden genau
+   einmal erzeugt und dann nur umgestimmt. Der Ton-Schalter
+   (Frei-Kopfzeile / Menue) schaltet ihn zum Testen aus/ein;
+   aus = nur Anzeige + MIDI, Kontext bleibt bestehen.
    v66: Puls 13 / Bilder 186, friert weiter ein (~3,3 s). Der
    Balken selbst (250-ms-Intervall, rAF-Bilderzaehler, staendiges
    Neuzeichnen) ist jetzt Verdaechtiger und schaltet sich nach
@@ -103,7 +110,7 @@
       if (!ensureBar()) return;
       var boot = window.__boot;
       var step = boot ? (boot.done ? "fertig" : boot.step) : "-";
-      var txt = "DIAG " + (window.__appVersion || "v66") +
+      var txt = "DIAG " + (window.__appVersion || "v67") +
         " \u00b7 Puls " + beats +
         " \u00b7 Bilder " + frames +
         " \u00b7 l\u00e4uft " + secs(Date.now() - t0) +
@@ -278,8 +285,8 @@
      Kopfzeile neben den Tabs (immer sichtbar), zusaetzlich in
      der Start-Pille beim Laden und unten im ⋮-Menü – so sieht
      man sofort, ob die neue Version geladen ist. */
-  var APP_VERSION = "v66";
-  var APP_BUILD = "22.12.2026, 13:44 Uhr";
+  var APP_VERSION = "v67";
+  var APP_BUILD = "22.12.2026, 13:55 Uhr";
   window.__appVersion = APP_VERSION;
   window.__appBuild = APP_BUILD;
   /* Kein Browser-Ausschluss fuer MIDI: Auch DuckDuckGo/Silk auf
@@ -444,7 +451,7 @@
     });
     var bRel = document.getElementById("bootReload");
     if (bRel) bRel.addEventListener("click", function(){
-      reloadWith(lite ? "lite=1" : "v=66");
+      reloadWith(lite ? "lite=1" : "v=67");
     });
     /* Service Worker (v64): In Lite wird er nach Init gar nicht
        mehr angefasst – kein getRegistrations, kein Abmelden, kein
@@ -2154,11 +2161,12 @@
   #bandMsg{min-height:2.6em; white-space:normal;}
   @media (max-width:560px){
     .free-head{display:grid; grid-template-columns:minmax(0,1fr) auto auto;
-      grid-template-areas:"note wach fokus" "pill pill pill";
+      grid-template-areas:"note wach fokus" "pill pill ton";
       column-gap:6px; row-gap:6px; align-items:center;}
     .free-head .lastnote{grid-area:note; min-height:32px;}
     .free-head .wake-toggle{grid-area:wach;}
     .free-head #btnFocus{grid-area:fokus;}
+    .free-head #btnLiteSound{grid-area:ton; justify-self:end;}
     .free-head .hear-pill,.free-head .hear-label{grid-area:pill; justify-self:start;}
     /* Statistik bleibt einzeilig: feste Spaltenanteile statt
        wachsender Zahlenbreiten, nichts läuft aus dem Bild. */
@@ -2387,6 +2395,12 @@
   html.lite .keys, html.lite .key, html.lite .viz-key,
   html.lite .band-key, html.lite .ed-key{
     pointer-events:auto !important; touch-action:none;}
+  /* v67 Ton-Schalter (nur Lite): WebAudio bleibt aus, bis er
+     zum Testen eingeschaltet wird. Ohne Lite gar nicht zeigen –
+     dort klingt die App wie bisher. */
+  html:not(.lite) .lite-sound-toggle{display:none !important;}
+  .free-head #btnLiteSound{min-height:36px; padding:5px 12px;
+    font-size:13px; white-space:nowrap; flex:none;}
   /* Handy: kleinere Schatten = weniger Paint-Last beim Scrollen
      und Abspielen (Samsung A55 u. a.), Optik bleibt gleich. */
   @media (max-width:700px){
@@ -2396,7 +2410,7 @@
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#101018"><link rel="apple-touch-icon" href="icon.svg"></head>
 <body>
 <div id="bootPill" role="status" aria-live="polite">
-  <span id="bootStep">🎹 Seite lädt … · v66 · 22.12.2026, 13:44 Uhr</span>
+  <span id="bootStep">🎹 Seite lädt … · v67 · 22.12.2026, 13:55 Uhr</span>
   <span id="bootErr" style="display:none"></span>
   <span id="bootActs" style="display:none">
     <button id="bootLite" type="button">🐢 Lite · nur Frei</button>
@@ -2414,7 +2428,7 @@
     <button id="tabArchive" type="button"><span class="tab-ico">💾 </span>Archiv</button>
   </div>
   <span class="app-version" id="headVersion" role="status"
-        aria-label="Version v66" title="Version v66 · 22.12.2026, 13:44 Uhr">v66</span>
+        aria-label="Version v67" title="Version v67 · 22.12.2026, 13:55 Uhr">v67</span>
   <button id="btnHelp" class="iconbtn" type="button" aria-label="Hilfe zu diesem Bereich" title="Hilfe">ℹ️</button>
   <button id="btnMenu" class="iconbtn" type="button" aria-label="Menü" aria-expanded="false" title="Menü">⋮</button>
   <div class="menu-pop hidden" id="menuPop" role="menu">
@@ -2422,7 +2436,8 @@
     <button id="btnLabels" class="on" type="button" aria-pressed="true" role="menuitem" title="Notennamen auf den Tasten ein/aus">Aa&nbsp; Notennamen</button>
     <button id="btnReload" type="button" role="menuitem" title="Neu laden">🔄 Neu laden</button>
     <button id="btnLite" type="button" role="menuitem" aria-pressed="false" title="Lite-Modus für schwache Geräte (Fire HD): keine Schatten, Filter und Animationen, flache Farben">🐢 Lite-Modus</button>
-    <div class="menu-version" id="menuVersion">Version v66 · 22.12.2026, 13:44 Uhr</div>
+    <button id="btnLiteSoundMenu" class="lite-sound-toggle" type="button" role="menuitem" aria-pressed="true" title="Einfacher Ton im Lite-Modus (ein Oszillator, keine Effekte): Antippen schaltet ihn aus – Anzeige und MIDI ans Casio gehen weiter.">🔊 Ton an</button>
+    <div class="menu-version" id="menuVersion">Version v67 · 22.12.2026, 13:55 Uhr</div>
   </div>
 </div>
 
@@ -2447,6 +2462,8 @@
       <button class="chip wake-toggle" type="button" aria-pressed="false" title="Bildschirm wach halten – verhindert, dass der Bildschirm ausgeht und die Musik stoppt">☀️ Wach</button>
       <button class="chip" id="btnFocus" type="button" aria-pressed="false"
         title="Steuerleiste ein-/ausklappen, damit die Klaviertastatur mehr Platz hat">⛶ Fokus</button>
+      <button class="chip lite-sound-toggle" id="btnLiteSound" type="button" aria-pressed="true"
+        title="Einfacher Ton im Lite-Modus (ein Oszillator, keine Effekte): Antippen schaltet ihn aus – Anzeige und MIDI ans Casio gehen weiter.">🔊 Ton an</button>
     </div>
     <div class="ctl-grid">
       <div class="ctl-row">
@@ -2499,6 +2516,17 @@
           Bildschirm-Timeout verlängern. iPhone/iPad: <b>Einstellungen → Anzeige &amp;
           Helligkeit → Automatische Sperre</b> auf länger oder „Nie“ stellen und den
           Stromsparmodus ausschalten.</p>
+      </details>
+      <details class="help-details">
+        <summary>🔊 Einfacher Ton im Lite-Modus (Fire)?</summary>
+        <p>Im <b>Lite-Modus</b> (Fire/Silk) klingt die App bewusst ganz
+          einfach: <b>ein Oszillator-Ton</b> (immer nur ein Ton, keine
+          Effekte, keine Instrumente), der AudioContext wird nur
+          <b>einmal</b> erzeugt und dann nur umgestimmt – so bleibt der
+          Browser beim Tastendruck leicht und die Tabs bedienbar.
+          Anzeige und <b>MIDI ans Casio</b> gehen wie bisher. Mit
+          <b>🔊 Ton an / 🔇 Ton aus</b> oben kannst du den Ton zum Testen
+          aus- und wieder einschalten; aus heißt nur Anzeige + MIDI.</p>
       </details>
       <details class="help-details">
         <summary>🎻 Andere Instrumente?</summary>
@@ -4858,94 +4886,196 @@ updateWakeUI();
 
 /* ---------- Audio ---------- */
 var AC = null, master = null;
-/* v66 Lite (Fire/Silk): Puls lief weiter, erst der Tastendruck
-   fror ein – WebAudio-Start im Tastendruck ist der Verdacht.
-   Darum in Lite: Audio erst nach einem echten Tap und dann
-   langsam in kleinen Schritten (nie synchron im Tastendruck),
-   kleiner Buffer (latencyHint 30 ms), gar keine Effekte (kein
-   Kompressor, kein Hall, pro Stimme kein Filter/Rauschen/
-   Vibrato, max. 3 Obertöne). Klappt der Start nicht (kein
-   WebAudio, Konstruktor/Resume-Fehler, bleibt suspended),
-   bleibt die App ehrlich stumm weiter benutzbar: Anzeige,
-   Üben-Logik und MIDI ans Casio laufen ohne Ton weiter,
-   statt bei jedem Ton erneut zu hängen. */
-var audioBroken = false, audioStarting = false, audioQueue = [];
+/* v67 Lite (Fire/Silk): Auch der sanfte Audio-Start (v66) fror
+   beim Tastendruck ein, danach gingen die Tabs nicht mehr –
+   aber Sound am Tablet muss gehen. Darum in Lite nur noch ein
+   einfacher Oszillator-Ton:
+   - AudioContext, Master-Gain, EIN Oszillator und EIN Gain
+     werden genau einmal erzeugt (erster Tastendruck / Play /
+     Ton-Schalter) und danach nie wieder neu gebaut oder
+     geschlossen; ein Tastendruck stimmt den Oszillator nur um
+     und setzt die Lautstärke-Hüllkurve.
+   - Ein Ton: monophon, der neue Anschlag ersetzt den alten.
+     Keine Effekte, kein Filter, kein Hall, kein Kompressor,
+     keine Obertöne, keine Instrumenten-Rezepte, keine
+     Warteschlange, kein Resume bei jedem Ton (nur gedrosselt,
+     falls der Kontext steht).
+   - Ton-Schalter (Frei-Kopfzeile / ⋮-Menü) zum Testen:
+     „Ton aus“ = nur Anzeige + MIDI ans Casio, der Kontext
+     bleibt bestehen; „Ton an“ nutzt denselben Kontext weiter
+     und spielt einen kurzen Testton.
+   Ohne Lite ändert sich nichts: voller Klang wie bisher. */
+var audioBroken = false, audioStarting = false;
+var liteSoundOn = true;       /* einfacher Ton ist Standard in Lite */
+var liteOsc = null, liteGain = null, liteOscMidi = null;
+var liteStopGen = 0;          /* verwirft vorgeplante Lite-Töne */
+var liteResumeAt = 0;
+function liteSoundOff(){ return !!window.__lite && !liteSoundOn; }
+window.__liteSoundState = function(){
+  return { lite: !!window.__lite, on: liteSoundOn,
+           hasAC: !!AC, osc: !!liteOsc, midi: liteOscMidi };
+};
+function syncLiteSoundUI(){
+  document.querySelectorAll(".lite-sound-toggle").forEach(function(b){
+    b.classList.toggle("on", liteSoundOn);
+    b.setAttribute("aria-pressed", liteSoundOn ? "true" : "false");
+    b.textContent = liteSoundOn ? "🔊 Ton an" : "🔇 Ton aus";
+    b.title = liteSoundOn
+      ? "Einfacher Ton im Lite-Modus (ein Oszillator, keine Effekte): Antippen schaltet ihn aus – Anzeige und MIDI ans Casio gehen weiter."
+      : "Ton einschalten: einfacher Oszillator-Ton (ein Ton, keine Effekte). Ohne Ton geht nur Anzeige und MIDI ans Casio.";
+  });
+  if (window.__lite){
+    var sub = document.getElementById("lastNoteSub");
+    if (sub) sub.textContent = liteSoundOn
+      ? "Einfacher Ton (Lite) – Taste antippen"
+      : "Ton aus (Lite) – Anzeige/MIDI geht";
+  }
+}
+function liteToneStop(){
+  liteStopGen++; liteOscMidi = null;
+  if (AC && liteGain){
+    try {
+      var t = AC.currentTime, g = liteGain.gain;
+      g.cancelScheduledValues(t);
+      g.setValueAtTime(Math.max(g.value, 0.0008), t);
+      g.exponentialRampToValueAtTime(0.0008, t + 0.04);
+    } catch (e) {}
+  }
+}
+function setLiteSound(on){
+  liteSoundOn = !!on;
+  audioBroken = false;
+  if (!liteSoundOn){
+    liteToneStop();           /* Kontext bleibt bestehen (einmal) */
+    try { if (window.__diagMark)
+      window.__diagMark("Ton aus (Lite): nur Anzeige/MIDI");
+    } catch (e) {}
+  } else {
+    userInteracted = true;
+    liteStopGen++;
+    try { if (window.__diagMark)
+      window.__diagMark("Ton an (Lite): einfacher Oszillator-Ton");
+    } catch (e) {}
+    liteBeep(523.25, 0.18, 0.35);   /* kurzer Testton C5 */
+  }
+  syncLiteSoundUI();
+}
 function audioFailLite(why){
+  if (liteSoundOff()) return; /* inzwischen ausgeschaltet: kein Fehler */
   if (audioBroken) return;
-  audioBroken = true; audioStarting = false; audioQueue = [];
-  try { if (AC && AC.close) AC.close(); } catch (e) {}
-  AC = null; master = null;
+  audioBroken = true;
+  liteOscMidi = null;
   try { if (window.__diagMark)
-    window.__diagMark("Audio aus (Lite, stumm/MIDI): " + why);
+    window.__diagMark("Ton geht nicht (Lite, Anzeige/MIDI): " + why);
   } catch (e) {}
   try {
     var sub = document.getElementById("lastNoteSub");
-    if (sub) sub.textContent = "Ton aus (Lite) – Anzeige/MIDI geht";
+    if (sub) sub.textContent = "Ton geht nicht (Lite) – Anzeige/MIDI geht";
   } catch (e) {}
 }
-function flushAudioQueue(){
-  var q = audioQueue; audioQueue = [];
-  var now = Date.now();
-  q.forEach(function(n){
-    if (now - n.at > 2000) return;   /* zu alt: nicht nachklingen */
-    startVoiceNow(n.midi, n.vel, n.inst, 0);
-    /* Taste schon losgelassen: Anschlag trotzdem kurz ausklingen
-       lassen statt ihn zu verschlucken. */
-    if (!appHeld[n.midi])
-      setTimeout(function(){ stopVoice(n.midi, 0.9); }, 60);
-  });
-}
-function startAudioLite(){
-  if (audioStarting || AC || audioBroken) return;
-  audioStarting = true;
-  try { if (window.__diagMark)
-    window.__diagMark("Audio startet sanft (Lite) …"); } catch (e) {}
-  /* Schritt 1 erst nach dem Tap (30 ms später, eigener Task):
-     nur der Kontext mit kleinem Buffer, sonst nichts. */
-  setTimeout(function(){
-    var Ctor = window.AudioContext || window.webkitAudioContext;
-    if (!Ctor){ audioFailLite("kein WebAudio"); return; }
-    try { AC = new Ctor({ latencyHint: 0.03 }); }
-    catch (e1) {
-      try { AC = new Ctor(); }
-      catch (e2) { audioFailLite("Start fehlgeschlagen"); return; }
+/* AudioContext + Oszillator genau einmal erzeugen, danach nur
+   noch wiederverwenden. Kein latencyHint, keine Effekte. */
+function ensureLiteAudio(){
+  if (liteSoundOff() || audioBroken || !userInteracted) return null;
+  try {
+    if (!AC){
+      var Ctor = window.AudioContext || window.webkitAudioContext;
+      if (!Ctor){ audioFailLite("kein WebAudio"); return null; }
+      AC = new Ctor();
+      master = AC.createGain(); master.gain.value = 0.9;
+      master.connect(AC.destination);
+      try { if (window.__diagMark)
+        window.__diagMark("AudioContext einmal erzeugt (Lite)");
+      } catch (e) {}
     }
-    /* Schritt 2: nur Master-Gain direkt ans Ziel, keine Effekte,
-       dann Resume. Erste Töne warten in der Warteschlange. */
+    if (!liteOsc){
+      liteGain = AC.createGain(); liteGain.gain.value = 0.0008;
+      liteGain.connect(master);
+      liteOsc = AC.createOscillator();
+      liteOsc.type = "triangle"; liteOsc.frequency.value = 440;
+      liteOsc.connect(liteGain); liteOsc.start();
+    }
+    if (AC.state === "suspended" &&
+        Date.now() - liteResumeAt > 1000){
+      liteResumeAt = Date.now();
+      var p = AC.resume ? AC.resume() : null;
+      if (p && p.catch) p.catch(function(){
+        audioFailLite("Resume abgelehnt");
+      });
+    }
+  } catch (e) {
+    audioFailLite("Start fehlgeschlagen");
+    return null;
+  }
+  return AC;
+}
+function liteToneOnNow(midi, vel){
+  if (liteSoundOff() || !AC || !liteOsc || !liteGain) return;
+  liteOscMidi = midi;
+  try {
+    var t = AC.currentTime;
+    var f = 440 * Math.pow(2, (midi - 69) / 12);
+    liteOsc.frequency.cancelScheduledValues(t);
+    liteOsc.frequency.setValueAtTime(f, t);
+    var g = liteGain.gain;
+    g.cancelScheduledValues(t);
+    g.setValueAtTime(0.0008, t);
+    g.linearRampToValueAtTime(
+      Math.max(0.05, Math.min(0.32, (vel || 0.9) * 0.32)), t + 0.012);
+    /* Wie ein Klavier ausklingen lassen, auch wenn die Taste
+       gehalten wird – ein Ton, keine Dauer-Schleife. */
+    g.exponentialRampToValueAtTime(0.0008, t + 1.6);
+  } catch (e) {}
+}
+function liteToneOn(midi, vel, whenCtx){
+  if (liteSoundOff()) return;
+  if (!ensureLiteAudio()) return;
+  var delay = whenCtx ? (whenCtx - AC.currentTime) * 1000 : 0;
+  if (delay > 30){
+    /* Abspielen plant Töne auf der Audio-Uhr vor: denselben
+       einen Oszillator per Timer umstimmen. Stopp/Ton-aus
+       (liteStopGen) verwirft vorgeplante Töne. */
+    var gen = liteStopGen;
     setTimeout(function(){
-      try {
-        master = AC.createGain(); master.gain.value = 0.85;
-        master.connect(AC.destination);
-      } catch (e) { audioFailLite("Master fehlgeschlagen"); return; }
-      var done = function(){
-        audioStarting = false;
-        try { if (window.__diagMark)
-          window.__diagMark("Audio bereit (Lite, ohne Effekte)");
-        } catch (e) {}
-        flushAudioQueue();
-      };
-      try {
-        var p = AC.resume ? AC.resume() : null;
-        if (p && p.then) p.then(done, function(){
-          audioFailLite("Resume abgelehnt");
-        });
-        else done();
-      } catch (e) { audioFailLite("Resume fehlgeschlagen"); return; }
-      /* Bleibt der Kontext trotz Tap stumm stehen, nicht bei
-         jedem Ton erneut versuchen: stumm/MIDI-Fallback. */
-      setTimeout(function(){
-        if (AC && AC.state !== "running" && !audioBroken &&
-            document.visibilityState === "visible")
-          audioFailLite("Audio bleibt " + AC.state);
-      }, 2500);
-    }, 30);
-  }, 30);
+      if (gen === liteStopGen) liteToneOnNow(midi, vel);
+    }, delay);
+    return;
+  }
+  liteToneOnNow(midi, vel);
+}
+function liteToneOff(midi){
+  if (liteOscMidi !== midi) return;
+  liteOscMidi = null;
+  if (AC && liteGain){
+    try {
+      var t = AC.currentTime, g = liteGain.gain;
+      g.cancelScheduledValues(t);
+      g.setValueAtTime(Math.max(g.value, 0.0008), t);
+      g.exponentialRampToValueAtTime(0.0008, t + 0.12);
+    } catch (e) {}
+  }
+}
+/* Metronom/Vorzählen/Testton: derselbe eine Oszillator. */
+function liteBeep(freqHz, peak, dur){
+  if (liteSoundOff() || !ensureLiteAudio()) return;
+  liteOscMidi = null;
+  try {
+    var t = AC.currentTime;
+    liteOsc.frequency.cancelScheduledValues(t);
+    liteOsc.frequency.setValueAtTime(freqHz, t);
+    var g = liteGain.gain;
+    g.cancelScheduledValues(t);
+    g.setValueAtTime(0.0008, t);
+    g.linearRampToValueAtTime(peak || 0.15, t + 0.01);
+    g.exponentialRampToValueAtTime(0.0008, t + (dur || 0.12));
+  } catch (e) {}
 }
 function audio(){
+  if (liteSoundOff()) return null;
+  if (window.__lite) return ensureLiteAudio();
   if (audioBroken) return null;
   if (!AC && !userInteracted) return null;  /* nie automatisch erzeugen */
   if (!AC){
-    if (window.__lite){ startAudioLite(); return null; }
     AC = new (window.AudioContext || window.webkitAudioContext)();
     master = AC.createGain(); master.gain.value = 0.9;
     var comp = AC.createDynamicsCompressor();
@@ -4965,24 +5095,24 @@ function audio(){
   if (AC.state === "suspended" && !audioStarting){
     try {
       var p = AC.resume();
-      if (p && p.catch) p.catch(function(){
-        if (window.__lite) audioFailLite("Resume abgelehnt");
-      });
-    } catch (e) {
-      if (window.__lite) audioFailLite("Resume fehlgeschlagen");
-    }
+      if (p && p.catch) p.catch(function(){});
+    } catch (e) {}
   }
   return AC;
 }
-/* Lite: erster Tap irgendwo (Tab, Knopf, Taste) startet Audio
-   sanft im Hintergrund, damit der erste Tastendruck nicht den
-   ganzen WebAudio-Start synchron tragen muss. */
-if (window.__lite){
-  ["pointerdown", "touchstart"].forEach(function(name){
-    document.addEventListener(name, function(){
-      if (!AC && !audioBroken && userInteracted) audio();
-    }, true);
+/* Ton-Schalter (nur Lite sichtbar): aus = Anzeige/MIDI,
+   an = einfacher Oszillator-Ton mit Testton. */
+document.querySelectorAll(".lite-sound-toggle").forEach(function(b){
+  b.addEventListener("click", function(){
+    userInteracted = true;
+    setLiteSound(!liteSoundOn);
   });
+});
+syncLiteSoundUI();
+if (window.__lite){
+  try { if (window.__diagMark)
+    window.__diagMark("Ton an (Lite): einfacher Oszillator, Context einmal");
+  } catch (e) {}
 }
 function freq(midi){ return 440 * Math.pow(2, (midi - 69) / 12); }
 
@@ -5083,26 +5213,19 @@ function stealOldestVoice(){
   if (victim !== null) stopVoice(+victim, 0.04);
 }
 function startVoice(midi, vel, inst, whenCtx){
-  audio();
-  if (!AC || !master){
-    /* Lite: Audio startet noch sanft nach dem ersten Tap – die
-       ersten Anschläge merken (max. 8, gleiche Tonhöhe ersetzt)
-       und bei Bereitschaft spielen, statt sie zu verlieren.
-       Ist Audio kaputt (Fallback), bleibt es still stumm. */
-    if (window.__lite && !audioBroken && userInteracted){
-      audioQueue = audioQueue.filter(function(n){
-        return n.midi !== midi;
-      });
-      if (audioQueue.length < 8)
-        audioQueue.push({ midi:midi, vel:vel, inst:inst,
-                          at:Date.now() });
-    }
+  /* v67 Lite: ein einfacher Oszillator-Ton (monophon), keine
+     Instrumenten-Stimme. „Ton aus“: gar kein Ton – Anzeige und
+     MIDI laufen in pressMidi unabhängig weiter. */
+  if (window.__lite){
+    if (liteSoundOn) liteToneOn(midi, vel, whenCtx);
     return;
   }
+  audio();
+  if (!AC || !master) return;
   startVoiceNow(midi, vel, inst, whenCtx);
 }
 function startVoiceNow(midi, vel, inst, whenCtx){
-  if (!AC || !master) return;
+  if (window.__lite || !AC || !master) return;  /* Lite: nur liteToneOn */
   inst = validInstrument(inst) || "piano";
   var r = instrumentRecipe(inst);
   /* Wiederholte gleiche Note: alte Stimme dieser Tonhöhe (auch
@@ -5212,6 +5335,7 @@ function stopVoice(midi, fade){
   var v = voices[midi]; if (!v) return;
   delete voices[midi];
   if (voiceCount > 0) voiceCount--;
+  if (!AC) return;   /* Ton aus (Lite): Kontext schon geschlossen */
   var t = AC.currentTime;
   try{
     v.gain.gain.cancelScheduledValues(t);
@@ -5233,6 +5357,15 @@ function stopVoice(midi, fade){
 }
 function pedalDown(){ return pedal || midiPedal || archivePedal; }
 function releaseVoice(midi){
+  if (window.__lite){
+    /* Ein Ton: Pedal lässt ihn ausklingen, sonst kurz ausblenden. */
+    if (pedalDown()){
+      if (liteOscMidi === midi) liteOscMidi = null;
+      return;
+    }
+    liteToneOff(midi);
+    return;
+  }
   var v = voices[midi];
   if (v && v.ringOut) return;                  // Glocke klingt immer aus
   if (pedalDown()){ pedalHeld[midi] = true; return; }  // Pedal (App oder Casio CC64): halten
@@ -5256,6 +5389,7 @@ function releaseVoice(midi){
 /* Pedal losgelassen: alle nur noch vom Pedal gehaltenen Töne beenden */
 function pedalReleased(){
   if (pedalDown()) return;
+  if (window.__lite){ liteToneStop(); pedalHeld = {}; return; }
   Object.keys(pedalHeld).forEach(function(m){
     if (!appHeld[m])
       stopVoice(+m, Math.max(0.18, sustainProfile().release));
@@ -5468,7 +5602,9 @@ function pressMidi(midi, vel, opts){
   if (opts.byUser){
     document.getElementById("lastNote").textContent = NAMES[((midi % 12) + 12) % 12];
     document.getElementById("lastNoteSub").textContent = midiName(midi) +
-      (source === "midi" ? " · Casio 🎹" : "");
+      (source === "midi" ? " · Casio 🎹" : "") +
+      (typeof liteSoundOff === "function" && liteSoundOff()
+        ? " · Ton aus" : "");
     if (rec.recording)
       rec.events.push({ t: performance.now() - rec.t0, midi: midi,
         off: (off !== null && off >= 0 && off < OFFSETS) ? off : midi - 60,
@@ -5792,6 +5928,7 @@ var sheetSched = null;
 /* Alle klingenden Töne beenden: App-Stimmen, Bildschirmtasten und
    MIDI-Ausgang (Note Offs + All Notes Off ans Casio). */
 function clearHeldNotes(){
+  if (window.__lite && typeof liteToneStop === "function") liteToneStop();
   Object.keys(voices).forEach(function(m){ stopVoice(+m, 0.08); });
   appHeld = {}; pedalHeld = {}; highlightStack = {}; keyDownCount = {};
   archivePedal = false;
@@ -6108,6 +6245,9 @@ setTimeout(function(){
     try {
       if (typeof AC !== "undefined" && AC){
         var ac = AC; AC = null; master = null; voices = {};
+        if (typeof liteOsc !== "undefined"){
+          liteOsc = null; liteGain = null; liteOscMidi = null;
+        }
         if (ac.close){
           var p = ac.close();
           if (p && p.catch) p.catch(function(){});
@@ -7413,8 +7553,9 @@ function nextClickAfter(beat){
   return Math.ceil((beat + 1e-6) / step) * step;
 }
 function metronomeClick(accent){
+  if (window.__lite){ liteBeep(accent ? 1760 : 880, accent ? 0.16 : 0.08, 0.09); return; }
   audio();
-  if (!AC || !master) return;   /* Lite: Start läuft noch / stumm */
+  if (!AC || !master) return;
   var t = AC.currentTime;
   var o = AC.createOscillator(), g = AC.createGain();
   o.type = "triangle";
@@ -8000,8 +8141,9 @@ function showTarget(){
   });
 }
 function countInClick(accent){
+  if (window.__lite){ liteBeep(accent ? 1568 : 1046, 0.2, 0.14); return; }
   audio();
-  if (!AC || !master) return;   /* Lite: Start läuft noch / stumm */
+  if (!AC || !master) return;
   var t = AC.currentTime;
   var o = AC.createOscillator(), g = AC.createGain();
   o.type = "sine"; o.frequency.value = accent ? 1568 : 1046;
@@ -16001,14 +16143,22 @@ function vizFmtTime(sec){
    aus der Audio-Uhr – dieselbe Quelle für Ton, Cursor und Canvas. */
 function vizPos(){
   if (viz.waiting) return viz.pos;   /* Warte-Modus: Zeit steht am Anschlag */
-  if (viz.playing && AC)
+  if (viz.playing && AC && viz.anchorCtx &&
+      AC.currentTime + 0.5 >= viz.anchorCtx)
     return viz.anchorPos + (AC.currentTime - viz.anchorCtx) * viz.rate;
+  /* v67 Lite „Ton aus“: keine Audio-Uhr – Position per
+     performance-Uhr, damit Balken/Cursor stumm weiterlaufen
+     (Anzeige + MIDI) statt scheinbar einzufrieren. */
+  if (viz.playing && viz.anchorPerf)
+    return viz.anchorPos +
+      (performance.now() / 1000 - viz.anchorPerf) * viz.rate;
   return viz.pos;
 }
 function vizFreeze(){ viz.pos = vizPos(); }
 function vizAnchor(){
   viz.anchorPos = viz.pos;
   viz.anchorCtx = AC ? AC.currentTime : 0;
+  viz.anchorPerf = performance.now() / 1000;
 }
 function vizAudible(note){
   if (note.channel === 9) return hearMode === "both";   // Schlagzeug
