@@ -7,6 +7,162 @@
 <link rel="icon" href="data:," />
 <title>Klavier</title>
 <script>
+/* Diagnose-Balken (v63, Fire HD): unabhaengiges Mini-Skript,
+   laeuft vor allem anderen (auch vor dem Start-Skript unten),
+   nur ES5, keine Abhaengigkeiten, alles in try/catch.
+   Zeigt ganz oben: Herzschlag (lebt der Hauptthread?),
+   laengste Blockade seit dem Start, Tipp-Zaehler je
+   Ereignisart (Touch/Pointer/Maus/Klick), letztes Tipp-Ziel
+   plus oberstes Element an der Tippstelle (verraet ein
+   unsichtbares Overlay, das Tipps schluckt), Start-Schritt,
+   Lite-Status und den letzten JS-Fehler mit Zeile.
+   Der Balken selbst nimmt keine Tipps an
+   (pointer-events:none) und schiebt den Inhalt um seine
+   Hoehe nach unten, damit er keine Tabs verdeckt.
+   Mit ?diag=0 in der Adresse ausblendbar. */
+(function(){
+  try {
+    if (/[?&]diag=0/.test(location.search || "")) return;
+  } catch (e) {}
+  var t0 = Date.now(), beats = 0, lastBeat = t0, maxGap = 0;
+  var bootSeenDone = false;
+  var taps = { touch:0, pointer:0, mouse:0, click:0 };
+  var lastTap = "-", errCount = 0, lastErr = "", mark = "-";
+  function short(s){
+    s = String(s == null ? "" : s);
+    s = s.replace(/data:[^\s"')]+/gi, "[Daten]");
+    s = s.replace(/[A-Za-z0-9+/=_-]{40,}/g, "[\u2026]");
+    s = s.replace(/\s+/g, " ").trim();
+    if (s.length > 170) s = s.slice(0, 167) + "\u2026";
+    return s;
+  }
+  function describe(el){
+    try {
+      if (!el) return "nichts";
+      var s = String(el.tagName || "?").toLowerCase();
+      if (el.id) s += "#" + el.id;
+      else if (el.className && typeof el.className === "string" &&
+               el.className)
+        s += "." + el.className.split(/\s+/).slice(0, 2).join(".");
+      return s;
+    } catch (e) { return "?"; }
+  }
+  function secs(ms){
+    return (ms / 1000).toFixed(1).replace(".", ",") + " s";
+  }
+  var bar = null, padStyle = null, lastPad = -1, lastText = "";
+  function ensureBar(){
+    try {
+      if (!bar){
+        bar = document.createElement("div");
+        bar.id = "diagBar";
+        bar.setAttribute("aria-hidden", "true");
+        bar.style.cssText = "position:fixed;top:0;left:0;right:0;" +
+          "z-index:2147483647;background:#0b0f0c;color:#8df0a4;" +
+          "font:11px/1.45 ui-monospace,Menlo,Consolas,monospace;" +
+          "padding:3px 8px;pointer-events:none;white-space:pre-wrap;" +
+          "word-break:break-all;border-bottom:1px solid #2c5f3a;";
+      }
+      if (!bar.parentNode)
+        (document.body || document.documentElement).appendChild(bar);
+      if (!padStyle){
+        padStyle = document.createElement("style");
+        (document.head || document.documentElement)
+          .appendChild(padStyle);
+      }
+    } catch (e) {}
+    return bar;
+  }
+  function render(){
+    try {
+      if (!ensureBar()) return;
+      var boot = window.__boot;
+      var step = boot ? (boot.done ? "fertig" : boot.step) : "-";
+      var txt = "DIAG " + (window.__appVersion || "v63") +
+        " \u00b7 Puls " + beats +
+        " \u00b7 l\u00e4uft " + secs(Date.now() - t0) +
+        " \u00b7 max. Blockade " + secs(maxGap) +
+        " \u00b7 Start: " + short(step) +
+        " \u00b7 Lite: " + (window.__lite ? "ja" : "nein") +
+        " \u00b7 Marke: " + mark + "\n" +
+        "Tipps Touch " + taps.touch + " \u00b7 Pointer " +
+        taps.pointer + " \u00b7 Maus " + taps.mouse +
+        " \u00b7 Klick " + taps.click + " \u00b7 " + lastTap;
+      if (errCount)
+        txt += "\nFehler (" + errCount + "): " + lastErr;
+      if (txt !== lastText){ lastText = txt; bar.textContent = txt; }
+      var h = bar.offsetHeight || 0;
+      if (h && h !== lastPad && padStyle){
+        lastPad = h;
+        padStyle.textContent = "body{padding-top:" + h +
+          "px !important;box-sizing:border-box !important;}";
+      }
+    } catch (e) {}
+  }
+  function onTap(kind){
+    return function(e){
+      try {
+        taps[kind]++;
+        var x = null, y = null;
+        if (e.changedTouches && e.changedTouches[0]){
+          x = e.changedTouches[0].clientX;
+          y = e.changedTouches[0].clientY;
+        } else if (typeof e.clientX === "number"){
+          x = e.clientX; y = e.clientY;
+        }
+        var top = "-";
+        if (x !== null && document.elementFromPoint){
+          try { top = describe(document.elementFromPoint(x, y)); }
+          catch (err) {}
+        }
+        lastTap = kind + " Ziel:" + describe(e.target) +
+          " oben:" + top +
+          (x !== null ? " (" + Math.round(x) + "," +
+                        Math.round(y) + ")" : "");
+        render();
+      } catch (err) {}
+    };
+  }
+  try {
+    window.addEventListener("touchstart", onTap("touch"), true);
+    window.addEventListener("pointerdown", onTap("pointer"), true);
+    window.addEventListener("mousedown", onTap("mouse"), true);
+    window.addEventListener("click", onTap("click"), true);
+    window.addEventListener("error", function(e){
+      errCount++;
+      lastErr = short((e.message || ("Ladefehler " +
+        describe(e.target))) +
+        (e.lineno ? " (Zeile " + e.lineno + ")" : ""));
+      render();
+    }, true);
+    window.addEventListener("unhandledrejection", function(e){
+      errCount++;
+      var r = e.reason;
+      lastErr = short("Promise: " +
+        (r && r.message ? r.message : r));
+      render();
+    });
+  } catch (e) {}
+  window.__diagMark = function(s){ mark = short(s); render(); };
+  window.__diag = { taps:taps };
+  render();
+  setInterval(function(){
+    var now = Date.now();
+    var gap = now - lastBeat;
+    lastBeat = now;
+    beats++;
+    /* Start-Parsezeit nicht ewig als Blockade mitschleppen:
+       sobald der Start fertig ist, Zaehler einmal zuruecksetzen,
+       damit ein spaeteres Einfrieren sichtbar wird. */
+    if (!bootSeenDone && window.__boot && window.__boot.done){
+      bootSeenDone = true;
+      maxGap = 0;
+    } else if (gap > maxGap) maxGap = gap;
+    render();
+  }, 250);
+})();
+</script>
+<script>
 /* Start-Diagnose + Lite-Modus + Watchdog (v62, Fire HD):
    Laeuft vor allem anderen, setzt ggf. die Lite-Klasse (keine
    Schatten/Filter/Animationen, flache Farben) und zeigt unten
@@ -35,8 +191,8 @@
      Kopfzeile neben den Tabs (immer sichtbar), zusaetzlich in
      der Start-Pille beim Laden und unten im ⋮-Menü – so sieht
      man sofort, ob die neue Version geladen ist. */
-  var APP_VERSION = "v62";
-  var APP_BUILD = "22.12.2026, 12:21 Uhr";
+  var APP_VERSION = "v63";
+  var APP_BUILD = "22.12.2026, 12:29 Uhr";
   window.__appVersion = APP_VERSION;
   window.__appBuild = APP_BUILD;
   /* Kein Browser-Ausschluss fuer MIDI: Auch DuckDuckGo/Silk auf
@@ -194,7 +350,7 @@
     });
     var bRel = document.getElementById("bootReload");
     if (bRel) bRel.addEventListener("click", function(){
-      reloadWith(lite ? "lite=1" : "v=62");
+      reloadWith(lite ? "lite=1" : "v=63");
     });
     /* Service Worker in Lite deaktivieren: Ein alter SW der PWA
        darf auf dem Fire weder alte Staende ausliefern noch den
@@ -277,7 +433,7 @@
     margin:0; color:var(--ink);
     font-family:"Avenir Next","Segoe UI",system-ui,-apple-system,sans-serif;
     background:radial-gradient(120% 90% at 50% 0%, var(--bg1), var(--bg2));
-    display:flex; flex-direction:column; height:100dvh; overflow:hidden;
+    display:flex; flex-direction:column; height:100vh; height:100dvh; overflow:hidden;
     padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
   }
   button{font:inherit; cursor:pointer; min-height:40px;}
@@ -494,7 +650,7 @@
   @keyframes rise{to{transform:translateY(-90px) rotate(14deg); opacity:0;}}
 
   /* Fertig-Overlay */
-  .overlay{position:fixed; inset:0; z-index:20; display:flex; align-items:center;
+  .overlay{position:fixed; top:0; right:0; bottom:0; left:0; inset:0; z-index:20; display:flex; align-items:center;
     justify-content:center; background:rgba(20,12,4,.55); padding:18px;}
   .card{background:var(--panel); border:2px solid var(--panel-brd); border-radius:22px;
     box-shadow:var(--shadow); padding:26px 30px; text-align:center; max-width:420px; width:100%;}
@@ -552,7 +708,7 @@
   /* Vollbild: nur Notenblatt + kompakte Steuerung */
   body.sheet-full .topbar{display:none;}
   body.sheet-full .stage{padding:0; max-width:none;}
-  body.sheet-full #panelSheet{position:fixed; inset:0; z-index:60; border:0; border-radius:0;
+  body.sheet-full #panelSheet{position:fixed; top:0; right:0; bottom:0; left:0; inset:0; z-index:60; border:0; border-radius:0;
     padding:10px 12px max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
     background:radial-gradient(120% 90% at 50% 0%, var(--bg1), var(--bg2));}
   #panelSheet:fullscreen{border:0; border-radius:0; padding:10px 12px;
@@ -1150,7 +1306,7 @@
      Balken / Klaviatur stehen sauber untereinander; Canvas und
      Klaviatur sind gleich breit, damit jeder Balken exakt auf seiner
      Taste landet. */
-  #vizStage{position:fixed; inset:0; z-index:80; display:none; flex-direction:column;
+  #vizStage{position:fixed; top:0; right:0; bottom:0; left:0; inset:0; z-index:80; display:none; flex-direction:column;
     background:radial-gradient(120% 80% at 50% 0%, #2a2140, #14101f 55%, #0b0814);
     color:#f5ecd7; overflow:hidden;
     padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));}
@@ -1205,7 +1361,7 @@
   #vizSheet .sheet-note.playing ellipse{fill:#fbbf24 !important; stroke:#78350f !important; stroke-width:3;}
   #vizSheet .sheet-note.playing-lh ellipse{fill:#60a5fa !important; stroke:#172554 !important; stroke-width:3;}
   .viz-canvas-wrap{flex:1 1 auto; min-height:0; position:relative;}
-  #vizCanvas{position:absolute; inset:0; width:100%; height:100%; display:block;}
+  #vizCanvas{position:absolute; top:0; right:0; bottom:0; left:0; inset:0; width:100%; height:100%; display:block;}
   #vizKeys{flex:0 0 21%; min-height:78px; max-height:200px; position:relative;
     border-top:5px solid #991b1b; background:linear-gradient(180deg,#3d2b1c,#241708);
     touch-action:none; user-select:none; -webkit-user-select:none;}
@@ -1298,7 +1454,7 @@
     .view-open-row .chip{min-height:32px; font-size:12.5px;}
   }
   #btnBandOpen{background:var(--chip-on); color:var(--chip-on-ink); border-color:transparent;}
-  #readerStage,#bandStage{position:fixed; inset:0; z-index:86; display:none;
+  #readerStage,#bandStage{position:fixed; top:0; right:0; bottom:0; left:0; inset:0; z-index:86; display:none;
     flex-direction:column; overflow:hidden; color:#3a2a18;
     background:radial-gradient(120% 90% at 50% 0%, #f7ecd4, #e8d5b5);
     padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));}
@@ -1349,7 +1505,7 @@
      über die Höhe verteilen oder Systeme zum Füllen strecken: Bei
      einem kurzen Stück bleibt lieber Leerraum unten, bei einem
      langen füllen mehr Zeilen die Seite. */
-  #readerSystems{position:absolute; inset:0; display:flex; flex-direction:column;
+  #readerSystems{position:absolute; top:0; right:0; bottom:0; left:0; inset:0; display:flex; flex-direction:column;
     justify-content:flex-start; gap:12px;}
   /* Einklappbare Zeilen-Einstellungen in der Fußzeile: Systemgröße
      und Zeilenabstand getrennt vom Noten-Zoom (Takte/Zeile). */
@@ -1728,10 +1884,10 @@
   .archive-mini{display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:0 0 10px;}
   .archive-mini .wake-status{flex:1 1 180px;}
   /* Bottom-Sheet für Hilfetexte */
-  .sheet-backdrop{position:fixed; inset:0; z-index:90; background:rgba(0,0,0,.58);
+  .sheet-backdrop{position:fixed; top:0; right:0; bottom:0; left:0; inset:0; z-index:90; background:rgba(0,0,0,.58);
     display:flex; align-items:flex-end; justify-content:center;}
   .sheet-backdrop.hidden{display:none;}
-  .help-sheet{width:100%; max-width:680px; max-height:84dvh; overflow-y:auto;
+  .help-sheet{width:100%; max-width:680px; max-height:84vh; max-height:84dvh; overflow-y:auto;
     background:#1d1f27; color:var(--ink); border:1px solid rgba(255,255,255,.12);
     border-bottom:0; border-radius:22px 22px 0 0; padding:10px 20px 22px;
     padding-bottom:max(22px, env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));}
@@ -1804,7 +1960,7 @@
   .reader-title-chev{flex:none; color:var(--gold); font-size:13px;}
   /* Gemeinsame Liedauswahl (Viewer + Üben/Noten/Studio): feste
      Vollbild-Liste mit Suche, über Tabs und Viewer-Bühne. */
-  .reader-picker{position:fixed; inset:0; z-index:130; display:none;
+  .reader-picker{position:fixed; top:0; right:0; bottom:0; left:0; inset:0; z-index:130; display:none;
     flex-direction:column; background:rgba(12,13,17,.97); color:var(--ink);
     padding-top:env(safe-area-inset-top,0px);
     padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));}
@@ -2118,7 +2274,7 @@
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#101018"><link rel="apple-touch-icon" href="icon.svg"></head>
 <body>
 <div id="bootPill" role="status" aria-live="polite">
-  <span id="bootStep">🎹 Seite lädt … · v62 · 22.12.2026, 12:21 Uhr</span>
+  <span id="bootStep">🎹 Seite lädt … · v63 · 22.12.2026, 12:29 Uhr</span>
   <span id="bootErr" style="display:none"></span>
   <span id="bootActs" style="display:none">
     <button id="bootLite" type="button">🐢 Lite · nur Frei</button>
@@ -2136,7 +2292,7 @@
     <button id="tabArchive" type="button"><span class="tab-ico">💾 </span>Archiv</button>
   </div>
   <span class="app-version" id="headVersion" role="status"
-        aria-label="Version v62" title="Version v62 · 22.12.2026, 12:21 Uhr">v62</span>
+        aria-label="Version v63" title="Version v63 · 22.12.2026, 12:29 Uhr">v63</span>
   <button id="btnHelp" class="iconbtn" type="button" aria-label="Hilfe zu diesem Bereich" title="Hilfe">ℹ️</button>
   <button id="btnMenu" class="iconbtn" type="button" aria-label="Menü" aria-expanded="false" title="Menü">⋮</button>
   <div class="menu-pop hidden" id="menuPop" role="menu">
@@ -2144,7 +2300,7 @@
     <button id="btnLabels" class="on" type="button" aria-pressed="true" role="menuitem" title="Notennamen auf den Tasten ein/aus">Aa&nbsp; Notennamen</button>
     <button id="btnReload" type="button" role="menuitem" title="Neu laden">🔄 Neu laden</button>
     <button id="btnLite" type="button" role="menuitem" aria-pressed="false" title="Lite-Modus für schwache Geräte (Fire HD): keine Schatten, Filter und Animationen, flache Farben">🐢 Lite-Modus</button>
-    <div class="menu-version" id="menuVersion">Version v62 · 22.12.2026, 12:21 Uhr</div>
+    <div class="menu-version" id="menuVersion">Version v63 · 22.12.2026, 12:29 Uhr</div>
   </div>
 </div>
 
@@ -5194,6 +5350,7 @@ keysEl.addEventListener("mousemove", function(e){
 keysEl.addEventListener("mouseup", function(){ keyPressEnd("m"); });
 keysEl.addEventListener("mouseleave", function(){ keyPressEnd("m"); });
 keysEl.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+try { if (window.__diagMark) window.__diagMark("Klaviatur verdrahtet"); } catch (e) {}
 
 /* Computertastatur (deutsches Layout) */
 var KEYMAP = { a:0, w:1, s:2, e:3, d:4, f:5, t:6, g:7, z:8, h:9, u:10, j:11,
@@ -18927,6 +19084,7 @@ document.getElementById("tabArchive").addEventListener("click", function(){ setM
 document.getElementById("tabSources").addEventListener("click", function(){ setMode("sources"); });
 document.getElementById("tabMidi").addEventListener("click", function(){ setMode("midi"); });
 document.getElementById("tabViz").addEventListener("click", function(){ setMode("viz"); });
+try { if (window.__diagMark) window.__diagMark("Tabs verdrahtet"); } catch (e) {}
 
 /* Start: nur der aktive Tab „Frei“ wird aufgebaut (Klaviatur +
    Steuerung). Üben/Noten/Studio/MIDI/Archiv/Quellen initialisieren
@@ -18960,6 +19118,7 @@ document.getElementById("tabViz").addEventListener("click", function(){ setMode(
   if (window.__boot && window.__boot.error && window.__bootError)
     window.__bootError(window.__boot.error);
   else if (window.__bootDone) window.__bootDone();
+  try { if (window.__diagMark) window.__diagMark("Init fertig"); } catch (e) {}
 })();
 </script>
 </body>
