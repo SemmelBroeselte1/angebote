@@ -17,10 +17,17 @@
   /* Versionsinfo: bei jedem Build erhöhen/aktualisieren.
      Sichtbar klein in der Start-Pille und unten im ⋮-Menü,
      damit man sofort sieht, ob die neue Version geladen ist. */
-  var APP_VERSION = "v52";
-  var APP_BUILD = "22.12.2026, 08:15 Uhr";
+  var APP_VERSION = "v53";
+  var APP_BUILD = "22.12.2026, 08:22 Uhr";
   window.__appVersion = APP_VERSION;
   window.__appBuild = APP_BUILD;
+  /* DuckDuckGo/Silk (Fire-Tablet, dort kein Chrome/Edge): Web MIDI
+     lässt diese Browser hängen/abstürzen. Darum dort NIE automatisch
+     MIDI anfragen und Verbinden nur als bewusster Versuch mit
+     Warnhinweis (zwei Tipps). App/Klaviatur laufen ohne MIDI voll. */
+  var ua0 = navigator.userAgent || "";
+  window.__midiProblemBrowser = /DuckDuckGo/i.test(ua0) ? "DuckDuckGo"
+    : (/Silk\//i.test(ua0) ? "Silk" : "");
   var t0 = Date.now();
   var lite = false, liteWhy = "";
   try {
@@ -37,7 +44,9 @@
       if (pref === "1"){ lite = true; liteWhy = "Einstellung"; }
       else if (pref !== "0"){
         var ua = navigator.userAgent || "";
-        if (/Silk|KF[A-Z]{2,}|Amazon|Kindle/i.test(ua)){
+        if (window.__midiProblemBrowser){
+          lite = true; liteWhy = window.__midiProblemBrowser;
+        } else if (/Silk|KF[A-Z]{2,}|Amazon|Kindle/i.test(ua)){
           lite = true; liteWhy = "Fire/Kindle";
         } else if (navigator.deviceMemory && navigator.deviceMemory <= 2){
           lite = true; liteWhy = "wenig RAM";
@@ -1834,7 +1843,8 @@
     box-shadow:0 8px 28px rgba(0,0,0,.45); opacity:0;
     transition:opacity .3s;}
   #bootPill.boot-done{opacity:0; transition:opacity .4s;}
-  #bootPill.boot-stuck{border-radius:18px; pointer-events:auto;}
+  #bootPill.boot-stuck{border-radius:18px;}
+  #bootActs button{pointer-events:auto;}
   #bootErr{flex:1 1 100%; color:#fca5a5; font-size:12.5px;
     font-weight:600; word-break:break-word;}
   #bootActs{gap:8px; justify-content:center;}
@@ -1875,7 +1885,7 @@
 </head>
 <body>
 <div id="bootPill" role="status" aria-live="polite">
-  <span id="bootStep">🎹 Seite lädt … · v52 · 22.12.2026, 08:15 Uhr</span>
+  <span id="bootStep">🎹 Seite lädt … · v53 · 22.12.2026, 08:22 Uhr</span>
   <span id="bootErr" style="display:none"></span>
   <span id="bootActs" style="display:none">
     <button id="bootLite" type="button">🐢 Lite-Modus</button>
@@ -1899,7 +1909,7 @@
     <button id="btnLabels" class="on" type="button" aria-pressed="true" role="menuitem" title="Notennamen auf den Tasten ein/aus">Aa&nbsp; Notennamen</button>
     <button id="btnReload" type="button" role="menuitem" title="Neu laden">🔄 Neu laden</button>
     <button id="btnLite" type="button" role="menuitem" aria-pressed="false" title="Lite-Modus für schwache Geräte (Fire HD): keine Schatten, Filter und Animationen, flache Farben">🐢 Lite-Modus</button>
-    <div class="menu-version" id="menuVersion">Version v52 · 22.12.2026, 08:15 Uhr</div>
+    <div class="menu-version" id="menuVersion">Version v53 · 22.12.2026, 08:22 Uhr</div>
   </div>
 </div>
 
@@ -4508,6 +4518,9 @@ function syncLearnCasioChip(){
   chip.classList.toggle("on", on);
   document.getElementById("learnCasioText").textContent = on
     ? "Casio: verbunden"
+    : window.__midiProblemBrowser
+    ? "Casio: kein MIDI in " + window.__midiProblemBrowser +
+      " – Bildschirmtasten gehen"
     : midiOutput
     ? "Casio: kein Eingang – antippen zum Suchen"
     : "Casio: nicht verbunden – antippen zum Verbinden";
@@ -13653,22 +13666,53 @@ function setMidiHint(text){
   hint.hidden = !text;
 }
 /* Browser, in denen Web MIDI auf dem Fire-Tablet erfahrungsgemäß
-   blockiert wird oder den Browser abstürzen lässt. */
+   hängt oder den Browser abstürzen lässt (dort gibt es kein
+   Chrome/Edge). MIDI bleibt möglich, aber nur als bewusster,
+   sicherer Versuch: nie automatisch, erster Tipp zeigt nur die
+   Warnung, zweiter Tipp macht genau einen Versuch (max. 5 s,
+   kein Retry, kein zweiter nativer Aufruf obendrauf). */
 function midiProblemBrowser(){
+  if (window.__midiProblemBrowser) return window.__midiProblemBrowser;
   var ua = navigator.userAgent || "";
   if (/DuckDuckGo/i.test(ua)) return "DuckDuckGo";
   if (/Silk\//i.test(ua)) return "Silk";
   return "";
 }
+var midiProblemArmed = false; /* Warnung gelesen, 1 Versuch frei */
+function midiProblemWarning(){
+  var browser = midiProblemBrowser() || "diesem Browser";
+  return "⚠️ Achtung: Web MIDI lässt " + browser + " auf dem Fire-Tablet " +
+    "oft hängen oder abstürzen – darum verbindet MIDI hier nie " +
+    "automatisch. Auf dem Fire ohne Chrome/Edge hier am besten nur " +
+    "Noten, Viewer und Bildschirmtasten nutzen; Casio/MIDI über das " +
+    "Handy (Chrome) verbinden. Die App läuft ohne MIDI voll weiter " +
+    "und die Klaviatur bleibt tippbar. Trotzdem versuchen? Dann " +
+    "noch einmal auf „⚠️ Trotzdem MIDI versuchen“ tippen – genau " +
+    "ein Versuch, max. 5 s, kein automatischer Neuversuch.";
+}
 function midiChromeHint(){
   var browser = midiProblemBrowser();
-  return "⚠️ MIDI geht in diesem Browser gerade nicht" +
-    (browser ? " (" + browser + " auf dem Fire-Tablet blockiert Web MIDI " +
-      "oft bzw. stürzt dabei ab)" : "") +
-    ". Fürs Casio bitte diese Seite in Chrome (Android) öffnen und dort " +
-    "🔌 Verbinden antippen. Die App läuft hier ohne MIDI normal weiter – " +
-    "Bildschirmtasten, Üben und Noten gehen. Es gibt keinen automatischen " +
-    "Neuversuch; ein weiterer Versuch geht nur per Antippen.";
+  if (browser) return midiProblemWarning();
+  return "⚠️ MIDI geht in diesem Browser gerade nicht. Fürs Casio " +
+    "bitte diese Seite in Chrome (Android) öffnen und dort " +
+    "🔌 Verbinden antippen. Die App läuft hier ohne MIDI normal " +
+    "weiter – Bildschirmtasten, Üben und Noten gehen. Es gibt " +
+    "keinen automatischen Neuversuch.";
+}
+/* Erster Tipp in DuckDuckGo/Silk: nur Warnung zeigen, MIDI gar
+   nicht erst anfragen. Erst der zweite Tipp versucht es einmal. */
+function midiProblemWarnFirst(){
+  midiProblemArmed = true;
+  var btn = document.getElementById("btnMidiConnect");
+  if (btn){ btn.disabled = false;
+    btn.textContent = "⚠️ Trotzdem MIDI versuchen"; }
+  setMidiStatus("MIDI in " + midiProblemBrowser() +
+    " kann hängen – Warnung lesen", "err");
+  var msg = midiProblemWarning();
+  setMidiHint(msg);
+  var act = document.getElementById("midiActivity");
+  if (act) act.textContent = msg;
+  try { syncLearnCasioChip(); } catch (e) {}
 }
 function updateMidiDevices(force){
   if (midiUpdatingDevices || midiReleasedForUnload) return;
@@ -13955,18 +13999,31 @@ function connectMidi(fromUser){
      Alles andere (Bildschirmtasten, Üben, Noten) läuft immer. */
   var btn = document.getElementById("btnMidiConnect");
   var activity = document.getElementById("midiActivity");
+  /* DuckDuckGo/Silk: nie automatisch (fromUser=false), erster Tipp
+     nur Warnung ohne nativen Aufruf, zweiter Tipp genau ein
+     Versuch. So kann ein versehentlicher Tipp den Browser nicht
+     einfrieren und die Klaviatur bleibt immer tippbar. */
+  if (midiProblemBrowser() && !midiAccess){
+    if (!fromUser || !midiProblemArmed){
+      midiProblemWarnFirst();
+      return;
+    }
+    midiProblemArmed = false; /* Freigabe verbraucht */
+  }
   function freeBtn(){
     if (btn){ btn.disabled = false; btn.textContent = "🔌 Verbinden"; }
   }
   function fail(err){
     midiConnectPending = false;
     midiConnectZombie = false;
+    midiProblemArmed = false;
     midiConnectLastFailAt = Date.now();
     freeBtn();
     try { syncLearnCasioChip(); } catch (e) {}
-    setMidiStatus("MIDI-Zugriff nicht möglich – bitte Chrome nutzen", "err");
+    setMidiStatus(midiProblemBrowser() ? "MIDI-Zugriff nicht möglich – App läuft ohne MIDI weiter" : "MIDI-Zugriff nicht möglich – bitte Chrome nutzen", "err");
     var msg = midiChromeHint();
-    if (err && (err.name === "NotAllowedError" || err.name === "SecurityError"))
+    if (!midiProblemBrowser() && err &&
+        (err.name === "NotAllowedError" || err.name === "SecurityError"))
       msg += " In Chrome zusätzlich unter Website-Einstellungen den " +
         "MIDI-Zugriff für diese Seite erlauben.";
     if (err && (err.name || err.message))
@@ -13980,12 +14037,14 @@ function connectMidi(fromUser){
     /* Browser hat auf den letzten Versuch noch nicht geantwortet:
        kein zweiter nativer Aufruf obendrauf (Absturz-Gefahr). */
     freeBtn();
-    setMidiStatus("MIDI antwortet nicht – bitte Chrome nutzen", "err");
+    setMidiStatus(midiProblemBrowser() ? "MIDI antwortet nicht – App läuft ohne MIDI weiter" : "MIDI antwortet nicht – bitte Chrome nutzen", "err");
     var zmsg = "⚠️ Der Browser hat auf den letzten MIDI-Versuch noch " +
       "nicht geantwortet, deshalb startet die App keinen zweiten " +
       "(das lässt DuckDuckGo auf dem Fire-Tablet abstürzen). Die App " +
-      "läuft ohne MIDI normal weiter. Fürs Casio bitte diese Seite " +
-      "in Chrome (Android) öffnen; hier hilft sonst nur Seite neu laden.";
+      "läuft ohne MIDI normal weiter und die Klaviatur bleibt " +
+      "tippbar. Auf dem Fire ohne Chrome/Edge: Noten/Viewer hier, " +
+      "Casio/MIDI über das Handy (Chrome) verbinden; hier hilft " +
+      "sonst nur Seite neu laden.";
     setMidiHint(zmsg);
     if (activity) activity.textContent = zmsg;
     return;
@@ -13993,7 +14052,7 @@ function connectMidi(fromUser){
   if (!navigator.requestMIDIAccess ||
       typeof navigator.requestMIDIAccess !== "function"){
     freeBtn();
-    setMidiStatus("Web MIDI geht in diesem Browser nicht – bitte Chrome nutzen", "err");
+    setMidiStatus(midiProblemBrowser() ? "Web MIDI geht in " + midiProblemBrowser() + " nicht – App läuft ohne MIDI weiter" : "Web MIDI geht in diesem Browser nicht – bitte Chrome nutzen", "err");
     var umsg = midiChromeHint();
     setMidiHint(umsg);
     if (activity) activity.textContent = umsg;
@@ -14047,8 +14106,9 @@ function connectMidi(fromUser){
     timedOut = true;
     midiConnectPending = false;
     midiConnectZombie = true;
+    midiProblemArmed = false;
     freeBtn();
-    setMidiStatus("MIDI antwortet nicht – bitte Chrome nutzen", "err");
+    setMidiStatus(midiProblemBrowser() ? "MIDI antwortet nicht – App läuft ohne MIDI weiter" : "MIDI antwortet nicht – bitte Chrome nutzen", "err");
     try { syncLearnCasioChip(); } catch (e) {}
     var tmsg = "⚠️ MIDI hat in 5 Sekunden nicht geantwortet – die App " +
       "läuft normal weiter (Bildschirmtasten, Üben, Noten) und der " +
@@ -14116,6 +14176,24 @@ var midiAutoTried = false;
 function scheduleMidiAutoConnect(){
   if (midiAutoTried) return;
   midiAutoTried = true;
+  if (midiProblemBrowser()){
+    /* Kein Auto-MIDI, keine Erlaubnis-Abfrage in DuckDuckGo/Silk:
+       Das hat den Browser eingefroren, danach ging kein Tippen
+       mehr. Nur Hinweis zeigen; Versuch geht per zwei Tipps. */
+    if (!midiAccess && !midiConnected){
+      setMidiStatus("Nicht verbunden – MIDI in " +
+        midiProblemBrowser() + " nur mit Warnung", "");
+      setMidiHint(midiProblemWarning());
+      var pact = document.getElementById("midiActivity");
+      if (pact) pact.textContent =
+        "Fire ohne Chrome/Edge: hier Noten, Viewer und " +
+        "Bildschirmtasten nutzen, Casio/MIDI über das Handy " +
+        "(Chrome) verbinden. MIDI-Versuch hier nur oben per " +
+        "🔌 Verbinden mit Warnhinweis.";
+    }
+    try { syncLearnCasioChip(); } catch (e) {}
+    return;
+  }
   if (window.__lite){
     if (!midiAccess && !midiConnected){
       setMidiStatus("Nicht verbunden – 🔌 Verbinden antippen", "");
@@ -14156,6 +14234,12 @@ document.getElementById("btnMidiConnect").addEventListener("click", function(){
   connectMidi(true);
 });
 document.getElementById("learnCasioChip").addEventListener("click", function(){
+  if (midiProblemBrowser() && !midiAccess){
+    /* Kein Versuch aus dem Üben heraus (Warnung steht im MIDI-Tab),
+       Bildschirmtasten zählen gleichwertig. */
+    try { syncLearnCasioChip(); } catch (e) {}
+    return;
+  }
   audio(); connectMidi(true);   /* direkt im Üben verbinden/suchen */
 });
 syncLearnCasioChip();
@@ -14219,6 +14303,7 @@ window.addEventListener("pageshow", function(){
   if (!midiReleasedForUnload) return;
   midiReleasedForUnload = false;
   midiAutoTried = false;
+  midiProblemArmed = false;
   setMidiStatus("MIDI getrennt – 🔌 Verbinden antippen", "");
   var btn = document.getElementById("btnMidiConnect");
   if (btn){ btn.disabled = false; btn.textContent = "🔌 Verbinden"; }
@@ -14257,17 +14342,18 @@ function initMidiUI(){
     return;
   }
   if (!navigator.requestMIDIAccess){
-    setMidiStatus("Web MIDI geht in diesem Browser nicht – bitte Chrome nutzen", "err");
+    setMidiStatus(midiProblemBrowser() ? "Web MIDI geht in " + midiProblemBrowser() + " nicht – App läuft ohne MIDI weiter" : "Web MIDI geht in diesem Browser nicht – bitte Chrome nutzen", "err");
     var bmsg = midiChromeHint();
     setMidiHint(bmsg);
     document.getElementById("midiActivity").textContent = bmsg;
     return;
   }
-  if (midiProblemBrowser() && !midiAccess && !midiConnected)
-    setMidiHint("Hinweis: In " + midiProblemBrowser() + " auf dem " +
-      "Fire-Tablet geht Web MIDI oft nicht bzw. der Browser stürzt " +
-      "dabei ab. Ein Versuch per 🔌 Verbinden ist ok (genau einer, " +
-      "max. 5 s) – fürs Casio am besten Chrome (Android) nutzen.");
+  if (midiProblemBrowser() && !midiAccess && !midiConnected &&
+      !midiProblemArmed){
+    setMidiStatus("Nicht verbunden – MIDI in " +
+      midiProblemBrowser() + " nur mit Warnung", "");
+    setMidiHint(midiProblemWarning());
+  }
   if (!midiAccess) scheduleMidiAutoConnect();
 }
 applySettingsUI();
