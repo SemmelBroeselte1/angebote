@@ -110,7 +110,7 @@
       if (!ensureBar()) return;
       var boot = window.__boot;
       var step = boot ? (boot.done ? "fertig" : boot.step) : "-";
-      var txt = "DIAG " + (window.__appVersion || "v70") +
+      var txt = "DIAG " + (window.__appVersion || "v71") +
         " \u00b7 Puls " + beats +
         " \u00b7 Bilder " + frames +
         " \u00b7 l\u00e4uft " + secs(Date.now() - t0) +
@@ -285,8 +285,8 @@
      Kopfzeile neben den Tabs (immer sichtbar), zusaetzlich in
      der Start-Pille beim Laden und unten im ⋮-Menü – so sieht
      man sofort, ob die neue Version geladen ist. */
-  var APP_VERSION = "v70";
-  var APP_BUILD = "22.12.2026, 16:06 Uhr";
+  var APP_VERSION = "v71";
+  var APP_BUILD = "22.12.2026, 16:27 Uhr";
   window.__appVersion = APP_VERSION;
   window.__appBuild = APP_BUILD;
   /* Kein Browser-Ausschluss fuer MIDI: Auch DuckDuckGo/Silk auf
@@ -2422,11 +2422,189 @@
   @media (max-width:700px){
     :root{--shadow:0 2px 8px rgba(0,0,0,.35);}
   }
+  /* ============================================================
+     📚 Tab „Lernen“ (v71) – Klavier-Lernstunden-Programm.
+     Alle Styles strikt unter #tab-lernen gescoped (entspricht
+     lernen/lernen.css); einzige Ausnahme: body.lernen-mode
+     blendet wie bei Noten/Archiv/Studio die Haupt-Klaviatur aus
+     und gibt der Bühne die volle Höhe. Farben hier bewusst
+     anders als im Rest der App: Blau = rechte Hand,
+     Grün = linke Hand. Keine Schatten/Verläufe (Lite/Fire).
+     ============================================================ */
+  body.lernen-mode .stage{flex:1; overflow-y:auto; min-height:0;}
+  body.lernen-mode .piano-wrap{display:none;}
+  body.lernen-mode #btnLabels{display:none;}
+  #tab-lernen{--lernen-r:#38bdf8; --lernen-r-dark:#0369a1;
+    --lernen-l:#4ade80; --lernen-l-dark:#15803d;
+    --lernen-bad:#f87171; padding:12px 14px;}
+  #tab-lernen .lernen-head{display:flex; flex-wrap:wrap; gap:6px 12px;
+    align-items:baseline; margin-bottom:10px;}
+  #tab-lernen .lernen-head h2{margin:0; font-size:20px;}
+  #tab-lernen .lernen-summary{color:var(--ink-soft); font-weight:700;
+    font-size:13.5px;}
+  #tab-lernen .lernen-layout{display:grid; gap:14px;
+    grid-template-columns:minmax(0,1fr);}
+  @media (min-width:900px){
+    #tab-lernen .lernen-layout{grid-template-columns:320px minmax(0,1fr);
+      align-items:start;}
+    #tab-lernen .lernen-list-wrap{order:1;}
+    #tab-lernen .lernen-player{order:2;}
+  }
+  /* Lektions-Auswahl nach Level */
+  #tab-lernen .lernen-level{margin:0 0 12px;}
+  #tab-lernen .lernen-level h3{margin:0 0 6px; font-size:13px;
+    letter-spacing:.05em; text-transform:uppercase; color:var(--ink-soft);}
+  #tab-lernen .lernen-lesson{display:flex; width:100%; text-align:left;
+    align-items:center; gap:10px; margin:0 0 6px; padding:9px 12px;
+    border:1.5px solid var(--panel-brd); border-radius:14px;
+    background:var(--chip); color:var(--ink);}
+  #tab-lernen .lernen-lesson.on{border-color:var(--accent);
+    outline:2px solid var(--accent); outline-offset:-2px;}
+  #tab-lernen .lernen-lesson .lernen-status{flex:none; width:26px; height:26px;
+    border-radius:50%; border:2px solid var(--ink-soft); color:transparent;
+    display:flex; align-items:center; justify-content:center;
+    font-size:15px; font-weight:900;}
+  #tab-lernen .lernen-lesson.done .lernen-status{
+    background:var(--lernen-l-dark); border-color:var(--lernen-l-dark);
+    color:#fff;}
+  #tab-lernen .lernen-lesson .lernen-lesson-main{flex:1 1 auto; min-width:0;}
+  #tab-lernen .lernen-lesson .lernen-lesson-title{display:block;
+    font-weight:800; font-size:15px; line-height:1.25;}
+  #tab-lernen .lernen-lesson .lernen-lesson-meta{display:block;
+    color:var(--ink-soft); font-size:12.5px; font-weight:600; margin-top:1px;}
+  #tab-lernen .lernen-reset{border:0; background:transparent;
+    color:var(--ink-soft); font-weight:700; font-size:12.5px;
+    padding:6px 4px; min-height:36px;}
+  /* Spieler: Kopf, Modus, Steuerung */
+  #tab-lernen .lernen-player{min-width:0;}
+  #tab-lernen .lernen-title{margin:0; font-size:19px; line-height:1.25;}
+  #tab-lernen .lernen-desc{margin:4px 0 0; color:var(--ink-soft);
+    font-size:14px; line-height:1.45;}
+  #tab-lernen .lernen-goal{margin:8px 0 0; font-size:14px; line-height:1.45;}
+  #tab-lernen .lernen-goal b{color:var(--accent);}
+  #tab-lernen .lernen-tips{margin:6px 0 0; padding-left:20px;
+    color:var(--ink-soft); font-size:13.5px; line-height:1.45;}
+  #tab-lernen .lernen-modes{display:flex; gap:6px; margin:12px 0 8px;}
+  #tab-lernen .lernen-modes button{flex:1 1 0; border:1.5px solid var(--panel-brd);
+    background:var(--chip); color:var(--ink); border-radius:999px;
+    padding:9px 8px; font-weight:800; font-size:14.5px; min-height:44px;}
+  #tab-lernen .lernen-modes button.on{background:var(--chip-on);
+    color:var(--chip-on-ink); border-color:transparent;}
+  #tab-lernen .lernen-controls{display:flex; flex-wrap:wrap; gap:8px;
+    align-items:center;}
+  #tab-lernen .lernen-controls .lernen-play{border:0; border-radius:999px;
+    background:var(--chip-on); color:var(--chip-on-ink); font-weight:900;
+    font-size:15px; padding:10px 20px; min-height:46px;}
+  #tab-lernen .lernen-controls .lernen-btn{border:1.5px solid var(--panel-brd);
+    background:var(--chip); color:var(--ink); border-radius:999px;
+    padding:8px 14px; font-weight:700; font-size:14px; min-height:44px;}
+  #tab-lernen .lernen-controls .lernen-btn.on{background:var(--chip-on);
+    color:var(--chip-on-ink); border-color:transparent;}
+  #tab-lernen .lernen-tempo{display:flex; align-items:center; gap:8px;
+    font-weight:700; font-size:13.5px; color:var(--ink-soft);
+    flex:1 1 190px; min-width:0;}
+  #tab-lernen .lernen-tempo input[type=range]{flex:1 1 auto; min-width:70px;
+    min-height:44px;}
+  #tab-lernen .lernen-tempo b{color:var(--ink); min-width:52px;
+    text-align:right; font-variant-numeric:tabular-nums;}
+  #tab-lernen .lernen-midi{display:flex; flex-wrap:wrap; gap:8px;
+    align-items:center; margin-top:8px; font-size:13px; font-weight:700;
+    color:var(--ink-soft);}
+  #tab-lernen .lernen-midi .lernen-dot{display:inline-block; width:10px;
+    height:10px; border-radius:50%; background:var(--lernen-bad);
+    margin-right:6px; vertical-align:-1px;}
+  #tab-lernen .lernen-midi.on .lernen-dot{background:var(--lernen-l);}
+  #tab-lernen .lernen-midi button{border:1.5px solid var(--panel-brd);
+    background:var(--chip); color:var(--ink); border-radius:999px;
+    padding:6px 12px; font-weight:700; font-size:13px; min-height:40px;}
+  /* Nächste Tasten + Fortschritt + Rückmeldung */
+  #tab-lernen .lernen-next{display:flex; flex-wrap:wrap; gap:6px;
+    align-items:center; margin-top:12px; min-height:38px;}
+  #tab-lernen .lernen-next .lernen-next-lbl{font-weight:800; font-size:13px;
+    color:var(--ink-soft);}
+  #tab-lernen .lernen-chip{display:inline-flex; align-items:center; gap:6px;
+    border-radius:999px; padding:6px 12px; font-weight:900; font-size:15px;
+    color:#0b1220;}
+  #tab-lernen .lernen-chip.r{background:var(--lernen-r);}
+  #tab-lernen .lernen-chip.l{background:var(--lernen-l);}
+  #tab-lernen .lernen-chip small{font-weight:800; font-size:12px;}
+  #tab-lernen .lernen-queue{display:flex; flex-wrap:wrap; gap:4px;
+    margin-top:6px;}
+  #tab-lernen .lernen-qchip{border:1.5px solid var(--panel-brd);
+    border-radius:9px; padding:3px 8px; font-size:12.5px; font-weight:800;
+    color:var(--ink-soft); background:transparent;}
+  #tab-lernen .lernen-qchip.r{border-color:var(--lernen-r-dark); color:var(--lernen-r);}
+  #tab-lernen .lernen-qchip.l{border-color:var(--lernen-l-dark); color:var(--lernen-l);}
+  #tab-lernen .lernen-qchip.now{background:var(--chip); color:var(--ink);}
+  #tab-lernen .lernen-progress{height:10px; border-radius:999px;
+    background:rgba(127,127,127,.25); margin-top:12px; overflow:hidden;}
+  #tab-lernen .lernen-progress > div{height:100%; width:0%;
+    background:var(--lernen-l-dark); border-radius:999px;}
+  #tab-lernen .lernen-feedback{margin-top:8px; min-height:24px;
+    font-size:15px; font-weight:800; line-height:1.35;}
+  #tab-lernen .lernen-feedback.good{color:var(--lernen-l);}
+  #tab-lernen .lernen-feedback.bad{color:var(--lernen-bad);}
+  #tab-lernen .lernen-stats{color:var(--ink-soft); font-size:13px;
+    font-weight:700; font-variant-numeric:tabular-nums;}
+  #tab-lernen .lernen-legend{display:flex; flex-wrap:wrap; gap:6px 16px;
+    margin-top:10px; font-size:13px; font-weight:700; color:var(--ink-soft);}
+  #tab-lernen .lernen-legend .sw{display:inline-block; width:14px; height:14px;
+    border-radius:4px; margin-right:6px; vertical-align:-2px;}
+  #tab-lernen .lernen-legend .sw.r{background:var(--lernen-r);}
+  #tab-lernen .lernen-legend .sw.l{background:var(--lernen-l);}
+  /* Eigene Mini-Klaviatur der Lektion (antippbar, Ziel-Tasten farbig) */
+  #tab-lernen .lernen-keys{position:relative; height:172px; margin-top:8px;
+    border-radius:12px; overflow:hidden; background:#111827;
+    touch-action:none; user-select:none; -webkit-user-select:none;}
+  #tab-lernen .lernen-key{position:absolute; top:0; padding:0; margin:0;
+    border:0; min-height:0; cursor:pointer; touch-action:none;
+    -webkit-tap-highlight-color:transparent;}
+  #tab-lernen .lernen-key.white{height:100%; background:#f8fafc;
+    border-right:1px solid #cbd5e1; border-radius:0 0 6px 6px; z-index:1;}
+  #tab-lernen .lernen-key.black{height:60%; background:#111827; z-index:2;
+    border-radius:0 0 5px 5px; border:1px solid #000;}
+  #tab-lernen .lernen-key .lernen-key-name{position:absolute; left:0; right:0;
+    bottom:26px; text-align:center; font-size:11px; font-weight:800;
+    color:#64748b; pointer-events:none;}
+  #tab-lernen .lernen-key.black .lernen-key-name{bottom:24px; color:#94a3b8;
+    font-size:9.5px;}
+  #tab-lernen .lernen-key .lernen-finger{position:absolute; left:50%;
+    bottom:4px; transform:translateX(-50%); width:20px; height:20px;
+    border-radius:50%; display:none; align-items:center; justify-content:center;
+    font-size:12.5px; font-weight:900; color:#0b1220; pointer-events:none;}
+  #tab-lernen .lernen-key.target-r{background:var(--lernen-r);}
+  #tab-lernen .lernen-key.target-l{background:var(--lernen-l);}
+  #tab-lernen .lernen-key.target-r .lernen-finger{display:flex; background:#fff;}
+  #tab-lernen .lernen-key.target-l .lernen-finger{display:flex; background:#fff;}
+  #tab-lernen .lernen-key.target-r .lernen-key-name,
+  #tab-lernen .lernen-key.target-l .lernen-key-name{color:#0b1220;}
+  #tab-lernen .lernen-key.hit{background:#bbf7d0 !important;}
+  #tab-lernen .lernen-key.wrong{background:var(--lernen-bad) !important;}
+  html:not(.lite) #tab-lernen .lernen-key.target-r,
+  html:not(.lite) #tab-lernen .lernen-key.target-l{
+    box-shadow:inset 0 0 0 3px rgba(255,255,255,.85);}
+  @media (prefers-reduced-motion:no-preference){
+    html:not(.lite) #tab-lernen .lernen-key.target-r .lernen-finger,
+    html:not(.lite) #tab-lernen .lernen-key.target-l .lernen-finger{
+      animation:lernen-pulse 1s ease-in-out infinite alternate;}
+  }
+  @keyframes lernen-pulse{from{transform:translateX(-50%) scale(1);}
+    to{transform:translateX(-50%) scale(1.22);}}
+  @media (max-width:560px){
+    #tab-lernen{padding:11px;}
+    #tab-lernen .lernen-keys{height:148px;}
+    #tab-lernen .lernen-title{font-size:17px;}
+    /* Sieben Tabs müssen aufs Handy passen (nur Schrift/Abstände
+       der Kopfzeile, keine Funktion ändert sich). */
+    .tabs button{font-size:10px;}
+    .topbar .iconbtn{min-width:34px; padding:6px 7px;}
+    .app-version{font-size:11px; padding:5px 6px;}
+  }
 </style>
 </head>
 <body>
 <div id="bootPill" role="status" aria-live="polite">
-  <span id="bootStep">🎹 Seite lädt … · v70 · 22.12.2026, 16:06 Uhr</span>
+  <span id="bootStep">🎹 Seite lädt … · v71 · 22.12.2026, 16:27 Uhr</span>
   <span id="bootErr" style="display:none"></span>
   <span id="bootActs" style="display:none">
     <button id="bootLite" type="button">🐢 Lite · nur Frei</button>
@@ -2442,9 +2620,10 @@
     <button id="tabViz" type="button"><span class="tab-ico">🎬 </span>Studio</button>
     <button id="tabMidi" type="button"><span class="tab-ico">🎛 </span>MIDI</button>
     <button id="tabArchive" type="button"><span class="tab-ico">💾 </span>Archiv</button>
+    <button id="tabLernen" type="button"><span class="tab-ico">📚 </span>Lernen</button>
   </div>
   <span class="app-version" id="headVersion" role="status"
-        aria-label="Version v70" title="Version v70 · 22.12.2026, 16:06 Uhr">v70</span>
+        aria-label="Version v71" title="Version v71 · 22.12.2026, 16:27 Uhr">v71</span>
   <button id="btnHelp" class="iconbtn" type="button" aria-label="Hilfe zu diesem Bereich" title="Hilfe">ℹ️</button>
   <button id="btnMenu" class="iconbtn" type="button" aria-label="Menü" aria-expanded="false" title="Menü">⋮</button>
   <div class="menu-pop hidden" id="menuPop" role="menu">
@@ -2453,7 +2632,7 @@
     <button id="btnReload" type="button" role="menuitem" title="Neu laden">🔄 Neu laden</button>
     <button id="btnLite" type="button" role="menuitem" aria-pressed="false" title="Lite-Modus für schwache Geräte (Fire HD): keine Schatten, Filter und Animationen, flache Farben">🐢 Lite-Modus</button>
     <button id="btnLiteSoundMenu" class="lite-sound-toggle" type="button" role="menuitem" aria-pressed="true" title="Einfacher Ton im Lite-Modus (ein Oszillator, keine Effekte): Antippen schaltet ihn aus – Anzeige und MIDI ans Casio gehen weiter.">🔊 Ton an</button>
-    <div class="menu-version" id="menuVersion">Version v70 · 22.12.2026, 16:06 Uhr</div>
+    <div class="menu-version" id="menuVersion">Version v71 · 22.12.2026, 16:27 Uhr</div>
   </div>
 </div>
 
@@ -3500,6 +3679,76 @@
         spielen. Die offenen Ziel-Tasten stehen in der Anzeige über der
         Klaviatur und leuchten an den Tasten. Der Schalter wird
         gespeichert und geht ins Backup.</p>
+    </details>
+  </section>
+
+  <!-- 📚 Lernen (v71): Klavier-Lernstunden-Programm, sauber
+       gekapselt in #tab-lernen. Aufbau/Logik/Daten stehen im
+       eigenen Skriptblock am Dateiende (entspricht lernen/lernen.js
+       + lernen/lessons/*.json, hier eingebettet, damit die App
+       eine einzige Datei bleibt: PWA-Offline-Cache, Lite-Modus
+       und GitHub-Sync funktionieren unverändert weiter).
+       Initialisiert wird erst beim ersten Öffnen (lazy). -->
+  <section class="panel hidden" id="tab-lernen" aria-label="Lernen: Klavier-Lernstunden">
+    <div class="lernen-head">
+      <h2>📚 Lernen</h2>
+      <span class="lernen-summary" id="lernenSummary">Lektionen werden geladen …</span>
+    </div>
+    <div class="lernen-layout">
+      <div class="lernen-player">
+        <h3 class="lernen-title" id="lernenTitle">Lektion wählen</h3>
+        <p class="lernen-desc" id="lernenDesc"></p>
+        <p class="lernen-goal" id="lernenGoal"></p>
+        <ul class="lernen-tips" id="lernenTips"></ul>
+        <div class="lernen-modes" role="group" aria-label="Modus wählen">
+          <button id="lernenModeListen" type="button" aria-pressed="false">▶ Vorhören</button>
+          <button id="lernenModePractice" type="button" class="on" aria-pressed="true">🎯 Üben</button>
+        </div>
+        <div class="lernen-controls">
+          <button class="lernen-play" id="lernenPlay" type="button">▶ Vorhören</button>
+          <button class="lernen-btn" id="lernenRestart" type="button">↺ Von vorn</button>
+          <button class="lernen-btn" id="lernenLoop" type="button" aria-pressed="false" title="Lektion in Schleife vorhören">🔁 Loop</button>
+          <label class="lernen-tempo">Tempo
+            <input type="range" id="lernenTempo" min="50" max="150" step="5" value="100" aria-label="Tempo in Prozent">
+            <b id="lernenTempoVal">100&nbsp;%</b>
+          </label>
+        </div>
+        <div class="lernen-midi" id="lernenMidi">
+          <span><span class="lernen-dot" aria-hidden="true"></span><span id="lernenMidiText">Casio (MIDI): nicht verbunden – Bildschirmtasten gehen auch.</span></span>
+          <button id="lernenMidiBtn" type="button">🎛 Casio verbinden</button>
+        </div>
+        <div class="lernen-next" id="lernenNext" aria-live="polite"></div>
+        <div class="lernen-queue" id="lernenQueue" aria-hidden="true"></div>
+        <div class="lernen-keys" id="lernenKeys" role="group" aria-label="Klaviatur der Lektion – Ziel-Tasten sind farbig"></div>
+        <div class="lernen-legend">
+          <span><span class="sw r" aria-hidden="true"></span>Rechte Hand (blau)</span>
+          <span><span class="sw l" aria-hidden="true"></span>Linke Hand (grün)</span>
+          <span>Zahl auf der Taste = Finger (1 Daumen … 5 kleiner Finger)</span>
+        </div>
+        <div class="lernen-progress" aria-hidden="true"><div id="lernenProgressBar"></div></div>
+        <div class="lernen-feedback" id="lernenFeedback" role="status" aria-live="polite"></div>
+        <div class="lernen-stats" id="lernenStats"></div>
+      </div>
+      <div class="lernen-list-wrap">
+        <div id="lernenList"></div>
+        <button class="lernen-reset" id="lernenReset" type="button">Fortschritt zurücksetzen</button>
+      </div>
+    </div>
+    <details class="help-details">
+      <summary>📚 So funktioniert das Lernen</summary>
+      <p>Die Lektionen bauen aufeinander auf: <b>Level 1 Einstieg</b> (5-Ton-Raum
+        rechts und links), <b>Level 2 Melodie</b>, <b>Level 3 Akkorde &amp;
+        Beidhändig</b> und <b>Level 4 Klassik/Pop</b>. Im <b>Vorhör-Modus</b>
+        spielt die App die Lektion vor (Play/Pause, Tempo 50–150&nbsp;%, Loop);
+        die gerade klingenden Tasten leuchten <b>blau (rechte Hand)</b> bzw.
+        <b>grün (linke Hand)</b>, die Zahl darauf ist der Finger.</p>
+      <p>Im <b>Übungs-Modus</b> wartet die App auf die richtigen Tasten – am
+        Casio per MIDI (Knopf „Casio verbinden“, USB-OTG wie im MIDI-Tab) oder
+        direkt auf den Bildschirmtasten. Richtige Tasten gehen weiter, falsche
+        werden rot gezeigt und gezählt. Akkorde: alle farbigen Tasten
+        zusammen drücken (Reihenfolge egal). Eine fertig gespielte Lektion
+        wird als abgeschlossen markiert (✓ in der Liste); der Fortschritt
+        bleibt auf diesem Gerät gespeichert.</p>
     </details>
   </section>
 </div>
@@ -6076,6 +6325,7 @@ setTimeout(function(){
     ["panelViz", "🎬 Studio", "Studio"],
     ["panelMidi", "🎛 MIDI", "MIDI"],
     ["panelArchive", "💾 Archiv", "Archiv"],
+    ["tab-lernen", "📚 Lernen", "Lernen"],
     ["panelSources", "📚 Quellen", "Quellen"]
   ];
   var backdrop = document.getElementById("helpBackdrop");
@@ -19994,7 +20244,7 @@ var parkedLiteTabs = null;
 function parkLiteTabs(){
   if (!window.__lite || parkedLiteTabs) return;
   var ids = ["panelLearn", "panelSheet", "panelViz", "panelMidi",
-             "panelArchive", "panelSources",
+             "panelArchive", "panelSources", "tab-lernen",
              "vizStage", "readerStage", "bandStage", "overlay"];
   parkedLiteTabs = [];
   ids.forEach(function(id){
@@ -20064,6 +20314,7 @@ function setMode(next){
   document.body.classList.toggle("sources-mode", next === "sources");
   document.body.classList.toggle("viz-mode", next === "viz");
   document.body.classList.toggle("learn-mode", next === "learn");
+  document.body.classList.toggle("lernen-mode", next === "lernen");
   document.getElementById("tabFree").classList.toggle("on", next === "free");
   document.getElementById("tabLearn").classList.toggle("on", next === "learn");
   document.getElementById("tabSheet").classList.toggle("on", next === "sheet");
@@ -20071,6 +20322,7 @@ function setMode(next){
   document.getElementById("tabSources").classList.toggle("on", next === "sources");
   document.getElementById("tabMidi").classList.toggle("on", next === "midi");
   document.getElementById("tabViz").classList.toggle("on", next === "viz");
+  document.getElementById("tabLernen").classList.toggle("on", next === "lernen");
   document.getElementById("panelFree").classList.toggle("hidden", next !== "free");
   document.getElementById("panelLearn").classList.toggle("hidden", next !== "learn");
   document.getElementById("panelSheet").classList.toggle("hidden", next !== "sheet");
@@ -20078,11 +20330,12 @@ function setMode(next){
   document.getElementById("panelSources").classList.toggle("hidden", next !== "sources");
   document.getElementById("panelMidi").classList.toggle("hidden", next !== "midi");
   document.getElementById("panelViz").classList.toggle("hidden", next !== "viz");
+  document.getElementById("tab-lernen").classList.toggle("hidden", next !== "lernen");
   applyKeyboardLayout(false);
   /* Lazy Rendering: Schwere Bereiche erst beim ersten Öffnen
      aufbauen. „Frei“ startet ohne Notenblatt/Viewer/Band/Editor/
      Akkorderkennung/Visualizer/Archiv/MIDI-Liste. */
-  if (next !== "free") ensureCustomPieces();
+  if (next !== "free" && next !== "lernen") ensureCustomPieces();
   if (next === "learn" || next === "sheet" || next === "viz" ||
       next === "archive")
     /* Lite: nur der Archiv-Tab selbst lädt das Archiv (explicit),
@@ -20111,6 +20364,10 @@ function setMode(next){
   if (next === "sources") renderPieceOverview();
   if (next === "viz") vizRefreshSetup();
   if (next === "midi") initMidiUI();
+  /* 📚 Lernen (v71): eigener Block am Dateiende, lazy beim
+     ersten Öffnen; beim Wegschalten nur das Vorhören stoppen. */
+  if (next === "lernen"){ if (window.__lernenOpen) window.__lernenOpen(); }
+  else if (window.__lernenStop) window.__lernenStop();
 }
 document.getElementById("tabFree").addEventListener("click", function(){ setMode("free"); });
 document.getElementById("tabLearn").addEventListener("click", function(){ setMode("learn"); });
@@ -20119,6 +20376,7 @@ document.getElementById("tabArchive").addEventListener("click", function(){ setM
 document.getElementById("tabSources").addEventListener("click", function(){ setMode("sources"); });
 document.getElementById("tabMidi").addEventListener("click", function(){ setMode("midi"); });
 document.getElementById("tabViz").addEventListener("click", function(){ setMode("viz"); });
+document.getElementById("tabLernen").addEventListener("click", function(){ setMode("lernen"); });
 try { if (window.__diagMark) window.__diagMark("Tabs verdrahtet"); } catch (e) {}
 
 /* Start: nur der aktive Tab „Frei“ wird aufgebaut (Klaviatur +
@@ -20169,6 +20427,1106 @@ try { if (window.__diagMark) window.__diagMark("Tabs verdrahtet"); } catch (e) {
     setTimeout(function(){
       try { parkLiteTabs(); } catch (e) {}
     }, 0);
+})();
+</script>
+<script>
+/* ============================================================
+   📚 Tab „Lernen“ (v71) – Klavier-Lernstunden-Programm.
+   Entspricht der gewünschten Struktur lernen/lernen.js +
+   lernen/lessons/index.json + lernen/lessons/<lektion>.json,
+   ist aber bewusst in dieser einen Datei eingebettet: Die App
+   ist eine Single-File-PWA (Offline-Cache, Lite-Modus auf dem
+   Fire HD, Sync in beide GitHub-Repos). Externe Dateien würden
+   dort nicht mit ausgeliefert und der Tab bliebe leer.
+
+   Kapselung / Schutz der bestehenden App:
+   - Alles in einer IIFE, keine bestehende Funktion wird
+     verändert, umbenannt oder überschrieben.
+   - Initialisierung erst beim ersten Öffnen des Tabs (lazy),
+     kein Audio/MIDI/DOM-Aufbau beim App-Start (Lite!).
+   - Fortschritt nur im eigenen localStorage-Key
+     "klavier_lernen_progress".
+   - Adapter statt Eingriff: Vorhören nutzt einen eigenen,
+     einfachen Web-Audio-Ton (in Lite ein einziger wieder-
+     verwendeter Oszillator wie im Frei-Tab, damit Silk nicht
+     einfriert); ein bereits laufender AudioContext der App
+     (window.AC) wird nur mitbenutzt, nie verändert.
+   - MIDI: An vorhandene Eingänge (window.midiAccess) hängt
+     sich der Tab nur per addEventListener("midimessage")
+     zusätzlich dran – onmidimessage der App bleibt unberührt.
+     requestMIDIAccess wird nie automatisch aufgerufen,
+     nur per Tipp auf „Casio verbinden“ (Fire-Erfahrung).
+   - Eigene Mini-Klaviatur im Tab, die Haupt-Klaviatur und
+     ihre Ziel-Markierungen bleiben unverändert.
+   ============================================================ */
+(function(){
+  "use strict";
+
+  /* --- Daten: entspricht lernen/lessons/index.json --- */
+  var LERNEN_INDEX = {
+  "levels": [
+    {
+      "level": 1,
+      "title": "Level 1 · Einstieg"
+    },
+    {
+      "level": 2,
+      "title": "Level 2 · Melodie"
+    },
+    {
+      "level": 3,
+      "title": "Level 3 · Akkorde & Beidhändig"
+    },
+    {
+      "level": 4,
+      "title": "Level 4 · Klassik/Pop"
+    }
+  ],
+  "lessons": [
+    {
+      "id": "01-fuenf-ton-raum-rechts",
+      "level": 1,
+      "title": "5-Ton-Raum rechts (C-Dur)",
+      "file": "01-fuenf-ton-raum-rechts.json"
+    },
+    {
+      "id": "02-fuenf-ton-raum-links",
+      "level": 1,
+      "title": "5-Ton-Raum links (C-Dur)",
+      "file": "02-fuenf-ton-raum-links.json"
+    },
+    {
+      "id": "03-ode-an-die-freude",
+      "level": 2,
+      "title": "Ode an die Freude",
+      "file": "03-ode-an-die-freude.json"
+    },
+    {
+      "id": "04-haenschen-klein",
+      "level": 2,
+      "title": "Hänschen klein",
+      "file": "04-haenschen-klein.json"
+    },
+    {
+      "id": "05-akkorde-c-f-g",
+      "level": 3,
+      "title": "Akkorde C – F – G",
+      "file": "05-akkorde-c-f-g.json"
+    },
+    {
+      "id": "06-beidhaendig-gegenbewegung",
+      "level": 3,
+      "title": "Beidhändig: Gegenbewegung",
+      "file": "06-beidhaendig-gegenbewegung.json"
+    },
+    {
+      "id": "07-fuer-elise-intro",
+      "level": 4,
+      "title": "Für Elise – Anfang (vereinfacht)",
+      "file": "07-fuer-elise-intro.json"
+    },
+    {
+      "id": "08-pop-akkordfolge",
+      "level": 4,
+      "title": "Pop-Akkordfolge Am – F – C – G",
+      "file": "08-pop-akkordfolge.json"
+    }
+  ]
+};
+  /* --- Daten: entspricht lernen/lessons/<id>.json je Lektion --- */
+  var LERNEN_LESSONS = {
+"01-fuenf-ton-raum-rechts": {
+  "id": "01-fuenf-ton-raum-rechts",
+  "level": 1,
+  "title": "5-Ton-Raum rechts (C-Dur)",
+  "description": "Die rechte Hand bleibt in einer Lage: Daumen auf C, dann D, E, F, G – und wieder zurück. Kein Verrutschen, jeder Finger hat seine eigene Taste.",
+  "tempoBpm": 72,
+  "timeSignature": "4/4",
+  "goal": "Alle fünf Töne langsam und gleichmäßig spielen, ohne auf die Hand zu schauen.",
+  "tips": [
+    "Hand rund wie eine Kuppel, Finger leicht gebogen.",
+    "Daumen (1) auf das mittlere C legen, kleiner Finger (5) landet von allein auf G.",
+    "Langsam zählen: 1 – 2 – 3 – 4, dann G zwei Schläge halten."
+  ],
+  "notes": [
+    {"hand": "R", "midi": 60, "duration": "q", "beat": 0, "finger": 1},
+    {"hand": "R", "midi": 62, "duration": "q", "beat": 1, "finger": 2},
+    {"hand": "R", "midi": 64, "duration": "q", "beat": 2, "finger": 3},
+    {"hand": "R", "midi": 65, "duration": "q", "beat": 3, "finger": 4},
+    {"hand": "R", "midi": 67, "duration": "h", "beat": 4, "finger": 5},
+    {"hand": "R", "midi": 65, "duration": "q", "beat": 6, "finger": 4},
+    {"hand": "R", "midi": 64, "duration": "q", "beat": 7, "finger": 3},
+    {"hand": "R", "midi": 62, "duration": "h", "beat": 8, "finger": 2},
+    {"hand": "R", "midi": 60, "duration": "h", "beat": 10, "finger": 1}
+  ]
+},
+"02-fuenf-ton-raum-links": {
+  "id": "02-fuenf-ton-raum-links",
+  "level": 1,
+  "title": "5-Ton-Raum links (C-Dur)",
+  "description": "Jetzt die linke Hand: kleiner Finger auf C, dann D, E, F, Daumen auf G – und wieder zurück. Spiegelbild zur rechten Hand.",
+  "tempoBpm": 72,
+  "timeSignature": "4/4",
+  "goal": "Die linke Hand genauso sicher spielen wie die rechte.",
+  "tips": [
+    "Links zählt der Finger umgekehrt: 5 ist der kleine Finger auf C, 1 der Daumen auf G.",
+    "Handgelenk locker lassen, nicht mit dem ganzen Arm drücken.",
+    "Erst vorhören, dann im Üben-Modus nachspielen."
+  ],
+  "notes": [
+    {"hand": "L", "midi": 48, "duration": "q", "beat": 0, "finger": 5},
+    {"hand": "L", "midi": 50, "duration": "q", "beat": 1, "finger": 4},
+    {"hand": "L", "midi": 52, "duration": "q", "beat": 2, "finger": 3},
+    {"hand": "L", "midi": 53, "duration": "q", "beat": 3, "finger": 2},
+    {"hand": "L", "midi": 55, "duration": "h", "beat": 4, "finger": 1},
+    {"hand": "L", "midi": 53, "duration": "q", "beat": 6, "finger": 2},
+    {"hand": "L", "midi": 52, "duration": "q", "beat": 7, "finger": 3},
+    {"hand": "L", "midi": 50, "duration": "h", "beat": 8, "finger": 4},
+    {"hand": "L", "midi": 48, "duration": "h", "beat": 10, "finger": 5}
+  ]
+},
+"03-ode-an-die-freude": {
+  "id": "03-ode-an-die-freude",
+  "level": 2,
+  "title": "Ode an die Freude",
+  "description": "Beethovens berühmte Melodie in C-Dur, rechte Hand im 5-Ton-Raum. Alles, was du brauchst, hast du in Lektion 1 gelernt.",
+  "tempoBpm": 84,
+  "timeSignature": "4/4",
+  "goal": "Die Melodie am Stück spielen, ohne zwischendurch anzuhalten.",
+  "tips": [
+    "Die Melodie startet auf E (Finger 3), nicht auf C.",
+    "Takt für Takt üben: erst die ersten vier Töne, dann die nächsten.",
+    "Am Ende E und D je zwei Schläge halten."
+  ],
+  "notes": [
+    {"hand": "R", "midi": 64, "duration": "q", "beat": 0, "finger": 3},
+    {"hand": "R", "midi": 64, "duration": "q", "beat": 1, "finger": 3},
+    {"hand": "R", "midi": 65, "duration": "q", "beat": 2, "finger": 4},
+    {"hand": "R", "midi": 67, "duration": "q", "beat": 3, "finger": 5},
+    {"hand": "R", "midi": 67, "duration": "q", "beat": 4, "finger": 5},
+    {"hand": "R", "midi": 65, "duration": "q", "beat": 5, "finger": 4},
+    {"hand": "R", "midi": 64, "duration": "q", "beat": 6, "finger": 3},
+    {"hand": "R", "midi": 62, "duration": "q", "beat": 7, "finger": 2},
+    {"hand": "R", "midi": 60, "duration": "q", "beat": 8, "finger": 1},
+    {"hand": "R", "midi": 60, "duration": "q", "beat": 9, "finger": 1},
+    {"hand": "R", "midi": 62, "duration": "q", "beat": 10, "finger": 2},
+    {"hand": "R", "midi": 64, "duration": "q", "beat": 11, "finger": 3},
+    {"hand": "R", "midi": 64, "duration": "h", "beat": 12, "finger": 3},
+    {"hand": "R", "midi": 62, "duration": "h", "beat": 14, "finger": 2}
+  ]
+},
+"04-haenschen-klein": {
+  "id": "04-haenschen-klein",
+  "level": 2,
+  "title": "Hänschen klein",
+  "description": "Eine Melodie mit Sprüngen: von G runter auf E, von F runter auf D. Die Hand bleibt trotzdem in der C-Lage.",
+  "tempoBpm": 92,
+  "timeSignature": "4/4",
+  "goal": "Die Sprünge treffen, ohne die Handlage zu verlassen.",
+  "tips": [
+    "G (5) und E (3) liegen nur eine Taste auseinander – Finger vorher bereit halten.",
+    "Die langen Töne (E, D, G am Ende) wirklich zwei Schläge aushalten.",
+    "Mitsingen hilft: „Häns-chen klein, ging al-lein …“"
+  ],
+  "notes": [
+    {"hand": "R", "midi": 67, "duration": "q", "beat": 0, "finger": 5},
+    {"hand": "R", "midi": 64, "duration": "q", "beat": 1, "finger": 3},
+    {"hand": "R", "midi": 64, "duration": "h", "beat": 2, "finger": 3},
+    {"hand": "R", "midi": 65, "duration": "q", "beat": 4, "finger": 4},
+    {"hand": "R", "midi": 62, "duration": "q", "beat": 5, "finger": 2},
+    {"hand": "R", "midi": 62, "duration": "h", "beat": 6, "finger": 2},
+    {"hand": "R", "midi": 60, "duration": "q", "beat": 8, "finger": 1},
+    {"hand": "R", "midi": 62, "duration": "q", "beat": 9, "finger": 2},
+    {"hand": "R", "midi": 64, "duration": "q", "beat": 10, "finger": 3},
+    {"hand": "R", "midi": 65, "duration": "q", "beat": 11, "finger": 4},
+    {"hand": "R", "midi": 67, "duration": "q", "beat": 12, "finger": 5},
+    {"hand": "R", "midi": 67, "duration": "q", "beat": 13, "finger": 5},
+    {"hand": "R", "midi": 67, "duration": "h", "beat": 14, "finger": 5}
+  ]
+},
+"05-akkorde-c-f-g": {
+  "id": "05-akkorde-c-f-g",
+  "level": 3,
+  "title": "Akkorde C – F – G",
+  "description": "Die drei wichtigsten Akkorde in C-Dur. Links spielt den Grundton, rechts den ganzen Akkord (Grundton, Terz, Quinte) mit den Fingern 1–3–5.",
+  "tempoBpm": 72,
+  "timeSignature": "4/4",
+  "goal": "C-, F- und G-Akkord sicher greifen und wechseln, ohne lange zu suchen.",
+  "tips": [
+    "Rechts immer dieselbe Fingerform: 1–3–5, nur die Lage wandert.",
+    "Erst den linken Grundton, dann den rechten Akkord – später beides zusammen.",
+    "Alle drei Tasten des Akkords gleichzeitig drücken, Reihenfolge ist egal."
+  ],
+  "notes": [
+    {"hand": "L", "midi": 48, "duration": "h", "beat": 0, "finger": 5},
+    {"hand": "R", "midi": 60, "duration": "h", "beat": 2, "finger": 1},
+    {"hand": "R", "midi": 64, "duration": "h", "beat": 2, "finger": 3},
+    {"hand": "R", "midi": 67, "duration": "h", "beat": 2, "finger": 5},
+    {"hand": "L", "midi": 53, "duration": "h", "beat": 4, "finger": 2},
+    {"hand": "R", "midi": 65, "duration": "h", "beat": 6, "finger": 1},
+    {"hand": "R", "midi": 69, "duration": "h", "beat": 6, "finger": 3},
+    {"hand": "R", "midi": 72, "duration": "h", "beat": 6, "finger": 5},
+    {"hand": "L", "midi": 48, "duration": "h", "beat": 8, "finger": 5},
+    {"hand": "R", "midi": 60, "duration": "h", "beat": 10, "finger": 1},
+    {"hand": "R", "midi": 64, "duration": "h", "beat": 10, "finger": 3},
+    {"hand": "R", "midi": 67, "duration": "h", "beat": 10, "finger": 5},
+    {"hand": "L", "midi": 55, "duration": "h", "beat": 12, "finger": 1},
+    {"hand": "R", "midi": 62, "duration": "h", "beat": 14, "finger": 1},
+    {"hand": "R", "midi": 67, "duration": "h", "beat": 14, "finger": 3},
+    {"hand": "R", "midi": 71, "duration": "h", "beat": 14, "finger": 5},
+    {"hand": "L", "midi": 48, "duration": "h", "beat": 16, "finger": 5},
+    {"hand": "R", "midi": 60, "duration": "w", "beat": 18, "finger": 1},
+    {"hand": "R", "midi": 64, "duration": "w", "beat": 18, "finger": 3},
+    {"hand": "R", "midi": 67, "duration": "w", "beat": 18, "finger": 5}
+  ]
+},
+"06-beidhaendig-gegenbewegung": {
+  "id": "06-beidhaendig-gegenbewegung",
+  "level": 3,
+  "title": "Beidhändig: Gegenbewegung",
+  "description": "Beide Hände spielen gleichzeitig den 5-Ton-Raum – rechts rauf, links rauf, beide wieder runter. Die Finger arbeiten spiegelverkehrt.",
+  "tempoBpm": 66,
+  "timeSignature": "4/4",
+  "goal": "Beide Hände gleichzeitig und gleichmäßig bewegen.",
+  "tips": [
+    "Rechts startet der Daumen (1), links der kleine Finger (5) – beide auf C.",
+    "Ganz langsam anfangen, Tempo erst steigern, wenn es sicher läuft.",
+    "Auf das gemeinsame Klingen hören: beide Töne müssen exakt zusammen kommen."
+  ],
+  "notes": [
+    {"hand": "R", "midi": 60, "duration": "q", "beat": 0, "finger": 1},
+    {"hand": "L", "midi": 48, "duration": "q", "beat": 0, "finger": 5},
+    {"hand": "R", "midi": 62, "duration": "q", "beat": 1, "finger": 2},
+    {"hand": "L", "midi": 50, "duration": "q", "beat": 1, "finger": 4},
+    {"hand": "R", "midi": 64, "duration": "q", "beat": 2, "finger": 3},
+    {"hand": "L", "midi": 52, "duration": "q", "beat": 2, "finger": 3},
+    {"hand": "R", "midi": 65, "duration": "q", "beat": 3, "finger": 4},
+    {"hand": "L", "midi": 53, "duration": "q", "beat": 3, "finger": 2},
+    {"hand": "R", "midi": 67, "duration": "h", "beat": 4, "finger": 5},
+    {"hand": "L", "midi": 55, "duration": "h", "beat": 4, "finger": 1},
+    {"hand": "R", "midi": 65, "duration": "q", "beat": 6, "finger": 4},
+    {"hand": "L", "midi": 53, "duration": "q", "beat": 6, "finger": 2},
+    {"hand": "R", "midi": 64, "duration": "q", "beat": 7, "finger": 3},
+    {"hand": "L", "midi": 52, "duration": "q", "beat": 7, "finger": 3},
+    {"hand": "R", "midi": 62, "duration": "q", "beat": 8, "finger": 2},
+    {"hand": "L", "midi": 50, "duration": "q", "beat": 8, "finger": 4},
+    {"hand": "R", "midi": 60, "duration": "h", "beat": 9, "finger": 1},
+    {"hand": "L", "midi": 48, "duration": "h", "beat": 9, "finger": 5}
+  ]
+},
+"07-fuer-elise-intro": {
+  "id": "07-fuer-elise-intro",
+  "level": 4,
+  "title": "Für Elise – Anfang (vereinfacht)",
+  "description": "Der berühmteste Anfang der Klaviermusik: E – Dis – E – Dis – E – H – D – C, dann A mit linker Hand. Vereinfacht und langsam, aber die echten Töne.",
+  "tempoBpm": 72,
+  "timeSignature": "3/8",
+  "goal": "Den Anfang flüssig spielen, inklusive der schwarzen Taste Dis.",
+  "tips": [
+    "E mit Finger 5, Dis mit Finger 4 – die Hand bleibt fast an einer Stelle.",
+    "Erst nur die rechte Hand, bis der Wechsel E–Dis sitzt.",
+    "Beim A kommt die linke Hand dazu: A – E – A als kleine Begleitung."
+  ],
+  "notes": [
+    {"hand": "R", "midi": 76, "duration": "e", "beat": 0, "finger": 5},
+    {"hand": "R", "midi": 75, "duration": "e", "beat": 0.5, "finger": 4},
+    {"hand": "R", "midi": 76, "duration": "e", "beat": 1, "finger": 5},
+    {"hand": "R", "midi": 75, "duration": "e", "beat": 1.5, "finger": 4},
+    {"hand": "R", "midi": 76, "duration": "e", "beat": 2, "finger": 5},
+    {"hand": "R", "midi": 71, "duration": "e", "beat": 2.5, "finger": 2},
+    {"hand": "R", "midi": 74, "duration": "e", "beat": 3, "finger": 4},
+    {"hand": "R", "midi": 72, "duration": "e", "beat": 3.5, "finger": 3},
+    {"hand": "R", "midi": 69, "duration": "q", "beat": 4, "finger": 1},
+    {"hand": "L", "midi": 45, "duration": "e", "beat": 4, "finger": 5},
+    {"hand": "L", "midi": 52, "duration": "e", "beat": 4.5, "finger": 2},
+    {"hand": "L", "midi": 57, "duration": "e", "beat": 5, "finger": 1},
+    {"hand": "R", "midi": 71, "duration": "q", "beat": 5.5, "finger": 2},
+    {"hand": "L", "midi": 52, "duration": "e", "beat": 5.5, "finger": 2},
+    {"hand": "L", "midi": 56, "duration": "e", "beat": 6, "finger": 3},
+    {"hand": "L", "midi": 59, "duration": "e", "beat": 6.5, "finger": 1},
+    {"hand": "R", "midi": 72, "duration": "h", "beat": 7, "finger": 3},
+    {"hand": "L", "midi": 48, "duration": "h", "beat": 7, "finger": 5}
+  ]
+},
+"08-pop-akkordfolge": {
+  "id": "08-pop-akkordfolge",
+  "level": 4,
+  "title": "Pop-Akkordfolge Am – F – C – G",
+  "description": "Die Akkordfolge aus unzähligen Popsongs: a-Moll, F, C, G. Links der tiefe Grundton, rechts der Akkord – zusammen klingt es sofort nach Song.",
+  "tempoBpm": 76,
+  "timeSignature": "4/4",
+  "goal": "Die vier Akkorde in der Reihenfolge wechseln, ohne den Takt zu verlieren.",
+  "tips": [
+    "Links und rechts kommen hier gleichzeitig: Grundton plus Akkord.",
+    "Rechte Hand bleibt in der Nähe: A-Moll und F teilen sich zwei Töne.",
+    "Mit Loop vorhören und erst nur links, dann beidhändig mitspielen."
+  ],
+  "notes": [
+    {"hand": "L", "midi": 45, "duration": "h", "beat": 0, "finger": 5},
+    {"hand": "R", "midi": 57, "duration": "h", "beat": 0, "finger": 1},
+    {"hand": "R", "midi": 60, "duration": "h", "beat": 0, "finger": 3},
+    {"hand": "R", "midi": 64, "duration": "h", "beat": 0, "finger": 5},
+    {"hand": "L", "midi": 41, "duration": "h", "beat": 2, "finger": 5},
+    {"hand": "R", "midi": 57, "duration": "h", "beat": 2, "finger": 1},
+    {"hand": "R", "midi": 60, "duration": "h", "beat": 2, "finger": 3},
+    {"hand": "R", "midi": 65, "duration": "h", "beat": 2, "finger": 5},
+    {"hand": "L", "midi": 48, "duration": "h", "beat": 4, "finger": 5},
+    {"hand": "R", "midi": 60, "duration": "h", "beat": 4, "finger": 1},
+    {"hand": "R", "midi": 64, "duration": "h", "beat": 4, "finger": 3},
+    {"hand": "R", "midi": 67, "duration": "h", "beat": 4, "finger": 5},
+    {"hand": "L", "midi": 43, "duration": "h", "beat": 6, "finger": 5},
+    {"hand": "R", "midi": 59, "duration": "h", "beat": 6, "finger": 1},
+    {"hand": "R", "midi": 62, "duration": "h", "beat": 6, "finger": 3},
+    {"hand": "R", "midi": 67, "duration": "h", "beat": 6, "finger": 5},
+    {"hand": "L", "midi": 45, "duration": "w", "beat": 8, "finger": 5},
+    {"hand": "R", "midi": 57, "duration": "w", "beat": 8, "finger": 1},
+    {"hand": "R", "midi": 60, "duration": "w", "beat": 8, "finger": 3},
+    {"hand": "R", "midi": 64, "duration": "w", "beat": 8, "finger": 5}
+  ]
+}
+};
+
+  var PROGRESS_KEY = "klavier_lernen_progress";
+  var DUR_BEATS = { w:4, h:2, q:1, e:0.5 };
+  var NOTE_NAMES = ["C","Cis","D","Dis","E","F","Fis","G","Gis","A","Ais","H"];
+  var BLACK = { 1:1, 3:1, 6:1, 8:1, 10:1 };
+
+  var inited = false;
+  var els = {};
+  var progress = {};
+  var lesson = null;          /* aktuelle Lektion (Objekt) */
+  var steps = [];             /* Noten nach beat gruppiert */
+  var totalBeats = 0;
+  var mode = "practice";      /* "listen" | "practice" */
+  var stepIdx = 0;            /* aktueller Schritt im Üben */
+  var hitInStep = {};         /* midi -> true, schon getroffen */
+  var errors = 0, hits = 0, finished = false;
+  var tempoPct = 100, loopOn = false;
+  var keyEls = {};            /* midi -> Tasten-Element */
+  var flashTimers = {};
+
+  /* Vorhören */
+  var actx = null, again = null;      /* eigener AudioContext + Gain */
+  var liteOsc = null, liteGain = null;
+  var playing = false, playTimer = 0, uiTimer = 0;
+  var startCtxTime = 0, startBeat = 0, currentBeat = 0, nextNoteIdx = 0;
+  var activeOscs = [];
+
+  /* MIDI */
+  var midiAttached = [];      /* Ports mit unserem Listener */
+  var ownMidiAccess = null;   /* nur falls hier verbunden */
+  var midiStatusKnown = false;
+
+  function $(id){ return document.getElementById(id); }
+  function noteName(midi){
+    return NOTE_NAMES[((midi % 12) + 12) % 12] + (Math.floor(midi / 12) - 1);
+  }
+  function isLite(){ return !!window.__lite; }
+
+  /* ---------- Fortschritt (eigener Key, sonst nichts) ---------- */
+  function loadProgress(){
+    progress = {};
+    try {
+      var raw = localStorage.getItem(PROGRESS_KEY);
+      if (raw){
+        var parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") progress = parsed;
+      }
+    } catch (e) {}
+  }
+  function saveProgress(){
+    try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress)); }
+    catch (e) {}
+  }
+
+  /* ---------- Lektions-Auswahl ---------- */
+  function lessonList(){
+    return LERNEN_INDEX.lessons.map(function(entry){
+      return LERNEN_LESSONS[entry.id];
+    }).filter(Boolean);
+  }
+  function renderSummary(){
+    var all = lessonList();
+    var done = all.filter(function(l){
+      return progress[l.id] && progress[l.id].done;
+    }).length;
+    els.summary.textContent = done + " von " + all.length +
+      " Lektionen abgeschlossen";
+  }
+  function renderList(){
+    els.list.innerHTML = "";
+    LERNEN_INDEX.levels.forEach(function(lv){
+      var wrap = document.createElement("div");
+      wrap.className = "lernen-level";
+      var h = document.createElement("h3");
+      h.textContent = lv.title;
+      wrap.appendChild(h);
+      lessonList().filter(function(l){ return l.level === lv.level; })
+        .forEach(function(l){
+          var done = !!(progress[l.id] && progress[l.id].done);
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "lernen-lesson" + (done ? " done" : "") +
+            (lesson && lesson.id === l.id ? " on" : "");
+          btn.setAttribute("aria-pressed",
+            lesson && lesson.id === l.id ? "true" : "false");
+          var status = document.createElement("span");
+          status.className = "lernen-status";
+          status.textContent = "✓";
+          status.setAttribute("aria-hidden", "true");
+          var main = document.createElement("span");
+          main.className = "lernen-lesson-main";
+          var title = document.createElement("span");
+          title.className = "lernen-lesson-title";
+          title.textContent = l.title;
+          var meta = document.createElement("span");
+          meta.className = "lernen-lesson-meta";
+          meta.textContent = (done ? "abgeschlossen" : "offen") + " · " +
+            l.notes.length + " Töne · ♩=" + l.tempoBpm + " · " +
+            l.timeSignature;
+          main.appendChild(title);
+          main.appendChild(meta);
+          btn.appendChild(status);
+          btn.appendChild(main);
+          btn.addEventListener("click", function(){
+            selectLesson(l.id, true);
+          });
+          wrap.appendChild(btn);
+        });
+      els.list.appendChild(wrap);
+    });
+    renderSummary();
+  }
+
+  /* ---------- Lektion laden / Schritte bilden ---------- */
+  function buildSteps(){
+    var byBeat = {};
+    lesson.notes.forEach(function(n){
+      var key = String(n.beat);
+      if (!byBeat[key]) byBeat[key] = { beat:n.beat, notes:[] };
+      byBeat[key].notes.push(n);
+    });
+    steps = Object.keys(byBeat).map(function(k){ return byBeat[k]; })
+      .sort(function(a, b){ return a.beat - b.beat; });
+    totalBeats = 0;
+    lesson.notes.forEach(function(n){
+      var end = n.beat + (DUR_BEATS[n.duration] || 1);
+      if (end > totalBeats) totalBeats = end;
+    });
+  }
+  function selectLesson(id, scroll){
+    stopPreview();
+    lesson = LERNEN_LESSONS[id] || lessonList()[0];
+    if (!lesson) return;
+    buildSteps();
+    stepIdx = 0; hitInStep = {}; errors = 0; hits = 0;
+    finished = false; currentBeat = 0;
+    els.title.textContent = lesson.title;
+    els.desc.textContent = lesson.description;
+    els.goal.innerHTML = "";
+    var b = document.createElement("b");
+    b.textContent = "Ziel: ";
+    els.goal.appendChild(b);
+    els.goal.appendChild(document.createTextNode(lesson.goal));
+    els.tips.innerHTML = "";
+    (lesson.tips || []).forEach(function(t){
+      var li = document.createElement("li");
+      li.textContent = t;
+      els.tips.appendChild(li);
+    });
+    buildKeyboard();
+    renderList();
+    updateUI();
+    setFeedback(mode === "practice"
+      ? "Spiele die farbigen Tasten – die App wartet auf dich."
+      : "▶ Vorhören antippen und erst einmal zuhören.", "");
+    if (scroll && els.title.scrollIntoView){
+      try { els.title.scrollIntoView({ block:"start" }); } catch (e) {}
+    }
+  }
+
+  /* ---------- Eigene Mini-Klaviatur ---------- */
+  function buildKeyboard(){
+    els.keys.innerHTML = "";
+    keyEls = {};
+    var lo = 127, hi = 0;
+    lesson.notes.forEach(function(n){
+      if (n.midi < lo) lo = n.midi;
+      if (n.midi > hi) hi = n.midi;
+    });
+    /* Auf weiße Tasten runden, mindestens eine Oktave zeigen. */
+    while (BLACK[((lo % 12) + 12) % 12]) lo--;
+    while (BLACK[((hi % 12) + 12) % 12]) hi++;
+    if (hi - lo < 12) hi = lo + 12;
+    var whites = [];
+    for (var m = lo; m <= hi; m++){
+      if (!BLACK[((m % 12) + 12) % 12]) whites.push(m);
+    }
+    var ww = 100 / whites.length;
+    var whiteIndex = {};
+    whites.forEach(function(midi, i){ whiteIndex[midi] = i; });
+    for (var midi = lo; midi <= hi; midi++){
+      (function(midi){
+        var black = !!BLACK[((midi % 12) + 12) % 12];
+        var key = document.createElement("button");
+        key.type = "button";
+        key.className = "lernen-key " + (black ? "black" : "white");
+        key.setAttribute("aria-label", "Taste " + noteName(midi));
+        if (black){
+          var prevWhite = whiteIndex[midi - 1];
+          key.style.left = ((prevWhite + 1) * ww - ww * 0.31) + "%";
+          key.style.width = (ww * 0.62) + "%";
+        } else {
+          key.style.left = (whiteIndex[midi] * ww) + "%";
+          key.style.width = ww + "%";
+        }
+        var name = document.createElement("span");
+        name.className = "lernen-key-name";
+        name.textContent = NOTE_NAMES[((midi % 12) + 12) % 12];
+        var finger = document.createElement("span");
+        finger.className = "lernen-finger";
+        key.appendChild(name);
+        key.appendChild(finger);
+        key.addEventListener("pointerdown", function(ev){
+          ev.preventDefault();
+          pressNote(midi, "touch");
+        });
+        els.keys.appendChild(key);
+        keyEls[midi] = key;
+      })(midi);
+    }
+  }
+  function flashKey(midi, cls){
+    var key = keyEls[midi];
+    if (!key) return;
+    key.classList.add(cls);
+    clearTimeout(flashTimers[midi]);
+    flashTimers[midi] = setTimeout(function(){
+      key.classList.remove(cls);
+    }, 320);
+  }
+
+  /* ---------- Anzeige: nächste Tasten, Queue, Fortschritt ---------- */
+  function currentStepNotes(){
+    if (mode === "listen"){
+      /* Beim Vorhören: Töne, die gerade klingen (oder nächste). */
+      var active = lesson.notes.filter(function(n){
+        return n.beat <= currentBeat &&
+               currentBeat < n.beat + (DUR_BEATS[n.duration] || 1);
+      });
+      if (active.length) return active;
+      var next = steps.filter(function(s){ return s.beat > currentBeat; })[0];
+      return next ? next.notes : [];
+    }
+    if (finished || stepIdx >= steps.length) return [];
+    return steps[stepIdx].notes.filter(function(n){
+      return !hitInStep[n.midi];
+    });
+  }
+  function updateUI(){
+    if (!lesson) return;
+    var targets = currentStepNotes();
+    /* Ziel-Markierungen auf den Tasten (nur Geänderte anfassen). */
+    Object.keys(keyEls).forEach(function(midi){
+      var key = keyEls[midi];
+      var note = null;
+      targets.forEach(function(n){ if (n.midi === +midi) note = n; });
+      var wantR = !!(note && note.hand === "R");
+      var wantL = !!(note && note.hand === "L");
+      if (key.classList.contains("target-r") !== wantR)
+        key.classList.toggle("target-r", wantR);
+      if (key.classList.contains("target-l") !== wantL)
+        key.classList.toggle("target-l", wantL);
+      if (note){
+        var badge = key.querySelector(".lernen-finger");
+        if (badge && badge.textContent !== String(note.finger))
+          badge.textContent = String(note.finger);
+      }
+    });
+    /* „Als Nächstes“-Chips */
+    els.next.innerHTML = "";
+    var lbl = document.createElement("span");
+    lbl.className = "lernen-next-lbl";
+    lbl.textContent = finished && mode === "practice" ? "Fertig:" :
+      (mode === "listen" ? "Gerade:" : "Als Nächstes:");
+    els.next.appendChild(lbl);
+    if (finished && mode === "practice"){
+      var doneChip = document.createElement("span");
+      doneChip.className = "lernen-chip l";
+      doneChip.textContent = "✓ Lektion geschafft";
+      els.next.appendChild(doneChip);
+    }
+    targets.forEach(function(n){
+      var chip = document.createElement("span");
+      chip.className = "lernen-chip " + (n.hand === "R" ? "r" : "l");
+      chip.textContent = noteName(n.midi);
+      var small = document.createElement("small");
+      small.textContent = (n.hand === "R" ? "rechts" : "links") +
+        " · Finger " + n.finger;
+      chip.appendChild(small);
+      els.next.appendChild(chip);
+    });
+    /* Kommende Schritte als kleine Chips */
+    els.queue.innerHTML = "";
+    var from = mode === "listen"
+      ? steps.findIndex(function(s){ return s.beat > currentBeat; })
+      : stepIdx;
+    if (from < 0) from = steps.length;
+    steps.slice(from, from + 10).forEach(function(step, i){
+      step.notes.forEach(function(n){
+        var q = document.createElement("span");
+        q.className = "lernen-qchip " + (n.hand === "R" ? "r" : "l") +
+          (i === 0 ? " now" : "");
+        q.textContent = noteName(n.midi) + "·" + n.finger;
+        els.queue.appendChild(q);
+      });
+    });
+    /* Fortschritt + Statistik */
+    var pct = 0;
+    if (mode === "listen"){
+      pct = totalBeats ? Math.min(100, currentBeat / totalBeats * 100) : 0;
+      els.stats.textContent = "Vorhören · ♩=" +
+        Math.round(lesson.tempoBpm * tempoPct / 100) + " (" + tempoPct +
+        " %) · " + lesson.timeSignature;
+    } else {
+      pct = steps.length ? stepIdx / steps.length * 100 : 0;
+      els.stats.textContent = "Schritt " +
+        Math.min(stepIdx + 1, steps.length) + " von " + steps.length +
+        " · Treffer " + hits + " · Fehler " + errors;
+    }
+    els.progressBar.style.width = pct + "%";
+    els.play.textContent = playing ? "⏸ Pause" : "▶ Vorhören";
+    els.play.setAttribute("aria-label",
+      playing ? "Vorhören pausieren" : "Lektion vorhören");
+    els.modeListen.classList.toggle("on", mode === "listen");
+    els.modePractice.classList.toggle("on", mode === "practice");
+    els.modeListen.setAttribute("aria-pressed",
+      mode === "listen" ? "true" : "false");
+    els.modePractice.setAttribute("aria-pressed",
+      mode === "practice" ? "true" : "false");
+    els.loop.classList.toggle("on", loopOn);
+    els.loop.setAttribute("aria-pressed", loopOn ? "true" : "false");
+  }
+  function setFeedback(text, kind){
+    els.feedback.textContent = text;
+    els.feedback.className = "lernen-feedback" + (kind ? " " + kind : "");
+  }
+
+  /* ---------- Ton: eigener einfacher Web-Audio-Klang ---------- */
+  function ensureAudio(){
+    if (actx) {
+      if (actx.state === "suspended") actx.resume();
+      return actx;
+    }
+    /* Adapter: laufenden Kontext der App mitbenutzen (nicht
+       verändern), sonst eigenen erzeugen. */
+    var Ctor = window.AudioContext || window.webkitAudioContext;
+    if (window.AC && typeof window.AC.createGain === "function"){
+      actx = window.AC;
+    } else if (Ctor){
+      try { actx = new Ctor(); } catch (e) { actx = null; }
+    }
+    if (!actx) return null;
+    again = actx.createGain();
+    again.gain.value = 0.5;
+    again.connect(actx.destination);
+    if (actx.state === "suspended") actx.resume();
+    return actx;
+  }
+  function freq(midi){ return 440 * Math.pow(2, (midi - 69) / 12); }
+  function tone(midi, when, durSec){
+    if (!ensureAudio()) return;
+    var t = Math.max(when, actx.currentTime);
+    if (isLite()){
+      /* Lite/Fire: ein einziger Oszillator, nur umgestimmt –
+         wie der einfache Ton im Frei-Tab (v67). */
+      if (!liteOsc){
+        liteOsc = actx.createOscillator();
+        liteOsc.type = "triangle";
+        liteGain = actx.createGain();
+        liteGain.gain.value = 0;
+        liteOsc.connect(liteGain);
+        liteGain.connect(again);
+        liteOsc.start();
+      }
+      liteOsc.frequency.setValueAtTime(freq(midi), t);
+      liteGain.gain.cancelScheduledValues(t);
+      liteGain.gain.setValueAtTime(0.0001, t);
+      liteGain.gain.exponentialRampToValueAtTime(0.6, t + 0.02);
+      liteGain.gain.exponentialRampToValueAtTime(0.0001,
+        t + Math.max(0.18, durSec));
+      return;
+    }
+    var osc = actx.createOscillator();
+    osc.type = "triangle";
+    osc.frequency.value = freq(midi);
+    var g = actx.createGain();
+    var peak = 0.55;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak, t + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001,
+      t + Math.max(0.25, durSec * 1.05));
+    osc.connect(g);
+    g.connect(again);
+    osc.start(t);
+    osc.stop(t + Math.max(0.3, durSec * 1.1) + 0.05);
+    activeOscs.push(osc);
+    osc.onended = function(){
+      var i = activeOscs.indexOf(osc);
+      if (i >= 0) activeOscs.splice(i, 1);
+    };
+  }
+  function silence(){
+    activeOscs.slice().forEach(function(osc){
+      try { osc.stop(); } catch (e) {}
+    });
+    activeOscs = [];
+    if (liteGain && actx){
+      try {
+        liteGain.gain.cancelScheduledValues(actx.currentTime);
+        liteGain.gain.setValueAtTime(0.0001, actx.currentTime);
+      } catch (e) {}
+    }
+  }
+
+  /* ---------- Vorhör-Modus: Play/Pause, Tempo, Loop ---------- */
+  function secPerBeat(){
+    return 60 / (lesson.tempoBpm * tempoPct / 100);
+  }
+  function calcBeat(){
+    if (!playing || !actx) return currentBeat;
+    return startBeat + (actx.currentTime - startCtxTime) / secPerBeat();
+  }
+  function sortedNotes(){
+    return lesson.notes.slice().sort(function(a, b){
+      return a.beat - b.beat || b.midi - a.midi;
+    });
+  }
+  function scheduleAhead(){
+    if (!playing) return;
+    var notes = sortedNotes();
+    var horizon = calcBeat() + 0.25 / secPerBeat();
+    var lastBeat = -1;
+    while (nextNoteIdx < notes.length &&
+           notes[nextNoteIdx].beat < horizon){
+      var n = notes[nextNoteIdx];
+      /* Lite ist monophon: pro Beat nur der höchste Ton. */
+      if (!isLite() || n.beat !== lastBeat){
+        tone(n.midi,
+          startCtxTime + (n.beat - startBeat) * secPerBeat(),
+          (DUR_BEATS[n.duration] || 1) * secPerBeat());
+        lastBeat = n.beat;
+      }
+      nextNoteIdx++;
+    }
+    if (calcBeat() >= totalBeats + 0.05){
+      if (loopOn){
+        currentBeat = 0;
+        startPreview();
+      } else {
+        stopPreview();
+        currentBeat = 0;
+        setFeedback("Vorhören fertig. Jetzt im Übungs-Modus selbst spielen!",
+          "good");
+        updateUI();
+      }
+    }
+  }
+  function startPreview(){
+    if (!lesson || !ensureAudio()) {
+      setFeedback("Kein Ton möglich – bitte noch einmal antippen.", "bad");
+      return;
+    }
+    silence();
+    if (currentBeat >= totalBeats) currentBeat = 0;
+    playing = true;
+    startBeat = currentBeat;
+    startCtxTime = actx.currentTime + 0.07;
+    var notes = sortedNotes();
+    nextNoteIdx = 0;
+    while (nextNoteIdx < notes.length &&
+           notes[nextNoteIdx].beat < startBeat - 0.001) nextNoteIdx++;
+    clearInterval(playTimer);
+    clearInterval(uiTimer);
+    playTimer = setInterval(scheduleAhead, 60);
+    uiTimer = setInterval(function(){
+      currentBeat = Math.min(calcBeat(), totalBeats);
+      updateUI();
+    }, 90);
+    scheduleAhead();
+    updateUI();
+  }
+  function pausePreview(){
+    if (!playing) return;
+    currentBeat = Math.min(calcBeat(), totalBeats);
+    playing = false;
+    clearInterval(playTimer);
+    clearInterval(uiTimer);
+    silence();
+    updateUI();
+  }
+  function stopPreview(){
+    playing = false;
+    clearInterval(playTimer);
+    clearInterval(uiTimer);
+    silence();
+  }
+
+  /* ---------- Übungs-Modus: wartet auf die richtige Note ---------- */
+  function pressNote(midi, source){
+    if (!lesson) return;
+    if (mode === "listen"){
+      /* Beim Vorhören darf man frei mitspielen. */
+      tone(midi, actx ? actx.currentTime : 0, 0.5);
+      flashKey(midi, "hit");
+      return;
+    }
+    if (finished) {
+      tone(midi, actx ? actx.currentTime : 0, 0.5);
+      return;
+    }
+    var step = steps[stepIdx];
+    if (!step) return;
+    var isTarget = step.notes.some(function(n){ return n.midi === midi; });
+    if (source === "touch") tone(midi, actx ? actx.currentTime : 0, 0.6);
+    if (isTarget && !hitInStep[midi]){
+      hitInStep[midi] = true;
+      hits++;
+      flashKey(midi, "hit");
+      var remaining = step.notes.filter(function(n){
+        return !hitInStep[n.midi];
+      });
+      if (!remaining.length){
+        stepIdx++;
+        hitInStep = {};
+        if (stepIdx >= steps.length){
+          finishLesson();
+          return;
+        }
+        setFeedback("✓ Richtig! Weiter geht’s.", "good");
+      } else {
+        setFeedback("✓ " + noteName(midi) + " sitzt – jetzt noch " +
+          remaining.map(function(n){ return noteName(n.midi); }).join(" + ") +
+          ".", "good");
+      }
+    } else if (isTarget){
+      setFeedback(noteName(midi) + " hast du schon – die anderen farbigen Tasten fehlen noch.", "");
+    } else {
+      errors++;
+      flashKey(midi, "wrong");
+      var want = step.notes.filter(function(n){
+        return !hitInStep[n.midi];
+      }).map(function(n){
+        return noteName(n.midi) + " (" +
+          (n.hand === "R" ? "rechts" : "links") + ", Finger " +
+          n.finger + ")";
+      }).join(" + ");
+      setFeedback("✗ Das war " + noteName(midi) + ". Gesucht: " + want + ".",
+        "bad");
+    }
+    updateUI();
+  }
+  function finishLesson(){
+    finished = true;
+    var prev = progress[lesson.id] || {};
+    progress[lesson.id] = {
+      done: true,
+      bestErrors: typeof prev.bestErrors === "number"
+        ? Math.min(prev.bestErrors, errors) : errors,
+      plays: (prev.plays || 0) + 1,
+      completedAt: new Date().toISOString()
+    };
+    saveProgress();
+    renderList();
+    var all = lessonList();
+    var idx = all.findIndex(function(l){ return l.id === lesson.id; });
+    var nextLesson = all[idx + 1];
+    setFeedback("🎉 Lektion geschafft! Fehler: " + errors + "." +
+      (nextLesson ? " Weiter mit „" + nextLesson.title + "“ in der Liste."
+                  : " Das war die letzte Lektion – stark!"), "good");
+    updateUI();
+  }
+  function restart(){
+    stopPreview();
+    stepIdx = 0; hitInStep = {}; errors = 0; hits = 0;
+    finished = false; currentBeat = 0;
+    setFeedback(mode === "practice"
+      ? "Von vorn: Spiele die farbigen Tasten."
+      : "Von vorn: ▶ Vorhören antippen.", "");
+    updateUI();
+  }
+  function setMode(next){
+    if (mode === next) { updateUI(); return; }
+    if (next === "listen"){
+      mode = "listen";
+      /* Ab dem aktuellen Übe-Schritt vorhören. */
+      currentBeat = steps[stepIdx] ? steps[stepIdx].beat : 0;
+      setFeedback("Vorhören: Die klingenden Tasten leuchten blau (rechts) und grün (links).", "");
+    } else {
+      pausePreview();
+      mode = "practice";
+      setFeedback(finished
+        ? "Lektion ist geschafft – ↺ Von vorn übt sie noch einmal."
+        : "Üben: Spiele die farbigen Tasten – die App wartet.", "");
+    }
+    updateUI();
+  }
+
+  /* ---------- MIDI-Adapter (nur zusätzlich, nie ersetzend) ---------- */
+  function onLernenMidi(ev){
+    var d = ev && ev.data;
+    if (!d || d.length < 3) return;
+    var cmd = d[0] & 0xf0;
+    if (cmd === 0x90 && d[2] > 0) pressNote(d[1], "midi");
+  }
+  function attachMidiInputs(access){
+    if (!access || !access.inputs) return 0;
+    var count = 0;
+    access.inputs.forEach(function(port){
+      count++;
+      if (midiAttached.indexOf(port) < 0 &&
+          typeof port.addEventListener === "function"){
+        try {
+          port.addEventListener("midimessage", onLernenMidi);
+          midiAttached.push(port);
+        } catch (e) {}
+      }
+    });
+    return count;
+  }
+  function syncMidiStatus(){
+    var access = window.midiAccess || ownMidiAccess || null;
+    var count = access ? attachMidiInputs(access) : 0;
+    var on = count > 0;
+    els.midi.classList.toggle("on", on);
+    els.midiText.textContent = on
+      ? "Casio (MIDI): verbunden (" + count +
+        (count === 1 ? " Eingang" : " Eingänge") +
+        ") – Tasten am Piano zählen im Übungs-Modus."
+      : "Casio (MIDI): nicht verbunden – Bildschirmtasten gehen auch.";
+    els.midiBtn.style.display = on ? "none" : "";
+    midiStatusKnown = true;
+  }
+  function connectMidi(){
+    /* Schon über den MIDI-Tab verbunden? Dann nur andocken. */
+    if (window.midiAccess){ syncMidiStatus(); return; }
+    if (!navigator.requestMIDIAccess){
+      els.midiText.textContent =
+        "Web MIDI geht in diesem Browser nicht (z. B. Safari/iPad) – Bildschirmtasten gehen auch.";
+      return;
+    }
+    els.midiText.textContent = "Casio (MIDI): verbinde …";
+    navigator.requestMIDIAccess().then(function(access){
+      /* Nur für diesen Tab merken, App-Zustand nicht anfassen. */
+      ownMidiAccess = access;
+      attachMidiInputs(access);
+      if (typeof access.addEventListener === "function"){
+        access.addEventListener("statechange", function(){
+          attachMidiInputs(access);
+          syncMidiStatus();
+        });
+      }
+      var count = 0;
+      access.inputs.forEach(function(){ count++; });
+      els.midi.classList.toggle("on", count > 0);
+      els.midiText.textContent = count > 0
+        ? "Casio (MIDI): verbunden – Tasten am Piano zählen im Übungs-Modus."
+        : "Casio (MIDI): kein Eingang gefunden – Kabel/OTG prüfen, dann noch einmal antippen.";
+      els.midiBtn.style.display = count > 0 ? "none" : "";
+    }).catch(function(){
+      els.midiText.textContent =
+        "Casio (MIDI): Verbinden abgelehnt oder kein Gerät – Bildschirmtasten gehen auch.";
+    });
+  }
+
+  /* ---------- Init (lazy beim ersten Öffnen) ---------- */
+  function init(){
+    if (inited) return;
+    inited = true;
+    els = {
+      summary: $("lernenSummary"), list: $("lernenList"),
+      title: $("lernenTitle"), desc: $("lernenDesc"),
+      goal: $("lernenGoal"), tips: $("lernenTips"),
+      modeListen: $("lernenModeListen"),
+      modePractice: $("lernenModePractice"),
+      play: $("lernenPlay"), restart: $("lernenRestart"),
+      loop: $("lernenLoop"), tempo: $("lernenTempo"),
+      tempoVal: $("lernenTempoVal"),
+      midi: $("lernenMidi"), midiText: $("lernenMidiText"),
+      midiBtn: $("lernenMidiBtn"),
+      next: $("lernenNext"), queue: $("lernenQueue"),
+      keys: $("lernenKeys"), progressBar: $("lernenProgressBar"),
+      feedback: $("lernenFeedback"), stats: $("lernenStats"),
+      reset: $("lernenReset")
+    };
+    loadProgress();
+    els.modeListen.addEventListener("click", function(){
+      setMode("listen");
+      if (!playing) startPreview();
+    });
+    els.modePractice.addEventListener("click", function(){
+      setMode("practice");
+    });
+    els.play.addEventListener("click", function(){
+      if (mode !== "listen") setMode("listen");
+      if (playing) pausePreview(); else startPreview();
+    });
+    els.restart.addEventListener("click", restart);
+    els.loop.addEventListener("click", function(){
+      loopOn = !loopOn;
+      updateUI();
+    });
+    els.tempo.addEventListener("input", function(){
+      tempoPct = +els.tempo.value || 100;
+      els.tempoVal.textContent = tempoPct + " %";
+      if (playing){
+        /* Tempowechsel ohne Sprung: Position festhalten, neu takten. */
+        currentBeat = Math.min(calcBeat(), totalBeats);
+        startPreview();
+      } else {
+        updateUI();
+      }
+    });
+    els.midiBtn.addEventListener("click", connectMidi);
+    var resetArmed = false, resetTimer = 0;
+    els.reset.addEventListener("click", function(){
+      if (!resetArmed){
+        resetArmed = true;
+        els.reset.textContent = "Wirklich zurücksetzen? Noch einmal antippen.";
+        clearTimeout(resetTimer);
+        resetTimer = setTimeout(function(){
+          resetArmed = false;
+          els.reset.textContent = "Fortschritt zurücksetzen";
+        }, 4000);
+        return;
+      }
+      clearTimeout(resetTimer);
+      resetArmed = false;
+      els.reset.textContent = "Fortschritt zurücksetzen";
+      progress = {};
+      saveProgress();
+      renderList();
+      setFeedback("Fortschritt zurückgesetzt – alle Lektionen sind wieder offen.", "");
+    });
+    /* Erste noch offene Lektion öffnen, sonst die erste. */
+    var all = lessonList();
+    var firstOpen = all.filter(function(l){
+      return !(progress[l.id] && progress[l.id].done);
+    })[0] || all[0];
+    if (firstOpen) selectLesson(firstOpen.id, false);
+    syncMidiStatus();
+  }
+
+  /* Hooks für setMode (einzige Verbindung zum bestehenden Code). */
+  window.__lernenOpen = function(){
+    init();
+    /* MIDI-Status frisch prüfen (evtl. inzwischen im MIDI-Tab
+       verbunden) – hängt sich nur zusätzlich an Eingänge. */
+    if (inited) syncMidiStatus();
+  };
+  window.__lernenStop = function(){
+    if (inited) pausePreview();
+  };
 })();
 </script>
 </body>
