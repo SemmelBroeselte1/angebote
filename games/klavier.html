@@ -7,7 +7,15 @@
 <link rel="icon" href="data:," />
 <title>Klavier</title>
 <script>
-/* Diagnose-Balken (v64, Fire HD): unabhaengiges Mini-Skript,
+/* Diagnose-Balken (v65, Fire HD): unabhaengiges Mini-Skript,
+   v65: Puls friert weiter bei 10 (~2,5 s, nach „Init fertig"),
+   also GPU/Verdacht Malen: Lite killt jetzt auch Verlaeufe,
+   will-change und Canvas (siehe Lite-CSS unten). Die Marke
+   steht als letzte Zeile im Balken („Zuletzt: … @ x s"), dazu
+   ein Bilder-Zaehler (rAF): Friert er mit ein, kam nie ein
+   neues Bild durch. Der Balken liest offsetHeight nicht mehr
+   bei jedem Puls (Layout-Zwang auf schwacher GPU), nur noch
+   wenn sich die Zeilenzahl aendert.
    v64: Puls stoppte nach „Init fertig" (~2,5 s). Darum in Lite
    nach Init kein Hintergrund mehr (Auto-MIDI, WakeLock, Archiv-
    IndexedDB, Pieces/Originals, Timer/rAF, ServiceWorker aus,
@@ -32,7 +40,8 @@
   var t0 = Date.now(), beats = 0, lastBeat = t0, maxGap = 0;
   var bootSeenDone = false;
   var taps = { touch:0, pointer:0, mouse:0, click:0 };
-  var lastTap = "-", errCount = 0, lastErr = "", mark = "-";
+  var lastTap = "-", errCount = 0, lastErr = "", mark = "-", markAt = t0;
+  var frames = 0;
   function short(s){
     s = String(s == null ? "" : s);
     s = s.replace(/data:[^\s"')]+/gi, "[Daten]");
@@ -55,7 +64,7 @@
   function secs(ms){
     return (ms / 1000).toFixed(1).replace(".", ",") + " s";
   }
-  var bar = null, padStyle = null, lastPad = -1, lastText = "";
+  var bar = null, padStyle = null, lastPad = -1, lastText = "", lastLines = -1;
   function ensureBar(){
     try {
       if (!bar){
@@ -83,24 +92,31 @@
       if (!ensureBar()) return;
       var boot = window.__boot;
       var step = boot ? (boot.done ? "fertig" : boot.step) : "-";
-      var txt = "DIAG " + (window.__appVersion || "v64") +
+      var txt = "DIAG " + (window.__appVersion || "v65") +
         " \u00b7 Puls " + beats +
+        " \u00b7 Bilder " + frames +
         " \u00b7 l\u00e4uft " + secs(Date.now() - t0) +
         " \u00b7 max. Blockade " + secs(maxGap) +
         " \u00b7 Start: " + short(step) +
-        " \u00b7 Lite: " + (window.__lite ? "ja" : "nein") +
-        " \u00b7 Marke: " + mark + "\n" +
+        " \u00b7 Lite: " + (window.__lite ? "ja" : "nein") + "\n" +
         "Tipps Touch " + taps.touch + " \u00b7 Pointer " +
         taps.pointer + " \u00b7 Maus " + taps.mouse +
         " \u00b7 Klick " + taps.click + " \u00b7 " + lastTap;
       if (errCount)
         txt += "\nFehler (" + errCount + "): " + lastErr;
+      /* Marke immer als letzte Zeile: auf dem Foto sofort
+         sichtbar, welcher Schritt zuletzt lief und wann. */
+      txt += "\nZuletzt: " + mark + " @ " + secs(markAt - t0);
       if (txt !== lastText){ lastText = txt; bar.textContent = txt; }
-      var h = bar.offsetHeight || 0;
-      if (h && h !== lastPad && padStyle){
-        lastPad = h;
-        padStyle.textContent = "body{padding-top:" + h +
-          "px !important;box-sizing:border-box !important;}";
+      var lines = txt.split("\n").length;
+      if (lines !== lastLines){
+        lastLines = lines;
+        var h = bar.offsetHeight || 0;
+        if (h && h !== lastPad && padStyle){
+          lastPad = h;
+          padStyle.textContent = "body{padding-top:" + h +
+            "px !important;box-sizing:border-box !important;}";
+        }
       }
     } catch (e) {}
   }
@@ -148,9 +164,19 @@
       render();
     });
   } catch (e) {}
-  window.__diagMark = function(s){ mark = short(s); render(); };
+  window.__diagMark = function(s){ mark = short(s); markAt = Date.now(); render(); };
   window.__diag = { taps:taps };
   render();
+  try {
+    var frameLoop = function(){
+      frames++;
+      if (Date.now() - t0 < 60000 &&
+          window.requestAnimationFrame)
+        window.requestAnimationFrame(frameLoop);
+    };
+    if (window.requestAnimationFrame)
+      window.requestAnimationFrame(frameLoop);
+  } catch (e) {}
   setInterval(function(){
     var now = Date.now();
     var gap = now - lastBeat;
@@ -196,8 +222,8 @@
      Kopfzeile neben den Tabs (immer sichtbar), zusaetzlich in
      der Start-Pille beim Laden und unten im ⋮-Menü – so sieht
      man sofort, ob die neue Version geladen ist. */
-  var APP_VERSION = "v64";
-  var APP_BUILD = "22.12.2026, 13:10 Uhr";
+  var APP_VERSION = "v65";
+  var APP_BUILD = "22.12.2026, 13:13 Uhr";
   window.__appVersion = APP_VERSION;
   window.__appBuild = APP_BUILD;
   /* Kein Browser-Ausschluss fuer MIDI: Auch DuckDuckGo/Silk auf
@@ -362,7 +388,7 @@
     });
     var bRel = document.getElementById("bootReload");
     if (bRel) bRel.addEventListener("click", function(){
-      reloadWith(lite ? "lite=1" : "v=64");
+      reloadWith(lite ? "lite=1" : "v=65");
     });
     /* Service Worker (v64): In Lite wird er nach Init gar nicht
        mehr angefasst – kein getRegistrations, kein Abmelden, kein
@@ -2198,10 +2224,54 @@
   #bootActs button{border:0; border-radius:999px; padding:7px 14px;
     font:inherit; font-size:13px; font-weight:800; min-height:36px;
     background:#f59e0b; color:#1c1503; cursor:pointer;}
+  /* v65 (Fire friert bei Puls 10): GPU-Last in Lite komplett
+     aus – keine Schatten, kein Blur/backdrop-filter, keine
+     Animationen/Uebergaenge, kein will-change (keine eigenen
+     Compositor-Ebenen) und keine Farbverlaeufe mehr (74
+     gradient-Regeln, u. a. auf jeder Klaviertaste). Flache
+     Ersatzfarben stehen direkt darunter. */
   html.lite *, html.lite *::before, html.lite *::after{
     box-shadow:none !important; text-shadow:none !important;
     filter:none !important; backdrop-filter:none !important;
-    animation:none !important; transition:none !important;}
+    -webkit-backdrop-filter:none !important;
+    animation:none !important; transition:none !important;
+    will-change:auto !important;
+    background-image:none !important;}
+  /* Grosse Canvas (Studio-Balken/Marble) in Lite ganz aus:
+     nicht anzeigen, nicht bemalen (JS-Wache in vizResize/
+     vizDraw); Studio zeigt in Lite Notenblatt + Klaviatur. */
+  html.lite canvas{display:none !important;}
+  html.lite .viz-canvas-wrap{display:none !important;}
+  html.lite #vizStage, html.lite #readerStage,
+  html.lite #bandStage{background:#101116;}
+  html.lite .stage-btn.primary, html.lite #vizPlay{
+    background:#f5b921;}
+  html.lite .hand-legend .sw-rh, html.lite .viz-legend .sw-rh{
+    background:#f5b921;}
+  html.lite .hand-legend .sw-lh, html.lite .viz-legend .sw-lh{
+    background:#2563eb;}
+  html.lite .key .finger.both, html.lite .band-key .finger.both{
+    background:#92400e;}
+  html.lite .viz-key.white, html.lite .band-key.white,
+  html.lite .ed-key.white{background:#f7efdd;}
+  html.lite .viz-key.black, html.lite .band-key.black,
+  html.lite .ed-key.black{background:#17171c;}
+  html.lite .viz-key.on-rh.white, html.lite .viz-key.on-both.white,
+  html.lite .viz-key.on-pointer.white,
+  html.lite .band-key.down.white, html.lite .band-key.target.white,
+  html.lite .band-key.target.hand-both.white,
+  html.lite .ed-key.on-rh.white{background:#f5b921;}
+  html.lite .viz-key.on-rh.black, html.lite .viz-key.on-both.black,
+  html.lite .viz-key.on-pointer.black,
+  html.lite .band-key.down.black, html.lite .band-key.target.black,
+  html.lite .band-key.target.hand-both.black,
+  html.lite .ed-key.on-rh.black{background:#b45309;}
+  html.lite .viz-key.on-lh.white,
+  html.lite .band-key.target.hand-lh.white,
+  html.lite .ed-key.on-lh.white{background:#93c5fd;}
+  html.lite .viz-key.on-lh.black,
+  html.lite .band-key.target.hand-lh.black,
+  html.lite .ed-key.on-lh.black{background:#2563eb;}
   html.lite body{background:#101116;}
   html.lite .panel, html.lite .tabs, html.lite .iconbtn,
   html.lite .menu-pop{background:#1d1e26;}
@@ -2270,7 +2340,7 @@
 </head>
 <body>
 <div id="bootPill" role="status" aria-live="polite">
-  <span id="bootStep">🎹 Seite lädt … · v64 · 22.12.2026, 13:10 Uhr</span>
+  <span id="bootStep">🎹 Seite lädt … · v65 · 22.12.2026, 13:13 Uhr</span>
   <span id="bootErr" style="display:none"></span>
   <span id="bootActs" style="display:none">
     <button id="bootLite" type="button">🐢 Lite · nur Frei</button>
@@ -2288,7 +2358,7 @@
     <button id="tabArchive" type="button"><span class="tab-ico">💾 </span>Archiv</button>
   </div>
   <span class="app-version" id="headVersion" role="status"
-        aria-label="Version v64" title="Version v64 · 22.12.2026, 13:10 Uhr">v64</span>
+        aria-label="Version v65" title="Version v65 · 22.12.2026, 13:13 Uhr">v65</span>
   <button id="btnHelp" class="iconbtn" type="button" aria-label="Hilfe zu diesem Bereich" title="Hilfe">ℹ️</button>
   <button id="btnMenu" class="iconbtn" type="button" aria-label="Menü" aria-expanded="false" title="Menü">⋮</button>
   <div class="menu-pop hidden" id="menuPop" role="menu">
@@ -2296,7 +2366,7 @@
     <button id="btnLabels" class="on" type="button" aria-pressed="true" role="menuitem" title="Notennamen auf den Tasten ein/aus">Aa&nbsp; Notennamen</button>
     <button id="btnReload" type="button" role="menuitem" title="Neu laden">🔄 Neu laden</button>
     <button id="btnLite" type="button" role="menuitem" aria-pressed="false" title="Lite-Modus für schwache Geräte (Fire HD): keine Schatten, Filter und Animationen, flache Farben">🐢 Lite-Modus</button>
-    <div class="menu-version" id="menuVersion">Version v64 · 22.12.2026, 13:10 Uhr</div>
+    <div class="menu-version" id="menuVersion">Version v65 · 22.12.2026, 13:13 Uhr</div>
   </div>
 </div>
 
@@ -16645,6 +16715,12 @@ function vizShowHead(autoHide){
 }
 function vizResize(){
   var canvas = vizEl("vizCanvas");
+  if (window.__lite){
+    /* v65 Lite: Canvas komplett aus (1x1, nie bemalt, per CSS
+       versteckt) – nur das Notenblatt-Layout unten bleibt. */
+    if (canvas.width !== 1){ canvas.width = 1; canvas.height = 1; }
+    viz.cw = 0; viz.ch = 0;
+  } else {
   var w = canvas.clientWidth, h = canvas.clientHeight;
   if (w > 0 && h > 0){
     /* DPR auf Handy/Fire begrenzen: volle 2–3× Auflösung kostet
@@ -16655,6 +16731,7 @@ function vizResize(){
     canvas.height = Math.round(h * dpr);
     canvas.getContext("2d").setTransform(dpr, 0, 0, dpr, 0, 0);
     viz.cw = w; viz.ch = h;
+  }
   }
   if (viz.open && viz.view !== "bars" && viz.view !== "marble" &&
       vizSheetLayout().W !== viz.sheetLayoutW){
@@ -17245,6 +17322,7 @@ function vizDrawMarble(pos, dt){
 }
 
 function vizDraw(pos, dt){
+  if (window.__lite) return; /* v65: kein Canvas-Malen in Lite */
   var canvas = vizEl("vizCanvas");
   if (!viz.cw || !viz.ch) vizResize();
   var ctx = canvas.getContext("2d");
