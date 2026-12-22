@@ -110,7 +110,7 @@
       if (!ensureBar()) return;
       var boot = window.__boot;
       var step = boot ? (boot.done ? "fertig" : boot.step) : "-";
-      var txt = "DIAG " + (window.__appVersion || "v69") +
+      var txt = "DIAG " + (window.__appVersion || "v70") +
         " \u00b7 Puls " + beats +
         " \u00b7 Bilder " + frames +
         " \u00b7 l\u00e4uft " + secs(Date.now() - t0) +
@@ -285,8 +285,8 @@
      Kopfzeile neben den Tabs (immer sichtbar), zusaetzlich in
      der Start-Pille beim Laden und unten im ⋮-Menü – so sieht
      man sofort, ob die neue Version geladen ist. */
-  var APP_VERSION = "v69";
-  var APP_BUILD = "22.12.2026, 15:40 Uhr";
+  var APP_VERSION = "v70";
+  var APP_BUILD = "22.12.2026, 16:06 Uhr";
   window.__appVersion = APP_VERSION;
   window.__appBuild = APP_BUILD;
   /* Kein Browser-Ausschluss fuer MIDI: Auch DuckDuckGo/Silk auf
@@ -2426,7 +2426,7 @@
 </head>
 <body>
 <div id="bootPill" role="status" aria-live="polite">
-  <span id="bootStep">🎹 Seite lädt … · v69 · 22.12.2026, 15:40 Uhr</span>
+  <span id="bootStep">🎹 Seite lädt … · v70 · 22.12.2026, 16:06 Uhr</span>
   <span id="bootErr" style="display:none"></span>
   <span id="bootActs" style="display:none">
     <button id="bootLite" type="button">🐢 Lite · nur Frei</button>
@@ -2444,7 +2444,7 @@
     <button id="tabArchive" type="button"><span class="tab-ico">💾 </span>Archiv</button>
   </div>
   <span class="app-version" id="headVersion" role="status"
-        aria-label="Version v69" title="Version v69 · 22.12.2026, 15:40 Uhr">v69</span>
+        aria-label="Version v70" title="Version v70 · 22.12.2026, 16:06 Uhr">v70</span>
   <button id="btnHelp" class="iconbtn" type="button" aria-label="Hilfe zu diesem Bereich" title="Hilfe">ℹ️</button>
   <button id="btnMenu" class="iconbtn" type="button" aria-label="Menü" aria-expanded="false" title="Menü">⋮</button>
   <div class="menu-pop hidden" id="menuPop" role="menu">
@@ -2453,7 +2453,7 @@
     <button id="btnReload" type="button" role="menuitem" title="Neu laden">🔄 Neu laden</button>
     <button id="btnLite" type="button" role="menuitem" aria-pressed="false" title="Lite-Modus für schwache Geräte (Fire HD): keine Schatten, Filter und Animationen, flache Farben">🐢 Lite-Modus</button>
     <button id="btnLiteSoundMenu" class="lite-sound-toggle" type="button" role="menuitem" aria-pressed="true" title="Einfacher Ton im Lite-Modus (ein Oszillator, keine Effekte): Antippen schaltet ihn aus – Anzeige und MIDI ans Casio gehen weiter.">🔊 Ton an</button>
-    <div class="menu-version" id="menuVersion">Version v69 · 22.12.2026, 15:40 Uhr</div>
+    <div class="menu-version" id="menuVersion">Version v70 · 22.12.2026, 16:06 Uhr</div>
   </div>
 </div>
 
@@ -19720,8 +19720,22 @@ function songPickOpen(context){
   if (readerPickContext === "reader")
     readerStopPlayback();   /* beim Auswählen nicht weiter abspielen */
   loadOriginals(); ensureCustomPieces();
+  /* v70: Im Viewer läuft #readerStage im echten Vollbild. Der
+     Browser zeigt dann nur dieses Element und seine Kinder –
+     die gemeinsame Liedauswahl als Geschwister daneben blieb
+     unsichtbar, das Dropdown "öffnete" sich nie. Deshalb die
+     Auswahl beim Öffnen in das Vollbild-Element (bzw. in den
+     Viewer) hängen; aus Üben/Noten/Studio ohne Vollbild hängt
+     sie wie bisher am body. Listener/Suchtext bleiben erhalten,
+     weil nur der Knoten umgehängt wird. */
+  var picker = stageEl("readerPicker");
+  var host = document.fullscreenElement ||
+    (readerPickContext === "reader" ? stageEl("readerStage")
+                                    : document.body);
+  if (picker && host && picker.parentNode !== host)
+    host.appendChild(picker);
   readerPickOpenState = true;
-  stageEl("readerPicker").classList.add("open");
+  picker.classList.add("open");
   ["readerTitle","learnPieceBtn","sheetPieceBtn","vizPieceBtn"]
   .forEach(function(id){
     var el = document.getElementById(id);
@@ -19751,7 +19765,15 @@ function readerPickOpen(){ songPickOpen("reader"); }
 function readerPickClose(){
   readerPickOpenState = false;
   var picker = stageEl("readerPicker");
-  if (picker) picker.classList.remove("open");
+  if (picker){
+    picker.classList.remove("open");
+    /* Zurück an den body, damit die Auswahl aus Üben/Noten/
+       Studio auch dann sichtbar ist, wenn der Viewer (in den
+       sie im Vollbild umgehängt wurde) geschlossen ist. Beim
+       nächsten Öffnen hängt songPickOpen sie passend um. */
+    if (picker.parentNode !== document.body)
+      document.body.appendChild(picker);
+  }
   ["readerTitle","learnPieceBtn","sheetPieceBtn","vizPieceBtn"]
   .forEach(function(id){
     var el = document.getElementById(id);
