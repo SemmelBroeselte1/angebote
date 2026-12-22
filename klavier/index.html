@@ -15,19 +15,21 @@
    Schritt + Fehler stehen (Screenshot genügt zur Diagnose). */
 (function(){
   /* Versionsinfo: bei jedem Build erhöhen/aktualisieren.
-     Sichtbar klein in der Start-Pille und unten im ⋮-Menü,
-     damit man sofort sieht, ob die neue Version geladen ist. */
-  var APP_VERSION = "v53";
-  var APP_BUILD = "22.12.2026, 08:22 Uhr";
+     Deutlich sichtbar als goldenes Abzeichen oben in der
+     Kopfzeile neben den Tabs (immer sichtbar), zusätzlich in
+     der Start-Pille beim Laden und unten im ⋮-Menü – so sieht
+     man sofort, ob die neue Version geladen ist. */
+  var APP_VERSION = "v55";
+  var APP_BUILD = "22.12.2026, 08:36 Uhr";
   window.__appVersion = APP_VERSION;
   window.__appBuild = APP_BUILD;
-  /* DuckDuckGo/Silk (Fire-Tablet, dort kein Chrome/Edge): Web MIDI
-     lässt diese Browser hängen/abstürzen. Darum dort NIE automatisch
-     MIDI anfragen und Verbinden nur als bewusster Versuch mit
-     Warnhinweis (zwei Tipps). App/Klaviatur laufen ohne MIDI voll. */
-  var ua0 = navigator.userAgent || "";
-  window.__midiProblemBrowser = /DuckDuckGo/i.test(ua0) ? "DuckDuckGo"
-    : (/Silk\//i.test(ua0) ? "Silk" : "");
+  /* Kein Browser-Ausschluss für MIDI: Auch DuckDuckGo/Silk auf dem
+     Fire-Tablet versuchen Web MIDI ganz normal (automatisch wie
+     überall nur bei schon erteilter Erlaubnis, sonst per Antippen).
+     Der frühere Fehler „Cannot read properties of null (reading
+     'manufacturer')“ kam von null-Einträgen in den Port-Listen –
+     die MIDI-Logik ist darum durchgehend null-sicher (siehe unten),
+     statt einen Browser generell auszuschließen. */
   var t0 = Date.now();
   var lite = false, liteWhy = "";
   try {
@@ -44,9 +46,7 @@
       if (pref === "1"){ lite = true; liteWhy = "Einstellung"; }
       else if (pref !== "0"){
         var ua = navigator.userAgent || "";
-        if (window.__midiProblemBrowser){
-          lite = true; liteWhy = window.__midiProblemBrowser;
-        } else if (/Silk|KF[A-Z]{2,}|Amazon|Kindle/i.test(ua)){
+        if (/DuckDuckGo|Silk|KF[A-Z]{2,}|Amazon|Kindle/i.test(ua)){
           lite = true; liteWhy = "Fire/Kindle";
         } else if (navigator.deviceMemory && navigator.deviceMemory <= 2){
           lite = true; liteWhy = "wenig RAM";
@@ -110,6 +110,12 @@
   document.addEventListener("DOMContentLoaded", function(){
     var mv = document.getElementById("menuVersion");
     if (mv) mv.textContent = "Version " + APP_VERSION + " · " + APP_BUILD;
+    var hv = document.getElementById("headVersion");
+    if (hv){
+      hv.textContent = APP_VERSION;
+      hv.title = "Version " + APP_VERSION + " · " + APP_BUILD;
+      hv.setAttribute("aria-label", "Version " + APP_VERSION);
+    }
     render();
     var bLite = document.getElementById("bootLite");
     if (bLite) bLite.addEventListener("click", function(){
@@ -1458,6 +1464,14 @@
     color:var(--ink-soft); white-space:nowrap; overflow:hidden;}
   .tabs button.on{background:var(--chip-on); color:var(--chip-on-ink);}
   .topbar .iconbtn{flex:none; min-width:42px; padding:8px 10px; font-size:15px;}
+  /* Versions-Abzeichen: immer sichtbar in der Kopfzeile neben
+     den Tabs, damit man ohne Menü/Start-Pille sieht, welche
+     Fassung geladen ist. */
+  .app-version{flex:none; align-self:center; background:#f5b921;
+    color:#1c1503; font-size:14px; font-weight:900; line-height:1;
+    letter-spacing:.02em; padding:7px 11px; border-radius:999px;
+    border:1px solid rgba(255,255,255,.25); white-space:nowrap;
+    font-variant-numeric:tabular-nums;}
   .menu-pop{position:absolute; top:calc(100% + 2px); right:12px; z-index:60;
     display:flex; flex-direction:column; gap:2px; min-width:210px; padding:6px;
     background:#22242e; border:1px solid rgba(255,255,255,.12); border-radius:16px;
@@ -1622,9 +1636,23 @@
   .reader-title-text{flex:1 1 auto; min-width:0; white-space:nowrap;
     overflow:hidden; text-overflow:ellipsis;}
   .reader-title-chev{flex:none; color:var(--gold); font-size:13px;}
-  .reader-picker{position:absolute; inset:0; z-index:30; display:none;
+  /* Gemeinsame Liedauswahl (Viewer + Üben/Noten/Studio): feste
+     Vollbild-Liste mit Suche, über Tabs und Viewer-Bühne. */
+  .reader-picker{position:fixed; inset:0; z-index:130; display:none;
     flex-direction:column; background:rgba(12,13,17,.97); color:var(--ink);
+    padding-top:env(safe-area-inset-top,0px);
     padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));}
+  .piece-pick-btn{display:flex; align-items:center; gap:8px; width:100%;
+    background:var(--chip); color:var(--ink);
+    border:1.5px solid var(--panel-brd); border-radius:999px;
+    padding:9px 16px; min-height:44px; text-align:left; cursor:pointer;
+    font:inherit; font-weight:800; font-size:15px;}
+  .piece-pick-btn:active{transform:scale(.99);}
+  .piece-pick-title{flex:1 1 auto; min-width:0; white-space:nowrap;
+    overflow:hidden; text-overflow:ellipsis;}
+  .piece-pick-chev{flex:none; color:var(--gold); font-size:13px;}
+  .sheet-toprow .piece-pick-btn{flex:1; min-width:0; width:auto;}
+  #panelLearn .piece-pick-btn{min-height:40px; padding:7px 14px;}
   .reader-picker.open{display:flex;}
   .reader-picker-head{display:flex; flex-wrap:wrap; align-items:center;
     gap:8px; padding:10px 12px 8px;}
@@ -1685,6 +1713,7 @@
     .icon-row .tempo input[type=range]{width:48px;}
     .icon-row .loop-ctl input{width:40px;}
     .topbar .iconbtn{min-width:38px; padding:8px 7px; font-size:14px;}
+    .app-version{font-size:12.5px; padding:6px 8px;}
     .panel{padding:11px;}
     .hear-pill button{padding:6px 8px; font-size:12.5px;}
     .icon-row .tempo input[type=range]{width:64px;}
@@ -1885,7 +1914,7 @@
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#101018"><link rel="apple-touch-icon" href="icon.svg"></head>
 <body>
 <div id="bootPill" role="status" aria-live="polite">
-  <span id="bootStep">🎹 Seite lädt … · v53 · 22.12.2026, 08:22 Uhr</span>
+  <span id="bootStep">🎹 Seite lädt … · v55 · 22.12.2026, 08:36 Uhr</span>
   <span id="bootErr" style="display:none"></span>
   <span id="bootActs" style="display:none">
     <button id="bootLite" type="button">🐢 Lite-Modus</button>
@@ -1902,6 +1931,8 @@
     <button id="tabMidi" type="button"><span class="tab-ico">🎛 </span>MIDI</button>
     <button id="tabArchive" type="button"><span class="tab-ico">💾 </span>Archiv</button>
   </div>
+  <span class="app-version" id="headVersion" role="status"
+        aria-label="Version v55" title="Version v55 · 22.12.2026, 08:36 Uhr">v55</span>
   <button id="btnHelp" class="iconbtn" type="button" aria-label="Hilfe zu diesem Bereich" title="Hilfe">ℹ️</button>
   <button id="btnMenu" class="iconbtn" type="button" aria-label="Menü" aria-expanded="false" title="Menü">⋮</button>
   <div class="menu-pop hidden" id="menuPop" role="menu">
@@ -1909,7 +1940,7 @@
     <button id="btnLabels" class="on" type="button" aria-pressed="true" role="menuitem" title="Notennamen auf den Tasten ein/aus">Aa&nbsp; Notennamen</button>
     <button id="btnReload" type="button" role="menuitem" title="Neu laden">🔄 Neu laden</button>
     <button id="btnLite" type="button" role="menuitem" aria-pressed="false" title="Lite-Modus für schwache Geräte (Fire HD): keine Schatten, Filter und Animationen, flache Farben">🐢 Lite-Modus</button>
-    <div class="menu-version" id="menuVersion">Version v53 · 22.12.2026, 08:22 Uhr</div>
+    <div class="menu-version" id="menuVersion">Version v55 · 22.12.2026, 08:36 Uhr</div>
   </div>
 </div>
 
@@ -2012,7 +2043,7 @@
 
   <!-- Üben (Nachspielen) -->
   <section class="panel hidden" id="panelLearn">
-    <label class="sheet-select-wrap">Stück <select id="learnPieceSelect" aria-label="Stück zum Nachspielen"></select></label>
+    <button class="piece-pick-btn" id="learnPieceBtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="readerPicker" aria-label="Stück zum Nachspielen auswählen" title="Lied auswählen (alle Stücke inkl. Archiv/Import, mit Suche)"><span aria-hidden="true">🎵</span><span class="piece-pick-title">Lied auswählen</span><span class="piece-pick-chev" aria-hidden="true">▾</span></button>
     <div class="piece-info" id="pieceInfoLearn"></div>
     <div class="learn-main">
       <button class="bigbtn" id="btnStart" type="button">▶ Start</button>
@@ -2053,12 +2084,6 @@
       <span class="learn-best" id="learnBest"></span>
     </div>
     <div class="options-panel hidden" id="learnOptions">
-      <div class="opt-row"><span class="lbl">Suche</span>
-        <div class="piece-search"><input type="search" id="learnSearch" placeholder="🔎 Stück oder Komponist …" aria-label="Stück suchen"><span class="piece-count" id="learnCount"></span></div>
-      </div>
-      <div class="opt-row"><span class="lbl">Stufe</span>
-        <div class="filter-row diff-filter" aria-label="Schwierigkeit filtern"></div>
-      </div>
       <div class="section-row" id="sectionRow"></div>
       <div class="opt-row"><span class="lbl">Hören</span>
         <label class="tempo hear-wrap">
@@ -2156,8 +2181,9 @@
       <p><b>🎼 Band</b>: Klaviatur oben, großes Notenblatt darunter als Band –
         die aktuellen Noten stehen an der roten Linie in der Mitte und warten,
         bis alle Ziel-Tasten richtig sind. <b>📖 Viewer</b>: seitenweise große
-        Noten zum Alleinspielen am Klavier. In <b>⚙ Optionen</b> stehen Suche,
-        Stufe, Abschnitt, <b>Hören</b> (Beide | R▼ | L◆ | Aus), Klang pro Hand,
+        Noten zum Alleinspielen am Klavier. Oben auf die <b>🎵 Titel-Pille</b>
+        tippen: Liedauswahl mit Suche und Liste (wie im Viewer). In
+        <b>⚙ Optionen</b> stehen Abschnitt, <b>Hören</b> (Beide | R▼ | L◆ | Aus), Klang pro Hand,
         linke Hand (Auto / Mitspielen / Aus), Tasten-Oktaven und Wach halten.
         Sterne und Bestleistung pro Stück werden gespeichert.</p>
       <p><b>Klanglänge</b> (in ⚙ Optionen): <b>Kurz</b> = Töne enden knapp wie
@@ -2170,10 +2196,8 @@
 
   <!-- Notenblatt -->
   <section class="panel hidden" id="panelSheet">
-    <div class="filter-row diff-filter" aria-label="Schwierigkeit filtern"></div>
-    <div class="piece-search"><input type="search" id="sheetSearch" placeholder="🔎 Stück oder Komponist suchen …" aria-label="Stück suchen"><span class="piece-count" id="sheetCount"></span></div>
     <div class="sheet-toprow">
-      <label class="sheet-select-wrap">Stück <select id="sheetPieceSelect" aria-label="Stück für das Notenblatt"></select></label>
+      <button class="piece-pick-btn" id="sheetPieceBtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="readerPicker" aria-label="Stück für das Notenblatt auswählen" title="Lied auswählen (alle Stücke inkl. Archiv/Import, mit Suche)"><span aria-hidden="true">🎵</span><span class="piece-pick-title">Lied auswählen</span><span class="piece-pick-chev" aria-hidden="true">▾</span></button>
       <button id="btnFullscreen" type="button" title="Großer Noten-Viewer: seitenweise große Noten, mehrere Takte pro Zeile, Zoom-Regler unten – zum Alleinspielen am Klavier, Auto-Blättern beim Abspielen, wischen oder Rand tippen zum Blättern">📖 Viewer</button>
       <button id="btnEditor" type="button" title="Noten-Editor: Note antippen und Tonhöhe, Dauer, Pause, Akkorde und Takte bearbeiten. Originale bleiben unverändert – bearbeitet wird eine Kopie als eigenes Stück.">✏️ Editor</button>
     </div>
@@ -2820,9 +2844,7 @@
       Kugel mit Neon-Schweif fällt immer weiter nach unten – von Pad zu Pad,
       die Kamera scrollt mit, kommende Pads warten unten.
       Querformat ist am schönsten.</p>
-    <label class="sheet-select-wrap">Stück
-      <select id="vizPieceSelect" aria-label="Stück für den Visualizer"></select>
-    </label>
+<button class="piece-pick-btn" id="vizPieceBtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="readerPicker" aria-label="Stück für den Visualizer auswählen" title="Lied auswählen (alle Stücke inkl. Archiv/Import, mit Suche)"><span aria-hidden="true">🎵</span><span class="piece-pick-title">Lied auswählen</span><span class="piece-pick-chev" aria-hidden="true">▾</span></button>
     <div class="piece-info" id="vizInfo"></div>
     <div class="version-row hidden" id="vizVersionRow" role="group" aria-label="Fassung wählen">
       <span class="lbl">Fassung</span>
@@ -3053,6 +3075,9 @@
     <button class="stage-btn" id="readerOptimal" type="button"
       title="Systemgröße und Zeilenabstand so einstellen, dass die maximale Zeilenzahl die Seitenhöhe genau füllt – proportional, ohne das System zu strecken">⤢ Optimal füllen</button>
   </div>
+</div>
+
+<!-- 🎵 Gemeinsame Liedauswahl: Viewer, Üben, Noten, Studio -->
   <div class="reader-picker" id="readerPicker" role="dialog"
     aria-label="Lied auswählen">
     <div class="reader-picker-head">
@@ -3066,7 +3091,6 @@
     </div>
     <div class="reader-picker-list" id="readerPickList"></div>
   </div>
-</div>
 
 <!-- 🎼 Notenband: Klaviatur oben, laufendes Notenblatt darunter.
      Die aktuellen Noten stehen an der Cursor-Linie in der Mitte und
@@ -4518,9 +4542,6 @@ function syncLearnCasioChip(){
   chip.classList.toggle("on", on);
   document.getElementById("learnCasioText").textContent = on
     ? "Casio: verbunden"
-    : window.__midiProblemBrowser
-    ? "Casio: kein MIDI in " + window.__midiProblemBrowser +
-      " – Bildschirmtasten gehen"
     : midiOutput
     ? "Casio: kein Eingang – antippen zum Suchen"
     : "Casio: nicht verbunden – antippen zum Verbinden";
@@ -6248,108 +6269,29 @@ function pieceMatches(piece){
   var q = pieceSearch.toLowerCase();
   return (piece.title + " " + piece.composer).toLowerCase().indexOf(q) >= 0;
 }
+/* Titel-Pillen in Üben/Noten/Studio zeigen das aktuelle Stück;
+   Antippen öffnet dieselbe schöne Liste/Suche wie im Viewer
+   (siehe songPickOpen weiter unten). */
+function syncPiecePickButtons(){
+  var piece = PIECES[learn.melody];
+  ["learnPieceBtn","sheetPieceBtn","vizPieceBtn"].forEach(function(id){
+    var btn = document.getElementById(id);
+    if (!btn) return;
+    var title = btn.querySelector(".piece-pick-title");
+    if (title) title.textContent = piece ? piece.title : "Lied auswählen";
+    if (piece) btn.title = "Lied auswählen (alle Stücke inkl. " +
+      "Archiv/Import, mit Suche) – aktuell: " + piece.title;
+  });
+}
 function rebuildPieceLists(){
+  /* Keine alten Select-Listen mehr: nur Titel-Pillen aktuell halten.
+     Die Auswahl selbst ist die gemeinsame Liste/Suche. */
+  syncPiecePickButtons();
   if (mode !== "learn" && mode !== "sheet"){ listsDirty = true; return; }
   listsDirty = false;
   loadOriginals(); ensureCustomPieces();
-  var standard = PIECES.filter(function(piece){ return !piece.dynamic; });
-  var matches = standard.filter(pieceMatches).length;
-  var dynMatches = PIECES.filter(function(piece){
-    if (!piece.dynamic) return false;
-    if (!pieceSearch) return true;
-    return (piece.title + " " + piece.composer).toLowerCase()
-      .indexOf(pieceSearch.toLowerCase()) >= 0;
-  }).length;
-  /* Importierte, vereinfachte und im Archiv gespeicherte Stücke stehen
-     in BEIDEN Auswahlen (Nachspielen und Notenblatt) in einer eigenen
-     Gruppe – früher fehlten sie im Nachspielen komplett. */
-  [["learnPieceSelect","learnCount"],["sheetPieceSelect","sheetCount"]]
-  .forEach(function(pair){
-    var sel = document.getElementById(pair[0]);
-    if (!sel) return;
-    sel.innerHTML = "";
-    if (!matches && !dynMatches){
-      var none = document.createElement("option");
-      none.value = learn.melody; none.textContent = "Kein Stück gefunden";
-      sel.appendChild(none);
-    }
-    [1,2,3].forEach(function(diff){
-      var group = null;
-      PIECES.forEach(function(piece, i){
-        if (piece.dynamic || piece.diff !== diff || !pieceMatches(piece)) return;
-        if (!group){
-          group = document.createElement("optgroup");
-          group.label = DIFF_LABELS[diff];
-          sel.appendChild(group);
-        }
-        var o = document.createElement("option");
-        o.value = i;
-        o.textContent = piece.title + " · " + diffLabel(piece) + " " +
-          "●".repeat(piece.diff) + "○".repeat(Math.max(0, 3 - piece.diff)) +
-          (piece.original ? " · Originalsatz" : "") +
-          (bestStarsForPiece(piece) ? " " + starText(bestStarsForPiece(piece)) : "");
-        group.appendChild(o);
-      });
-    });
-    if (dynMatches){
-      var dgroup = document.createElement("optgroup");
-      dgroup.label = "Importiert/Vereinfacht/Archiv";
-      sel.appendChild(dgroup);
-      PIECES.forEach(function(piece, i){
-        if (!piece.dynamic) return;
-        if (pieceSearch && (piece.title + " " + piece.composer).toLowerCase()
-            .indexOf(pieceSearch.toLowerCase()) < 0) return;
-        var item = piece.archiveItem || {};
-        var o = document.createElement("option");
-        o.value = i;
-        o.textContent = (item.simplified
-          ? (item.simplifyLevel === "close" ? "🎼 " : "🧸 ")
-          : item.source === "import" ? "📥 "
-          : item.source === "custom" ? "✏️ " : "🎙 ") + piece.title +
-          (bestStarsForPiece(piece) ? " " + starText(bestStarsForPiece(piece)) : "");
-        dgroup.appendChild(o);
-      });
-    }
-    sel.value = learn.melody;
-    var count = document.getElementById(pair[1]);
-    if (count){
-      var total = matches + dynMatches;
-      count.textContent = total + (total === 1 ? " Stück" : " Stücke");
-    }
-  });
+  syncPiecePickButtons();
 }
-["learnSearch","sheetSearch"].forEach(function(id){
-  var input = document.getElementById(id);
-  if (!input) return;
-  input.addEventListener("input", function(){
-    pieceSearch = input.value.trim();
-    ["learnSearch","sheetSearch"].forEach(function(other){
-      var el = document.getElementById(other);
-      if (el && el !== input) el.value = input.value;
-    });
-    var cur = PIECES[learn.melody];
-    var curVisible = cur.dynamic
-      ? !pieceSearch || (cur.title + " " + cur.composer).toLowerCase()
-          .indexOf(pieceSearch.toLowerCase()) >= 0
-      : pieceMatches(cur);
-    if (!curVisible){
-      var first = PIECES.findIndex(function(piece){
-        return piece.dynamic
-          ? (piece.title + " " + piece.composer).toLowerCase()
-              .indexOf(pieceSearch.toLowerCase()) >= 0
-          : pieceMatches(piece);
-      });
-      if (first >= 0){ selectMelody(first); return; }
-    }
-    rebuildPieceLists();
-  });
-});
-document.getElementById("learnPieceSelect").addEventListener("change", function(){
-  selectMelody(+this.value);
-});
-document.getElementById("sheetPieceSelect").addEventListener("change", function(){
-  selectMelody(+this.value);
-});
 /* Nachspiel-Liste: Einträge [offset, dauerBeats, startBeat, hand].
    Rechte Hand = Melodie (Ziel-Taste gold ▼, linke Hand blau ◆, wartet auf die richtige
    Taste). Linke Hand je nach lhMode: "auto" spielt als Begleitung
@@ -8153,9 +8095,6 @@ document.getElementById("btnCustomAdd").addEventListener("click", function(){
     PIECES.push(makeCustomPiece("custom-" + Date.now(), title, text));
     saveCustomPieces();
     pieceSearch = ""; diffFilter = 0; buildDiffFilters();
-    ["learnSearch","sheetSearch"].forEach(function(id){
-      var el = document.getElementById(id); if (el) el.value = "";
-    });
     selectMelody(PIECES.length - 1);
     err.className = "custom-err custom-ok";
     err.textContent = "✓ „" + title + "“ ist jetzt im Notenblatt und im Nachspielen auswählbar und auf diesem Gerät gespeichert.";
@@ -8254,9 +8193,6 @@ document.getElementById("btnCustomDelete").addEventListener("click", function(){
   PIECES.splice(learn.melody, 1);
   saveCustomPieces();
   pieceSearch = ""; diffFilter = 0; buildDiffFilters();
-  ["learnSearch","sheetSearch"].forEach(function(id){
-    var el = document.getElementById(id); if (el) el.value = "";
-  });
   selectMelody(0);
   var err = document.getElementById("customErr");
   err.className = "custom-err custom-ok";
@@ -12810,7 +12746,7 @@ __bootStep("MIDI laden …");
 /* ---------- MIDI (Web MIDI API, Casio Digital Piano) ---------- */
 var soundTargetTouched = !!settingsHadTarget;
 /* ---------- MIDI-Gerät aus/abgezogen: darf nie hängen ----------
-   Fire HD + DuckDuckGo: Klavier ausschalten darf den Browser nicht
+   Klavier ausschalten darf den Browser nicht
    einfrieren und Neu laden muss immer gehen. Darum:
    - statechange wird entprellt (Burst = eine Aktualisierung nach
      250 ms, keine Reconnect-Schleife, kein Auto-Neuversuch).
@@ -12824,13 +12760,10 @@ var soundTargetTouched = !!settingsHadTarget;
      Warten), damit kein USB-Anspruch die Seite oder den nächsten
      Start blockiert. Beim Neu laden (pagehide) werden alle Ports
      freigegeben und der Wake Lock losgelassen.
-   - Im Lite-Modus (Fire HD) verbindet MIDI beim Start nicht
-     automatisch: Ein hängender nativer requestMIDIAccess-Aufruf
-     nach USB-Nutzung könnte sonst das Laden blockieren, und ein
-     Timeout kann einen synchron hängenden Aufruf nicht abbrechen.
-     Verbinden geht dort per Antippen; wird das Klavier wieder
-     eingeschaltet, erkennt die offene Verbindung es per
-     statechange von selbst. */
+   - Auto-Verbinden erst nach fertigem Laden und nur bei schon
+     erteilter Erlaubnis (siehe scheduleMidiAutoConnect), in
+     jedem Browser gleich; wird das Klavier wieder eingeschaltet,
+     erkennt die offene Verbindung es per statechange von selbst. */
 var midiKnownPorts = {};        // "in:id"/"out:id" -> Port (zum Schließen)
 var midiDeviceSig = "";         // Signatur der Geräteliste (Dedup)
 var midiRefreshTimer = 0;       // Entprell-Timer für statechange
@@ -12839,21 +12772,91 @@ var midiDeadOutputId = null;    // Ausgang, an den nichts mehr geht
 var midiDisconnectAllOffDone = false; // All Notes Off pro Trennung 1×
 var midiReleasedForUnload = false;
 var midiConnectTimer = 0;       // 5-s-Timeout des Verbindens
+/* Null-sichere Ports: DuckDuckGo/Silk liefern in inputs/outputs
+   teils null-Einträge (und Ports ohne id/manufacturer/name).
+   Darum wird hier nie direkt auf Port-Eigenschaften zugegriffen:
+   midiPortProp fängt null und werfende Getter ab, midiPortList
+   filtert null-Einträge heraus, midiPortId vergibt notfalls eine
+   eigene ID. Kein Browser wird ausgeschlossen – MIDI wird überall
+   normal versucht, ein kaputter Port darf nur nie die App oder
+   das Tippen blockieren. */
+var midiSyntheticIds = (typeof WeakMap !== "undefined")
+  ? new WeakMap() : null;
+var midiSyntheticSeq = 0;
+function midiPortProp(port, name){
+  if (!port) return null;
+  try { return port[name]; } catch (e) { return null; }
+}
+function midiPortId(port){
+  if (!port) return "";
+  var id = midiPortProp(port, "id");
+  if (id !== null && id !== undefined && id !== "") return String(id);
+  if (midiSyntheticIds){
+    var sid = null;
+    try { sid = midiSyntheticIds.get(port); } catch (e) {}
+    if (!sid){
+      sid = "port-" + (++midiSyntheticSeq);
+      try { midiSyntheticIds.set(port, sid); } catch (e) {}
+    }
+    return sid;
+  }
+  return "port-unbekannt";
+}
+function midiPortList(map){
+  var list = [];
+  if (!map) return list;
+  function push(port){
+    if (port && (typeof port === "object" ||
+                 typeof port === "function")) list.push(port);
+  }
+  try {
+    if (typeof map.forEach === "function"){
+      map.forEach(function(port){ push(port); });
+      return list;
+    }
+  } catch (e) { return list; }
+  try {
+    if (typeof map.values === "function"){
+      var it = map.values(), step;
+      while (it && (step = it.next()) && !step.done) push(step.value);
+    }
+  } catch (e) {}
+  return list;
+}
+/* Nach jedem MIDI-Fehler: App muss tippbar bleiben. Verbinden-
+   Button frei, kein Overlay/keine Pille darf Tasten blockieren. */
+function midiEnsureTappable(){
+  try {
+    var btn = document.getElementById("btnMidiConnect");
+    if (btn) btn.disabled = false;
+    if (document.body) document.body.style.pointerEvents = "";
+    if (document.documentElement)
+      document.documentElement.style.pointerEvents = "";
+    var pill = document.getElementById("bootPill");
+    if (pill){
+      pill.style.pointerEvents = "none";
+      if (window.__boot && window.__boot.done && pill.parentNode)
+        pill.parentNode.removeChild(pill);
+    }
+  } catch (e) {}
+}
 function midiPortUsable(p){
-  return !!p && p.state !== "disconnected";
+  return !!p && midiPortProp(p, "state") !== "disconnected";
 }
 function midiClosePort(p){
   if (!p) return;
   try { p.onmidimessage = null; } catch (e) {}
   try { p.onstatechange = null; } catch (e) {}
-  if (p.connection === "closed" || !p.close) return;
+  if (midiPortProp(p, "connection") === "closed" ||
+      typeof midiPortProp(p, "close") !== "function") return;
   try {
     var r = p.close();          // nie darauf warten
     if (r && r.catch) r.catch(function(){});
   } catch (e) {}
 }
 function midiOpenPort(p){
-  if (!p || p.connection !== "closed" || !p.open) return;
+  if (!p || midiPortProp(p, "connection") !== "closed" ||
+      typeof midiPortProp(p, "open") !== "function") return;
   try {
     var r = p.open();
     if (r && r.catch) r.catch(function(){});
@@ -12873,8 +12876,8 @@ function onMidiStateChange(){
 }
 function handleMidiOutputDead(out){
   if (!out) return;
-  if (midiDeadOutputId === out.id && !midiOutput) return;
-  midiDeadOutputId = out.id;
+  if (midiDeadOutputId === midiPortId(out) && !midiOutput) return;
+  midiDeadOutputId = midiPortId(out);
   if (midiOutput === out) midiOutput = null;
   midiOutHeld = {}; midiThruHeld = {}; midiThruPedal = false;
   midiPedalSent = false;
@@ -12883,7 +12886,8 @@ function handleMidiOutputDead(out){
 function midiSend(bytes){
   var out = midiOutput;
   if (!out) return false;
-  if (out.state === "disconnected" || out.connection === "closed"){
+  if (midiPortProp(out, "state") === "disconnected" ||
+      midiPortProp(out, "connection") === "closed"){
     handleMidiOutputDead(out);   // nichts an ein totes Gerät senden
     return false;
   }
@@ -13649,8 +13653,13 @@ document.getElementById("btnSheetMidi").addEventListener("click", function(){
     : soundTarget === "midi" ? "both" : "app", true);
 });
 function midiLabel(port){
-  return ((port.manufacturer ? port.manufacturer + " " : "") +
-    (port.name || "MIDI-Gerät")).trim();
+  /* port darf null sein (null-Eintrag in inputs/outputs in
+     DuckDuckGo/Silk) – manufacturer/name dann gar nicht erst lesen. */
+  if (!port) return "MIDI-Gerät";
+  var maker = midiPortProp(port, "manufacturer");
+  var name = midiPortProp(port, "name");
+  return (((maker ? String(maker) + " " : "") +
+    (name ? String(name) : "MIDI-Gerät"))).trim() || "MIDI-Gerät";
 }
 function setMidiStatus(text, state){
   document.getElementById("midiStatus").textContent = text;
@@ -13665,88 +13674,66 @@ function setMidiHint(text){
   hint.textContent = text || "";
   hint.hidden = !text;
 }
-/* Browser, in denen Web MIDI auf dem Fire-Tablet erfahrungsgemäß
-   hängt oder den Browser abstürzen lässt (dort gibt es kein
-   Chrome/Edge). MIDI bleibt möglich, aber nur als bewusster,
-   sicherer Versuch: nie automatisch, erster Tipp zeigt nur die
-   Warnung, zweiter Tipp macht genau einen Versuch (max. 5 s,
-   kein Retry, kein zweiter nativer Aufruf obendrauf). */
-function midiProblemBrowser(){
-  if (window.__midiProblemBrowser) return window.__midiProblemBrowser;
-  var ua = navigator.userAgent || "";
-  if (/DuckDuckGo/i.test(ua)) return "DuckDuckGo";
-  if (/Silk\//i.test(ua)) return "Silk";
-  return "";
-}
-var midiProblemArmed = false; /* Warnung gelesen, 1 Versuch frei */
-function midiProblemWarning(){
-  var browser = midiProblemBrowser() || "diesem Browser";
-  return "⚠️ Achtung: Web MIDI lässt " + browser + " auf dem Fire-Tablet " +
-    "oft hängen oder abstürzen – darum verbindet MIDI hier nie " +
-    "automatisch. Auf dem Fire ohne Chrome/Edge hier am besten nur " +
-    "Noten, Viewer und Bildschirmtasten nutzen; Casio/MIDI über das " +
-    "Handy (Chrome) verbinden. Die App läuft ohne MIDI voll weiter " +
-    "und die Klaviatur bleibt tippbar. Trotzdem versuchen? Dann " +
-    "noch einmal auf „⚠️ Trotzdem MIDI versuchen“ tippen – genau " +
-    "ein Versuch, max. 5 s, kein automatischer Neuversuch.";
-}
+/* Fehler-Hinweis: MIDI wird in jedem Browser normal versucht
+   (auch DuckDuckGo/Silk). Klappt es nicht, läuft die App ohne
+   MIDI weiter und bleibt tippbar; ein neuer Versuch geht per
+   Antippen, es gibt keinen automatischen Neuversuch. */
 function midiChromeHint(){
-  var browser = midiProblemBrowser();
-  if (browser) return midiProblemWarning();
-  return "⚠️ MIDI geht in diesem Browser gerade nicht. Fürs Casio " +
-    "bitte diese Seite in Chrome (Android) öffnen und dort " +
-    "🔌 Verbinden antippen. Die App läuft hier ohne MIDI normal " +
-    "weiter – Bildschirmtasten, Üben und Noten gehen. Es gibt " +
-    "keinen automatischen Neuversuch.";
-}
-/* Erster Tipp in DuckDuckGo/Silk: nur Warnung zeigen, MIDI gar
-   nicht erst anfragen. Erst der zweite Tipp versucht es einmal. */
-function midiProblemWarnFirst(){
-  midiProblemArmed = true;
-  var btn = document.getElementById("btnMidiConnect");
-  if (btn){ btn.disabled = false;
-    btn.textContent = "⚠️ Trotzdem MIDI versuchen"; }
-  setMidiStatus("MIDI in " + midiProblemBrowser() +
-    " kann hängen – Warnung lesen", "err");
-  var msg = midiProblemWarning();
-  setMidiHint(msg);
-  var act = document.getElementById("midiActivity");
-  if (act) act.textContent = msg;
-  try { syncLearnCasioChip(); } catch (e) {}
+  return "⚠️ MIDI geht gerade nicht. Casio einschalten, Kabel/" +
+    "OTG-Adapter prüfen und oben einmal 🔌 Verbinden antippen. " +
+    "Die App läuft ohne MIDI normal weiter – Bildschirmtasten, " +
+    "Üben und Noten gehen. Es gibt keinen automatischen Neuversuch.";
 }
 function updateMidiDevices(force){
   if (midiUpdatingDevices || midiReleasedForUnload) return;
   midiUpdatingDevices = true;
   try { updateMidiDevicesNow(!!force); }
+  catch (e){
+    /* Kaputte Port-Liste o. Ä. darf nie die App blockieren:
+       Zustand zurücksetzen, Button frei, Hinweis zeigen. */
+    midiConnected = false; midiInputCount = 0; midiOutput = null;
+    midiDeviceSig = "";
+    midiEnsureTappable();
+    try {
+      setMidiStatus("MIDI-Geräte nicht lesbar – App läuft ohne MIDI weiter", "err");
+      setMidiHint(midiChromeHint() + (e && e.message
+        ? " (Fehler: " + e.message + ")" : ""));
+    } catch (ignored) {}
+  }
   finally { midiUpdatingDevices = false; }
 }
 function updateMidiDevicesNow(force){
   if (!midiAccess) return;
-  var allInputs = [], allOutputs = [];
   var prevInputCount = midiInputCount;
   var wasConnected = midiConnected;
-  midiAccess.inputs.forEach(function(p){ allInputs.push(p); });
-  midiAccess.outputs.forEach(function(p){ allOutputs.push(p); });
+  /* null-Einträge herausfiltern (DuckDuckGo/Silk) */
+  var allInputs = midiPortList(midiPortProp(midiAccess, "inputs"));
+  var allOutputs = midiPortList(midiPortProp(midiAccess, "outputs"));
   /* Gleiche Geräteliste wie zuletzt (statechange-Burst, close()-
      Echo): nichts neu aufbauen, nichts erneut senden. */
-  var sig = allInputs.map(function(p){ return "i" + p.id + ":" + p.state; })
-      .concat(allOutputs.map(function(p){ return "o" + p.id + ":" + p.state; }))
+  var sig = allInputs.map(function(p){
+        return "i" + midiPortId(p) + ":" + midiPortProp(p, "state"); })
+      .concat(allOutputs.map(function(p){
+        return "o" + midiPortId(p) + ":" + midiPortProp(p, "state"); }))
       .join("|");
   if (!force && sig === midiDeviceSig) return;
   midiDeviceSig = sig;
   if (force) midiDeadOutputId = null;   // von Hand: erneut versuchen
   if (midiDeadOutputId &&
-      !allOutputs.some(function(p){ return p.id === midiDeadOutputId; }))
+      !allOutputs.some(function(p){
+        return midiPortId(p) === midiDeadOutputId; }))
     midiDeadOutputId = null;            // toter Ausgang ist weg
   /* Tote/verschwundene Ports sauber freigeben, damit kein alter
      USB-Anspruch Browser oder nächsten Start blockiert. */
   var seen = {};
   allInputs.forEach(function(p){
-    seen["in:" + p.id] = true; midiKnownPorts["in:" + p.id] = p;
+    seen["in:" + midiPortId(p)] = true;
+    midiKnownPorts["in:" + midiPortId(p)] = p;
     if (!midiPortUsable(p)) midiClosePort(p);
   });
   allOutputs.forEach(function(p){
-    seen["out:" + p.id] = true; midiKnownPorts["out:" + p.id] = p;
+    seen["out:" + midiPortId(p)] = true;
+    midiKnownPorts["out:" + midiPortId(p)] = p;
     if (!midiPortUsable(p)) midiClosePort(p);
   });
   Object.keys(midiKnownPorts).forEach(function(k){
@@ -13754,7 +13741,7 @@ function updateMidiDevicesNow(force){
   });
   var inputs = allInputs.filter(midiPortUsable);
   var outputs = allOutputs.filter(function(p){
-    return midiPortUsable(p) && p.id !== midiDeadOutputId;
+    return midiPortUsable(p) && midiPortId(p) !== midiDeadOutputId;
   });
   var inSel = document.getElementById("midiInputSelect");
   var outSel = document.getElementById("midiOutputSelect");
@@ -13766,31 +13753,33 @@ function updateMidiDevicesNow(force){
     inSel.appendChild(all);
     inputs.forEach(function(p){
       var o = document.createElement("option");
-      o.value = p.id; o.textContent = midiLabel(p);
+      o.value = midiPortId(p); o.textContent = midiLabel(p);
       inSel.appendChild(o);
       midiOpenPort(p);   // falls derselbe Port nach Trennung zurück ist
-      p.onmidimessage = onMidiMessage;
+      try { p.onmidimessage = onMidiMessage; } catch (e) {}
     });
     inSel.disabled = false;
-    inSel.value = inputs.some(function(p){ return p.id === prevIn; }) ? prevIn : "";
+    inSel.value = inputs.some(function(p){
+      return midiPortId(p) === prevIn; }) ? prevIn : "";
   } else {
     var noneIn = document.createElement("option");
     noneIn.value = ""; noneIn.textContent = "Kein Eingang gefunden";
     inSel.appendChild(noneIn); inSel.disabled = true;
     if (midiPedal){ midiPedal = false; pedalReleased(); }
   }
-  var prevOutputId = midiOutput ? midiOutput.id : null;
+  var prevOutputId = midiOutput ? midiPortId(midiOutput) : null;
   if (outputs.length){
     outputs.forEach(function(p){
       var o = document.createElement("option");
-      o.value = p.id; o.textContent = midiLabel(p);
+      o.value = midiPortId(p); o.textContent = midiLabel(p);
       outSel.appendChild(o);
     });
     outSel.disabled = false;
-    var chosen = outputs.filter(function(p){ return p.id === prevOut; })[0] ||
+    var chosen = outputs.filter(function(p){
+          return midiPortId(p) === prevOut; })[0] ||
       outputs.filter(function(p){ return /casio/i.test(midiLabel(p)); })[0] ||
       outputs[0];
-    outSel.value = chosen.id;
+    outSel.value = midiPortId(chosen);
     midiOutput = chosen;
     midiOpenPort(chosen);
     /* Nicht gewählte Ausgänge nicht offen halten. */
@@ -13802,7 +13791,7 @@ function updateMidiDevicesNow(force){
     midiOutput = null;
   }
   midiInputCount = inputs.length;
-  if (!midiOutput || midiOutput.id !== prevOutputId){
+  if (!midiOutput || midiPortId(midiOutput) !== prevOutputId){
     midiOutHeld = {}; midiPedalSent = false;
     midiThruHeld = {}; midiThruPedal = false;
   }
@@ -13812,7 +13801,7 @@ function updateMidiDevicesNow(force){
      Spielen im App-Instrument klingt. Spielmodus aus, aber Local
      Control wurde früher ausgeschaltet: hier wieder einschalten,
      damit das Piano nicht stumm bleibt. */
-  if (midiOutput && midiOutput.id !== prevOutputId){
+  if (midiOutput && midiPortId(midiOutput) !== prevOutputId){
     if (pianoPlayMode && inputs.length) applyPianoPlayMode();
     else {
       if (midiProgram !== null) sendMidiProgram();
@@ -13907,12 +13896,13 @@ function updateMidiDevicesNow(force){
   syncLearnCasioChip();
 }
 function onMidiMessage(e){
-  if (e.target && e.target.state === "disconnected") return;
+  if (midiPortProp(e.target, "state") === "disconnected") return;
   /* Im Üben (inkl. Notenband) zählt jeder Eingang und jeder Kanal –
      eine Einzel-Auswahl im MIDI-Tab darf Casio-Anschläge dort nie
      still verwerfen. Außerhalb gilt die Auswahl wie bisher. */
   var sel = document.getElementById("midiInputSelect").value;
-  if (sel && mode !== "learn" && e.target && e.target.id !== sel) return;
+  if (sel && mode !== "learn" && e.target &&
+      midiPortId(e.target) !== sel) return;
   var d = e.data; if (!d || d.length < 2) return;
   /* cmd ohne Kanal-Bits: Note On (0x90, Velocity > 0) aller Kanäle */
   var cmd = d[0] & 0xF0, note = d[1], val = d.length > 2 ? d[2] : 0;
@@ -13995,36 +13985,29 @@ function connectMidi(fromUser){
        native Aufruf gemacht – so gibt es immer eine sichtbare
        Reaktion, auch wenn der Browser danach hängt.
      - Timeout 5 s: Danach läuft die App normal weiter, Button
-       frei, klare Meldung, welcher Browser geht (Chrome).
+       frei, klare Meldung. Null-Einträge in den Port-Listen
+       (DuckDuckGo/Silk) werden gefiltert, nie gelesen.
      Alles andere (Bildschirmtasten, Üben, Noten) läuft immer. */
   var btn = document.getElementById("btnMidiConnect");
   var activity = document.getElementById("midiActivity");
-  /* DuckDuckGo/Silk: nie automatisch (fromUser=false), erster Tipp
-     nur Warnung ohne nativen Aufruf, zweiter Tipp genau ein
-     Versuch. So kann ein versehentlicher Tipp den Browser nicht
-     einfrieren und die Klaviatur bleibt immer tippbar. */
-  if (midiProblemBrowser() && !midiAccess){
-    if (!fromUser || !midiProblemArmed){
-      midiProblemWarnFirst();
-      return;
-    }
-    midiProblemArmed = false; /* Freigabe verbraucht */
-  }
+  /* Kein Browser-Ausschluss: Auch in DuckDuckGo/Silk wird MIDI
+     mit einem Tipp (bzw. automatisch bei erteilter Erlaubnis)
+     normal versucht – nur null-sicher, siehe midiPortList. */
   function freeBtn(){
     if (btn){ btn.disabled = false; btn.textContent = "🔌 Verbinden"; }
+    midiEnsureTappable();
   }
   function fail(err){
     midiConnectPending = false;
     midiConnectZombie = false;
-    midiProblemArmed = false;
     midiConnectLastFailAt = Date.now();
     freeBtn();
     try { syncLearnCasioChip(); } catch (e) {}
-    setMidiStatus(midiProblemBrowser() ? "MIDI-Zugriff nicht möglich – App läuft ohne MIDI weiter" : "MIDI-Zugriff nicht möglich – bitte Chrome nutzen", "err");
+    setMidiStatus("MIDI-Zugriff nicht möglich – App läuft ohne MIDI weiter", "err");
     var msg = midiChromeHint();
-    if (!midiProblemBrowser() && err &&
+    if (err &&
         (err.name === "NotAllowedError" || err.name === "SecurityError"))
-      msg += " In Chrome zusätzlich unter Website-Einstellungen den " +
+      msg += " Ggf. in den Website-Einstellungen des Browsers den " +
         "MIDI-Zugriff für diese Seite erlauben.";
     if (err && (err.name || err.message))
       msg += " (Fehler: " + (err.name || "") +
@@ -14037,14 +14020,12 @@ function connectMidi(fromUser){
     /* Browser hat auf den letzten Versuch noch nicht geantwortet:
        kein zweiter nativer Aufruf obendrauf (Absturz-Gefahr). */
     freeBtn();
-    setMidiStatus(midiProblemBrowser() ? "MIDI antwortet nicht – App läuft ohne MIDI weiter" : "MIDI antwortet nicht – bitte Chrome nutzen", "err");
+    setMidiStatus("MIDI antwortet nicht – App läuft ohne MIDI weiter", "err");
     var zmsg = "⚠️ Der Browser hat auf den letzten MIDI-Versuch noch " +
       "nicht geantwortet, deshalb startet die App keinen zweiten " +
-      "(das lässt DuckDuckGo auf dem Fire-Tablet abstürzen). Die App " +
-      "läuft ohne MIDI normal weiter und die Klaviatur bleibt " +
-      "tippbar. Auf dem Fire ohne Chrome/Edge: Noten/Viewer hier, " +
-      "Casio/MIDI über das Handy (Chrome) verbinden; hier hilft " +
-      "sonst nur Seite neu laden.";
+      "Versuch obendrauf. Die App läuft ohne MIDI normal " +
+      "weiter und die Klaviatur bleibt tippbar. Kurz warten, " +
+      "Kabel/Klavier prüfen und dann einmal 🔌 Verbinden antippen.";
     setMidiHint(zmsg);
     if (activity) activity.textContent = zmsg;
     return;
@@ -14052,7 +14033,7 @@ function connectMidi(fromUser){
   if (!navigator.requestMIDIAccess ||
       typeof navigator.requestMIDIAccess !== "function"){
     freeBtn();
-    setMidiStatus(midiProblemBrowser() ? "Web MIDI geht in " + midiProblemBrowser() + " nicht – App läuft ohne MIDI weiter" : "Web MIDI geht in diesem Browser nicht – bitte Chrome nutzen", "err");
+    setMidiStatus("Web MIDI geht in diesem Browser nicht – App läuft ohne MIDI weiter", "err");
     var umsg = midiChromeHint();
     setMidiHint(umsg);
     if (activity) activity.textContent = umsg;
@@ -14062,8 +14043,8 @@ function connectMidi(fromUser){
   if (window.isSecureContext === false){
     freeBtn();
     setMidiStatus("MIDI braucht eine sichere Verbindung (https)", "err");
-    var smsg = "⚠️ Diese Seite über https in Chrome (Android) öffnen, " +
-      "dann geht Web MIDI. Die App läuft ohne MIDI normal weiter.";
+    var smsg = "⚠️ Diese Seite über https öffnen, dann geht " +
+      "Web MIDI. Die App läuft ohne MIDI normal weiter.";
     setMidiHint(smsg);
     if (activity) activity.textContent = smsg;
     return;
@@ -14106,9 +14087,8 @@ function connectMidi(fromUser){
     timedOut = true;
     midiConnectPending = false;
     midiConnectZombie = true;
-    midiProblemArmed = false;
     freeBtn();
-    setMidiStatus(midiProblemBrowser() ? "MIDI antwortet nicht – App läuft ohne MIDI weiter" : "MIDI antwortet nicht – bitte Chrome nutzen", "err");
+    setMidiStatus("MIDI antwortet nicht – App läuft ohne MIDI weiter", "err");
     try { syncLearnCasioChip(); } catch (e) {}
     var tmsg = "⚠️ MIDI hat in 5 Sekunden nicht geantwortet – die App " +
       "läuft normal weiter (Bildschirmtasten, Üben, Noten) und der " +
@@ -14138,15 +14118,19 @@ function connectMidi(fromUser){
       settled = true; clearTimeout(midiConnectTimer); midiConnectTimer = 0;
       midiConnectPending = false;
       midiConnectZombie = false;
-      if (!access || !access.inputs || !access.outputs){
+      if (!access){
         fail(new Error("Keine MIDI-Geräte-Liste erhalten")); return;
       }
+      /* inputs/outputs dürfen fehlen oder null-Einträge enthalten
+         (DuckDuckGo/Silk): midiPortList macht daraus eine saubere,
+         ggf. leere Liste – dann steht da ehrlich „Kein Klavier
+         gefunden“ statt eines Absturzes, und alles bleibt tippbar. */
       midiAccess = access;
       midiReleasedForUnload = false;
       midiDeviceSig = "";
       try { access.onstatechange = onMidiStateChange; } catch (e) {}
       freeBtn();
-      updateMidiDevices(true);
+      try { updateMidiDevices(true); } catch (e) { midiEnsureTappable(); }
       /* Von Hand verbunden: Instrumenten-Auswahl und Lautstärke
          sicherheitshalber noch einmal senden, falls am Casio etwas
          verstellt wurde (auch wenn es derselbe Ausgang wie vorher ist). */
@@ -14165,47 +14149,18 @@ function connectMidi(fromUser){
    oder requestMIDIAccess (z. B. USB-Gerät nach dem letzten Mal
    in schlechtem Zustand), greift der 5-s-Timeout in connectMidi:
    App läuft normal weiter, MIDI-Button ist wieder frei. Kein
-   AudioContext/WakeLock beim Auto-Verbinden.
-   Ausnahme Lite (Fire HD): gar kein Auto-Verbinden beim Start.
-   Dort hat ein nativer MIDI-Aufruf nach dem Ausschalten des
-   Klaviers den Browser eingefroren und Neu laden hing ewig –
-   ein Timeout kann einen synchron hängenden Aufruf nicht
-   abbrechen. Im Lite-Modus verbindet MIDI nur per Antippen,
-   dafür lädt die Seite immer. */
+   AudioContext/WakeLock beim Auto-Verbinden. Gilt für alle
+   Browser gleich, auch DuckDuckGo/Silk auf dem Fire-Tablet:
+   kein genereller Ausschluss, die Port-Logik ist null-sicher. */
 var midiAutoTried = false;
 function scheduleMidiAutoConnect(){
   if (midiAutoTried) return;
   midiAutoTried = true;
-  if (midiProblemBrowser()){
-    /* Kein Auto-MIDI, keine Erlaubnis-Abfrage in DuckDuckGo/Silk:
-       Das hat den Browser eingefroren, danach ging kein Tippen
-       mehr. Nur Hinweis zeigen; Versuch geht per zwei Tipps. */
-    if (!midiAccess && !midiConnected){
-      setMidiStatus("Nicht verbunden – MIDI in " +
-        midiProblemBrowser() + " nur mit Warnung", "");
-      setMidiHint(midiProblemWarning());
-      var pact = document.getElementById("midiActivity");
-      if (pact) pact.textContent =
-        "Fire ohne Chrome/Edge: hier Noten, Viewer und " +
-        "Bildschirmtasten nutzen, Casio/MIDI über das Handy " +
-        "(Chrome) verbinden. MIDI-Versuch hier nur oben per " +
-        "🔌 Verbinden mit Warnhinweis.";
-    }
-    try { syncLearnCasioChip(); } catch (e) {}
-    return;
-  }
-  if (window.__lite){
-    if (!midiAccess && !midiConnected){
-      setMidiStatus("Nicht verbunden – 🔌 Verbinden antippen", "");
-      var act = document.getElementById("midiActivity");
-      if (act) act.textContent =
-        "Lite-Modus: MIDI verbindet beim Start nicht automatisch, " +
-        "damit die App und Neu laden immer gehen. Klavier " +
-        "einschalten und oben 🔌 Verbinden antippen.";
-    }
-    try { syncLearnCasioChip(); } catch (e) {}
-    return;
-  }
+  /* Kein Ausschluss für DuckDuckGo/Silk oder Lite/Fire: Auto-
+     Verbinden läuft überall gleich – nur bei schon erteilter
+     Erlaubnis, erst nach fertigem Laden, in Leerlaufphase, ein
+     Versuch mit 5-s-Timeout in connectMidi. Manuell geht es
+     jederzeit per 🔌 Verbinden. */
   var waits = 0;
   function tryAuto(){
     /* Seite muss erst fertig laden – MIDI wartet, nicht umgekehrt */
@@ -14234,12 +14189,6 @@ document.getElementById("btnMidiConnect").addEventListener("click", function(){
   connectMidi(true);
 });
 document.getElementById("learnCasioChip").addEventListener("click", function(){
-  if (midiProblemBrowser() && !midiAccess){
-    /* Kein Versuch aus dem Üben heraus (Warnung steht im MIDI-Tab),
-       Bildschirmtasten zählen gleichwertig. */
-    try { syncLearnCasioChip(); } catch (e) {}
-    return;
-  }
   audio(); connectMidi(true);   /* direkt im Üben verbinden/suchen */
 });
 syncLearnCasioChip();
@@ -14286,8 +14235,10 @@ function releaseMidiForUnload(){
   midiDeviceSig = ""; midiDeadOutputId = null;
   if (access){
     try { access.onstatechange = null; } catch (e) {}
-    try { access.inputs.forEach(function(p){ midiClosePort(p); }); } catch (e) {}
-    try { access.outputs.forEach(function(p){ midiClosePort(p); }); } catch (e) {}
+    midiPortList(midiPortProp(access, "inputs"))
+      .forEach(function(p){ midiClosePort(p); });
+    midiPortList(midiPortProp(access, "outputs"))
+      .forEach(function(p){ midiClosePort(p); });
   }
   Object.keys(midiKnownPorts).forEach(function(k){
     midiClosePort(midiKnownPorts[k]);
@@ -14303,7 +14254,6 @@ window.addEventListener("pageshow", function(){
   if (!midiReleasedForUnload) return;
   midiReleasedForUnload = false;
   midiAutoTried = false;
-  midiProblemArmed = false;
   setMidiStatus("MIDI getrennt – 🔌 Verbinden antippen", "");
   var btn = document.getElementById("btnMidiConnect");
   if (btn){ btn.disabled = false; btn.textContent = "🔌 Verbinden"; }
@@ -14335,32 +14285,25 @@ function initMidiUI(){
      kommentarlos deaktiviert zu sein. */
   if (window.isSecureContext === false){
     setMidiStatus("MIDI braucht eine sichere Verbindung (https)", "err");
-    var imsg = "⚠️ Diese Seite über https in Chrome (Android) öffnen, " +
-      "dann geht Web MIDI. Die App läuft ohne MIDI normal weiter.";
+    var imsg = "⚠️ Diese Seite über https öffnen, dann geht " +
+      "Web MIDI. Die App läuft ohne MIDI normal weiter.";
     setMidiHint(imsg);
     document.getElementById("midiActivity").textContent = imsg;
     return;
   }
   if (!navigator.requestMIDIAccess){
-    setMidiStatus(midiProblemBrowser() ? "Web MIDI geht in " + midiProblemBrowser() + " nicht – App läuft ohne MIDI weiter" : "Web MIDI geht in diesem Browser nicht – bitte Chrome nutzen", "err");
+    setMidiStatus("Web MIDI geht in diesem Browser nicht – App läuft ohne MIDI weiter", "err");
     var bmsg = midiChromeHint();
     setMidiHint(bmsg);
     document.getElementById("midiActivity").textContent = bmsg;
     return;
-  }
-  if (midiProblemBrowser() && !midiAccess && !midiConnected &&
-      !midiProblemArmed){
-    setMidiStatus("Nicht verbunden – MIDI in " +
-      midiProblemBrowser() + " nur mit Warnung", "");
-    setMidiHint(midiProblemWarning());
   }
   if (!midiAccess) scheduleMidiAutoConnect();
 }
 applySettingsUI();
 /* MIDI-Tab erst beim Öffnen aufbauen; Auto-Verbinden (nur bei
    schon erteilter Erlaubnis) erst nach fertigem Start, mit
-   5-s-Timeout – blockiert das Laden nie. Im Lite-Modus (Fire HD)
-   gar kein Auto-Verbinden, nur per Antippen. */
+   5-s-Timeout – blockiert das Laden nie, in jedem Browser. */
 scheduleMidiAutoConnect();
 
 
@@ -14775,44 +14718,7 @@ function vizPrepare(index){
 /* ----- Auswahl im Tab ----- */
 function vizRebuildList(){
   loadOriginals(); ensureCustomPieces();
-  var sel = vizEl("vizPieceSelect");
-  if (!sel) return;
-  sel.innerHTML = "";
-  [1, 2, 3].forEach(function(diff){
-    var group = null;
-    PIECES.forEach(function(piece, i){
-      if (piece.dynamic || piece.diff !== diff) return;
-      if (!group){
-        group = document.createElement("optgroup");
-        group.label = DIFF_LABELS[diff];
-        sel.appendChild(group);
-      }
-      var o = document.createElement("option");
-      o.value = i;
-      o.textContent = (piece.custom ? "✏️ " : "") + piece.title + " · " +
-        (piece.custom ? "Eigenes Stück" : diffLabel(piece)) +
-        (piece.original ? " · Originalsatz" : "");
-      group.appendChild(o);
-    });
-  });
-  var dyn = PIECES.filter(function(p){ return p.dynamic; });
-  if (dyn.length){
-    var dgroup = document.createElement("optgroup");
-    dgroup.label = "Importiert/Vereinfacht/Archiv";
-    sel.appendChild(dgroup);
-    PIECES.forEach(function(piece, i){
-      if (!piece.dynamic) return;
-      var item = piece.archiveItem || {};
-      var o = document.createElement("option");
-      o.value = i;
-      o.textContent = (item.simplified
-        ? (item.simplifyLevel === "close" ? "🎼 " : "🧸 ")
-        : item.source === "import" ? "📥 "
-        : item.source === "custom" ? "✏️ " : "🎙 ") + piece.title;
-      dgroup.appendChild(o);
-    });
-  }
-  sel.value = learn.melody;
+  syncPiecePickButtons();   /* Studio-Titel-Pille = gemeinsame Auswahl */
 }
 function vizSyncSoundChip(){
   var chip = vizEl("vizSoundChip");
@@ -16128,10 +16034,6 @@ function vizFrame(ts){
 }
 
 /* ----- Bedienung verdrahten ----- */
-vizEl("vizPieceSelect").addEventListener("change", function(){
-  selectMelody(+this.value);
-  vizRefreshSetup();
-});
 vizEl("vizVerSimple").addEventListener("click", function(){
   setSheetVersion("simple"); vizRefreshSetup();
 });
@@ -17416,14 +17318,17 @@ stageEl("readerAutoPage").addEventListener("click", function(){
 stageEl("readerVersion").addEventListener("click", function(){
   setSheetVersion(sheetVersion === "original" ? "simple" : "original");
 });
-/* ---------- 🎵 Liedauswahl im Groß-Viewer ----------
-   Titel antippen: Liste aller Stücke (Leicht/Mittel/Schwer +
+/* ---------- 🎵 Gemeinsame Liedauswahl ----------
+   Dieselbe schöne Liste/Suche wie im Groß-Viewer, jetzt auch in
+   Üben, Noten und Studio statt der alten Select-Auswahl: Titel-
+   Pille antippen, Liste aller Stücke (Leicht/Mittel/Schwer +
    Importiert/Vereinfacht/Archiv) mit Suche. Auswahl wechselt über
-   selectMelody() – das setzt den Viewer auf Takt 1 des neuen
-   Stücks zurück und baut ihn neu, ohne ihn zu verlassen. Die
+   selectMelody() in den jeweiligen Tab (Viewer bleibt offen und
+   startet ab Takt 1, Studio frischt seine Vorbereitung auf). Die
    Fassung (Vereinfacht/Originalsatz) bleibt über den vorhandenen
    Umschalter wählbar; Archiv-Stücke laden lazy nach. */
 var readerPickOpenState = false;
+var readerPickContext = "reader";   /* reader | learn | sheet | viz */
 function readerPickNorm(s){
   return String(s || "").toLowerCase().normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "").replace(/ß/g, "ss");
@@ -17519,13 +17424,21 @@ function readerPickRender(){
     });
   });
 }
-function readerPickOpen(){
-  if (!reader.open) return;
-  readerStopPlayback();   /* beim Auswählen nicht weiter abspielen */
+function songPickOpen(context){
+  if (context === "reader" && !reader.open) return;
+  readerPickContext = context || "reader";
+  if (readerPickContext === "reader")
+    readerStopPlayback();   /* beim Auswählen nicht weiter abspielen */
   loadOriginals(); ensureCustomPieces();
   readerPickOpenState = true;
   stageEl("readerPicker").classList.add("open");
-  stageEl("readerTitle").setAttribute("aria-expanded", "true");
+  ["readerTitle","learnPieceBtn","sheetPieceBtn","vizPieceBtn"]
+  .forEach(function(id){
+    var el = document.getElementById(id);
+    if (el) el.setAttribute("aria-expanded",
+      id === "readerTitle" ? String(readerPickContext === "reader")
+      : id === readerPickContext + "PieceBtn" ? "true" : "false");
+  });
   readerPickRender();
   if (!stageEl("readerPickSearch").value){
     var cur = stageEl("readerPickList")
@@ -17544,24 +17457,44 @@ function readerPickOpen(){
       }
     });
 }
+function readerPickOpen(){ songPickOpen("reader"); }
 function readerPickClose(){
   readerPickOpenState = false;
   var picker = stageEl("readerPicker");
   if (picker) picker.classList.remove("open");
-  var title = stageEl("readerTitle");
-  if (title) title.setAttribute("aria-expanded", "false");
+  ["readerTitle","learnPieceBtn","sheetPieceBtn","vizPieceBtn"]
+  .forEach(function(id){
+    var el = document.getElementById(id);
+    if (el) el.setAttribute("aria-expanded", "false");
+  });
 }
 function readerPickChoose(i){
   var piece = PIECES[i];
   if (!piece) return;
-  if (i === learn.melody){ readerPickClose(); return; }
-  readerStopPlayback();
+  var context = readerPickContext;
   readerPickClose();
-  reader.tempoReset = true;
-  selectMelody(i);   /* Viewer bleibt offen, neues Stück ab Takt 1 */
-  stageToast("readerToast", "🎵 " + piece.title, "", reader);
+  if (i === learn.melody) return;
+  if (context === "reader"){
+    readerStopPlayback();
+    reader.tempoReset = true;
+    selectMelody(i);   /* Viewer bleibt offen, neues Stück ab Takt 1 */
+    stageToast("readerToast", "🎵 " + piece.title, "", reader);
+  } else {
+    selectMelody(i);   /* übernimmt in Üben/Noten/Studio */
+    if (context === "viz") vizRefreshSetup();
+  }
+  syncPiecePickButtons();
 }
 stageEl("readerTitle").addEventListener("click", readerPickOpen);
+document.getElementById("learnPieceBtn").addEventListener("click", function(){
+  songPickOpen("learn");
+});
+document.getElementById("sheetPieceBtn").addEventListener("click", function(){
+  songPickOpen("sheet");
+});
+document.getElementById("vizPieceBtn").addEventListener("click", function(){
+  songPickOpen("viz");
+});
 stageEl("readerPickClose").addEventListener("click", readerPickClose);
 stageEl("readerPickSearch").addEventListener("input", readerPickRender);
 stageEl("readerPickSearch").addEventListener("keydown", function(e){
@@ -17673,6 +17606,7 @@ document.getElementById("btnReaderOpenLearn").addEventListener("click", readerOp
 document.addEventListener("keydown", function(e){
   var tag = e.target && e.target.tagName;
   if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+  if (readerPickOpenState && e.key === "Escape"){ readerPickClose(); return; }
   if (reader.open){
     if (readerPickOpenState){
       if (e.key === "Escape") readerPickClose();
@@ -17720,6 +17654,7 @@ syncReaderSettingsUI();   /* Systemgröße/Abstand/Einstellungen offen */
 
 /* ---------- Tabs ---------- */
 function setMode(next){
+  if (typeof readerPickClose === "function") readerPickClose();
   if (typeof readerClose === "function") readerClose();
   if (typeof bandClose === "function") bandClose();
   if (next !== "sheet" && sheetFull) closeSheetFullscreen();
