@@ -19,13 +19,16 @@
      Kopfzeile neben den Tabs (immer sichtbar), zusätzlich in
      der Start-Pille beim Laden und unten im ⋮-Menü – so sieht
      man sofort, ob die neue Version geladen ist. */
-  var APP_VERSION = "v56";
-  var APP_BUILD = "22.12.2026, 08:45 Uhr";
+  var APP_VERSION = "v57";
+  var APP_BUILD = "22.12.2026, 11:45 Uhr";
   window.__appVersion = APP_VERSION;
   window.__appBuild = APP_BUILD;
   /* Kein Browser-Ausschluss für MIDI: Auch DuckDuckGo/Silk auf dem
-     Fire-Tablet versuchen Web MIDI ganz normal (automatisch wie
-     überall nur bei schon erteilter Erlaubnis, sonst per Antippen).
+     Fire-Tablet können Web MIDI per Antippen auf 🔌 Verbinden
+     versuchen. Nur das automatische Verbinden beim Start ist dort
+     aus (Reload mit verbundenem MIDI stürzte sonst ab – der Start
+     fasst MIDI in diesen Browsern gar nicht an, auch keine
+     Erlaubnis-Abfrage; siehe scheduleMidiAutoConnect).
      Der frühere Fehler „Cannot read properties of null (reading
      'manufacturer')“ kam von null-Einträgen in den Port-Listen –
      die MIDI-Logik ist darum durchgehend null-sicher (siehe unten),
@@ -1956,7 +1959,7 @@
 </head>
 <body>
 <div id="bootPill" role="status" aria-live="polite">
-  <span id="bootStep">🎹 Seite lädt … · v56 · 22.12.2026, 08:45 Uhr</span>
+  <span id="bootStep">🎹 Seite lädt … · v57 · 22.12.2026, 11:45 Uhr</span>
   <span id="bootErr" style="display:none"></span>
   <span id="bootActs" style="display:none">
     <button id="bootLite" type="button">🐢 Lite-Modus</button>
@@ -1974,7 +1977,7 @@
     <button id="tabArchive" type="button"><span class="tab-ico">💾 </span>Archiv</button>
   </div>
   <span class="app-version" id="headVersion" role="status"
-        aria-label="Version v56" title="Version v56 · 22.12.2026, 08:45 Uhr">v56</span>
+        aria-label="Version v57" title="Version v57 · 22.12.2026, 11:45 Uhr">v57</span>
   <button id="btnHelp" class="iconbtn" type="button" aria-label="Hilfe zu diesem Bereich" title="Hilfe">ℹ️</button>
   <button id="btnMenu" class="iconbtn" type="button" aria-label="Menü" aria-expanded="false" title="Menü">⋮</button>
   <div class="menu-pop hidden" id="menuPop" role="menu">
@@ -1982,7 +1985,7 @@
     <button id="btnLabels" class="on" type="button" aria-pressed="true" role="menuitem" title="Notennamen auf den Tasten ein/aus">Aa&nbsp; Notennamen</button>
     <button id="btnReload" type="button" role="menuitem" title="Neu laden">🔄 Neu laden</button>
     <button id="btnLite" type="button" role="menuitem" aria-pressed="false" title="Lite-Modus für schwache Geräte (Fire HD): keine Schatten, Filter und Animationen, flache Farben">🐢 Lite-Modus</button>
-    <div class="menu-version" id="menuVersion">Version v56 · 22.12.2026, 08:45 Uhr</div>
+    <div class="menu-version" id="menuVersion">Version v57 · 22.12.2026, 11:45 Uhr</div>
   </div>
 </div>
 
@@ -13156,6 +13159,14 @@ __bootStep("MIDI laden …");
 "use strict";
 /* ---------- MIDI (Web MIDI API, Casio Digital Piano) ---------- */
 var soundTargetTouched = !!settingsHadTarget;
+/* DuckDuckGo/Silk (Fire-Tablet): Neu laden mit verbundenem MIDI
+   ließ den Browser abstürzen bzw. nicht mehr reagieren, wenn die
+   Seite MIDI schon beim Start automatisch angefasst hat. Darum
+   dort: kein Auto-Verbinden, keine Permission-Query beim Start –
+   MIDI startet erst mit dem Tipp auf 🔌 Verbinden. Kein genereller
+   Ausschluss: Manuell verbinden geht dort weiterhin normal. */
+var midiManualOnlyBrowser =
+  /DuckDuckGo|Silk/i.test(navigator.userAgent || "");
 /* ---------- MIDI-Gerät aus/abgezogen: darf nie hängen ----------
    Klavier ausschalten darf den Browser nicht
    einfrieren und Neu laden muss immer gehen. Darum:
@@ -13169,12 +13180,16 @@ var soundTargetTouched = !!settingsHadTarget;
      nur an einen noch verbundenen Ausgang.
    - Tote Ports werden geschlossen (Handler ab, close() ohne
      Warten), damit kein USB-Anspruch die Seite oder den nächsten
-     Start blockiert. Beim Neu laden (pagehide) werden alle Ports
-     freigegeben und der Wake Lock losgelassen.
+     Start blockiert. Beim Neu laden/Verlassen (pagehide und
+     beforeunload) werden alle Ports geschlossen, Local Control
+     ggf. wieder eingeschaltet und der Wake Lock losgelassen.
    - Auto-Verbinden erst nach fertigem Laden und nur bei schon
-     erteilter Erlaubnis (siehe scheduleMidiAutoConnect), in
-     jedem Browser gleich; wird das Klavier wieder eingeschaltet,
-     erkennt die offene Verbindung es per statechange von selbst. */
+     erteilter Erlaubnis (siehe scheduleMidiAutoConnect) – in
+     DuckDuckGo/Silk gar nicht: Dort fasst der Start MIDI nicht
+     an (keine Permission-Query), erst der Tipp auf Verbinden
+     startet es, sonst stürzt Neu laden mit Kabel ab. Wird das
+     Klavier wieder eingeschaltet, erkennt die offene Verbindung
+     es per statechange von selbst. */
 var midiKnownPorts = {};        // "in:id"/"out:id" -> Port (zum Schließen)
 var midiDeviceSig = "";         // Signatur der Geräteliste (Dedup)
 var midiRefreshTimer = 0;       // Entprell-Timer für statechange
@@ -13183,6 +13198,7 @@ var midiDeadOutputId = null;    // Ausgang, an den nichts mehr geht
 var midiDisconnectAllOffDone = false; // All Notes Off pro Trennung 1×
 var midiReleasedForUnload = false;
 var midiConnectTimer = 0;       // 5-s-Timeout des Verbindens
+var midiAutoTestTimer = 0;      // Testton kurz nach dem Verbinden
 /* Null-sichere Ports: DuckDuckGo/Silk liefern in inputs/outputs
    teils null-Einträge (und Ports ohne id/manufacturer/name).
    Darum wird hier nie direkt auf Port-Eigenschaften zugegriffen:
@@ -13415,10 +13431,16 @@ function playMidiTestNotes(){
     }, lead + i * 200);
   });
   document.getElementById("midiActivity").textContent =
-    "Testtöne C–E–G–C ans Piano gesendet bei " + midiVolume + " % Lautstärke" +
+    "🎵 Testtöne C–E–G–C an Ausgang „" + midiLabel(midiOutput) +
+    "“ gesendet bei " + midiVolume + " % Lautstärke" +
     (midiProgram !== null
       ? " im Instrument Nr. " + (midiProgram + 1) + " · " + gmName(midiProgram)
-      : " im am Casio eingestellten Klang") + " – hörbar?";
+      : " im am Casio eingestellten Klang") +
+    " · Klangziel: " +
+    (soundTarget === "midi" ? "🎹 MIDI-Piano"
+      : soundTarget === "both" ? "🔊+🎹 Beides" : "🔊 App") +
+    " – am Klavier hörbar? Falls nicht: Klavier-Lautstärke am " +
+    "Gerät prüfen und oben den richtigen Ausgang wählen.";
 }
 function initMidiVolumeUI(){
   var slider = document.getElementById("midiVolumeSlider");
@@ -14085,8 +14107,8 @@ function setMidiHint(text){
   hint.textContent = text || "";
   hint.hidden = !text;
 }
-/* Fehler-Hinweis: MIDI wird in jedem Browser normal versucht
-   (auch DuckDuckGo/Silk). Klappt es nicht, läuft die App ohne
+/* Fehler-Hinweis: MIDI wird in jedem Browser per Tipp normal
+   versucht (auch DuckDuckGo/Silk). Klappt es nicht, läuft die App ohne
    MIDI weiter und bleibt tippbar; ein neuer Versuch geht per
    Antippen, es gibt keinen automatischen Neuversuch. */
 function midiChromeHint(){
@@ -14186,8 +14208,15 @@ function updateMidiDevicesNow(force){
       outSel.appendChild(o);
     });
     outSel.disabled = false;
+    /* Ausgang automatisch wählen, damit der Ton auch am Klavier
+       ankommt (nicht nur auf dem Tablet): bisherige Wahl behalten,
+       sonst der Ausgang zum verbundenen Eingang (gleiches Gerät),
+       sonst ein Casio-Ausgang, sonst der erste Ausgang. */
     var chosen = outputs.filter(function(p){
           return midiPortId(p) === prevOut; })[0] ||
+      outputs.filter(function(p){
+        return inputs.some(function(inp){
+          return midiLabel(inp) === midiLabel(p); }); })[0] ||
       outputs.filter(function(p){ return /casio/i.test(midiLabel(p)); })[0] ||
       outputs[0];
     outSel.value = midiPortId(chosen);
@@ -14239,6 +14268,30 @@ function updateMidiDevicesNow(force){
   }
   midiConnected = inputs.length > 0 || outputs.length > 0;
   if (inputs.length && outputs.length) midiDisconnectAllOffDone = false;
+  /* Neuer Ausgang verbunden: Klangziel darf nicht auf „nur App“
+     stehen bleiben – sonst kommt kein MIDI-Ton am Klavier an, nur
+     auf dem Tablet. Nie von Hand gewählt -> nur MIDI-Piano (kein
+     Doppelklang); von Hand „App“ gewählt -> Beides (Tablet klingt
+     weiter mit, Klavier kommt dazu). Von Hand umschalten geht
+     danach jederzeit und bleibt bis zur nächsten Verbindung. */
+  var newOutput = !!(midiOutput &&
+    midiPortId(midiOutput) !== prevOutputId);
+  if (newOutput && soundTarget === "app")
+    setSoundTarget(soundTargetTouched ? "both" : "midi", false);
+  if (newOutput){
+    /* Testton ans Klavier senden, damit man sofort hört, ob der
+       Ausgang wirklich klingt. Kurz warten, bis Instrument und
+       Lautstärke oben gesendet sind; bei Reload/Trennung in der
+       Zwischenzeit nichts mehr senden. */
+    var testOutId = midiPortId(midiOutput);
+    if (midiAutoTestTimer) clearTimeout(midiAutoTestTimer);
+    midiAutoTestTimer = setTimeout(function(){
+      midiAutoTestTimer = 0;
+      if (midiReleasedForUnload || !midiOutput ||
+          midiPortId(midiOutput) !== testOutId) return;
+      try { playMidiTestNotes(); } catch (e) {}
+    }, 600);
+  }
   /* Wake Lock nur mit verbundenem Klavier im Spielmodus. */
   wakeSetReason("midi", pianoPlayMode && midiConnected);
   document.getElementById("btnMidiTest").disabled = !midiOutput;
@@ -14248,11 +14301,15 @@ function updateMidiDevicesNow(force){
     ? "🔄 Geräte erneut suchen" : "🔌 Verbinden";
   if (midiConnected) setMidiHint("");
   if (inputs.length && outputs.length)
-    setMidiStatus("Verbunden: " + midiLabel(midiOutput), "on");
+    setMidiStatus("Verbunden · Eingang: " + midiLabel(inputs[0]) +
+      (inputs.length > 1 ? " (+" + (inputs.length - 1) + ")" : "") +
+      " · Ausgang: " + midiLabel(midiOutput), "on");
   else if (inputs.length)
-    setMidiStatus("Eingang verbunden: " + midiLabel(inputs[0]) + " (kein Ausgang)", "on");
+    setMidiStatus("Eingang: " + midiLabel(inputs[0]) +
+      " · Ausgang: keiner – Ton nur auf dem Tablet", "on");
   else if (outputs.length)
-    setMidiStatus("Ausgang verbunden: " + midiLabel(midiOutput) + " (kein Eingang)", "on");
+    setMidiStatus("Eingang: keiner · Ausgang: " +
+      midiLabel(midiOutput), "on");
   else if (wasConnected){
     /* Klavier ausgeschaltet/abgezogen: nichts mehr ans tote Gerät
        senden, Wiedergabe-Timer stoppen, Wake Lock ist oben schon
@@ -14280,7 +14337,13 @@ function updateMidiDevicesNow(force){
   }
   if (!wasConnected && midiConnected && midiAutoRouted){
     document.getElementById("midiActivity").textContent =
-      "✅ Klavier wieder verbunden – einfach weiter spielen. 🎹";
+      "✅ Klavier wieder verbunden – einfach weiter spielen. 🎹" +
+      (midiOutput
+        ? " Ausgang: " + midiLabel(midiOutput) + ", Klangziel: " +
+          (soundTarget === "midi" ? "🎹 MIDI-Piano"
+            : soundTarget === "both" ? "🔊+🎹 Beides" : "🔊 App") +
+          " – Testton kommt gleich ans Klavier."
+        : " Kein Ausgang gefunden – Ton nur auf dem Tablet.");
   }
   /* Beim ersten erkannten Piano gleich aufs Piano routen (App stumm,
      kein Doppelklang) – außer der Klang wurde schon von Hand gewählt. */
@@ -14289,6 +14352,13 @@ function updateMidiDevicesNow(force){
     if (!soundTargetTouched) setSoundTarget("midi", false);
     document.getElementById("midiActivity").textContent =
       "Bereit! Spiel eine Taste am Casio – sie leuchtet unten mit. 🎹" +
+      (midiOutput
+        ? " Ausgang: " + midiLabel(midiOutput) + ", Klangziel: " +
+          (soundTarget === "midi" ? "🎹 MIDI-Piano"
+            : soundTarget === "both" ? "🔊+🎹 Beides" : "🔊 App") +
+          " – gleich kommt ein Testton ans Klavier."
+        : " Kein Ausgang gefunden – Ton nur auf dem Tablet, " +
+          "Kabel/OTG prüfen und 🔌 Verbinden antippen.") +
       (pianoPlayMode && inputs.length && outputs.length
         ? " Spielmodus aktiv: Du spielst im App-Instrument Nr. " +
           (midiProgram + 1) + " · " + gmName(midiProgram) + "."
@@ -14402,8 +14472,9 @@ function connectMidi(fromUser){
   var btn = document.getElementById("btnMidiConnect");
   var activity = document.getElementById("midiActivity");
   /* Kein Browser-Ausschluss: Auch in DuckDuckGo/Silk wird MIDI
-     mit einem Tipp (bzw. automatisch bei erteilter Erlaubnis)
-     normal versucht – nur null-sicher, siehe midiPortList. */
+     mit einem Tipp auf 🔌 Verbinden normal versucht – nur
+     null-sicher, siehe midiPortList. Automatisch beim Start
+     wird dort nichts angefasst (siehe scheduleMidiAutoConnect). */
   function freeBtn(){
     if (btn){ btn.disabled = false; btn.textContent = "🔌 Verbinden"; }
     midiEnsureTappable();
@@ -14560,18 +14631,25 @@ function connectMidi(fromUser){
    oder requestMIDIAccess (z. B. USB-Gerät nach dem letzten Mal
    in schlechtem Zustand), greift der 5-s-Timeout in connectMidi:
    App läuft normal weiter, MIDI-Button ist wieder frei. Kein
-   AudioContext/WakeLock beim Auto-Verbinden. Gilt für alle
-   Browser gleich, auch DuckDuckGo/Silk auf dem Fire-Tablet:
-   kein genereller Ausschluss, die Port-Logik ist null-sicher. */
+   AudioContext/WakeLock beim Auto-Verbinden. Ausnahme
+   DuckDuckGo/Silk auf dem Fire-Tablet: Dort fasst der Start MIDI
+   gar nicht an (kein Auto-Verbinden, keine Permission-Query),
+   weil Neu laden mit verbundenem MIDI sonst abstürzte – erst
+   der Tipp auf 🔌 Verbinden startet MIDI. Kein genereller
+   Ausschluss, die Port-Logik ist null-sicher. */
 var midiAutoTried = false;
 function scheduleMidiAutoConnect(){
   if (midiAutoTried) return;
   midiAutoTried = true;
-  /* Kein Ausschluss für DuckDuckGo/Silk oder Lite/Fire: Auto-
-     Verbinden läuft überall gleich – nur bei schon erteilter
-     Erlaubnis, erst nach fertigem Laden, in Leerlaufphase, ein
-     Versuch mit 5-s-Timeout in connectMidi. Manuell geht es
-     jederzeit per 🔌 Verbinden. */
+  /* DuckDuckGo/Silk (Fire): Start fasst MIDI gar nicht an – kein
+     Auto-Verbinden und auch keine Permission-Query. Neu laden mit
+     verbundenem MIDI stürzte sonst ab / Browser reagierte nicht
+     mehr. Erst der Tipp auf 🔌 Verbinden startet MIDI dort.
+     Kein genereller Ausschluss: Manuell geht es jederzeit. */
+  if (midiManualOnlyBrowser) return;
+  /* Sonst: Auto-Verbinden nur bei schon erteilter Erlaubnis, erst
+     nach fertigem Laden, in Leerlaufphase, ein Versuch mit
+     5-s-Timeout in connectMidi. */
   var waits = 0;
   function tryAuto(){
     /* Seite muss erst fertig laden – MIDI wartet, nicht umgekehrt */
@@ -14635,10 +14713,16 @@ function releaseMidiForUnload(){
   midiReleasedForUnload = true;
   if (midiRefreshTimer){ clearTimeout(midiRefreshTimer); midiRefreshTimer = 0; }
   if (midiConnectTimer){ clearTimeout(midiConnectTimer); midiConnectTimer = 0; }
+  if (midiAutoTestTimer){ clearTimeout(midiAutoTestTimer); midiAutoTestTimer = 0; }
   midiConnectPending = false;
   midiConnectZombie = false;
   midiConnectSeq++;            // späte Antworten ignorieren
   try { stopPlayback(); } catch (e) {}
+  /* Piano nicht stumm zurücklassen: War Local Control aus
+     (Spielmodus), hier einmal wieder einschalten – synchron,
+     ohne Warten, Fehler egal. Danach werden alle Ports unten
+     geschlossen, damit kein USB-Anspruch den Reload blockiert. */
+  try { if (midiLocalOffSent) sendMidiLocalControl(true); } catch (e) {}
   try { wakeSetReason("midi", false); wakeRelease(); } catch (e) {}
   var access = midiAccess;
   midiAccess = null; midiOutput = null;
@@ -14659,9 +14743,16 @@ function releaseMidiForUnload(){
   midiPedalSent = false; midiPedal = false;
 }
 window.addEventListener("pagehide", releaseMidiForUnload);
+/* Auch beforeunload: Auf dem Fire-Tablet (DuckDuckGo/Silk) kommt
+   pagehide beim Neu laden nicht immer zuverlässig – Ports müssen
+   in jedem Fall vor dem Reload geschlossen sein, sonst stürzt
+   der Browser mit verbundenem MIDI ab. releaseMidiForUnload ist
+   idempotent, doppeltes Feuern schadet nicht. */
+window.addEventListener("beforeunload", releaseMidiForUnload);
 window.addEventListener("pageshow", function(){
   /* Aus dem Zurück-Cache wieder da: Ports waren freigegeben.
-     Kein Auto-Reconnect im Lite-Modus, sonst wie beim Start. */
+     Kein Auto-Reconnect in DuckDuckGo/Silk (scheduleMidiAutoConnect
+     fasst MIDI dort gar nicht an), sonst wie beim Start. */
   if (!midiReleasedForUnload) return;
   midiReleasedForUnload = false;
   midiAutoTried = false;
@@ -14671,7 +14762,11 @@ window.addEventListener("pageshow", function(){
   var act = document.getElementById("midiActivity");
   if (act) act.textContent =
     "MIDI wurde beim Verlassen der Seite freigegeben. Klavier " +
-    "einschalten und oben 🔌 Verbinden antippen.";
+    "einschalten und oben 🔌 Verbinden antippen." +
+    (midiManualOnlyBrowser
+      ? " In diesem Browser verbindet MIDI bewusst nicht " +
+        "automatisch, damit Neu laden nicht abstürzt."
+      : "");
   try {
     syncLearnCasioChip(); syncMidiPlayUI(); syncMidiVolumeUI();
     syncMidiInstrumentUI(); refreshPedalUI();
@@ -14709,12 +14804,22 @@ function initMidiUI(){
     document.getElementById("midiActivity").textContent = bmsg;
     return;
   }
+  if (midiManualOnlyBrowser && !midiAccess){
+    /* Ehrlich anzeigen, warum nichts automatisch passiert – und
+       dass ein Tipp genügt. MIDI wird hier nicht angefasst. */
+    setMidiStatus("Nicht verbunden – 🔌 Verbinden antippen", "");
+    setMidiHint("ℹ️ In diesem Browser (DuckDuckGo/Silk) startet MIDI " +
+      "bewusst erst mit deinem Tipp auf 🔌 Verbinden – so stürzt " +
+      "Neu laden mit angestecktem Kabel nicht ab. Kabel darf " +
+      "stecken bleiben, Klavier eingeschaltet lassen.");
+  }
   if (!midiAccess) scheduleMidiAutoConnect();
 }
 applySettingsUI();
 /* MIDI-Tab erst beim Öffnen aufbauen; Auto-Verbinden (nur bei
    schon erteilter Erlaubnis) erst nach fertigem Start, mit
-   5-s-Timeout – blockiert das Laden nie, in jedem Browser. */
+   5-s-Timeout – blockiert das Laden nie. In DuckDuckGo/Silk
+   fasst der Start MIDI gar nicht an (erst Tipp auf Verbinden). */
 scheduleMidiAutoConnect();
 
 
