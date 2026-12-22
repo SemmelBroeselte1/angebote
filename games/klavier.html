@@ -1193,12 +1193,12 @@
   #readerSystems svg{display:block; width:100%; height:auto; flex:none;
     border-bottom:1px solid #eadfc6;}
   #readerSystems .sheet-note{cursor:pointer;}
+  /* Kein drop-shadow-Filter: Der zwingt bei jedem Notenwechsel das
+     große Noten-SVG in einen teuren Filter-Repaint (A55/Fire). */
   #readerSystems .sheet-note.reader-current ellipse{fill:#f59e0b !important;
-    stroke:#92400e !important; stroke-width:3.6;
-    filter:drop-shadow(0 0 5px rgba(245,158,11,.95));}
+    stroke:#92400e !important; stroke-width:3.6;}
   #readerSystems .sheet-note.reader-current-lh ellipse{fill:#3b82f6 !important;
-    stroke:#172554 !important; stroke-width:3.6;
-    filter:drop-shadow(0 0 5px rgba(59,130,246,.95));}
+    stroke:#172554 !important; stroke-width:3.6;}
   .reader-edge{position:absolute; top:50%; transform:translateY(-50%); z-index:6;
     width:46px; height:96px; border-radius:14px; border:1.5px solid rgba(180,83,9,.4);
     background:rgba(255,248,236,.72); color:#92400e; font-size:30px; font-weight:800;
@@ -1211,7 +1211,7 @@
     font-weight:800; font-size:13.5px;}
   .reader-bottom .reader-info{white-space:nowrap;}
   .reader-progress{flex:1; height:8px; border-radius:999px; background:#eadfc6; overflow:hidden;}
-  .reader-progress > div{height:100%; width:0%; background:linear-gradient(90deg,#d97706,#f59e0b);}
+  .reader-progress > div{height:100%; width:100%; transform:scaleX(0); transform-origin:left center; background:linear-gradient(90deg,#d97706,#f59e0b);}
   .reader-hint{font-size:12px; color:#7a6440; font-weight:700; white-space:nowrap;
     overflow:hidden; text-overflow:ellipsis;}
   /* Zoom-Level: Slider + −/＋, Prozentanzeige. Kleiner = mehr Takte
@@ -1277,11 +1277,9 @@
   #bandTrack .sheet-note{cursor:default;}
   #bandTrack .sheet-note.band-past{opacity:.34;}
   #bandTrack .sheet-note.band-current ellipse{fill:#f59e0b !important;
-    stroke:#92400e !important; stroke-width:4;
-    filter:drop-shadow(0 0 7px rgba(245,158,11,1));}
+    stroke:#92400e !important; stroke-width:4;}
   #bandTrack .sheet-note.band-current-lh ellipse{fill:#3b82f6 !important;
-    stroke:#172554 !important; stroke-width:4;
-    filter:drop-shadow(0 0 7px rgba(59,130,246,1));}
+    stroke:#172554 !important; stroke-width:4;}
   #bandTrack .sheet-note.band-hit ellipse{fill:#22c55e !important;
     stroke:#14532d !important; stroke-width:3.6;}
   #bandCursor{position:absolute; left:50%; top:0; bottom:0; width:3px; margin-left:-1.5px;
@@ -1850,6 +1848,11 @@
   html.lite .key.bad.black{background:#991b1b;}
   html.lite .progress > div{background:#f5b921;}
   html.lite .particle{display:none;}
+  /* Handy: kleinere Schatten = weniger Paint-Last beim Scrollen
+     und Abspielen (Samsung A55 u. a.), Optik bleibt gleich. */
+  @media (max-width:700px){
+    :root{--shadow:0 2px 8px rgba(0,0,0,.35);}
+  }
 </style>
 </head>
 <body>
@@ -5025,7 +5028,11 @@ function audio(){
     master = AC.createGain(); master.gain.value = 0.9;
     var comp = AC.createDynamicsCompressor();
     master.connect(comp); comp.connect(AC.destination);
-    // kleiner Hall
+    /* Kleiner Hall – im Lite-Modus (Fire HD) weg: Der Faltungshall
+       ist der teuerste Dauerposten im Audio-Thread und lässt auf
+       schwachen Geräten komplexe Stücke knarzen. Trocken klingt
+       dort immer noch gut, dafür ohne Aussetzer. */
+    if (!window.__lite){
     var conv = AC.createConvolver();
     var len = Math.floor(AC.sampleRate * 1.6);
     var buf = AC.createBuffer(2, len, AC.sampleRate);
@@ -5036,6 +5043,7 @@ function audio(){
     conv.buffer = buf;
     var wet = AC.createGain(); wet.gain.value = 0.22;
     master.connect(conv); conv.connect(wet); wet.connect(comp);
+    }
   }
   if (AC.state === "suspended") AC.resume();
   return AC;
@@ -5109,7 +5117,36 @@ function instrumentRecipe(inst){
         noise:{dur:0.03, gain:0.12, mult:4}};
   }
 }
-function startVoice(midi, vel, inst){
+/* Stimmenlimit: Komplexe Stücke (Ragtime, Originalsätze) lassen
+   sonst Dutzende Stimmen mit je bis zu 6 Oszillatoren gleichzeitig
+   ausklingen – das knarzt auf Handy/Fire. Älteste (nicht gehaltene)
+   Stimme wird kurz ausgeblendet, neue Anschläge bleiben klar. */
+var voiceCount = 0;
+var sharedNoiseBuf = null;
+function sharedNoise(){
+  if (!sharedNoiseBuf){
+    var len = Math.floor(AC.sampleRate * 1.2);
+    sharedNoiseBuf = AC.createBuffer(1, len, AC.sampleRate);
+    var d = sharedNoiseBuf.getChannelData(0);
+    for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  }
+  return sharedNoiseBuf;
+}
+function stealOldestVoice(){
+  var cap = window.__lite ? 18 : 28;
+  if (voiceCount < cap) return;
+  var oldest = null, oldestHeld = null;
+  Object.keys(voices).forEach(function(m){
+    var v = voices[m];
+    if (!oldest || v.startedAt < voices[oldest].startedAt) oldest = m;
+    if (!appHeld[m] &&
+        (!oldestHeld || v.startedAt < voices[oldestHeld].startedAt))
+      oldestHeld = m;
+  });
+  var victim = oldestHeld !== null ? oldestHeld : oldest;
+  if (victim !== null) stopVoice(+victim, 0.04);
+}
+function startVoice(midi, vel, inst, whenCtx){
   audio();
   if (!AC) return;
   inst = validInstrument(inst) || "piano";
@@ -5121,7 +5158,11 @@ function startVoice(midi, vel, inst){
      appHeld-Zähler bzw. die Stimm-Identität ins Leere. */
   delete pedalHeld[midi];
   stopVoice(midi, 0.03);
-  var t = AC.currentTime, f = freq(midi);
+  stealOldestVoice();
+  /* whenCtx: Anschlag auf der Audio-Uhr vorplanen (Lookahead der
+     Abspiel-Scheduler) statt per setTimeout – Main-Thread-Ruckler
+     verschieben dann keine Töne mehr und es knarzt nicht. */
+  var t = Math.max(AC.currentTime, whenCtx || 0), f = freq(midi);
   var g = AC.createGain(); g.connect(master);
   var filter = AC.createBiquadFilter(); filter.type = "lowpass";
   var filterBase = Math.min(9000, f * r.filterMult + r.filterAdd);
@@ -5163,7 +5204,11 @@ function startVoice(midi, vel, inst){
     lfo.connect(lfoGain); lfo.start(t);
     nodes.push(lfo);
   }
-  r.parts.forEach(function(part){
+  /* Unter Last weniger Obertöne pro Stimme: Grundton + erste
+     Obertöne tragen den Klang, der Rest kostet nur Audio-CPU. */
+  var maxParts = voiceCount > 16 ? 3 : voiceCount > 10 ? 4 : r.parts.length;
+  var ringEnd = t + decayDur + Math.max(0, (72 - midi)) * 0.03;
+  r.parts.slice(0, maxParts).forEach(function(part){
     var o = AC.createOscillator(); o.type = part[2] || "sine";
     var inh = r.inharm ? Math.sqrt(1 + 0.00025 * part[0] * part[0]) : 1;
     o.frequency.value = f * part[0] * inh;
@@ -5171,19 +5216,17 @@ function startVoice(midi, vel, inst){
     if (lfoGain) lfoGain.connect(o.detune);
     var og = AC.createGain(); og.gain.value = part[1];
     o.connect(og); og.connect(filter); o.start(t);
-    if (r.decay > 0) o.stop(t + decayDur + 2.5);
+    /* Oszillatoren enden kurz nach dem Ausklingen statt 2,5 s
+       später – sonst leben hunderte stumme Knoten weiter. */
+    if (r.decay > 0) o.stop(ringEnd + 0.15);
     oscs.push(o); nodes.push(o);
   });
   /* Anschlag-/Atem-Geräusch (Klavier, Gitarre, Flöte …) */
   if (r.noise){
     var ndur = r.noise.hold ? Math.max(r.noise.dur, 1.2) : r.noise.dur;
-    var nb = AC.createBuffer(1,
-      Math.max(1, Math.floor(AC.sampleRate * ndur)), AC.sampleRate);
-    var nd = nb.getChannelData(0);
-    for (var i = 0; i < nd.length; i++)
-      nd[i] = (Math.random() * 2 - 1) *
-        (r.noise.hold ? 0.6 : (1 - i / nd.length));
-    var ns = AC.createBufferSource(); ns.buffer = nb;
+    /* Geteiltes Rausch-Buffer statt Allokation pro Anschlag;
+       Zufalls-Offset, damit nicht jeder Anschlag gleich klingt. */
+    var ns = AC.createBufferSource(); ns.buffer = sharedNoise();
     ns.loop = !!r.noise.hold;
     var nf = AC.createBiquadFilter(); nf.type = "bandpass";
     nf.frequency.value = Math.min(9000, f * (r.noise.mult || 4));
@@ -5192,20 +5235,35 @@ function startVoice(midi, vel, inst){
     ng.gain.setValueAtTime(vel * r.noise.gain, t);
     if (!r.noise.hold)
       ng.gain.exponentialRampToValueAtTime(0.0008, t + ndur);
-    ns.connect(nf); nf.connect(ng); ng.connect(master); ns.start(t);
+    ns.connect(nf); nf.connect(ng); ng.connect(master);
+    ns.start(t, Math.random() * 0.9);
     if (!r.noise.hold) ns.stop(t + ndur + 0.02);
     nodes.push(ns);
   }
   voices[midi] = {oscs:oscs, nodes:nodes, gain:g, inst:inst,
                   release:r.release, ringOut:!!r.ringOut,
-                  startedAt:performance.now(), sustainMinMs:0};
+                  startCtx:t,
+                  startedAt:performance.now() +
+                    Math.max(0, (t - AC.currentTime) * 1000),
+                  sustainMinMs:0};
+  voiceCount++;
 }
 function stopVoice(midi, fade){
   var v = voices[midi]; if (!v) return;
   delete voices[midi];
+  if (voiceCount > 0) voiceCount--;
   var t = AC.currentTime;
   try{
     v.gain.gain.cancelScheduledValues(t);
+    if (v.startCtx && v.startCtx > t){
+      /* Vorher geplante, noch nicht klingende Stimme (Pause/Stopp
+         im Lookahead-Fenster): stumm verwerfen, kein Blip. */
+      v.gain.gain.setValueAtTime(0.0008, t);
+      (v.nodes || v.oscs).forEach(function(o){
+        try{ o.stop(t); }catch(e){}
+      });
+      return;
+    }
     v.gain.gain.setValueAtTime(Math.max(v.gain.gain.value, 0.0008), t);
     v.gain.gain.exponentialRampToValueAtTime(0.0008, t + (fade || 0.15));
     (v.nodes || v.oscs).forEach(function(o){
@@ -5416,7 +5474,8 @@ function pressMidi(midi, vel, opts){
       if (targetEntry) hand = targetEntry[3];
     }
     startVoice(midi, vel, opts.instrument ||
-      (opts.midiChannel === 9 ? "piano" : instrumentForHand(hand, midi)));
+      (opts.midiChannel === 9 ? "piano" : instrumentForHand(hand, midi)),
+      opts.atCtx);
     if (opts.byUser && voices[midi] &&
         (mode === "learn" || bandOpen ||
          (typeof viz !== "undefined" && viz.open)))
@@ -5918,19 +5977,30 @@ function metronomeClick(accent){
   g.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
   o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.09);
 }
+var learnProgEls = null, learnProgLast = "";
 function updateLearnProgress(beat){
   var total = learn.totalBeats || 0;
   var pct = total ? Math.max(0, Math.min(100, beat / total * 100)) : 0;
-  var fill = document.getElementById("progFill");
-  if (fill) fill.style.width = pct + "%";
-  var bar = document.getElementById("learnProgress");
-  if (bar) bar.setAttribute("aria-valuenow", Math.round(pct));
-  var statBar = document.getElementById("statBar");
-  if (statBar)
-    statBar.textContent = learn.bars.length
-      ? (barIndexForBeat(Math.min(beat, Math.max(0, total - 1e-6))) + 1) +
-        " / " + learn.bars.length
-      : "–";
+  /* DOM nur bei sichtbarer Änderung (läuft im 30-ms-Takt der
+     Übe-Uhr): Elemente cachen, Werte quantisieren/vergleichen. */
+  if (!learnProgEls) learnProgEls = {
+    fill:document.getElementById("progFill"),
+    bar:document.getElementById("learnProgress"),
+    stat:document.getElementById("statBar") };
+  var barText = learn.bars.length
+    ? (barIndexForBeat(Math.min(beat, Math.max(0, total - 1e-6))) + 1) +
+      " / " + learn.bars.length
+    : "–";
+  var key = Math.round(pct * 2) + "|" + barText;
+  if (key !== learnProgLast){
+    learnProgLast = key;
+    if (learnProgEls.fill)
+      learnProgEls.fill.style.width = (Math.round(pct * 2) / 2) + "%";
+    if (learnProgEls.bar)
+      learnProgEls.bar.setAttribute("aria-valuenow", Math.round(pct));
+    if (learnProgEls.stat && learnProgEls.stat.textContent !== barText)
+      learnProgEls.stat.textContent = barText;
+  }
   if (typeof bandSyncStatus === "function") bandSyncStatus();
 }
 function currentLearnBeat(){
@@ -7648,6 +7718,7 @@ function drawStaffNotes(piece, events, barX, barW, cap, staffTop, topStep, botto
   });
   return out.join("");
 }
+var sheetHiLastMeasure = 0, sheetBoxEl = null;
 function highlightSheet(kind, idx){
   if (sheetLastHi[kind])
     sheetLastHi[kind].classList.remove("playing", "playing-lh");
@@ -7657,7 +7728,14 @@ function highlightSheet(kind, idx){
   /* Mitlauf je Hand: rechts gold, links (bidx) blau */
   el.classList.add("playing");
   if (kind === "bidx") el.classList.add("playing-lh");
-  var box = document.getElementById("sheetScroll");
+  /* Scroll-Messung (getBoundingClientRect = Layout-Flush) höchstens
+     4×/s statt bei jeder Note – sonst Layout-Thrashing im Takt
+     der Musik, was auf dem Handy Audio-Ruckler gibt. */
+  var nowMs = performance.now();
+  if (nowMs - sheetHiLastMeasure < 250) return;
+  sheetHiLastMeasure = nowMs;
+  var box = sheetBoxEl || (sheetBoxEl = document.getElementById("sheetScroll"));
+  if (!box) return;
   var br = box.getBoundingClientRect(), er = el.getBoundingClientRect();
   var top = box.scrollTop, left = box.scrollLeft, move = false;
   if (er.top < br.top + 10 || er.bottom > br.bottom - 10){
@@ -7754,18 +7832,30 @@ function playSheet(){
     .sort(function(a, b){ return a.at - b.at; });
   highlights.sort(function(a, b){ return a.at - b.at; });
   /* Lookahead-Scheduler statt tausender Timer: lange Originalsätze
-     (z. B. Bethena, 219 Takte) bleiben so flüssig. */
+     (z. B. Bethena, 219 Takte) bleiben so flüssig. Anschläge auf
+     der Audio-Uhr vorplanen (atCtx), außer der Klang geht ans
+     Casio – zukünftige MIDI-Noten ließen sich bei Stopp nicht
+     mehr zurücknehmen. */
   var t0 = performance.now() + 180, ni = 0, hi = 0;
+  var ctx0 = AC ? AC.currentTime + 0.18 : 0;
   var totalMs = beatToMs(data.total);
   sheetSched = setInterval(function(){
-    var elapsed = performance.now() - t0, horizon = elapsed + 350;
+    if (AC && AC.state === "suspended") audio();
+    var elapsed = performance.now() - t0, horizon = elapsed + 450;
+    var schedAudio = !!AC && (!midiOutput || soundTarget === "app");
     while (ni < notes.length && notes[ni].at <= horizon){
       (function(pl){
         var delay = Math.max(0, pl.at - elapsed);
-        timers.push(setTimeout(function(){
+        if (schedAudio){
           pressMidi(pl.midi, pl.vel, { source:"auto", highlightOffset:null,
-                                       midiChannel:pl.channel, hand:pl.hand });
-        }, delay));
+            midiChannel:pl.channel, hand:pl.hand,
+            atCtx:ctx0 + pl.at / 1000 });
+        } else {
+          timers.push(setTimeout(function(){
+            pressMidi(pl.midi, pl.vel, { source:"auto", highlightOffset:null,
+                                         midiChannel:pl.channel, hand:pl.hand });
+          }, delay));
+        }
         timers.push(setTimeout(function(){
           releaseMidi(pl.midi, { midiChannel:pl.channel });
         }, delay + pl.dur));
@@ -10980,7 +11070,7 @@ function playMsEvents(events, durationMs, opts){
     sorted.reduce(function(m, ev){ return Math.max(m, ev.t); }, 0));
   var t0 = performance.now() + lead, index = 0;
   eventSched = setInterval(function(){
-    var elapsed = performance.now() - t0, horizon = elapsed + 350;
+    var elapsed = performance.now() - t0, horizon = elapsed + 450;
     while (index < sorted.length && sorted[index].t <= horizon){
       (function(ev){
         var delay = Math.max(0, ev.t - elapsed);
@@ -11020,7 +11110,7 @@ function playMsEvents(events, durationMs, opts){
       })(sorted[index++]);
     }
     if (elapsed > total + sustainTailMs()) stopPlayback();
-  }, 60);
+  }, 90);
 }
 
 /* ----- Speicher: IndexedDB, ersatzweise localStorage ----- */
@@ -12686,9 +12776,86 @@ __bootStep("MIDI laden …");
 "use strict";
 /* ---------- MIDI (Web MIDI API, Casio Digital Piano) ---------- */
 var soundTargetTouched = !!settingsHadTarget;
+/* ---------- MIDI-Gerät aus/abgezogen: darf nie hängen ----------
+   Fire HD + DuckDuckGo: Klavier ausschalten darf den Browser nicht
+   einfrieren und Neu laden muss immer gehen. Darum:
+   - statechange wird entprellt (Burst = eine Aktualisierung nach
+     250 ms, keine Reconnect-Schleife, kein Auto-Neuversuch).
+   - An ein ausgeschaltetes/abgezogenes Gerät wird nichts mehr
+     gesendet: Der erste fehlgeschlagene/tote Send markiert den
+     Ausgang als tot, alle weiteren Sends laufen ins Leere, statt
+     den USB-Endpunkt immer wieder anzusprechen (Wiedergabe-Timer
+     inklusive). All Notes Off geht höchstens einmal raus – und
+     nur an einen noch verbundenen Ausgang.
+   - Tote Ports werden geschlossen (Handler ab, close() ohne
+     Warten), damit kein USB-Anspruch die Seite oder den nächsten
+     Start blockiert. Beim Neu laden (pagehide) werden alle Ports
+     freigegeben und der Wake Lock losgelassen.
+   - Im Lite-Modus (Fire HD) verbindet MIDI beim Start nicht
+     automatisch: Ein hängender nativer requestMIDIAccess-Aufruf
+     nach USB-Nutzung könnte sonst das Laden blockieren, und ein
+     Timeout kann einen synchron hängenden Aufruf nicht abbrechen.
+     Verbinden geht dort per Antippen; wird das Klavier wieder
+     eingeschaltet, erkennt die offene Verbindung es per
+     statechange von selbst. */
+var midiKnownPorts = {};        // "in:id"/"out:id" -> Port (zum Schließen)
+var midiDeviceSig = "";         // Signatur der Geräteliste (Dedup)
+var midiRefreshTimer = 0;       // Entprell-Timer für statechange
+var midiUpdatingDevices = false;
+var midiDeadOutputId = null;    // Ausgang, an den nichts mehr geht
+var midiDisconnectAllOffDone = false; // All Notes Off pro Trennung 1×
+var midiReleasedForUnload = false;
+var midiConnectTimer = 0;       // 5-s-Timeout des Verbindens
+function midiPortUsable(p){
+  return !!p && p.state !== "disconnected";
+}
+function midiClosePort(p){
+  if (!p) return;
+  try { p.onmidimessage = null; } catch (e) {}
+  try { p.onstatechange = null; } catch (e) {}
+  if (p.connection === "closed" || !p.close) return;
+  try {
+    var r = p.close();          // nie darauf warten
+    if (r && r.catch) r.catch(function(){});
+  } catch (e) {}
+}
+function midiOpenPort(p){
+  if (!p || p.connection !== "closed" || !p.open) return;
+  try {
+    var r = p.open();
+    if (r && r.catch) r.catch(function(){});
+  } catch (e) {}
+}
+function scheduleMidiDeviceRefresh(){
+  if (midiReleasedForUnload || midiRefreshTimer) return;
+  midiRefreshTimer = setTimeout(function(){
+    midiRefreshTimer = 0;
+    try { updateMidiDevices(false); } catch (e) {}
+  }, 250);
+}
+function onMidiStateChange(){
+  /* Burst beim Aus-/Einschalten zu einer Aktualisierung bündeln;
+     die liest dann den aktuellen Stand. Kein Reconnect-Versuch. */
+  scheduleMidiDeviceRefresh();
+}
+function handleMidiOutputDead(out){
+  if (!out) return;
+  if (midiDeadOutputId === out.id && !midiOutput) return;
+  midiDeadOutputId = out.id;
+  if (midiOutput === out) midiOutput = null;
+  midiOutHeld = {}; midiThruHeld = {}; midiThruPedal = false;
+  midiPedalSent = false;
+  scheduleMidiDeviceRefresh();
+}
 function midiSend(bytes){
-  if (!midiOutput) return;
-  try { midiOutput.send(bytes); } catch (e) { /* Gerät evtl. abgezogen */ }
+  var out = midiOutput;
+  if (!out) return false;
+  if (out.state === "disconnected" || out.connection === "closed"){
+    handleMidiOutputDead(out);   // nichts an ein totes Gerät senden
+    return false;
+  }
+  try { out.send(bytes); return true; }
+  catch (e) { handleMidiOutputDead(out); return false; }
 }
 /* Referenzzähler: Derselbe Ton kann gleichzeitig vom Abspielen,
    Bildschirm und per Thru vom Casio gehalten werden – Note Off geht
@@ -12880,9 +13047,14 @@ function midiThruPedalSend(rawVal){
 }
 function setPianoPlayMode(on, opts){
   opts = opts || {};
-  if (on === pianoPlayMode){ wakeSetReason("midi", on); syncMidiPlayUI(); return; }
+  if (on === pianoPlayMode){
+    wakeSetReason("midi", on && midiConnected); syncMidiPlayUI(); return;
+  }
   pianoPlayMode = on;
-  wakeSetReason("midi", on);
+  /* Wake Lock nur bei wirklich verbundenem Klavier; beim Trennen
+     gibt updateMidiDevices ihn frei, beim Wiederverbinden holt
+     sie ihn zurück. */
+  wakeSetReason("midi", on && midiConnected);
   var activity = document.getElementById("midiActivity");
   if (on){
     var defaulted = false;
@@ -13452,12 +13624,48 @@ function setMidiStatus(text, state){
   var dot = document.getElementById("midiDot");
   dot.className = "midi-dot" + (state ? " " + state : "");
 }
-function updateMidiDevices(){
+function updateMidiDevices(force){
+  if (midiUpdatingDevices || midiReleasedForUnload) return;
+  midiUpdatingDevices = true;
+  try { updateMidiDevicesNow(!!force); }
+  finally { midiUpdatingDevices = false; }
+}
+function updateMidiDevicesNow(force){
   if (!midiAccess) return;
-  var inputs = [], outputs = [];
+  var allInputs = [], allOutputs = [];
   var prevInputCount = midiInputCount;
-  midiAccess.inputs.forEach(function(p){ inputs.push(p); });
-  midiAccess.outputs.forEach(function(p){ outputs.push(p); });
+  var wasConnected = midiConnected;
+  midiAccess.inputs.forEach(function(p){ allInputs.push(p); });
+  midiAccess.outputs.forEach(function(p){ allOutputs.push(p); });
+  /* Gleiche Geräteliste wie zuletzt (statechange-Burst, close()-
+     Echo): nichts neu aufbauen, nichts erneut senden. */
+  var sig = allInputs.map(function(p){ return "i" + p.id + ":" + p.state; })
+      .concat(allOutputs.map(function(p){ return "o" + p.id + ":" + p.state; }))
+      .join("|");
+  if (!force && sig === midiDeviceSig) return;
+  midiDeviceSig = sig;
+  if (force) midiDeadOutputId = null;   // von Hand: erneut versuchen
+  if (midiDeadOutputId &&
+      !allOutputs.some(function(p){ return p.id === midiDeadOutputId; }))
+    midiDeadOutputId = null;            // toter Ausgang ist weg
+  /* Tote/verschwundene Ports sauber freigeben, damit kein alter
+     USB-Anspruch Browser oder nächsten Start blockiert. */
+  var seen = {};
+  allInputs.forEach(function(p){
+    seen["in:" + p.id] = true; midiKnownPorts["in:" + p.id] = p;
+    if (!midiPortUsable(p)) midiClosePort(p);
+  });
+  allOutputs.forEach(function(p){
+    seen["out:" + p.id] = true; midiKnownPorts["out:" + p.id] = p;
+    if (!midiPortUsable(p)) midiClosePort(p);
+  });
+  Object.keys(midiKnownPorts).forEach(function(k){
+    if (!seen[k]){ midiClosePort(midiKnownPorts[k]); delete midiKnownPorts[k]; }
+  });
+  var inputs = allInputs.filter(midiPortUsable);
+  var outputs = allOutputs.filter(function(p){
+    return midiPortUsable(p) && p.id !== midiDeadOutputId;
+  });
   var inSel = document.getElementById("midiInputSelect");
   var outSel = document.getElementById("midiOutputSelect");
   var prevIn = inSel.value, prevOut = outSel.value;
@@ -13470,6 +13678,7 @@ function updateMidiDevices(){
       var o = document.createElement("option");
       o.value = p.id; o.textContent = midiLabel(p);
       inSel.appendChild(o);
+      midiOpenPort(p);   // falls derselbe Port nach Trennung zurück ist
       p.onmidimessage = onMidiMessage;
     });
     inSel.disabled = false;
@@ -13493,6 +13702,9 @@ function updateMidiDevices(){
       outputs[0];
     outSel.value = chosen.id;
     midiOutput = chosen;
+    midiOpenPort(chosen);
+    /* Nicht gewählte Ausgänge nicht offen halten. */
+    outputs.forEach(function(p){ if (p !== chosen) midiClosePort(p); });
   } else {
     var noneOut = document.createElement("option");
     noneOut.value = ""; noneOut.textContent = "Kein Ausgang gefunden";
@@ -13520,7 +13732,10 @@ function updateMidiDevices(){
   } else if (midiOutput && pianoPlayMode){
     /* Gleicher Ausgang, Eingang ist neu dazu oder weggefallen */
     if (inputs.length && !midiLocalOffSent) applyPianoPlayMode();
-    else if (!inputs.length && midiLocalOffSent){
+    else if (!inputs.length && midiLocalOffSent &&
+             !midiDisconnectAllOffDone){
+      /* Eingang weg, Ausgang noch da: All Notes Off genau einmal. */
+      midiDisconnectAllOffDone = true;
       midiAllNotesOff();
       if (midiThruPedal) midiSend([0xB0, 64, 0]);
       midiThruPedal = false;
@@ -13533,16 +13748,45 @@ function updateMidiDevices(){
     midiPedal = false; pedalReleased();
   }
   midiConnected = inputs.length > 0 || outputs.length > 0;
+  if (inputs.length && outputs.length) midiDisconnectAllOffDone = false;
+  /* Wake Lock nur mit verbundenem Klavier im Spielmodus. */
+  wakeSetReason("midi", pianoPlayMode && midiConnected);
   document.getElementById("btnMidiTest").disabled = !midiOutput;
-  document.getElementById("btnMidiConnect").textContent = "🔄 Geräte erneut suchen";
+  var connectBtn = document.getElementById("btnMidiConnect");
+  connectBtn.disabled = false;
+  connectBtn.textContent = midiConnected
+    ? "🔄 Geräte erneut suchen" : "🔌 Verbinden";
   if (inputs.length && outputs.length)
     setMidiStatus("Verbunden: " + midiLabel(midiOutput), "on");
   else if (inputs.length)
     setMidiStatus("Eingang verbunden: " + midiLabel(inputs[0]) + " (kein Ausgang)", "on");
   else if (outputs.length)
     setMidiStatus("Ausgang verbunden: " + midiLabel(midiOutput) + " (kein Eingang)", "on");
-  else
-    setMidiStatus("Zugriff erlaubt, aber kein Gerät gefunden – Kabel/OTG prüfen", "err");
+  else if (wasConnected){
+    /* Klavier ausgeschaltet/abgezogen: nichts mehr ans tote Gerät
+       senden, Wiedergabe-Timer stoppen, Wake Lock ist oben schon
+       freigegeben. Kein Reconnect-Versuch – Einschalten wird per
+       statechange erkannt, sonst hilft 🔌 Verbinden. */
+    midiDisconnectAllOffDone = true;
+    if (midiPedal){ midiPedal = false; pedalReleased(); }
+    try { stopPlayback(); } catch (e) {}
+    setMidiStatus("Klavier aus / getrennt – App läuft weiter", "");
+    document.getElementById("midiActivity").textContent =
+      "MIDI getrennt (Klavier aus?). Die App läuft normal weiter " +
+      "und Neu laden geht jederzeit. Klavier wieder einschalten – " +
+      "es wird automatisch erkannt, sonst oben 🔌 Verbinden antippen.";
+  } else
+    setMidiStatus("Kein Klavier gefunden – einschalten, Kabel/OTG prüfen, dann 🔌 Verbinden", "err");
+  /* Ausgang weg, aber Eingang noch da und Klang ging ans Piano:
+     Wiedergabe stoppen statt Timer ins Leere laufen zu lassen. */
+  if (wasConnected && prevOutputId && !midiOutput && midiConnected &&
+      soundTarget !== "app"){
+    try { stopPlayback(); } catch (e) {}
+  }
+  if (!wasConnected && midiConnected && midiAutoRouted){
+    document.getElementById("midiActivity").textContent =
+      "✅ Klavier wieder verbunden – einfach weiter spielen. 🎹";
+  }
   /* Beim ersten erkannten Piano gleich aufs Piano routen (App stumm,
      kein Doppelklang) – außer der Klang wurde schon von Hand gewählt. */
   if (midiConnected && !midiAutoRouted){
@@ -13568,6 +13812,7 @@ function updateMidiDevices(){
   syncLearnCasioChip();
 }
 function onMidiMessage(e){
+  if (e.target && e.target.state === "disconnected") return;
   /* Im Üben (inkl. Notenband) zählt jeder Eingang und jeder Kanal –
      eine Einzel-Auswahl im MIDI-Tab darf Casio-Anschläge dort nie
      still verwerfen. Außerhalb gilt die Auswahl wie bisher. */
@@ -13623,6 +13868,18 @@ function onMidiMessage(e){
 }
 var midiConnectPending = false;
 var midiConnectSeq = 0;  /* nur der jüngste Versuch darf übernehmen */
+/* Instrument/Lautstärke/Spielmodus ans verbundene Casio senden. */
+function resendMidiSettings(){
+  if (!midiOutput) return;
+  if (pianoPlayMode && midiInputCount > 0) applyPianoPlayMode();
+  else {
+    if (midiProgram !== null) sendMidiProgram();
+    sendMidiVolume();
+    if (!pianoPlayMode && midiLocalOffSent) sendMidiLocalControl(true);
+  }
+  syncMidiVolumeUI();
+  syncMidiPlayUI();
+}
 function connectMidi(fromUser){
   /* Fehlertolerant gekapselt: Browser ohne Web MIDI (Silk,
      DuckDuckGo, Safari), blockierte Berechtigung, synchron
@@ -13663,6 +13920,19 @@ function connectMidi(fromUser){
   }
   if (midiConnectPending) return;
   if (fromUser){ userInteracted = true; try { audio(); } catch (e) {} }
+  /* Verbindung besteht schon: nur Geräteliste frisch lesen statt
+     requestMIDIAccess erneut nativ aufzurufen. Findet sich dabei
+     kein Gerät (Klavier war aus, statechange verpasst), fällt der
+     Tap unten auf einen einzigen neuen Versuch zurück – keine
+     Schleife. Auto-Verbinden versucht es nie ein zweites Mal. */
+  if (midiAccess){
+    if (!fromUser) return;
+    midiReleasedForUnload = false;
+    updateMidiDevices(true);
+    if (midiConnected){ resendMidiSettings(); return; }
+    try { midiAccess.onstatechange = null; } catch (e) {}
+    midiAccess = null; midiDeviceSig = "";
+  }
   midiConnectPending = true;
   var seq = ++midiConnectSeq;
   if (btn){ btn.disabled = true; btn.textContent = "⏳ Verbinde …"; }
@@ -13672,7 +13942,7 @@ function connectMidi(fromUser){
      normal weiter und der MIDI-Button ist wieder frei – nichts
      wartet auf MIDI. Ein später Erfolg desselben Versuchs wird
      noch übernommen, ein überholter Versuch nie. */
-  var hangTimer = setTimeout(function(){
+  midiConnectTimer = setTimeout(function(){
     if (settled || seq !== midiConnectSeq) return;
     midiConnectPending = false;
     if (btn){ btn.disabled = false; btn.textContent = "🔌 Verbinden"; }
@@ -13688,36 +13958,29 @@ function connectMidi(fromUser){
   try {
     request = navigator.requestMIDIAccess({ sysex: false });
   } catch (err){
-    clearTimeout(hangTimer); settled = true; fail(err); return;
+    clearTimeout(midiConnectTimer); midiConnectTimer = 0; settled = true; fail(err); return;
   }
   /* Manche alte Browser liefern kein Promise zurück. */
   Promise.resolve(request).then(function(access){
     if (seq !== midiConnectSeq) return;  /* überholter Versuch */
-    settled = true; clearTimeout(hangTimer);
+    settled = true; clearTimeout(midiConnectTimer); midiConnectTimer = 0;
     midiConnectPending = false;
     if (!access || !access.inputs || !access.outputs){
       fail(new Error("Keine MIDI-Geräte-Liste erhalten")); return;
     }
     midiAccess = access;
-    try { access.onstatechange = updateMidiDevices; } catch (e) {}
+    midiReleasedForUnload = false;
+    midiDeviceSig = "";
+    try { access.onstatechange = onMidiStateChange; } catch (e) {}
     if (btn) btn.disabled = false;
-    updateMidiDevices();
-    /* Von Hand erneut verbunden: Instrumenten-Auswahl und Lautstärke
+    updateMidiDevices(true);
+    /* Von Hand verbunden: Instrumenten-Auswahl und Lautstärke
        sicherheitshalber noch einmal senden, falls am Casio etwas
        verstellt wurde (auch wenn es derselbe Ausgang wie vorher ist). */
-    if (fromUser && midiOutput){
-      if (pianoPlayMode && midiInputCount > 0) applyPianoPlayMode();
-      else {
-        if (midiProgram !== null) sendMidiProgram();
-        sendMidiVolume();
-        if (!pianoPlayMode && midiLocalOffSent) sendMidiLocalControl(true);
-      }
-      syncMidiVolumeUI();
-      syncMidiPlayUI();
-    }
+    if (fromUser && midiOutput) resendMidiSettings();
   }).catch(function(err){
     if (seq !== midiConnectSeq) return;  /* überholter Versuch */
-    settled = true; clearTimeout(hangTimer); fail(err);
+    settled = true; clearTimeout(midiConnectTimer); midiConnectTimer = 0; fail(err);
   });
 }
 /* Auto-Verbinden bleibt, aber nie im kritischen Startpfad: nur,
@@ -13727,11 +13990,29 @@ function connectMidi(fromUser){
    oder requestMIDIAccess (z. B. USB-Gerät nach dem letzten Mal
    in schlechtem Zustand), greift der 5-s-Timeout in connectMidi:
    App läuft normal weiter, MIDI-Button ist wieder frei. Kein
-   AudioContext/WakeLock beim Auto-Verbinden. */
+   AudioContext/WakeLock beim Auto-Verbinden.
+   Ausnahme Lite (Fire HD): gar kein Auto-Verbinden beim Start.
+   Dort hat ein nativer MIDI-Aufruf nach dem Ausschalten des
+   Klaviers den Browser eingefroren und Neu laden hing ewig –
+   ein Timeout kann einen synchron hängenden Aufruf nicht
+   abbrechen. Im Lite-Modus verbindet MIDI nur per Antippen,
+   dafür lädt die Seite immer. */
 var midiAutoTried = false;
 function scheduleMidiAutoConnect(){
   if (midiAutoTried) return;
   midiAutoTried = true;
+  if (window.__lite){
+    if (!midiAccess && !midiConnected){
+      setMidiStatus("Nicht verbunden – 🔌 Verbinden antippen", "");
+      var act = document.getElementById("midiActivity");
+      if (act) act.textContent =
+        "Lite-Modus: MIDI verbindet beim Start nicht automatisch, " +
+        "damit die App und Neu laden immer gehen. Klavier " +
+        "einschalten und oben 🔌 Verbinden antippen.";
+    }
+    try { syncLearnCasioChip(); } catch (e) {}
+    return;
+  }
   var waits = 0;
   function tryAuto(){
     /* Seite muss erst fertig laden – MIDI wartet, nicht umgekehrt */
@@ -13775,7 +14056,7 @@ document.getElementById("midiOutputSelect").addEventListener("change", function(
   /* Altes Gerät nicht mit Local Control aus zurücklassen; ans neue
      Gerät wendet updateMidiDevices den Spielmodus erneut an. */
   if (midiLocalOffSent) sendMidiLocalControl(true);
-  updateMidiDevices();
+  updateMidiDevices(true);
 });
 document.getElementById("btnMidiTest").addEventListener("click", playMidiTestNotes);
 document.getElementById("btnMidiPanic").addEventListener("click", function(){
@@ -13785,6 +14066,55 @@ document.getElementById("btnMidiPanic").addEventListener("click", function(){
   document.getElementById("midiActivity").textContent =
     "Alle Töne gestoppt (All Notes Off ans Piano gesendet)." +
     (pianoPlayMode ? " Spielmodus bleibt an – einfach weiter spielen." : "");
+});
+/* Neu laden / Seite verlassen muss immer gehen: Timer stoppen,
+   All Notes Off höchstens einmal an einen noch verbundenen
+   Ausgang, Wake Lock freigeben, alle Ports schließen und die
+   Verbindung loslassen – nichts davon wartet auf das Gerät. */
+function releaseMidiForUnload(){
+  if (midiReleasedForUnload) return;
+  midiReleasedForUnload = true;
+  if (midiRefreshTimer){ clearTimeout(midiRefreshTimer); midiRefreshTimer = 0; }
+  if (midiConnectTimer){ clearTimeout(midiConnectTimer); midiConnectTimer = 0; }
+  midiConnectPending = false;
+  midiConnectSeq++;            // späte Antworten ignorieren
+  try { stopPlayback(); } catch (e) {}
+  try { wakeSetReason("midi", false); wakeRelease(); } catch (e) {}
+  var access = midiAccess;
+  midiAccess = null; midiOutput = null;
+  midiConnected = false; midiInputCount = 0;
+  midiDeviceSig = ""; midiDeadOutputId = null;
+  if (access){
+    try { access.onstatechange = null; } catch (e) {}
+    try { access.inputs.forEach(function(p){ midiClosePort(p); }); } catch (e) {}
+    try { access.outputs.forEach(function(p){ midiClosePort(p); }); } catch (e) {}
+  }
+  Object.keys(midiKnownPorts).forEach(function(k){
+    midiClosePort(midiKnownPorts[k]);
+  });
+  midiKnownPorts = {};
+  midiOutHeld = {}; midiThruHeld = {}; midiThruPedal = false;
+  midiPedalSent = false; midiPedal = false;
+}
+window.addEventListener("pagehide", releaseMidiForUnload);
+window.addEventListener("pageshow", function(){
+  /* Aus dem Zurück-Cache wieder da: Ports waren freigegeben.
+     Kein Auto-Reconnect im Lite-Modus, sonst wie beim Start. */
+  if (!midiReleasedForUnload) return;
+  midiReleasedForUnload = false;
+  midiAutoTried = false;
+  setMidiStatus("MIDI getrennt – 🔌 Verbinden antippen", "");
+  var btn = document.getElementById("btnMidiConnect");
+  if (btn){ btn.disabled = false; btn.textContent = "🔌 Verbinden"; }
+  var act = document.getElementById("midiActivity");
+  if (act) act.textContent =
+    "MIDI wurde beim Verlassen der Seite freigegeben. Klavier " +
+    "einschalten und oben 🔌 Verbinden antippen.";
+  try {
+    syncLearnCasioChip(); syncMidiPlayUI(); syncMidiVolumeUI();
+    syncMidiInstrumentUI(); refreshPedalUI();
+  } catch (e) {}
+  scheduleMidiAutoConnect();
 });
 function initMidiUI(){
   /* Lazy: 128 Instrumente + MIDI-Steuerung erst beim Öffnen des
@@ -13820,7 +14150,8 @@ function initMidiUI(){
 applySettingsUI();
 /* MIDI-Tab erst beim Öffnen aufbauen; Auto-Verbinden (nur bei
    schon erteilter Erlaubnis) erst nach fertigem Start, mit
-   5-s-Timeout – blockiert das Laden nie. */
+   5-s-Timeout – blockiert das Laden nie. Im Lite-Modus (Fire HD)
+   gar kein Auto-Verbinden, nur per Antippen. */
 scheduleMidiAutoConnect();
 
 
@@ -14573,11 +14904,11 @@ function vizReleaseActive(){
   });
   viz.active = {};
 }
-function vizPressNote(note, offDelaySec){
+function vizPressNote(note, offDelaySec, atCtx){
   if (viz.waiting && note.start >= viz.waiting.start - 0.004) return;
   pressMidi(note.midi, note.vel,
     {source:"auto", highlightOffset:null, midiChannel:note.channel,
-     hand:note.hand});
+     hand:note.hand, atCtx:atCtx});
   viz.active[note.id] = note;
   viz.timers.push(setTimeout(function(){
     if (viz.active[note.id] === note){
@@ -14611,22 +14942,33 @@ function vizReschedule(retrigger){
 function vizScheduleAhead(pos){
   if (viz.waiting) return;
   var notes = viz.prep.notes;
-  var horizon = pos + 0.18 * viz.rate;    // 180 ms Lookahead (Echtzeit)
+  var horizon = pos + 0.4 * viz.rate;     // 400 ms Lookahead (Echtzeit)
   /* Warte-Modus: nichts ab dem nächsten Ziel-Anschlag vorplanen,
      sonst erklänge die Ziel-Note, bevor der Spieler sie drückt. */
   if (vizWaitMode && vizWaitViewActive() && viz.waitNext !== null)
     horizon = Math.min(horizon, viz.waitNext - 0.004);
+  /* Anschläge auf der Audio-Uhr vorplanen statt per Timer –
+     Canvas/DOM im Frame kann Töne dann nicht zerhacken. Nicht
+     im Warte-Modus (Ziel-Noten dürfen nicht vorerklingen) und
+     nicht ans Casio (zukünftige MIDI-Noten wären bei Pause
+     nicht zurücknehmbar). */
+  var schedAudio = !!AC && (!midiOutput || soundTarget === "app") &&
+    !(vizWaitMode && vizWaitViewActive());
   while (viz.nextIdx < notes.length && notes[viz.nextIdx].start <= horizon){
     (function(note){
       var delay = (note.start - pos) / viz.rate;
-      if (delay >= -0.25 && vizAudible(note)){
+      if (delay < -0.25 || !vizAudible(note)) return;
+      var dur = Math.max(0.12, (note.end - note.start) / viz.rate);
+      if (schedAudio){
+        vizPressNote(note, Math.max(0, delay) + dur,
+          viz.anchorCtx + (note.start - viz.anchorPos) / viz.rate);
+      } else {
         viz.timers.push(setTimeout(function(){
           if (viz.playing && !(vizWaitMode && vizWaitViewActive() &&
               viz.waitNext !== null &&
               note.start >= viz.waitNext - 0.004 &&
               vizWaitTargetsAt(note.start)[note.midi]))
-            vizPressNote(note,
-              Math.max(0.12, (note.end - note.start) / viz.rate));
+            vizPressNote(note, dur);
         }, Math.max(0, delay * 1000)));
       }
     })(notes[viz.nextIdx++]);
@@ -14790,7 +15132,10 @@ function vizResize(){
   var canvas = vizEl("vizCanvas");
   var w = canvas.clientWidth, h = canvas.clientHeight;
   if (w > 0 && h > 0){
-    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    /* DPR auf Handy/Fire begrenzen: volle 2–3× Auflösung kostet
+       pro Frame mehr Füllrate, als Balken/Kugeln an Schärfe gewinnen. */
+    var dpr = Math.min(window.__lite ? 1 : 1.5,
+                       window.devicePixelRatio || 1);
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
     canvas.getContext("2d").setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -15533,18 +15878,35 @@ function vizFrame(ts){
     }
   }
   viz.lastPos = pos;
-  var cv = vizEl("vizCanvas");
-  if (cv.clientWidth && (cv.clientWidth !== viz.cw ||
-      cv.clientHeight !== viz.ch)) vizResize();
+  /* Canvas-Größe nur 2×/s messen: clientWidth pro Frame erzwingt
+     Layout (Thrashing) und frisst die Frame-Zeit auf dem Handy. */
+  if (!viz.canvasEl) viz.canvasEl = vizEl("vizCanvas");
+  if (ts - (viz.lastSizeCheck || 0) > 500){
+    viz.lastSizeCheck = ts;
+    var cv = viz.canvasEl;
+    if (cv && cv.clientWidth && (cv.clientWidth !== viz.cw ||
+        cv.clientHeight !== viz.ch)) vizResize();
+  }
   if (viz.view !== "sheet") vizDraw(pos, dt);
   vizUpdateKeys(pos);
   vizUpdateSheet(pos);
-  if (!viz.dragging){
+  /* Fortschritt/Zeit nur 4×/s und nur bei Änderung ins DOM. */
+  if (!viz.dragging && ts - (viz.lastUiUpdate || 0) > 250){
+    viz.lastUiUpdate = ts;
     var total = viz.prep.totalSec || 1;
-    vizEl("vizProgress").value =
-      Math.round(Math.max(0, Math.min(1, pos / total)) * 1000);
-    vizEl("vizTime").textContent =
-      vizFmtTime(Math.min(pos, total)) + " / " + vizFmtTime(total);
+    var progVal = Math.round(Math.max(0, Math.min(1, pos / total)) * 1000);
+    if (progVal !== viz.lastProgVal){
+      viz.lastProgVal = progVal;
+      if (!viz.progressEl) viz.progressEl = vizEl("vizProgress");
+      if (viz.progressEl) viz.progressEl.value = progVal;
+    }
+    var timeText = vizFmtTime(Math.min(pos, total)) + " / " +
+      vizFmtTime(total);
+    if (timeText !== viz.lastTimeText){
+      viz.lastTimeText = timeText;
+      if (!viz.timeEl) viz.timeEl = vizEl("vizTime");
+      if (viz.timeEl) viz.timeEl.textContent = timeText;
+    }
   }
   var wakeOn = !!(wakeSentinel && wakeReasons.visualizer);
   var chip = vizEl("vizWakeChip");
@@ -16105,6 +16467,13 @@ function readerRenderPage(){
       ? "–" + lastBar.number : "");
   stageEl("readerPrev").disabled = reader.page <= 0;
   stageEl("readerNext").disabled = reader.page >= reader.pages.length - 1;
+  /* DOM-Referenzen + Schreib-Caches: Beim Abspielen wird nur noch
+     geschrieben, was sich wirklich geändert hat (kein Layout-
+     Thrashing durch Text/Breite/Cursor bei jedem Tick). */
+  reader.barInfoEl = stageEl("readerBarInfo");
+  reader.progFillEl = stageEl("readerProgFill");
+  reader.lastCursorSys = -1; reader.lastCursorX = -1;
+  reader.lastBarNum = -1; reader.lastProg = -1;
   readerApplyBeat();
 }
 function readerApplyBeat(){
@@ -16112,15 +16481,23 @@ function readerApplyBeat(){
   var data = reader.data;
   var beat = reader.beat;
   var bar = barAtBeat(data, Math.min(beat, Math.max(0, (data.total || 0) - 1e-6)));
-  Object.keys(reader.cursorBySys).forEach(function(si){
-    var line = reader.cursorBySys[si];
-    if (!line) return;
-    if (+si === bar.system && reader.geom[bar.number]){
-      var x = noteXInBar(reader.geom[bar.number], beat);
-      line.setAttribute("x1", x); line.setAttribute("x2", x);
-      line.style.display = "";
-    } else line.style.display = "none";
-  });
+  if (bar.system !== reader.lastCursorSys){
+    Object.keys(reader.cursorBySys).forEach(function(si){
+      var line = reader.cursorBySys[si];
+      if (line) line.style.display = +si === bar.system ? "" : "none";
+    });
+    reader.lastCursorSys = bar.system;
+    reader.lastCursorX = -1;
+  }
+  var cursorLine = reader.cursorBySys[bar.system];
+  if (cursorLine && reader.geom[bar.number]){
+    var x = Math.round(noteXInBar(reader.geom[bar.number], beat) * 2) / 2;
+    if (x !== reader.lastCursorX){
+      reader.lastCursorX = x;
+      cursorLine.setAttribute("x1", x);
+      cursorLine.setAttribute("x2", x);
+    }
+  }
   /* Klingende Noten groß markieren: rechts gold, links blau */
   var want = {}, evs = reader.eventsAll;
   var lo = 0, hi = evs.length;
@@ -16147,10 +16524,19 @@ function readerApplyBeat(){
     if (el) el.classList.add(h.kind === "bidx"
       ? "reader-current-lh" : "reader-current");
   });
-  stageEl("readerBarInfo").textContent =
-    "Takt " + bar.number + " / " + data.bars.length;
-  stageEl("readerProgFill").style.width =
-    (data.total ? Math.max(0, Math.min(100, beat / data.total * 100)) : 0) + "%";
+  if (bar.number !== reader.lastBarNum){
+    reader.lastBarNum = bar.number;
+    var barInfo = reader.barInfoEl || stageEl("readerBarInfo");
+    if (barInfo) barInfo.textContent =
+      "Takt " + bar.number + " / " + data.bars.length;
+  }
+  var prog = data.total
+    ? Math.round(Math.max(0, Math.min(1, beat / data.total)) * 500) / 500 : 0;
+  if (prog !== reader.lastProg){
+    reader.lastProg = prog;
+    var fill = reader.progFillEl || stageEl("readerProgFill");
+    if (fill) fill.style.transform = "scaleX(" + prog + ")";
+  }
 }
 function readerSetBeat(beat, forcePage){
   if (!reader.data) return;
@@ -16281,20 +16667,36 @@ function readerPlay(){
   reader.playing = true;
   wakeSetReason("playback", true);
   reader.t0 = performance.now() + 160;
+  reader.ctx0 = AC ? AC.currentTime + 0.16 : 0;
   readerUpdatePlayBtn();
   var totalMs = fns.beatToMs(data.total || 0);
+  /* Lookahead 450 ms, Tick 70 ms: Anschläge werden auf der
+     Audio-Uhr vorgeplant (atCtx) statt per setTimeout ausgelöst –
+     DOM-/Cursor-Arbeit im Tick kann Töne dann nicht mehr
+     verschieben oder zerhacken (A55: komplexe Lieder knarzten).
+     Geht der Klang ans Casio (MIDI), bleibt es beim Timer, damit
+     keine zukünftigen MIDI-Noten unlöschbar in der Warteschlange
+     stehen und nach Pause noch erklingen. */
   reader.sched = setInterval(function(){
+    if (AC && AC.state === "suspended") audio();
     var elapsedMs = reader.startMs + (performance.now() - reader.t0);
-    var horizon = elapsedMs + 320;
+    var horizon = elapsedMs + 450;
+    var schedAudio = !!AC && (!midiOutput || soundTarget === "app");
     while (reader.ni < reader.notes.length &&
            reader.notes[reader.ni].at <= horizon){
       (function(pl){
         var delay = Math.max(0, pl.at - elapsedMs);
         var remain = Math.max(90, pl.at + pl.dur - Math.max(elapsedMs, pl.at));
-        reader.timers.push(setTimeout(function(){
+        if (schedAudio){
           pressMidi(pl.midi, pl.vel, { source:"auto", highlightOffset:null,
-                                       midiChannel:pl.channel, hand:pl.hand });
-        }, delay));
+            midiChannel:pl.channel, hand:pl.hand,
+            atCtx:reader.ctx0 + (pl.at - reader.startMs) / 1000 });
+        } else {
+          reader.timers.push(setTimeout(function(){
+            pressMidi(pl.midi, pl.vel, { source:"auto", highlightOffset:null,
+                                         midiChannel:pl.channel, hand:pl.hand });
+          }, delay));
+        }
         reader.timers.push(setTimeout(function(){
           releaseMidi(pl.midi, { midiChannel:pl.channel });
         }, delay + remain));
@@ -16312,7 +16714,7 @@ function readerPlay(){
       return;
     }
     readerSetBeat(fns.msToBeat(Math.max(reader.startMs, elapsedMs)), false);
-  }, 40);
+  }, 70);
 }
 function readerRestartIfPlaying(){
   if (!reader.open || !reader.playing) return;
