@@ -110,7 +110,7 @@
       if (!ensureBar()) return;
       var boot = window.__boot;
       var step = boot ? (boot.done ? "fertig" : boot.step) : "-";
-      var txt = "DIAG " + (window.__appVersion || "v71") +
+      var txt = "DIAG " + (window.__appVersion || "v72") +
         " \u00b7 Puls " + beats +
         " \u00b7 Bilder " + frames +
         " \u00b7 l\u00e4uft " + secs(Date.now() - t0) +
@@ -285,8 +285,8 @@
      Kopfzeile neben den Tabs (immer sichtbar), zusaetzlich in
      der Start-Pille beim Laden und unten im ⋮-Menü – so sieht
      man sofort, ob die neue Version geladen ist. */
-  var APP_VERSION = "v71";
-  var APP_BUILD = "22.12.2026, 16:27 Uhr";
+  var APP_VERSION = "v72";
+  var APP_BUILD = "22.12.2026, 16:54 Uhr";
   window.__appVersion = APP_VERSION;
   window.__appBuild = APP_BUILD;
   /* Kein Browser-Ausschluss fuer MIDI: Auch DuckDuckGo/Silk auf
@@ -1980,6 +1980,38 @@
   .backup-modes .simplify-level b{font-size:13.5px;}
   .backup-box .archive-status{margin-top:6px;}
   .backup-box .archive-status:empty{display:none;}
+  /* ZIP-Import (MAESTRO): CSV-Katalog, Auswahl, Fortschritt */
+  .zip-box{margin:0 0 10px;}
+  .zip-box.drag{border-color:var(--accent);}
+  .zip-hint{font-size:13.5px; font-weight:700; color:var(--ink-soft); margin:0 0 4px;}
+  .zip-pick-row{align-items:center;}
+  .zip-pick-row .bigbtn{min-height:46px; padding:8px 16px;}
+  .zip-file{flex:1 1 180px; min-width:0; font-size:13.5px; font-weight:700;
+    color:var(--ink-soft); overflow-wrap:anywhere;}
+  .zip-search{margin-top:10px;}
+  .zip-search input[type=search]{width:100%; min-width:0; font:inherit; font-weight:700;
+    color:var(--ink); background:var(--panel); border:1.5px solid var(--panel-brd);
+    border-radius:12px; padding:9px 12px; min-height:46px;}
+  .zip-tools .archive-actions .bigbtn{flex:1 1 200px;}
+  .zip-progress{height:12px; border-radius:99px; margin-top:10px; overflow:hidden;
+    background:var(--panel); border:1.5px solid var(--panel-brd);}
+  .zip-progress > div{height:100%; width:0; border-radius:99px;
+    background:linear-gradient(90deg,#ffc93c,#f5b921); transition:width .25s ease;}
+  .zip-box .archive-status{margin-top:8px;}
+  .zip-box .archive-status:empty{display:none;}
+  .zip-list{display:flex; flex-direction:column; gap:6px; margin-top:8px;}
+  .zip-row{display:flex; gap:10px; align-items:center; background:var(--panel);
+    border:1.5px solid var(--panel-brd); border-radius:12px; padding:9px 11px; min-width:0;}
+  .zip-row.selected{border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent);}
+  .zip-row-main{flex:1; min-width:0;}
+  .zip-row-title{font-weight:800; font-size:15px; line-height:1.3; overflow-wrap:anywhere;}
+  .zip-row-meta{font-size:12.5px; font-weight:600; color:var(--ink-soft);
+    line-height:1.45; overflow-wrap:anywhere;}
+  .zip-row .chip{flex:none; min-height:42px; padding:7px 12px;}
+  .zip-row .chip.on{background:var(--chip-on); color:var(--chip-on-ink);}
+  .zip-row .chip:disabled{opacity:.75;}
+  #btnZipMore{margin-top:8px; min-height:42px; width:100%;}
+  @media (prefers-reduced-motion: reduce){ .zip-progress > div{transition:none;} }
   .archive-mini{display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:0 0 10px;}
   .archive-mini .wake-status{flex:1 1 180px;}
   /* Bottom-Sheet für Hilfetexte */
@@ -2604,7 +2636,7 @@
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#101018"><link rel="apple-touch-icon" href="icon.svg"></head>
 <body>
 <div id="bootPill" role="status" aria-live="polite">
-  <span id="bootStep">🎹 Seite lädt … · v71 · 22.12.2026, 16:27 Uhr</span>
+  <span id="bootStep">🎹 Seite lädt … · v72 · 22.12.2026, 16:54 Uhr</span>
   <span id="bootErr" style="display:none"></span>
   <span id="bootActs" style="display:none">
     <button id="bootLite" type="button">🐢 Lite · nur Frei</button>
@@ -2623,7 +2655,7 @@
     <button id="tabLernen" type="button"><span class="tab-ico">📚 </span>Lernen</button>
   </div>
   <span class="app-version" id="headVersion" role="status"
-        aria-label="Version v71" title="Version v71 · 22.12.2026, 16:27 Uhr">v71</span>
+        aria-label="Version v72" title="Version v72 · 22.12.2026, 16:54 Uhr">v72</span>
   <button id="btnHelp" class="iconbtn" type="button" aria-label="Hilfe zu diesem Bereich" title="Hilfe">ℹ️</button>
   <button id="btnMenu" class="iconbtn" type="button" aria-label="Menü" aria-expanded="false" title="Menü">⋮</button>
   <div class="menu-pop hidden" id="menuPop" role="menu">
@@ -2632,7 +2664,7 @@
     <button id="btnReload" type="button" role="menuitem" title="Neu laden">🔄 Neu laden</button>
     <button id="btnLite" type="button" role="menuitem" aria-pressed="false" title="Lite-Modus für schwache Geräte (Fire HD): keine Schatten, Filter und Animationen, flache Farben">🐢 Lite-Modus</button>
     <button id="btnLiteSoundMenu" class="lite-sound-toggle" type="button" role="menuitem" aria-pressed="true" title="Einfacher Ton im Lite-Modus (ein Oszillator, keine Effekte): Antippen schaltet ihn aus – Anzeige und MIDI ans Casio gehen weiter.">🔊 Ton an</button>
-    <div class="menu-version" id="menuVersion">Version v71 · 22.12.2026, 16:27 Uhr</div>
+    <div class="menu-version" id="menuVersion">Version v72 · 22.12.2026, 16:54 Uhr</div>
   </div>
 </div>
 
@@ -3365,6 +3397,57 @@
         </div>
       </div>
       <p class="archive-status" id="backupStatus" aria-live="polite"></p>
+    </div>
+    <div class="archive-card zip-box" id="zipBox">
+      <div class="archive-lib-head">
+        <h3>🗜 ZIP-Import (MAESTRO)</h3>
+        <span class="piece-count" id="zipCount"></span>
+      </div>
+      <p class="zip-hint">ZIP wählen → Komponist &amp; Titel aus der CSV suchen →
+        Stücke auswählen → nur die Auswahl landet im Archiv. Nichts wird
+        automatisch importiert.</p>
+      <p class="to-help">So geht der ZIP-Import: <b>🗜 ZIP wählen</b> (z. B.
+        <code>maestro-v2.0.0-midi.zip</code>) – die App liest nur das
+        Inhaltsverzeichnis der ZIP und die darin liegende CSV
+        (<code>maestro-v2.0.0.csv</code> mit Komponist, Titel, Jahr und
+        Dateiname), nicht alle MIDI-Dateien. In der durchsuchbaren Liste
+        (Suche nach Komponist, Titel oder Jahr) wählst du einzelne Stücke
+        aus; erst <b>„💾 Auswahl ins Archiv“</b> schreibt genau diese
+        MIDI-Dateien in die Archiv-Datenbank (IndexedDB) auf diesem Gerät –
+        nicht alle 1276 auf einmal. Stücke, die schon im Archiv sind,
+        werden erkannt, als „✓ Im Archiv“ markiert und übersprungen.
+        Importierte Stücke stehen danach unten in „🗂 Gespeichert“ und in
+        Üben/Noten/Studio unter „Importiert/Vereinfacht/Archiv“ und lassen
+        sich wie andere MIDI-Dateien vereinfachen. MAESTRO steht unter
+        CC&nbsp;BY-NC-SA: privat nutzen, nicht kommerziell weitergeben,
+        Quelle nennen. Tipp: wenige Stücke pro Durchgang wählen – jede
+        Aufnahme wird als Notenliste gespeichert und braucht Platz.</p>
+      <div class="archive-actions zip-pick-row">
+        <button class="bigbtn" id="btnZipPick" type="button"
+          title="ZIP-Datei wählen (z. B. maestro-v2.0.0-midi.zip) – danach Komponist/Titel durchsuchen und einzelne Stücke ins Archiv übernehmen">🗜 ZIP wählen</button>
+        <span class="zip-file" id="zipFileName">Noch keine ZIP gewählt – oder ZIP hierher ziehen.</span>
+      </div>
+      <input class="hidden" type="file" id="zipFileInput"
+        accept=".zip,application/zip,application/x-zip-compressed">
+      <div class="zip-tools hidden" id="zipTools">
+        <label class="archive-field zip-search"><span class="lbl">Suche: Komponist, Titel oder Jahr</span>
+          <input type="search" id="zipSearch" autocomplete="off"
+            placeholder="z. B. Chopin, Für Elise, Ballade, 2011 …"
+            aria-label="ZIP-Stücke nach Komponist, Titel oder Jahr durchsuchen">
+        </label>
+        <div class="archive-actions">
+          <button class="bigbtn" id="btnZipImport" type="button" disabled>💾 Auswahl ins Archiv (0)</button>
+          <button class="chip" id="btnZipSelectVisible" type="button">Sichtbare auswählen</button>
+          <button class="chip" id="btnZipClearSel" type="button">Auswahl leeren</button>
+          <button class="chip hidden" id="btnZipCancel" type="button">⏹ Abbrechen</button>
+        </div>
+      </div>
+      <div class="zip-progress hidden" id="zipProgress" role="progressbar"
+        aria-label="ZIP-Import Fortschritt" aria-valuemin="0" aria-valuemax="100"
+        aria-valuenow="0"><div id="zipProgressFill"></div></div>
+      <p class="archive-status" id="zipStatus" aria-live="polite"></p>
+      <div class="zip-list" id="zipList"></div>
+      <button class="chip hidden" id="btnZipMore" type="button">Mehr anzeigen</button>
     </div>
     <div class="archive-mini">
       <label class="hear-label">Hören
@@ -12968,17 +13051,22 @@ function dynamicPieceFromItem(item, pieceId){
         !/einfach|näher am original/i.test(item.title)
       ? (level === "close" ? " 🎼 (näher am Original, vereinfacht)"
                            : " 🧸 (einfach für Kinder)") : ""),
-    composer: isImport ? "MIDI-Datei" + (item.fileName ? " · " + item.fileName : "")
+    composer: item.composer
+      ? item.composer + (item.year ? " · " + item.year : "")
+      : isImport ? "MIDI-Datei" + (item.fileName ? " · " + item.fileName : "")
                        : isCustom ? "Eigenes Stück" : "Eigene Aufnahme",
     diff: 1, tempo: Math.round(clampNum(item.tempoBpm, 20, 300, 100)),
     time: item.timeSig || [4,4], key: item.keyName || "C-Dur",
     flats: (item.keySig || {}).flats || 0,
     sharps: (item.keySig || {}).sharps || 0,
-    source: isImport ? ("Geladene MIDI-Datei" +
-              (item.fileName ? " „" + item.fileName + "“" : ""))
+    source: isImport ? ((item.sourceZip
+              ? "ZIP-Import aus „" + item.sourceZip + "“"
+              : "Geladene MIDI-Datei") +
+              (item.fileName ? " · " + item.fileName : ""))
                      : (isCustom ? "Selbst eingetippt" : "Selbst aufgenommen") +
                        (item.createdAt ? " am " + formatArchiveDate(item.createdAt) : ""),
-    license: isImport ? "Rechte an der Datei liegen bei ihrer Herkunft – " +
+    license: item.license ? item.license
+             : isImport ? "Rechte an der Datei liegen bei ihrer Herkunft – " +
                         "vor Weitergabe prüfen"
                       : isCustom ? "Eigenes Stück" : "Eigene Aufnahme",
     status: (item.simplified
@@ -13569,7 +13657,9 @@ function renderArchiveList(){
     box.appendChild(title);
     var meta = document.createElement("div");
     meta.className = "archive-item-meta";
-    meta.textContent = formatArchiveDate(item.createdAt) + " · " +
+    meta.textContent = (item.composer
+        ? item.composer + (item.year ? " · " + item.year : "") + " · " : "") +
+      formatArchiveDate(item.createdAt) + " · " +
       (item.source === "import" ? "MIDI-Datei"
         : item.source === "custom" ? "Eigenes Stück" : "Aufnahme") + " · " +
       itemSummary(item) +
@@ -14134,7 +14224,7 @@ function sanitizeBackupArchiveItem(raw){
   try { item = cloneItem(raw); } catch (e){ return null; }
   delete item.archiveId;
   item.title = (typeof item.title === "string" && item.title.trim())
-    ? item.title.slice(0, 80) : "Ohne Titel";
+    ? item.title.slice(0, 160) : "Ohne Titel";
   if (["recording", "import", "custom"].indexOf(item.source) < 0)
     item.source = "import";
   item.tempoBpm = clampNum(item.tempoBpm, 20, 300, 100);
@@ -14828,10 +14918,670 @@ function openFolderImport(){
   else setFolderStatus("📁 Ordnerauswahl wird von diesem Browser " +
     "nicht unterstützt – einzelne MIDI-Datei unten laden geht.", "err");
 }
+/* ----- ZIP-Import (MAESTRO): CSV-Katalog + Auswahl ins Archiv -----
+   Die ZIP wird nie komplett entpackt: Gelesen werden nur das
+   Inhaltsverzeichnis (Central Directory am Dateiende), die CSV mit
+   Komponist/Titel (maestro-v2.0.0.csv) und später genau die vom
+   Nutzer ausgewählten MIDI-Dateien (per File.slice, also auch bei
+   einer ~100-MB-ZIP speicherschonend auf Handy/Tablet). Nichts wird
+   automatisch importiert; erst „Auswahl ins Archiv“ schreibt die
+   gewählten Stücke in die Archiv-DB (IndexedDB, wie Ordner-Import).
+   Entpacken geht nativ über DecompressionStream (deflate-raw) bzw.
+   unkomprimiert (stored) – keine externe Bibliothek, offline ok. */
+var zipState = {file:null, rows:[], filtered:[], selected:{},
+                shown:100, importing:false, cancel:false, maestro:false};
+function setZipStatus(text, cls){
+  setArchiveStatus("zipStatus", text, cls || "");
+}
+function zipNorm(text){
+  var out = String(text || "").toLowerCase();
+  try {
+    out = out.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  } catch (e) {}
+  return out.replace(/ß/g, "ss").replace(/\s+/g, " ").trim();
+}
+function zipBaseName(path){
+  var parts = String(path || "").replace(/\\/g, "/").split("/");
+  return parts[parts.length - 1] || "";
+}
+function zipFormatSize(bytes){
+  if (!(bytes > 0)) return "";
+  if (bytes < 1024) return bytes + " B";
+  if (bytes < 1024 * 1024)
+    return Math.round(bytes / 1024) + " KB";
+  return (bytes / (1024 * 1024)).toFixed(1).replace(".", ",") + " MB";
+}
+function zipFormatDur(sec){
+  sec = Math.round(+sec || 0);
+  if (!(sec > 0)) return "";
+  var m = Math.floor(sec / 60), s = sec % 60;
+  return m + ":" + (s < 10 ? "0" : "") + s + " Min.";
+}
+function setZipProgress(done, total){
+  var bar = archiveEl("zipProgress"), fill = archiveEl("zipProgressFill");
+  if (!bar || !fill) return;
+  if (!total){ bar.classList.add("hidden"); return; }
+  var pct = Math.max(0, Math.min(100, Math.round(done * 100 / total)));
+  bar.classList.remove("hidden");
+  bar.setAttribute("aria-valuenow", pct);
+  fill.style.width = pct + "%";
+}
+/* --- ZIP lesen: nur Inhaltsverzeichnis + einzelne Einträge --- */
+function zipSliceBuffer(file, start, end){
+  return file.slice(start, end).arrayBuffer();
+}
+function zipParseCentralDirectory(file){
+  var tailLen = Math.min(file.size, 65557 + 22);
+  return zipSliceBuffer(file, file.size - tailLen, file.size)
+    .then(function(buffer){
+      var view = new DataView(buffer);
+      var eocd = -1;
+      for (var i = buffer.byteLength - 22; i >= 0; i--){
+        if (view.getUint32(i, true) === 0x06054b50){ eocd = i; break; }
+      }
+      if (eocd < 0)
+        throw new Error("Das ist keine lesbare ZIP-Datei " +
+          "(Inhaltsverzeichnis nicht gefunden).");
+      var total = view.getUint16(eocd + 10, true);
+      var cdSize = view.getUint32(eocd + 12, true);
+      var cdOffset = view.getUint32(eocd + 16, true);
+      var head = Promise.resolve({total:total, cdSize:cdSize,
+                                  cdOffset:cdOffset});
+      if (total === 0xFFFF || cdSize === 0xFFFFFFFF ||
+          cdOffset === 0xFFFFFFFF){
+        /* ZIP64: Locator steht direkt vor dem normalen Ende */
+        if (eocd < 20 ||
+            view.getUint32(eocd - 20, true) !== 0x07064b50)
+          throw new Error("ZIP64 ohne Locator wird nicht unterstützt.");
+        var z64Offset = Number(view.getBigUint64(eocd - 12, true));
+        head = zipSliceBuffer(file, z64Offset, z64Offset + 56)
+          .then(function(zbuf){
+            var zv = new DataView(zbuf);
+            if (zbuf.byteLength < 56 ||
+                zv.getUint32(0, true) !== 0x06064b50)
+              throw new Error("ZIP64-Verzeichnis nicht lesbar.");
+            return {total:Number(zv.getBigUint64(32, true)),
+                    cdSize:Number(zv.getBigUint64(40, true)),
+                    cdOffset:Number(zv.getBigUint64(48, true))};
+          });
+      }
+      return head.then(function(info){
+        if (info.total > 20000)
+          throw new Error("Die ZIP enthält über 20.000 Einträge – " +
+            "bitte eine kleinere ZIP wählen.");
+        if (!(info.cdSize > 0) || info.cdOffset + info.cdSize > file.size)
+          throw new Error("Inhaltsverzeichnis der ZIP ist beschädigt.");
+        return zipSliceBuffer(file, info.cdOffset,
+                              info.cdOffset + info.cdSize)
+          .then(function(cdBuffer){
+            return zipParseCentralEntries(cdBuffer);
+          });
+      });
+    });
+}
+function zipParseCentralEntries(buffer){
+  var view = new DataView(buffer);
+  var bytes = new Uint8Array(buffer);
+  var entries = [], pos = 0;
+  while (pos + 46 <= buffer.byteLength){
+    if (view.getUint32(pos, true) !== 0x02014b50) break;
+    var flags = view.getUint16(pos + 8, true);
+    var method = view.getUint16(pos + 10, true);
+    var compSize = view.getUint32(pos + 20, true);
+    var size = view.getUint32(pos + 24, true);
+    var nameLen = view.getUint16(pos + 28, true);
+    var extraLen = view.getUint16(pos + 30, true);
+    var commentLen = view.getUint16(pos + 32, true);
+    var offset = view.getUint32(pos + 42, true);
+    var nameBytes = bytes.subarray(pos + 46, pos + 46 + nameLen);
+    var name = decodeMidiText(nameBytes);
+    /* ZIP64-Extra-Feld (0x0001): echte Werte für 0xFFFFFFFF-Felder */
+    var extraPos = pos + 46 + nameLen, extraEnd = extraPos + extraLen;
+    while (extraPos + 4 <= extraEnd){
+      var tag = view.getUint16(extraPos, true);
+      var len = view.getUint16(extraPos + 2, true);
+      if (tag === 0x0001){
+        var p = extraPos + 4;
+        if (size === 0xFFFFFFFF){ size = Number(view.getBigUint64(p, true)); p += 8; }
+        if (compSize === 0xFFFFFFFF){ compSize = Number(view.getBigUint64(p, true)); p += 8; }
+        if (offset === 0xFFFFFFFF){ offset = Number(view.getBigUint64(p, true)); p += 8; }
+      }
+      extraPos += 4 + len;
+    }
+    if (name && !/\/$/.test(name))
+      entries.push({name:name, method:method, flags:flags,
+                    compSize:compSize, size:size, offset:offset});
+    pos += 46 + nameLen + extraLen + commentLen;
+  }
+  if (!entries.length)
+    throw new Error("Die ZIP enthält keine Dateien.");
+  return entries;
+}
+function zipExtractEntry(file, entry){
+  if (entry.flags & 1)
+    return Promise.reject(new Error("„" + zipBaseName(entry.name) +
+      "“ ist passwortgeschützt."));
+  if (entry.size > 20 * 1024 * 1024)
+    return Promise.reject(new Error("„" + zipBaseName(entry.name) +
+      "“ ist größer als 20 MB."));
+  return zipSliceBuffer(file, entry.offset, entry.offset + 30)
+    .then(function(headBuffer){
+      var view = new DataView(headBuffer);
+      if (headBuffer.byteLength < 30 ||
+          view.getUint32(0, true) !== 0x04034b50)
+        throw new Error("ZIP-Eintrag „" + zipBaseName(entry.name) +
+          "“ ist beschädigt.");
+      var dataStart = entry.offset + 30 +
+        view.getUint16(26, true) + view.getUint16(28, true);
+      return zipSliceBuffer(file, dataStart, dataStart + entry.compSize);
+    }).then(function(compBuffer){
+      if (entry.method === 0) return compBuffer;
+      if (entry.method !== 8)
+        throw new Error("ZIP-Kompression " + entry.method +
+          " wird nicht unterstützt – bitte ZIP neu packen (Deflate) " +
+          "oder entpackt per 📁 Ordner importieren.");
+      if (typeof DecompressionStream === "undefined")
+        throw new Error("Dieser Browser kann ZIP nicht entpacken. " +
+          "Bitte Chrome/Edge nutzen oder die ZIP entpacken und " +
+          "per 📁 Ordner importieren.");
+      var stream = new Blob([compBuffer]).stream()
+        .pipeThrough(new DecompressionStream("deflate-raw"));
+      return new Response(stream).arrayBuffer();
+    }).then(function(buffer){
+      if (entry.size && buffer.byteLength !== entry.size)
+        throw new Error("„" + zipBaseName(entry.name) +
+          "“ wurde unvollständig entpackt.");
+      return buffer;
+    });
+}
+/* --- CSV (MAESTRO: canonical_composer/canonical_title/…) --- */
+function zipParseCsv(text){
+  var rows = [], row = [], field = "", inQuotes = false;
+  var src = String(text || "").replace(/^\uFEFF/, "");
+  for (var i = 0; i < src.length; i++){
+    var c = src[i];
+    if (inQuotes){
+      if (c === '"'){
+        if (src[i + 1] === '"'){ field += '"'; i++; }
+        else inQuotes = false;
+      } else field += c;
+    } else if (c === '"') inQuotes = true;
+    else if (c === ","){ row.push(field); field = ""; }
+    else if (c === "\n" || c === "\r"){
+      if (c === "\r" && src[i + 1] === "\n") i++;
+      row.push(field); field = "";
+      if (row.length > 1 || row[0] !== "") rows.push(row);
+      row = [];
+    } else field += c;
+  }
+  row.push(field);
+  if (row.length > 1 || row[0] !== "") rows.push(row);
+  return rows;
+}
+function zipCatalogFromCsv(csvRows, midiEntries, zipName){
+  if (!csvRows.length) return null;
+  var header = csvRows[0].map(function(h){
+    return String(h || "").trim().toLowerCase();
+  });
+  function col(names){
+    for (var i = 0; i < names.length; i++){
+      var idx = header.indexOf(names[i]);
+      if (idx >= 0) return idx;
+    }
+    return -1;
+  }
+  var cComposer = col(["canonical_composer", "composer", "komponist"]);
+  var cTitle = col(["canonical_title", "title", "titel"]);
+  var cFile = col(["midi_filename", "filename", "file", "dateiname"]);
+  var cYear = col(["year", "jahr"]);
+  var cDur = col(["duration", "dauer"]);
+  if (cFile < 0 || (cTitle < 0 && cComposer < 0)) return null;
+  var maestro = header.indexOf("canonical_composer") >= 0 ||
+    /maestro/i.test(zipName || "");
+  var byPath = {}, byBase = {};
+  midiEntries.forEach(function(entry){
+    var norm = entry.name.replace(/\\/g, "/").replace(/^\.\//, "");
+    byPath[norm.toLowerCase()] = entry;
+    byBase[zipBaseName(norm).toLowerCase()] = entry;
+  });
+  var rows = [], used = {}, missing = 0;
+  csvRows.slice(1).forEach(function(cells){
+    var midiFilename = String(cells[cFile] || "").trim();
+    if (!midiFilename) return;
+    var norm = midiFilename.replace(/\\/g, "/").replace(/^\.\//, "");
+    var entry = byPath[norm.toLowerCase()] ||
+      byBase[zipBaseName(norm).toLowerCase()];
+    /* CSV-Pfad ohne ZIP-Wurzelordner: Suffix-Treffer suchen */
+    if (!entry){
+      var suffix = "/" + norm.toLowerCase();
+      midiEntries.forEach(function(candidate){
+        if (!entry && candidate.name.toLowerCase()
+              .slice(-suffix.length) === suffix) entry = candidate;
+      });
+    }
+    if (!entry){ missing++; return; }
+    used[entry.name] = true;
+    rows.push({
+      key:entry.name, entry:entry,
+      title:String(cells[cTitle] || "").trim() ||
+        zipBaseName(entry.name).replace(/\.(mid|midi)$/i, ""),
+      composer:cComposer >= 0 ? String(cells[cComposer] || "").trim() : "",
+      year:cYear >= 0 ? String(cells[cYear] || "").trim() : "",
+      durationSec:cDur >= 0 ? parseFloat(cells[cDur]) || 0 : 0,
+      midiFilename:midiFilename, maestro:maestro,
+      inArchive:false, imported:false
+    });
+  });
+  /* MIDI-Dateien ohne CSV-Zeile trotzdem anbieten (Dateiname) */
+  midiEntries.forEach(function(entry){
+    if (used[entry.name]) return;
+    rows.push(zipRowFromEntry(entry, maestro));
+  });
+  return {rows:rows, missing:missing, maestro:maestro};
+}
+function zipRowFromEntry(entry, maestro){
+  var yearMatch = entry.name.match(/(?:^|\/)((?:19|20)\d\d)\//);
+  return {
+    key:entry.name, entry:entry,
+    title:zipBaseName(entry.name).replace(/\.(mid|midi)$/i, "")
+      .replace(/[_-]+/g, " ").trim() || zipBaseName(entry.name),
+    composer:"", year:yearMatch ? yearMatch[1] : "",
+    durationSec:0, midiFilename:entry.name, maestro:!!maestro,
+    inArchive:false, imported:false
+  };
+}
+function zipRefreshDuplicates(){
+  var byEntry = {}, byFile = {}, byMaestro = {};
+  archiveItems.forEach(function(item){
+    if (item.zipEntry) byEntry[String(item.zipEntry).toLowerCase()] = true;
+    if (item.fileName) byFile[String(item.fileName).toLowerCase()] = true;
+    if (item.maestroFile)
+      byMaestro[zipBaseName(item.maestroFile).toLowerCase()] = true;
+    if (item.zipEntry)
+      byMaestro[zipBaseName(item.zipEntry).toLowerCase()] = true;
+  });
+  zipState.rows.forEach(function(row){
+    var base = zipBaseName(row.entry.name).toLowerCase();
+    row.inArchive = !!(byEntry[row.entry.name.toLowerCase()] ||
+      byMaestro[base] || (row.maestro && byFile[base]));
+    if (row.inArchive) delete zipState.selected[row.key];
+  });
+}
+function zipSelectedRows(){
+  return zipState.rows.filter(function(row){
+    return zipState.selected[row.key] && !row.inArchive && !row.imported;
+  });
+}
+function zipApplySearch(){
+  var input = archiveEl("zipSearch");
+  var tokens = zipNorm(input ? input.value : "").split(" ")
+    .filter(function(t){ return t; });
+  zipState.filtered = zipState.rows.filter(function(row){
+    if (!tokens.length) return true;
+    var hay = row.searchText || (row.searchText = zipNorm(
+      row.composer + " " + row.title + " " + row.year + " " +
+      row.entry.name));
+    return tokens.every(function(t){ return hay.indexOf(t) >= 0; });
+  });
+}
+function renderZipList(){
+  var list = archiveEl("zipList");
+  if (!list) return;
+  zipRefreshDuplicates();
+  zipApplySearch();
+  var selected = zipSelectedRows().length;
+  var inArchive = zipState.rows.filter(function(r){
+    return r.inArchive || r.imported;
+  }).length;
+  archiveEl("zipCount").textContent = zipState.rows.length
+    ? zipState.filtered.length + " von " + zipState.rows.length +
+      " Stücken" + (inArchive ? " · " + inArchive + " im Archiv" : "")
+    : "";
+  var importBtn = archiveEl("btnZipImport");
+  importBtn.textContent = "💾 Auswahl ins Archiv (" + selected + ")";
+  importBtn.disabled = !selected || zipState.importing;
+  archiveEl("btnZipSelectVisible").disabled = zipState.importing;
+  archiveEl("btnZipClearSel").disabled = zipState.importing || !selected;
+  list.innerHTML = "";
+  if (!zipState.rows.length) return;
+  if (!zipState.filtered.length){
+    var empty = document.createElement("div");
+    empty.className = "archive-empty";
+    empty.textContent = "Kein Stück gefunden – Suche anpassen " +
+      "(Komponist, Titel oder Jahr).";
+    list.appendChild(empty);
+  }
+  zipState.filtered.slice(0, zipState.shown).forEach(function(row){
+    var box = document.createElement("div");
+    var isSel = !!zipState.selected[row.key];
+    box.className = "zip-row" + (isSel ? " selected" : "");
+    var main = document.createElement("div");
+    main.className = "zip-row-main";
+    var title = document.createElement("div");
+    title.className = "zip-row-title";
+    title.textContent = row.title;
+    main.appendChild(title);
+    var meta = document.createElement("div");
+    meta.className = "zip-row-meta";
+    var parts = [];
+    if (row.composer) parts.push(row.composer);
+    if (row.year) parts.push(row.year);
+    var dur = zipFormatDur(row.durationSec);
+    if (dur) parts.push(dur);
+    var size = zipFormatSize(row.entry.size);
+    if (size) parts.push(size);
+    meta.textContent = parts.join(" · ") +
+      (parts.length ? " · " : "") + zipBaseName(row.entry.name);
+    main.appendChild(meta);
+    box.appendChild(main);
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "chip" + (isSel ? " on" : "");
+    btn.dataset.zipKey = row.key;
+    if (row.inArchive || row.imported){
+      btn.textContent = "✓ Im Archiv";
+      btn.disabled = true;
+      btn.title = "Dieses Stück ist schon im Archiv und wird übersprungen";
+    } else {
+      btn.textContent = isSel ? "✓ Ausgewählt" : "+ Auswählen";
+      btn.setAttribute("aria-pressed", isSel ? "true" : "false");
+      btn.disabled = zipState.importing;
+      btn.setAttribute("aria-label", (isSel ? "Auswahl aufheben: " :
+        "Auswählen: ") + (row.composer ? row.composer + " – " : "") +
+        row.title);
+    }
+    box.appendChild(btn);
+    list.appendChild(box);
+  });
+  var more = archiveEl("btnZipMore");
+  var rest = zipState.filtered.length - zipState.shown;
+  more.classList.toggle("hidden", rest <= 0);
+  if (rest > 0)
+    more.textContent = "Mehr anzeigen (noch " + rest + " Treffer)";
+}
+function handleZipFile(file){
+  if (!file || zipState.importing) return;
+  if (!/\.zip$/i.test(file.name)){
+    setZipStatus("🗜 Bitte eine ZIP-Datei wählen (z. B. " +
+      "maestro-v2.0.0-midi.zip).", "err");
+    return;
+  }
+  zipState.file = file;
+  zipState.rows = []; zipState.filtered = [];
+  zipState.selected = {}; zipState.shown = 100;
+  archiveEl("zipFileName").textContent = file.name + " · " +
+    zipFormatSize(file.size);
+  archiveEl("zipTools").classList.add("hidden");
+  setZipProgress(0, 0);
+  renderZipList();
+  setZipStatus("🗜 ZIP wird gelesen (Inhaltsverzeichnis + CSV) …", "");
+  ensureArchiveLoadedForBackup().then(function(){
+    return zipParseCentralDirectory(file);
+  }).then(function(entries){
+    var midiEntries = entries.filter(function(e){
+      return /\.(mid|midi)$/i.test(e.name) &&
+        e.name.indexOf("__MACOSX/") !== 0;
+    });
+    if (!midiEntries.length)
+      throw new Error("In dieser ZIP sind keine .mid/.midi-Dateien.");
+    var csvEntries = entries.filter(function(e){
+      return /\.csv$/i.test(e.name);
+    }).sort(function(a, b){
+      return (/maestro/i.test(b.name) ? 1 : 0) -
+             (/maestro/i.test(a.name) ? 1 : 0);
+    }).slice(0, 5);
+    function tryCsv(index){
+      if (index >= csvEntries.length) return Promise.resolve(null);
+      return zipExtractEntry(file, csvEntries[index])
+        .then(function(buffer){
+          var catalog = zipCatalogFromCsv(
+            zipParseCsv(decodeMidiText(new Uint8Array(buffer))),
+            midiEntries, file.name);
+          return catalog || tryCsv(index + 1);
+        }).catch(function(){ return tryCsv(index + 1); });
+    }
+    return tryCsv(0).then(function(catalog){
+      var maestro = /maestro/i.test(file.name) ||
+        !!(catalog && catalog.maestro);
+      zipState.maestro = maestro;
+      zipState.rows = catalog ? catalog.rows
+        : midiEntries.map(function(e){ return zipRowFromEntry(e, maestro); });
+      zipState.rows.sort(function(a, b){
+        return (a.composer || "￿").localeCompare(b.composer || "￿") ||
+          a.title.localeCompare(b.title) ||
+          String(a.year).localeCompare(String(b.year));
+      });
+      archiveEl("zipTools").classList.remove("hidden");
+      var search = archiveEl("zipSearch");
+      if (search) search.value = "";
+      renderZipList();
+      var inArchive = zipState.rows.filter(function(r){
+        return r.inArchive;
+      }).length;
+      setZipStatus("✓ " + zipState.rows.length + " Stücke in der ZIP" +
+        (catalog ? " (Komponist & Titel aus der CSV)" :
+          " (keine CSV mit Komponist/Titel gefunden – Dateinamen)") +
+        (catalog && catalog.missing
+          ? " · " + catalog.missing + " CSV-Zeilen ohne Datei" : "") +
+        (inArchive ? " · " + inArchive + " schon im Archiv" : "") +
+        ". Jetzt suchen, auswählen und „💾 Auswahl ins Archiv“ tippen – " +
+        "es wurde noch nichts importiert.", "ok");
+      var box = archiveEl("zipBox");
+      if (box && box.scrollIntoView)
+        box.scrollIntoView({block:"start", behavior:"smooth"});
+    });
+  }).catch(function(err){
+    setZipStatus("❌ ZIP konnte nicht gelesen werden: " +
+      (err && err.message ? err.message : err), "err");
+  });
+}
+function importZipSelection(){
+  if (zipState.importing || !zipState.file) return;
+  var rows = zipSelectedRows();
+  if (!rows.length) return;
+  zipState.importing = true;
+  zipState.cancel = false;
+  archiveEl("btnZipCancel").classList.remove("hidden");
+  archiveEl("btnZipPick").disabled = true;
+  var seenHash = {}, seenFingerprint = {}, usedTitles = {};
+  archiveItems.forEach(function(item){
+    if (item.contentHash) seenHash[item.contentHash] = true;
+    var fp = archiveItemFingerprint(item);
+    if (fp) seenFingerprint[fp] = true;
+    usedTitles[String(item.title || "").toLowerCase()] = true;
+  });
+  var counts = {added:0, duplicates:0, errors:0, storageErrors:0};
+  var errorNames = [];
+  var total = rows.length;
+  function finish(cancelled){
+    zipState.importing = false;
+    archiveEl("btnZipCancel").classList.add("hidden");
+    archiveEl("btnZipPick").disabled = false;
+    setZipProgress(0, 0);
+    archiveItems.sort(function(a, b){
+      return (b.updatedAt || 0) - (a.updatedAt || 0);
+    });
+    renderArchiveList();
+    rebuildPieceLists();
+    renderZipList();
+    var parts = [(cancelled ? "⏹ Abgebrochen: " : "✓ ZIP-Import fertig: ") +
+      counts.added + " neu im Archiv"];
+    if (counts.duplicates)
+      parts.push(counts.duplicates + " Duplikate übersprungen");
+    if (counts.errors)
+      parts.push(counts.errors + " Fehler" +
+        (errorNames.length ? " (" + errorNames.join(", ") + ")" : ""));
+    if (counts.storageErrors)
+      parts.push(counts.storageErrors + "× Speichern fehlgeschlagen " +
+        "(Speicher voll?)");
+    setZipStatus(parts.join(" · ") + " (von " + total +
+      " ausgewählten). Die Stücke stehen unten in „🗂 Gespeichert“ " +
+      "und in Üben/Noten/Studio.", counts.errors ||
+      counts.storageErrors ? "err" : "ok");
+  }
+  function processOne(index){
+    if (zipState.cancel || index >= total){
+      finish(zipState.cancel && index < total);
+      return Promise.resolve();
+    }
+    var row = rows[index];
+    setZipProgress(index, total);
+    setZipStatus("🗜 Importiere " + (index + 1) + "/" + total + " · " +
+      (row.composer ? row.composer + " – " : "") + row.title + " …", "");
+    renderZipList();
+    var job = zipExtractEntry(zipState.file, row.entry)
+      .then(function(buffer){
+        var hash = midiContentHash(buffer);
+        if (seenHash[hash]){ counts.duplicates++; row.imported = true; return null; }
+        var item = parseMidiArrayBuffer(buffer, zipBaseName(row.entry.name));
+        var fp = archiveItemFingerprint(item);
+        if (fp && seenFingerprint[fp]){
+          counts.duplicates++; row.imported = true; return null;
+        }
+        seenHash[hash] = true;
+        if (fp) seenFingerprint[fp] = true;
+        item.id = newArchiveId();
+        item.title = String(row.title || item.title).slice(0, 140);
+        if (usedTitles[item.title.toLowerCase()] && row.year &&
+            item.title.toLowerCase().indexOf(String(row.year)) < 0)
+          item.title = (item.title + " (" + row.year + ")").slice(0, 140);
+        var baseTitle = item.title, suffix = 2;
+        while (usedTitles[item.title.toLowerCase()])
+          item.title = (baseTitle + " (" + (suffix++) + ")").slice(0, 140);
+        usedTitles[item.title.toLowerCase()] = true;
+        item.composer = row.composer || "";
+        item.year = row.year || "";
+        item.fileName = zipBaseName(row.entry.name);
+        item.zipEntry = row.entry.name;
+        item.sourceZip = zipState.file.name;
+        if (row.maestro){
+          item.maestroFile = row.midiFilename;
+          item.license = "MAESTRO-Datensatz (CC BY-NC-SA 4.0) – " +
+            "privat/nicht kommerziell, Quelle nennen";
+        }
+        item.contentHash = hash;
+        item.createdAt = Date.now();
+        item.updatedAt = item.createdAt;
+        archiveItems.push(item);
+        return storagePutArchive(cloneItem(item)).then(function(){
+          counts.added++;
+          row.imported = true;
+          delete zipState.selected[row.key];
+          try { ensureDynamicPiece(item, "archive-" + item.id); }
+          catch (e) { /* Eintrag bleibt trotzdem im Archiv */ }
+        }).catch(function(err){
+          counts.storageErrors++;
+          archiveItems = archiveItems.filter(function(x){
+            return x.id !== item.id;
+          });
+          if (err && typeof err === "object") err.__zipStorage = true;
+          throw err;
+        });
+      }).catch(function(err){
+        if (err && err.__zipStorage) return;
+        counts.errors++;
+        if (errorNames.length < 3)
+          errorNames.push(zipBaseName(row.entry.name) + ": " +
+            (err && err.message ? err.message : err));
+      });
+    return job.then(function(){
+      setZipProgress(index + 1, total);
+      /* Browser zeichnen lassen: Fortschritt bleibt sichtbar */
+      return new Promise(function(resolve){
+        setTimeout(resolve, 0);
+      }).then(function(){ return processOne(index + 1); });
+    });
+  }
+  ensureArchiveLoadedForBackup().then(function(){
+    return processOne(0);
+  }).catch(function(err){
+    zipState.importing = false;
+    archiveEl("btnZipCancel").classList.add("hidden");
+    archiveEl("btnZipPick").disabled = false;
+    setZipProgress(0, 0);
+    setZipStatus("❌ Import fehlgeschlagen: " +
+      (err && err.message ? err.message : err), "err");
+    renderZipList();
+  });
+}
+function initZipImportUI(){
+  var box = archiveEl("zipBox");
+  if (!box || box.dataset.wired) return;
+  box.dataset.wired = "1";
+  var input = archiveEl("zipFileInput");
+  archiveEl("btnZipPick").addEventListener("click", function(){
+    if (!zipState.importing) input.click();
+  });
+  input.addEventListener("change", function(){
+    var file = input.files && input.files[0];
+    input.value = "";
+    handleZipFile(file);
+  });
+  var searchTimer = 0;
+  archiveEl("zipSearch").addEventListener("input", function(){
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(function(){
+      zipState.shown = 100;
+      renderZipList();
+    }, 120);
+  });
+  archiveEl("zipList").addEventListener("click", function(e){
+    var btn = e.target.closest ? e.target.closest("button[data-zip-key]")
+                                : null;
+    if (!btn || btn.disabled || zipState.importing) return;
+    var key = btn.dataset.zipKey;
+    if (zipState.selected[key]) delete zipState.selected[key];
+    else zipState.selected[key] = true;
+    renderZipList();
+  });
+  archiveEl("btnZipSelectVisible").addEventListener("click", function(){
+    if (zipState.importing) return;
+    zipState.filtered.slice(0, zipState.shown).forEach(function(row){
+      if (!row.inArchive && !row.imported)
+        zipState.selected[row.key] = true;
+    });
+    renderZipList();
+    setZipStatus(zipSelectedRows().length + " Stücke ausgewählt. " +
+      "Mit „💾 Auswahl ins Archiv“ übernehmen – oder Auswahl " +
+      "wieder leeren.", "");
+  });
+  archiveEl("btnZipClearSel").addEventListener("click", function(){
+    if (zipState.importing) return;
+    zipState.selected = {};
+    renderZipList();
+  });
+  archiveEl("btnZipImport").addEventListener("click", importZipSelection);
+  archiveEl("btnZipCancel").addEventListener("click", function(){
+    zipState.cancel = true;
+    setZipStatus("⏹ Abbruch … das laufende Stück wird noch beendet.", "");
+  });
+  archiveEl("btnZipMore").addEventListener("click", function(){
+    zipState.shown += 100;
+    renderZipList();
+  });
+  ["dragenter", "dragover"].forEach(function(name){
+    box.addEventListener(name, function(e){
+      e.preventDefault();
+      box.classList.add("drag");
+    });
+  });
+  ["dragleave", "drop"].forEach(function(name){
+    box.addEventListener(name, function(e){
+      e.preventDefault();
+      box.classList.remove("drag");
+    });
+  });
+  box.addEventListener("drop", function(e){
+    var file = e.dataTransfer && e.dataTransfer.files &&
+      e.dataTransfer.files[0];
+    handleZipFile(file);
+  });
+}
 function initBackupUI(){
   var box = archiveEl("backupBox");
   if (!box || box.dataset.wired) return;
   box.dataset.wired = "1";
+  initZipImportUI();
   var fileInput = archiveEl("backupFileInput");
   archiveEl("btnBackupExport").addEventListener("click", exportBackup);
   archiveEl("btnBackupImport").addEventListener("click", function(){
@@ -14897,7 +15647,9 @@ function initBackupUI(){
   box.addEventListener("drop", function(e){
     var file = e.dataTransfer && e.dataTransfer.files &&
       e.dataTransfer.files[0];
-    handleBackupFile(file);
+    /* ZIP hierher gezogen: zum ZIP-Importer statt zum Backup */
+    if (file && /\.zip$/i.test(file.name)) handleZipFile(file);
+    else handleBackupFile(file);
   });
   setBackupMode("merge");
 }
