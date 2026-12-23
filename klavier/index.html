@@ -110,7 +110,7 @@
       if (!ensureBar()) return;
       var boot = window.__boot;
       var step = boot ? (boot.done ? "fertig" : boot.step) : "-";
-      var txt = "DIAG " + (window.__appVersion || "v73") +
+      var txt = "DIAG " + (window.__appVersion || "v74") +
         " \u00b7 Puls " + beats +
         " \u00b7 Bilder " + frames +
         " \u00b7 l\u00e4uft " + secs(Date.now() - t0) +
@@ -285,8 +285,8 @@
      Kopfzeile neben den Tabs (immer sichtbar), zusaetzlich in
      der Start-Pille beim Laden und unten im ⋮-Menü – so sieht
      man sofort, ob die neue Version geladen ist. */
-  var APP_VERSION = "v73";
-  var APP_BUILD = "22.12.2026, 18:27 Uhr";
+  var APP_VERSION = "v74";
+  var APP_BUILD = "23.12.2026, 09:26 Uhr";
   window.__appVersion = APP_VERSION;
   window.__appBuild = APP_BUILD;
   /* Kein Browser-Ausschluss fuer MIDI: Auch DuckDuckGo/Silk auf
@@ -2668,11 +2668,258 @@
     .topbar .iconbtn{min-width:34px; padding:6px 7px;}
     .app-version{font-size:11px; padding:5px 6px;}
   }
+
+  /* ============================================================
+     v74 UI/UX: eine schlanke Top-Bar (4 Haupt-Tabs + Simple|Pro
+     + MIDI + ⋮), Übe-Presets, ⚙-Drawer, Fokus-Modus beim
+     Spielen, Noten-Modi Lesen/Editor/Eigenes, Heiligabend-Karte
+     im Lernen. Alle bestehenden Panels/IDs/Funktionen bleiben;
+     hier wird nur Sichtbarkeit und Anordnung ruhiger gemacht.
+     Simple = nur das Nötigste, Pro = Feinjustierung direkt da.
+     ============================================================ */
+  .topbar{flex-wrap:nowrap; gap:6px; align-items:center;}
+  .tabs{flex:1 1 auto; min-width:0;}
+  .tabs button{flex:1 1 0; min-width:0; padding:8px 6px; font-size:14px;}
+  .top-actions{display:flex; align-items:center; gap:6px; flex:none;}
+  .ui-mode-pill{display:inline-flex; gap:2px; padding:3px; border-radius:999px;
+    background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.08);}
+  .ui-mode-pill button{border:0; background:transparent; color:var(--ink-soft);
+    font-weight:700; font-size:12.5px; padding:6px 10px; border-radius:999px;
+    min-height:34px; white-space:nowrap; cursor:pointer;}
+  .ui-mode-pill button.on{background:var(--chip-on); color:var(--chip-on-ink);}
+  .midi-top-btn{display:inline-flex; align-items:center; gap:6px; flex:none;
+    border:1px solid rgba(255,255,255,.08); background:rgba(255,255,255,.05);
+    color:var(--ink); border-radius:999px; padding:7px 11px; font-weight:700;
+    font-size:13.5px; min-height:40px; cursor:pointer;}
+  .midi-top-btn.on{background:var(--chip-on); color:var(--chip-on-ink);}
+  .midi-top-dot{width:9px; height:9px; border-radius:50%; flex:none;
+    background:#6b7280;}
+  .midi-top-dot.on{background:#4ade80; box-shadow:0 0 8px rgba(74,222,128,.85);}
+  #btnMenu{position:relative; flex:none; min-width:40px; padding:8px 9px;}
+  #btnMenu.secondary-on::after{content:""; position:absolute; top:6px; right:6px;
+    width:8px; height:8px; border-radius:50%; background:var(--gold);}
+  .menu-pop{min-width:238px;}
+  .menu-pop .menu-sep{height:1px; margin:5px 8px;
+    background:rgba(255,255,255,.1);}
+  .menu-pop .menu-wake-status{padding:0 12px 7px; font-size:12px; line-height:1.35;}
+  .menu-pop .menu-wake-status:empty{display:none;}
+  @media (max-width:640px){
+    .topbar{gap:4px; padding:8px 8px 5px;}
+    .tabs button{font-size:12.5px; padding:7px 2px;}
+    .ui-mode-pill button{font-size:11.5px; padding:5px 7px; min-height:32px;}
+    .midi-top-btn{padding:6px 8px; font-size:12.5px; min-height:38px;}
+    #btnMenu{min-width:36px; padding:7px 7px;}
+  }
+  @media (max-width:480px){
+    .tabs .tab-ico{display:none;}
+    .tabs button{font-size:12px;}
+    .midi-top-label{display:none;}
+    .ui-mode-pill button{padding:5px 6px;}
+  }
+
+  /* Simple/Pro: Detail-Controls nur im Pro-Modus direkt sichtbar.
+     Im Simple-Modus bleiben sie über ⚙ bzw. ⋮ erreichbar. */
+  body.ui-simple .pro-only{display:none !important;}
+  body.ui-simple #panelFree .hear-pill{display:none !important;}
+  body.ui-simple #panelFree .ctl-btns.cols-oct{
+    grid-template-columns:42px minmax(76px,1fr) 42px;}
+  body.ui-simple #panelSheet .sheet-toolbar .hear-pill{display:none !important;}
+  /* Aufnahme-Archiv erst, wenn eine Aufnahme existiert */
+  #btnOpenArchive.rec-archive-btn{display:none;}
+  #btnOpenArchive.rec-archive-btn.has-rec{display:inline-block;}
+  body.ui-simple #recRow .ctl-btns.cols-rec{grid-template-columns:1.45fr .9fr .45fr;}
+  #recRow .ctl-btns.cols-rec.has-rec{grid-template-columns:1.45fr .9fr .45fr 1.05fr;}
+
+  /* Üben: Presets als Segmented Control + einzeiliger Hinweis */
+  .preset-block{margin-top:9px;}
+  .preset-row{display:flex; gap:2px; padding:3px; border-radius:999px;
+    background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.08);
+    overflow:hidden;}
+  .preset-row button{flex:1 1 0; min-width:0; border:0; background:transparent;
+    color:var(--ink-soft); font-weight:700; font-size:13.5px; padding:8px 4px;
+    border-radius:999px; min-height:40px; white-space:nowrap; cursor:pointer;
+    overflow:hidden; text-overflow:ellipsis;}
+  .preset-row button.on{background:var(--chip-on); color:var(--chip-on-ink);}
+  .preset-row button.preset-save{flex:none; color:var(--gold); padding:8px 10px;}
+  .preset-hint{margin-top:5px; font-size:12.5px; font-weight:600;
+    color:var(--ink-soft); line-height:1.35; min-height:17px;}
+  @media (max-width:560px){
+    .preset-row{flex-wrap:wrap; border-radius:22px;}
+    .preset-row button{flex:1 1 30%; font-size:12.5px; padding:7px 2px;}
+  }
+  /* Hauptaktionen in einer Zeile: Start | Vorhören | Warten | ⚙ */
+  .learn-main{align-items:stretch;}
+  .learn-main #btnStart{flex:1.5;}
+  .learn-main #btnPreview{flex:1.1;}
+  .learn-main #btnWaitMode{flex:none; min-height:48px; padding:8px 14px;
+    border-radius:999px; font-size:14px;}
+  .learn-main #btnLearnOptions{flex:none; min-height:48px; min-width:48px;
+    padding:8px 12px; border-radius:999px; font-size:16px;}
+  @media (max-width:560px){
+    .learn-main{gap:6px;}
+    .learn-main #btnWaitMode{padding:8px 10px; font-size:13px;}
+    .learn-main .bigbtn{padding:8px 10px; font-size:14px;}
+  }
+  /* Fassung als ruhiger Segmented Control */
+  .version-row{gap:8px;}
+  .version-row .chip{border-radius:999px;}
+  /* Fokus-Modus beim Spielen: Konfiguration klappt ein */
+  .learn-focus-bar{display:flex; gap:6px; align-items:center; margin-top:8px;}
+  .learn-focus-bar[hidden]{display:none;}
+  .learn-focus-bar button{border:1px solid transparent; background:var(--chip);
+    color:var(--ink); border-radius:999px; padding:8px 14px; font-weight:700;
+    font-size:14px; min-height:44px; cursor:pointer;}
+  .learn-focus-bar #learnFocusStop{background:var(--chip-on);
+    color:var(--chip-on-ink);}
+  .learn-focus-bar #learnFocusInfo{flex:1; min-width:0; text-align:center;
+    font-weight:800; font-size:13.5px; color:var(--ink-soft);
+    font-variant-numeric:tabular-nums; white-space:nowrap;
+    overflow:hidden; text-overflow:ellipsis;}
+  body.learn-playing #panelLearn .preset-block,
+  body.learn-playing #panelLearn .setlist,
+  body.learn-playing #panelLearn .piece-info,
+  body.learn-playing #panelLearn .learn-casio-row,
+  body.learn-playing #panelLearn .version-row{display:none !important;}
+  body.learn-playing #panelLearn .learn-main{display:none;}
+  body.ui-pro.learn-playing #panelLearn #learnOptions{display:none !important;}
+
+  /* ⚙ Feineinstellungen: Gruppen; Simple = Bottom-Sheet-Drawer,
+     Pro = direkt aufgeklappt unter den Hauptaktionen. */
+  .options-panel .drawer-head{display:none; align-items:center; gap:8px;}
+  .options-panel .drawer-head b{flex:1; font-size:16px;}
+  .options-panel .drawer-head button{border:1px solid transparent;
+    background:var(--chip); color:var(--ink); border-radius:999px;
+    min-width:40px; min-height:40px; font-weight:800; cursor:pointer;}
+  .opt-group{border-top:1px solid rgba(255,255,255,.08); padding-top:9px;}
+  .opt-group:first-of-type{border-top:0; padding-top:0;}
+  .opt-group h4{margin:0 0 7px; font-size:12px; letter-spacing:.06em;
+    text-transform:uppercase; color:var(--ink-soft);}
+  .opt-group .opt-row{margin-top:6px;}
+  .opt-group .opt-row:first-of-type{margin-top:0;}
+  .view-seg{display:inline-flex; gap:2px; padding:3px; border-radius:999px;
+    background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.08);}
+  .view-seg .chip{border:0; background:transparent; color:var(--ink-soft);}
+  .view-seg .chip.on{background:var(--chip-on); color:var(--chip-on-ink);}
+  .drawer-backdrop{position:fixed; inset:0; z-index:70;
+    background:rgba(0,0,0,.55);}
+  .drawer-backdrop.hidden{display:none;}
+  body.ui-simple #learnOptions:not(.hidden){
+    position:fixed; left:0; right:0; bottom:0; z-index:75;
+    max-width:680px; margin:0 auto; max-height:82vh; max-height:82dvh;
+    overflow-y:auto; background:#1d1f27; border:1px solid rgba(255,255,255,.12);
+    border-bottom:0; border-radius:22px 22px 0 0; padding:14px 16px;
+    padding-bottom:max(18px, env(safe-area-inset-bottom,0px),
+      var(--bottom-padding,0px));}
+  body.ui-simple #learnOptions .drawer-head{display:flex;}
+
+  /* MIDI als Slide-in-Modal über der aktuellen Ansicht */
+  .midi-backdrop{position:fixed; inset:0; z-index:80; background:rgba(0,0,0,.55);}
+  .midi-backdrop.hidden{display:none;}
+  #panelMidi{position:fixed; left:0; right:0; bottom:0; z-index:85;
+    max-width:760px; margin:0 auto; max-height:88vh; max-height:88dvh;
+    overflow-y:auto; background:#1a1c24; border:1px solid rgba(255,255,255,.12);
+    border-bottom:0; border-radius:22px 22px 0 0;
+    padding-bottom:max(16px, env(safe-area-inset-bottom,0px),
+      var(--bottom-padding,0px));}
+  #panelMidi.hidden{display:none !important;}
+  .midi-head{display:flex; align-items:center; gap:8px; flex-wrap:wrap;}
+  #btnMidiClose{margin-left:auto;}
+
+  /* Noten: Lesen | Editor | Eigenes Stück */
+  .sheet-mode-seg{display:flex; gap:2px; padding:3px; margin-top:8px;
+    border-radius:999px; background:rgba(255,255,255,.05);
+    border:1px solid rgba(255,255,255,.08);}
+  .sheet-mode-seg button{flex:1 1 0; min-width:0; border:0;
+    background:transparent; color:var(--ink-soft); font-weight:700;
+    font-size:13.5px; padding:8px 4px; border-radius:999px; min-height:40px;
+    white-space:nowrap; cursor:pointer; overflow:hidden;
+    text-overflow:ellipsis;}
+  .sheet-mode-seg button.on{background:var(--chip-on); color:var(--chip-on-ink);}
+  @media (max-width:560px){
+    .sheet-mode-seg button{font-size:12px; padding:8px 2px;}
+    .learn-focus-bar button{padding:8px 10px; font-size:13px;}
+    .learn-focus-bar #learnFocusInfo{font-size:12.5px;}
+  }
+  #btnEditor.sr-only-btn{position:absolute; width:1px; height:1px;
+    overflow:hidden; opacity:0; pointer-events:none;}
+  #panelSheet[data-ui-mode="read"] #editorBox,
+  #panelSheet[data-ui-mode="read"] #customBox,
+  #panelSheet[data-ui-mode="read"] .sheet-below,
+  #panelSheet[data-ui-mode="editor"] #customBox,
+  #panelSheet[data-ui-mode="editor"] .sheet-below,
+  #panelSheet[data-ui-mode="custom"] #editorBox{display:none !important;}
+  #panelSheet[data-ui-mode="custom"] #customBox{display:block !important;}
+
+  /* Lernen: Heiligabend-Karte + Stückliste mit Suche/Filtern */
+  .lernen-setlist-card{display:flex; gap:12px; align-items:center;
+    margin-bottom:12px; padding:14px; border-radius:18px;
+    border:1.5px solid rgba(245,185,33,.5);
+    background:linear-gradient(135deg, rgba(245,185,33,.16),
+      rgba(74,222,128,.09));}
+  .lernen-setlist-main{flex:1; min-width:0;}
+  .lernen-setlist-kicker{font-size:12.5px; font-weight:800;
+    letter-spacing:.04em; color:var(--gold); text-transform:uppercase;}
+  .lernen-setlist-title{font-size:19px; font-weight:900; line-height:1.25;
+    margin-top:2px;}
+  .lernen-setlist-sub{font-size:13px; font-weight:600;
+    color:var(--ink-soft); margin-top:2px; line-height:1.4;}
+  #lernenSetlistNext{flex:none; border:0; border-radius:999px;
+    background:linear-gradient(180deg,#ffc93c,#f5b921); color:#1c1503;
+    font-weight:900; font-size:16px; padding:13px 22px; min-height:52px;
+    cursor:pointer;}
+  .lernen-pieces{margin-bottom:14px;}
+  .lernen-pieces-head{display:flex; align-items:baseline; gap:8px;}
+  .lernen-pieces-head h3{margin:0; font-size:16px; flex:1;}
+  .lernen-pieces-head span{font-size:12.5px; font-weight:700;
+    color:var(--ink-soft);}
+  #lernenPieceSearch{width:100%; margin-top:8px; font:inherit;
+    font-weight:700; border-radius:12px; padding:10px 12px; min-height:44px;}
+  .lernen-piece-filters{display:flex; gap:2px; padding:3px; margin-top:8px;
+    border-radius:999px; background:rgba(255,255,255,.05);
+    border:1px solid rgba(255,255,255,.08);}
+  .lernen-piece-filters button{flex:1 1 0; border:0; background:transparent;
+    color:var(--ink-soft); font-weight:700; font-size:13px; padding:7px 4px;
+    border-radius:999px; min-height:38px; cursor:pointer;}
+  .lernen-piece-filters button.on{background:var(--chip-on);
+    color:var(--chip-on-ink);}
+  #lernenPieceList{margin-top:8px; display:flex; flex-direction:column;
+    gap:6px; max-height:340px; overflow-y:auto;}
+  .lernen-piece-item{display:flex; align-items:center; gap:10px; width:100%;
+    text-align:left; padding:9px 12px; border-radius:14px; cursor:pointer;
+    border:1.5px solid var(--panel-brd); background:var(--chip);
+    color:var(--ink); font:inherit;}
+  .lernen-piece-item.current{border-color:var(--gold);}
+  .lernen-piece-check{flex:none; width:26px; height:26px; border-radius:50%;
+    border:2px solid var(--ink-soft); color:transparent; display:flex;
+    align-items:center; justify-content:center; font-size:15px;
+    font-weight:900;}
+  .lernen-piece-item.done .lernen-piece-check{background:#15803d;
+    border-color:#15803d; color:#fff;}
+  .lernen-piece-main{flex:1; min-width:0;}
+  .lernen-piece-title{display:block; font-weight:800; font-size:14.5px;
+    line-height:1.25; overflow:hidden; text-overflow:ellipsis;
+    white-space:nowrap;}
+  .lernen-piece-meta{display:block; font-size:12.5px; font-weight:600;
+    color:var(--ink-soft); margin-top:1px; overflow:hidden;
+    text-overflow:ellipsis; white-space:nowrap;}
+  .lernen-piece-stars{flex:none; font-size:13px;}
+  .lernen-piece-empty{padding:12px; font-weight:700; color:var(--ink-soft);
+    font-size:13.5px;}
+  @media (max-width:560px){
+    .lernen-setlist-card{padding:12px;}
+    .lernen-setlist-title{font-size:17px;}
+    #lernenSetlistNext{padding:12px 16px; font-size:15px;}
+  }
+  /* Lite: keine Schatten/Verläufe in den neuen Flächen */
+  html.lite .lernen-setlist-card, html.lite #lernenSetlistNext,
+  html.lite .midi-top-dot.on{background:#f5b921;}
+  html.lite #panelMidi, html.lite body.ui-simple #learnOptions:not(.hidden){
+    background:#1d1e26;}
 </style>
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#101018"><link rel="apple-touch-icon" href="icon.svg"></head>
 <body>
 <div id="bootPill" role="status" aria-live="polite">
-  <span id="bootStep">🎹 Seite lädt … · v73 · 22.12.2026, 18:27 Uhr</span>
+  <span id="bootStep">🎹 Seite lädt … · v74 · 23.12.2026, 09:26 Uhr</span>
   <span id="bootErr" style="display:none"></span>
   <span id="bootActs" style="display:none">
     <button id="bootLite" type="button">🐢 Lite · nur Frei</button>
@@ -2681,26 +2928,33 @@
 </div>
 
 <div class="topbar">
-  <div class="tabs" role="tablist">
+  <div class="tabs" role="tablist" aria-label="Hauptbereiche">
     <button id="tabFree" class="on" type="button"><span class="tab-ico">🎹 </span>Frei</button>
     <button id="tabLearn" type="button"><span class="tab-ico">🎯 </span>Üben</button>
     <button id="tabSheet" type="button"><span class="tab-ico">🎼 </span>Noten</button>
-    <button id="tabViz" type="button"><span class="tab-ico">🎬 </span>Studio</button>
-    <button id="tabMidi" type="button"><span class="tab-ico">🎛 </span>MIDI</button>
-    <button id="tabArchive" type="button"><span class="tab-ico">💾 </span>Archiv</button>
     <button id="tabLernen" type="button"><span class="tab-ico">📚 </span>Lernen</button>
   </div>
-  <span class="app-version" id="headVersion" role="status"
-        aria-label="Version v73" title="Version v73 · 22.12.2026, 18:27 Uhr">v73</span>
-  <button id="btnHelp" class="iconbtn" type="button" aria-label="Hilfe zu diesem Bereich" title="Hilfe">ℹ️</button>
-  <button id="btnMenu" class="iconbtn" type="button" aria-label="Menü" aria-expanded="false" title="Menü">⋮</button>
+  <div class="top-actions">
+    <div class="ui-mode-pill" role="group" aria-label="Ansicht: Simple oder Pro">
+      <button id="uiModeSimple" type="button" aria-pressed="true" title="Simple: nur das Nötigste – Lied, Start, Vorhören, Warten, Presets">Simple</button>
+      <button id="uiModePro" type="button" aria-pressed="false" title="Pro: Feineinstellungen direkt sichtbar (Tempo, Metronom, Loop, Klang …)">Pro</button>
+    </div>
+    <button id="tabMidi" class="midi-top-btn" type="button" aria-label="MIDI-Einstellungen öffnen" title="MIDI / Casio: verbinden, Instrument, Lautstärke"><span aria-hidden="true">🔌</span><span class="midi-top-label">MIDI</span><span class="midi-top-dot" id="midiTopDot" aria-hidden="true"></span></button>
+    <button id="btnMenu" class="iconbtn" type="button" aria-label="Menü: Archiv, Studio, Einstellungen, Hilfe" aria-expanded="false" title="Menü">⋮</button>
+  </div>
   <div class="menu-pop hidden" id="menuPop" role="menu">
+    <button id="tabArchive" type="button" role="menuitem">💾 Archiv</button>
+    <button id="tabViz" type="button" role="menuitem">🎬 Studio</button>
     <button id="tabSources" type="button" role="menuitem">📚 Quellen</button>
+    <div class="menu-sep" aria-hidden="true"></div>
     <button id="btnLabels" class="on" type="button" aria-pressed="true" role="menuitem" title="Notennamen auf den Tasten ein/aus">Aa&nbsp; Notennamen</button>
-    <button id="btnReload" type="button" role="menuitem" title="Neu laden">🔄 Neu laden</button>
+    <button class="wake-toggle" type="button" aria-pressed="false" role="menuitem" title="Bildschirm wach halten – verhindert, dass der Bildschirm ausgeht und die Musik stoppt">☀️ Wach halten</button>
+    <span class="wake-status menu-wake-status" role="status"></span>
     <button id="btnLite" type="button" role="menuitem" aria-pressed="false" title="Lite-Modus für schwache Geräte (Fire HD): keine Schatten, Filter und Animationen, flache Farben">🐢 Lite-Modus</button>
     <button id="btnLiteSoundMenu" class="lite-sound-toggle" type="button" role="menuitem" aria-pressed="true" title="Einfacher Ton im Lite-Modus (ein Oszillator, keine Effekte): Antippen schaltet ihn aus – Anzeige und MIDI ans Casio gehen weiter.">🔊 Ton an</button>
-    <div class="menu-version" id="menuVersion">Version v73 · 22.12.2026, 18:27 Uhr</div>
+    <button id="btnHelp" type="button" role="menuitem" aria-label="Hilfe und Tipps öffnen" title="Hilfe &amp; Tipps">ℹ️ Hilfe &amp; Tipps</button>
+    <button id="btnReload" type="button" role="menuitem" title="Neu laden">🔄 Neu laden</button>
+    <div class="menu-version" id="menuVersion">Version v74 · 23.12.2026, 09:26 Uhr</div>
   </div>
 </div>
 
@@ -2713,7 +2967,7 @@
         <div class="small" id="lastNoteSub">Taste antippen!</div>
       </div>
       <div class="spacer"></div>
-      <label class="hear-label">Hören
+      <label class="hear-label pro-only">Hören
         <select class="mini-select hear-select" aria-label="Hören: welche Hand beim Abspielen erklingt"
           title="Welche Hand beim Abspielen/Vorspielen erklingt – gilt überall und wird gespeichert">
           <option value="both">Beide</option>
@@ -2722,7 +2976,7 @@
           <option value="none">Keine</option>
         </select>
       </label>
-      <button class="chip wake-toggle" type="button" aria-pressed="false" title="Bildschirm wach halten – verhindert, dass der Bildschirm ausgeht und die Musik stoppt">☀️ Wach</button>
+      <button class="chip wake-toggle pro-only" type="button" aria-pressed="false" title="Bildschirm wach halten – verhindert, dass der Bildschirm ausgeht und die Musik stoppt">☀️ Wach</button>
       <button class="chip" id="btnFocus" type="button" aria-pressed="false"
         title="Steuerleiste ein-/ausklappen, damit die Klaviertastatur mehr Platz hat">⛶ Fokus</button>
       <button class="chip lite-sound-toggle" id="btnLiteSound" type="button" aria-pressed="true"
@@ -2743,7 +2997,7 @@
           <button class="chip" id="octDown" type="button" aria-label="Eine Oktave tiefer" title="Eine Oktave tiefer">−</button>
           <span class="octval" id="octVal">C4 – C6</span>
           <button class="chip" id="octUp" type="button" aria-label="Eine Oktave höher" title="Eine Oktave höher">+</button>
-          <select class="oct-count" aria-label="Anzahl der Oktaven auf der Bildschirmtastatur" title="Wie viele Oktaven die Bildschirmtastatur zeigt">
+          <select class="oct-count pro-only" aria-label="Anzahl der Oktaven auf der Bildschirmtastatur" title="Wie viele Oktaven die Bildschirmtastatur zeigt">
             <option value="auto">Auto</option>
             <option value="1.5">1½ Oktaven</option>
             <option value="2">2 Oktaven</option>
@@ -2759,7 +3013,7 @@
           <button class="chip" id="btnRec" type="button"><span class="rec-dot"></span>Rec</button>
           <button class="chip" id="btnPlayRec" type="button" disabled title="Aufnahme abspielen">▶ Hören</button>
           <button class="chip" id="btnDelRec" type="button" disabled aria-label="Aufnahme löschen" title="Aufnahme löschen">🗑</button>
-          <button class="chip" id="btnOpenArchive" type="button" title="Aufnahme speichern / Archiv öffnen">💾 Archiv</button>
+          <button class="chip rec-archive-btn" id="btnOpenArchive" type="button" title="Aufnahme speichern / Archiv öffnen">💾 Archiv</button>
         </div>
         <span class="rec-info" id="recInfo"></span>
       </div>
@@ -2799,12 +3053,12 @@
           Flöte, Trompete, Chor oder Synth. Alle Klänge werden synthetisiert
           (keine Dateien, keine echten Samples) und gelten überall beim
           Abspielen, Vorhören, im Viewer/Band und Studio. Am Casio bleibt
-          alles wie bisher: dort wählst du im MIDI-Tab aus 128
+          alles wie bisher: dort wählst du über 🔌 MIDI aus 128
           General-MIDI-Instrumenten.</p>
       </details>
       <details class="help-details">
         <summary>🎛 Casio Digital Piano anschließen?</summary>
-        <p>Oben auf <b>MIDI</b> tippen: dort verbinden, Instrument und Lautstärke fürs Casio wählen
+        <p>Oben auf <b>🔌 MIDI</b> tippen: dort verbinden, Instrument und Lautstärke fürs Casio wählen
           (auch bei defektem Drehschalter) und den Schalter <b>„Am Piano spielen mit
           App-Instrument“</b> einschalten – dann klingt auch das eigene Spielen am Piano im
           gewählten Instrument.</p>
@@ -2818,7 +3072,44 @@
   <section class="panel hidden" id="panelLearn">
     <button class="piece-pick-btn" id="learnPieceBtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="readerPicker" aria-label="Stück zum Nachspielen auswählen" title="Lied auswählen (alle Stücke inkl. Archiv/Import, mit Suche)"><span aria-hidden="true">🎵</span><span class="piece-pick-title">Lied auswählen</span><span class="piece-pick-chev" aria-hidden="true">▾</span></button>
     <div class="piece-info" id="pieceInfoLearn"></div>
-    <div class="setlist" aria-label="Heiligabend-Setlist: sechs Weihnachtslieder in Spielreihenfolge">
+    <div class="version-row hidden" id="learnVersionRow" role="group" aria-label="Fassung wählen: Einfach oder Original">
+      <span class="lbl">Fassung</span>
+      <button class="chip on" id="learnVerSimple" type="button" aria-pressed="true"
+        title="Einfache Fassung: Melodie + einfache linke Hand">🧸 Einfach</button>
+      <button class="chip" id="learnVerOriginal" type="button" aria-pressed="false"
+        title="Originalsatz: beide Hände wie in der Ausgabe (wird in Lite erst beim Antippen geladen)">🎼 Original</button>
+      <span class="version-hint" id="learnVersionHint"></span>
+    </div>
+    <div class="preset-block">
+      <div class="preset-row" role="group" aria-label="Übe-Preset wählen">
+        <button type="button" data-preset="lernen" aria-pressed="false" title="Warten an, Tasten-Ansicht, Fingerzahlen an, Tempo 80 %, beide Hände hören">🎯 Lernen</button>
+        <button type="button" data-preset="band" aria-pressed="false" title="Notenband mit roter Linie, Warten an, beide Hände hören, Akkorde an">🎼 Band</button>
+        <button type="button" data-preset="viewer" aria-pressed="false" title="Seitenweiser Noten-Viewer, Warten aus – freies Spielen am E-Piano">📖 Viewer</button>
+        <button type="button" data-preset="nurich" aria-pressed="false" title="Hören: Keine, Warten aus – echtes Durchspielen">🎧 Nur ich</button>
+        <button type="button" data-preset="custom" id="presetCustom" class="hidden" aria-pressed="false" title="Dein gespeichertes Preset">⭐ Eigenes</button>
+        <button type="button" id="presetSave" class="preset-save pro-only" title="Aktuelle Kombination als eigenes Preset speichern">＋ Preset</button>
+      </div>
+      <div class="preset-hint" id="presetHint">Preset wählen – oder einfach ▶ Start.</div>
+    </div>
+    <div class="learn-main">
+      <button class="bigbtn" id="btnStart" type="button">▶ Start</button>
+      <button class="bigbtn secondary" id="btnPreview" type="button">▶ Vorhören</button>
+      <button class="chip" id="btnWaitMode" type="button" aria-pressed="false"
+        title="Warte-Modus: Das Stück hält an jeder Note / jedem Akkord an, bis die richtige(n) Taste(n) gedrückt werden. Aus = das Stück läuft im Tempo weiter.">⏸ Warten</button>
+      <button class="chip" id="btnLearnOptions" type="button" aria-expanded="false"
+        aria-controls="learnOptions" aria-label="Feineinstellungen" title="Feineinstellungen: Tempo, Metronom, Loop, Hände, Klang, Anzeige">⚙</button>
+    </div>
+    <div class="learn-focus-bar" id="learnFocusBar" hidden>
+      <button id="learnFocusStop" type="button">⏹ Stopp</button>
+      <button id="learnFocusPause" type="button">⏸ Pause</button>
+      <span id="learnFocusInfo">Takt – · Tempo –</span>
+      <button id="learnFocusOptions" type="button" aria-label="Feineinstellungen" title="Feineinstellungen">⚙</button>
+    </div>
+    <div class="learn-casio-row">
+      <button class="chip" id="learnCasioChip" type="button"
+        title="Casio-Status: antippen zum Verbinden bzw. Geräte erneut suchen. Die zuletzt erkannte Casio-Note steht daneben – so siehst du sofort, ob deine Anschläge ankommen. Alternativ einfach die Bildschirmtasten unten antippen, das zählt gleichwertig."><span class="dot" aria-hidden="true"></span><span id="learnCasioText">Casio: nicht verbunden – antippen zum Verbinden</span> <span class="last" id="learnCasioLast">· zuletzt: –</span></button>
+    </div>
+    <div class="setlist pro-only" aria-label="Heiligabend-Setlist: sechs Weihnachtslieder in Spielreihenfolge">
       <div class="setlist-head"><b>🎄 Heiligabend-Setlist</b><span>6 Lieder · leicht → Stille Nacht · antippen öffnet das Stück</span></div>
       <div class="setlist-grid">
         <button class="setlist-item" type="button" data-piece-id="alle-jahre-wieder" aria-label="1. Alle Jahre wieder öffnen"><span class="setlist-num" aria-hidden="true">1</span><span class="setlist-main"><span class="setlist-title">Alle Jahre wieder</span><span class="setlist-tag">Leicht · Einstieg</span></span><span class="setlist-check" aria-hidden="true">✓</span></button>
@@ -2829,119 +3120,124 @@
         <button class="setlist-item" type="button" data-piece-id="stille-nacht" aria-label="6. Stille Nacht öffnen"><span class="setlist-num" aria-hidden="true">6</span><span class="setlist-main"><span class="setlist-title">Stille Nacht</span><span class="setlist-tag">🌙 Ruhiger Schluss</span></span><span class="setlist-check" aria-hidden="true">✓</span></button>
       </div>
     </div>
-    <div class="version-row hidden" id="learnVersionRow" role="group" aria-label="Fassung wählen: Einfach oder Original">
-      <span class="lbl">Fassung</span>
-      <button class="chip on" id="learnVerSimple" type="button" aria-pressed="true"
-        title="Einfache Fassung: Melodie + einfache linke Hand">🧸 Einfach</button>
-      <button class="chip" id="learnVerOriginal" type="button" aria-pressed="false"
-        title="Originalsatz: beide Hände wie in der Ausgabe (wird in Lite erst beim Antippen geladen)">🎼 Original</button>
-      <span class="version-hint" id="learnVersionHint"></span>
-    </div>
-    <div class="learn-main">
-      <button class="bigbtn" id="btnStart" type="button">▶ Start</button>
-      <button class="bigbtn secondary" id="btnPreview" type="button">▶ Vorhören</button>
-    </div>
-    <div class="learn-casio-row">
-      <button class="chip" id="learnCasioChip" type="button"
-        title="Casio-Status: antippen zum Verbinden bzw. Geräte erneut suchen. Die zuletzt erkannte Casio-Note steht daneben – so siehst du sofort, ob deine Anschläge ankommen. Alternativ einfach die Bildschirmtasten unten antippen, das zählt gleichwertig."><span class="dot" aria-hidden="true"></span><span id="learnCasioText">Casio: nicht verbunden – antippen zum Verbinden</span> <span class="last" id="learnCasioLast">· zuletzt: –</span></button>
-    </div>
-    <div class="icon-row" aria-label="Übe-Funktionen">
-      <label class="tempo">Tempo
-        <input type="range" id="tempo" min="40" max="200" value="100" step="1">
-        <span id="tempoVal">100</span>
-      </label>
-      <button class="chip" id="btnWaitMode" type="button" aria-pressed="false"
-        title="Warte-Modus: Das Stück hält an jeder Note / jedem Akkord an, bis die richtige(n) Taste(n) gedrückt werden. Aus = das Stück läuft im Tempo weiter.">⏸ Warten</button>
-      <button class="chip" id="btnMetronome" type="button" aria-pressed="false"
-        title="Metronom: dezenter Klick im Tempo und zur Taktart (Schlag 1 betont). Im Warte-Modus pausiert es beim Warten.">🥁 Metronom</button>
-      <span class="loop-ctl" role="group" aria-label="A-B-Loop: Stelle wiederholen">
-        <button class="chip" id="btnLoopA" type="button"
-          title="A: aktuellen Takt als Loop-Start setzen">A</button>
-        <input id="loopAInput" type="number" min="1" step="1" inputmode="numeric"
-          aria-label="Loop-Start (Takt)" placeholder="Takt">
-        <button class="chip" id="btnLoopB" type="button"
-          title="B: aktuellen Takt als Loop-Ende setzen">B</button>
-        <input id="loopBInput" type="number" min="1" step="1" inputmode="numeric"
-          aria-label="Loop-Ende (Takt)" placeholder="Takt">
-        <button class="chip" id="btnLoopOff" type="button"
-          title="A-B-Loop ausschalten">Loop aus</button>
-      </span>
-      <button class="chip" id="btnBandOpen" type="button"
-        title="Notenband-Ansicht: Klaviatur oben, großes Notenblatt darunter – die aktuellen Noten stehen an der Linie in der Mitte und warten, bis alle Ziel-Tasten richtig sind">🎼 Band</button>
-      <button class="chip" id="btnReaderOpenLearn" type="button"
-        title="Großer Noten-Viewer: seitenweise große Noten, mehrere Takte pro Zeile, Zoom-Regler unten – zum Alleinspielen am Klavier, mit Auto-Blättern beim Abspielen">📖 Viewer</button>
-      <button class="chip on fingering-toggle" id="btnLearnFingering" type="button" aria-pressed="true"
-        title="Fingerzahlen 1–5 anzeigen (1 = Daumen, 2 = Zeigefinger, 3 = Mittelfinger, 4 = Ringfinger, 5 = kleiner Finger): auf der Ziel-Taste hier und an den Noten in Band, Viewer und Notenblatt. Automatischer Vorschlag aus der Handlage, kein offizieller Fingersatz.">🖐 Finger</button>
-      <button class="chip" id="btnLearnOptions" type="button" aria-expanded="false"
-        aria-controls="learnOptions" title="Weitere Einstellungen">⚙ Optionen</button>
-      <span class="loop-info" id="loopInfo" role="status"></span>
-      <span class="learn-best" id="learnBest"></span>
-    </div>
-    <div class="options-panel hidden" id="learnOptions">
+    <div class="options-panel hidden" id="learnOptions" aria-label="Feineinstellungen">
+      <div class="drawer-head"><b>Feineinstellungen</b><button id="learnOptionsClose" type="button" aria-label="Feineinstellungen schließen">✕</button></div>
+      <div class="opt-group">
+        <h4>Tempo &amp; Takt</h4>
+        <div class="opt-row">
+          <label class="tempo">Tempo
+            <input type="range" id="tempo" min="40" max="200" value="100" step="1" aria-label="Tempo in BPM">
+            <span id="tempoVal">100</span>
+          </label>
+          <button class="chip" id="btnMetronome" type="button" aria-pressed="false"
+            title="Metronom: dezenter Klick im Tempo und zur Taktart (Schlag 1 betont). Im Warte-Modus pausiert es beim Warten.">Metronom</button>
+          <button class="chip" id="btnCountIn" type="button" aria-pressed="false"
+            title="Vor dem Start 1–2–3–4 im gewählten Tempo vorzählen.">Vorzählen</button>
+        </div>
+        <div class="opt-row">
+          <span class="lbl">A-B-Loop</span>
+          <span class="loop-ctl" role="group" aria-label="A-B-Loop: Stelle wiederholen">
+            <button class="chip" id="btnLoopA" type="button"
+              title="A: aktuellen Takt als Loop-Start setzen">A</button>
+            <input id="loopAInput" type="number" min="1" step="1" inputmode="numeric"
+              aria-label="Loop-Start (Takt)" placeholder="Takt">
+            <button class="chip" id="btnLoopB" type="button"
+              title="B: aktuellen Takt als Loop-Ende setzen">B</button>
+            <input id="loopBInput" type="number" min="1" step="1" inputmode="numeric"
+              aria-label="Loop-Ende (Takt)" placeholder="Takt">
+            <button class="chip" id="btnLoopOff" type="button"
+              title="A-B-Loop ausschalten">Loop aus</button>
+          </span>
+          <button class="chip" id="btnAutoTempo" type="button" aria-pressed="false"
+            title="Auto-Tempo im Loop: startet bei 80 % des Zieltempos und wird nach jedem fehlerfreien Durchlauf 5 % schneller, bis 100 %.">Auto-Tempo</button>
+          <span class="loop-info" id="loopInfo" role="status"></span>
+        </div>
+      </div>
+      <div class="opt-group">
+        <h4>Hände &amp; Klang</h4>
+        <div class="opt-row"><span class="lbl">Hören</span>
+          <label class="tempo hear-wrap">
+            <select class="mini-select hear-select" aria-label="Hören: welche Hand beim Vorspielen und als Begleitung erklingt"
+              title="Welche Hand beim Vorspielen/Abspielen und als automatische Begleitung erklingt. Keine = nur selbst spielen. Gilt überall und wird gespeichert.">
+              <option value="both">Beide Hände</option>
+              <option value="right">Nur rechts</option>
+              <option value="left">Nur links</option>
+              <option value="none">Keine (nur selbst)</option>
+            </select>
+          </label>
+          <span class="hand-legend" aria-label="Farben: gold mit Dreieck ist die rechte Hand, blau mit Raute die linke Hand">
+            <span><span class="sw sw-rh" aria-hidden="true">▼</span>Rechts</span>
+            <span><span class="sw sw-lh" aria-hidden="true">◆</span>Links</span>
+          </span>
+        </div>
+        <div class="opt-row"><span class="lbl">Klang</span>
+          <label class="sound-sel" title="Instrument rechte Hand (gold)"><span class="hand-r">R▼</span><select class="mini-select sound-select" data-hand="rh" aria-label="Instrument rechte Hand"></select></label>
+          <label class="sound-sel" title="Instrument linke Hand (blau)"><span class="hand-l">L◆</span><select class="mini-select sound-select" data-hand="bass" aria-label="Instrument linke Hand"></select></label>
+        </div>
+        <div class="opt-row"><span class="lbl">Klanglänge</span>
+          <span class="filter-row" role="group" aria-label="Klanglänge: wie lange Töne nachklingen (Sustain/Pedal-Effekt)">
+            <button class="chip sound-length-chip" type="button" data-length="short" aria-pressed="false"
+              title="Kurz: Töne enden wie bisher knapp am Notenende">Kurz</button>
+            <button class="chip sound-length-chip on" type="button" data-length="normal" aria-pressed="true"
+              title="Normal: Töne klingen legato bis zur nächsten Note und etwas darüber hinaus nach (Pedal-Effekt) – Standard">Normal</button>
+            <button class="chip sound-length-chip" type="button" data-length="long" aria-pressed="false"
+              title="Lang: deutlicher Nachklang wie mit gehaltenem Pedal, z. B. für Canon in D">Lang</button>
+          </span>
+          <span class="hint" style="margin:0">Nachklang wie Pedal</span>
+        </div>
+        <div class="opt-row"><span class="lbl">Anzeige</span>
+          <button class="chip on fingering-toggle" id="btnLearnFingering" type="button" aria-pressed="true"
+            title="Fingerzahlen 1–5 anzeigen (1 = Daumen … 5 = kleiner Finger): auf der Ziel-Taste und an den Noten. Automatischer Vorschlag, kein offizieller Fingersatz.">Fingerzahlen</button>
+          <button class="chip on chords-toggle" id="btnLearnChords" type="button" aria-pressed="true"
+            title="Akkordnamen über dem System anzeigen (Band, Viewer, Notenblatt)">Akkorde</button>
+        </div>
+      </div>
+      <div class="opt-group">
+        <h4>Anzeige</h4>
+        <div class="opt-row"><span class="lbl">Ansicht</span>
+          <span class="view-seg" role="group" aria-label="Ansicht: Tasten, Band oder Viewer">
+            <button class="chip on" id="viewKeys" type="button" aria-pressed="true" title="Tasten-Ansicht: Ziel-Tasten auf der Klaviatur">Tasten</button>
+            <button class="chip" id="btnBandOpen" type="button"
+              title="Notenband-Ansicht: Klaviatur oben, großes Notenblatt darunter – die aktuellen Noten stehen an der Linie in der Mitte und warten, bis alle Ziel-Tasten richtig sind">🎼 Band</button>
+            <button class="chip" id="btnReaderOpenLearn" type="button"
+              title="Großer Noten-Viewer: seitenweise große Noten, mehrere Takte pro Zeile, Zoom-Regler unten – zum Alleinspielen am Klavier, mit Auto-Blättern beim Abspielen">📖 Viewer</button>
+          </span>
+        </div>
+        <div class="opt-row"><span class="lbl">Links</span>
+          <label class="tempo">
+            <select class="mini-select" id="lhModeSelect" aria-label="Linke Hand beim Nachspielen"
+              title="Linke Hand: automatisch als Begleitung spielen, selbst mitspielen (beide Hände nacheinander) oder aus – nur rechte Hand Melodie">
+              <option value="auto">Auto</option>
+              <option value="both">Mitspielen</option>
+              <option value="off">Aus</option>
+            </select>
+          </label>
+          <span class="lbl">Oktaven</span>
+          <label class="tempo">
+            <select class="oct-count" aria-label="Anzahl der Oktaven auf der Bildschirmtastatur" title="Wie viele Oktaven die Bildschirmtastatur zeigt">
+              <option value="auto">Auto</option>
+              <option value="1.5">1½ Oktaven</option>
+              <option value="2">2 Oktaven</option>
+              <option value="3">3 Oktaven</option>
+              <option value="4">4 Oktaven</option>
+              <option value="5">5 Oktaven</option>
+            </select>
+          </label>
+        </div>
+        <div class="opt-row">
+          <button class="chip wake-toggle" type="button" aria-pressed="false" title="Bildschirm wach halten – verhindert, dass der Bildschirm ausgeht und die Musik stoppt">☀️ Wach halten</button>
+          <span class="wake-status" role="status"></span>
+        </div>
+      </div>
       <div class="section-row" id="sectionRow"></div>
-      <div class="opt-row"><span class="lbl">Hören</span>
-        <label class="tempo hear-wrap">
-          <select class="mini-select hear-select" aria-label="Hören: welche Hand beim Vorspielen und als Begleitung erklingt"
-            title="Welche Hand beim Vorspielen/Abspielen und als automatische Begleitung erklingt. Keine = nur selbst spielen. Gilt überall und wird gespeichert.">
-            <option value="both">Beide Hände</option>
-            <option value="right">Nur rechts</option>
-            <option value="left">Nur links</option>
-            <option value="none">Keine (nur selbst)</option>
-          </select>
-        </label>
-        <span class="hand-legend" aria-label="Farben: gold mit Dreieck ist die rechte Hand, blau mit Raute die linke Hand">
-          <span><span class="sw sw-rh" aria-hidden="true">▼</span>Rechts</span>
-          <span><span class="sw sw-lh" aria-hidden="true">◆</span>Links</span>
-        </span>
-      </div>
-      <div class="opt-row"><span class="lbl">Klang</span>
-        <label class="sound-sel" title="Instrument rechte Hand (gold)"><span class="hand-r">R▼</span><select class="mini-select sound-select" data-hand="rh" aria-label="Instrument rechte Hand"></select></label>
-        <label class="sound-sel" title="Instrument linke Hand (blau)"><span class="hand-l">L◆</span><select class="mini-select sound-select" data-hand="bass" aria-label="Instrument linke Hand"></select></label>
-      </div>
-      <div class="opt-row"><span class="lbl">Klanglänge</span>
-        <span class="filter-row" role="group" aria-label="Klanglänge: wie lange Töne nachklingen (Sustain/Pedal-Effekt)">
-          <button class="chip sound-length-chip" type="button" data-length="short" aria-pressed="false"
-            title="Kurz: Töne enden wie bisher knapp am Notenende">Kurz</button>
-          <button class="chip sound-length-chip on" type="button" data-length="normal" aria-pressed="true"
-            title="Normal: Töne klingen legato bis zur nächsten Note und etwas darüber hinaus nach (Pedal-Effekt) – Standard">Normal</button>
-          <button class="chip sound-length-chip" type="button" data-length="long" aria-pressed="false"
-            title="Lang: deutlicher Nachklang wie mit gehaltenem Pedal, z. B. für Canon in D">Lang</button>
-        </span>
-        <span class="hint" style="margin:0">Nachklang wie Pedal – gilt Üben, Vorhören, Abspielen, Studio, Viewer &amp; Band</span>
-      </div>
-      <div class="opt-row"><span class="lbl">Links</span>
-        <label class="tempo">
-          <select class="mini-select" id="lhModeSelect" aria-label="Linke Hand beim Nachspielen"
-            title="Linke Hand: automatisch als Begleitung spielen, selbst mitspielen (beide Hände nacheinander) oder aus – nur rechte Hand Melodie">
-            <option value="auto">Auto</option>
-            <option value="both">Mitspielen</option>
-            <option value="off">Aus</option>
-          </select>
-        </label>
-        <span class="lbl">Tasten</span>
-        <label class="tempo">
-          <select class="oct-count" aria-label="Anzahl der Oktaven auf der Bildschirmtastatur" title="Wie viele Oktaven die Bildschirmtastatur zeigt">
-            <option value="auto">Auto</option>
-            <option value="1.5">1½ Oktaven</option>
-            <option value="2">2 Oktaven</option>
-            <option value="3">3 Oktaven</option>
-            <option value="4">4 Oktaven</option>
-            <option value="5">5 Oktaven</option>
-          </select>
-        </label>
-      </div>
       <div class="opt-row">
-        <button class="chip" id="btnCountIn" type="button" aria-pressed="false"
-          title="Vor dem Start 1–2–3–4 im gewählten Tempo vorzählen.">⏱ Vorzählen</button>
-        <button class="chip" id="btnAutoTempo" type="button" aria-pressed="false"
-          title="Auto-Tempo im Loop: startet bei 80 % des Zieltempos und wird nach jedem fehlerfreien Durchlauf 5 % schneller, bis 100 %.">🐢→🐇 Auto-Tempo</button>
-        <button class="chip wake-toggle" type="button" aria-pressed="false" title="Bildschirm wach halten – verhindert, dass der Bildschirm ausgeht und die Musik stoppt">☀️ Wach halten</button>
+        <span class="learn-best" id="learnBest"></span>
         <button class="chip hidden" id="btnCustomExportLearn" type="button" title="Ausgewähltes eigenes Stück als MIDI-Datei herunterladen (Tempo wie oben eingestellt, beide Hände)">⬇ MIDI</button>
         <button class="chip hidden" id="btnCustomArchiveLearn" type="button" title="Ausgewähltes eigenes Stück ins Archiv speichern – erscheint im Archiv und im Nachspielen">💾 Archiv</button>
-        <span class="wake-status" role="status"></span>
       </div>
       <div class="source-line" id="pieceSourceLearn"></div>
     </div>
+    <div class="drawer-backdrop hidden" id="learnDrawerBackdrop"></div>
     <div class="progress" role="progressbar" aria-label="Fortschritt im Stück"
       aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="learnProgress">
       <div id="progFill"></div></div>
@@ -2953,6 +3249,28 @@
       <span>Serie <b id="statStreak">0</b> 🔥</span>
     </div>
     <div class="message" id="learnMsg">Stück wählen und ▶ Start – gold ▼ rechts, blau ◆ links, Zahl auf der Taste = Finger (1 Daumen … 5 kleiner Finger).</div>
+    <details class="help-details">
+      <summary>Simple / Pro, Presets &amp; Fokus-Modus</summary>
+      <p><b>Simple</b> (oben rechts) zeigt nur das Nötigste: Lied,
+        <b>▶ Start</b>, <b>▶ Vorhören</b>, <b>⏸ Warten</b> und die
+        <b>Presets</b>. <b>Pro</b> blendet die Feineinstellungen direkt
+        ein; im Simple-Modus liegen sie hinter dem <b>⚙</b>-Knopf
+        (Tempo &amp; Takt, Hände &amp; Klang, Anzeige). Die Wahl wird
+        auf diesem Gerät gespeichert.</p>
+      <p><b>Presets:</b> <b>🎯 Lernen</b> = Warten an, Tasten-Ansicht,
+        Fingerzahlen an, Tempo 80 %, beide Hände hören.
+        <b>🎼 Band</b> = Notenband mit roter Linie, Warten an,
+        Akkorde an. <b>📖 Viewer</b> = große Noten ohne Warten.
+        <b>🎧 Nur ich</b> = Hören: Keine, Warten aus – echtes
+        Durchspielen. Im Pro-Modus speichert <b>＋ Preset</b> deine
+        aktuelle Kombination als <b>⭐ Eigenes</b>.</p>
+      <p>Beim Spielen klappt die Konfiguration automatisch ein
+        (<b>Fokus-Modus</b>): Übrig bleiben <b>⏹ Stopp</b>,
+        <b>⏸ Pause</b>, Takt/Tempo und <b>⚙</b> – so hat die
+        Klaviatur maximale Höhe. Archiv, Studio und Quellen liegen
+        im <b>⋮</b>-Menü oben rechts, MIDI hinter dem
+        <b>🔌 MIDI</b>-Knopf (grüner Punkt = Casio verbunden).</p>
+    </details>
     <details class="help-details">
       <summary>ℹ️ Üben: Warten, Metronom, Loop, Band &amp; Viewer</summary>
       <p><b>▶ Start</b> spielt das Stück zum Nachspielen: Ziel-Tasten leuchten
@@ -2985,7 +3303,7 @@
         <b>⚙ Optionen</b> stehen Abschnitt, <b>Hören</b> (Beide | R▼ | L◆ | Aus), Klang pro Hand,
         linke Hand (Auto / Mitspielen / Aus), Tasten-Oktaven und Wach halten.
         Sterne und Bestleistung pro Stück werden gespeichert.
-        <b>🎄 Heiligabend-Setlist</b> (oben in Üben und Noten):
+        <b>🎄 Heiligabend-Setlist</b> (Karte oben in 📚 Lernen, im Pro-Modus auch in Üben und Noten):
         sechs Weihnachtslieder in Spielreihenfolge vom leichten
         Einstieg bis „Stille Nacht“ zum Schluss – antippen öffnet
         das Stück direkt hier.</p>
@@ -3012,13 +3330,18 @@
   </section>
 
   <!-- Notenblatt -->
-  <section class="panel hidden" id="panelSheet">
+  <section class="panel hidden" id="panelSheet" data-ui-mode="read">
     <div class="sheet-toprow">
       <button class="piece-pick-btn" id="sheetPieceBtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="readerPicker" aria-label="Stück für das Notenblatt auswählen" title="Lied auswählen (alle Stücke inkl. Archiv/Import, mit Suche)"><span aria-hidden="true">🎵</span><span class="piece-pick-title">Lied auswählen</span><span class="piece-pick-chev" aria-hidden="true">▾</span></button>
       <button id="btnFullscreen" type="button" title="Großer Noten-Viewer: seitenweise große Noten, mehrere Takte pro Zeile, Zoom-Regler unten – zum Alleinspielen am Klavier, Auto-Blättern beim Abspielen, wischen oder Rand tippen zum Blättern">📖 Viewer</button>
-      <button id="btnEditor" type="button" title="Noten-Editor: Note antippen und Tonhöhe, Dauer, Pause, Akkorde und Takte bearbeiten. Originale bleiben unverändert – bearbeitet wird eine Kopie als eigenes Stück.">✏️ Editor</button>
+      <button id="btnEditor" class="sr-only-btn" type="button" aria-hidden="true" tabindex="-1" title="Noten-Editor: Note antippen und Tonhöhe, Dauer, Pause, Akkorde und Takte bearbeiten. Originale bleiben unverändert – bearbeitet wird eine Kopie als eigenes Stück.">✏️ Editor</button>
     </div>
-    <div class="setlist" aria-label="Heiligabend-Setlist: sechs Weihnachtslieder in Spielreihenfolge">
+    <div class="sheet-mode-seg" role="group" aria-label="Noten-Modus: Lesen, Editor oder Eigenes Stück">
+      <button type="button" data-sheet-mode="read" class="on" aria-pressed="true">📖 Lesen</button>
+      <button type="button" data-sheet-mode="editor" aria-pressed="false">✏️ Editor</button>
+      <button type="button" data-sheet-mode="custom" aria-pressed="false">＋ Eigenes Stück</button>
+    </div>
+    <div class="setlist pro-only" aria-label="Heiligabend-Setlist: sechs Weihnachtslieder in Spielreihenfolge">
       <div class="setlist-head"><b>🎄 Heiligabend-Setlist</b><span>6 Lieder · leicht → Stille Nacht · antippen öffnet das Stück</span></div>
       <div class="setlist-grid">
         <button class="setlist-item" type="button" data-piece-id="alle-jahre-wieder" aria-label="1. Alle Jahre wieder öffnen"><span class="setlist-num" aria-hidden="true">1</span><span class="setlist-main"><span class="setlist-title">Alle Jahre wieder</span><span class="setlist-tag">Leicht · Einstieg</span></span><span class="setlist-check" aria-hidden="true">✓</span></button>
@@ -3041,7 +3364,7 @@
       <span id="fsTitle"></span>
       <button class="bigbtn" id="btnSheetPlay" type="button">▶ Abspielen</button>
       <label class="tempo">Tempo
-        <input type="range" id="sheetTempo" min="20" max="300" value="100" step="1">
+        <input type="range" id="sheetTempo" min="20" max="300" value="100" step="1" aria-label="Tempo in BPM">
         <span id="sheetTempoVal">100</span>
       </label>
       <span class="row" style="gap:4px">
@@ -3049,13 +3372,13 @@
         <span class="zoomval" id="zoomVal">100%</span>
         <button class="chip" id="zoomIn" type="button" aria-label="Noten größer">+</button>
       </span>
-      <button class="chip on" id="btnSheetNames" type="button" aria-pressed="true">Namen</button>
+      <button class="chip on pro-only" id="btnSheetNames" type="button" aria-pressed="true">Namen</button>
       <button class="chip on chords-toggle" id="btnSheetChords" type="button" aria-pressed="true"
         title="Akkordnamen über dem System anzeigen (erkannt pro Takt: Dur, Moll, 7, maj7, sus, dim)">Akkorde</button>
       <button class="chip on fingering-toggle" id="btnSheetFingering" type="button" aria-pressed="true"
         title="Fingerzahlen 1–5 an den Noten anzeigen (1 = Daumen … 5 = kleiner Finger, rechts gold über, links blau unter der Note). Automatischer Vorschlag aus der Handlage, kein offizieller Fingersatz.">🖐 Finger</button>
-      <button class="chip" id="btnSheetMidi" type="button" title="Klangziel umschalten: App, MIDI-Piano oder beides (verbinden im MIDI-Tab)">🔊 App</button>
-      <label class="hear-label">Hören
+      <button class="chip pro-only" id="btnSheetMidi" type="button" title="Klangziel umschalten: App, MIDI-Piano oder beides (verbinden über 🔌 MIDI)">🔊 App</button>
+      <label class="hear-label pro-only">Hören
         <select class="mini-select hear-select" aria-label="Hören: welche Hand beim Abspielen erklingt"
           title="Welche Hand beim Abspielen erklingt – Keine = stumm mitlaufende Noten zum Selberspielen. Gilt überall und wird gespeichert.">
           <option value="both">Beide Hände</option>
@@ -3064,7 +3387,7 @@
           <option value="none">Keine (nur selbst)</option>
         </select>
       </label>
-      <button class="chip wake-toggle" type="button" aria-pressed="false" title="Verhindert, dass der Bildschirm ausgeht und die Musik stoppt">☀️ Wach halten</button>
+      <button class="chip wake-toggle pro-only" type="button" aria-pressed="false" title="Verhindert, dass der Bildschirm ausgeht und die Musik stoppt">☀️ Wach halten</button>
       <button class="chip hidden" id="btnCloseFullscreen" type="button">✕</button>
       <span class="wake-status" role="status"></span>
     </div>
@@ -3127,7 +3450,7 @@
       <div class="ed-row">
         <span class="ed-lbl">Vorschau</span>
         <button class="chip" id="edPlay" type="button" title="Bearbeiteten Stand abspielen">▶ Abspielen</button>
-        <button class="chip" id="edLearn" type="button" title="Bearbeiteten Stand im Üben-Tab nachspielen">Üben</button>
+        <button class="chip" id="edLearn" type="button" title="Bearbeiteten Stand in 🎯 Üben nachspielen">Üben</button>
         <button class="chip" id="edViewer" type="button" title="Bearbeiteten Stand im großen Noten-Viewer öffnen">Viewer</button>
         <button class="chip" id="edBand" type="button" title="Bearbeiteten Stand im Notenband öffnen">Band</button>
         <button class="chip" id="edArchive" type="button" title="Als eigenes Stück ins Archiv speichern">Archiv</button>
@@ -3186,7 +3509,7 @@
         Stück gespeichert (auch im Backup) – das Original bleibt unverändert,
         bearbeitet wird immer eine Kopie. <b>Archiv</b> legt den Stand zusätzlich
         ins Archiv, <b>⬇ MIDI</b> lädt ihn als MIDI-Datei herunter.</p>
-      <p>Zum <b>Nachspielen</b> gibt es im Tab „Nachspielen“ die <b>🎼 Notenband-Ansicht</b>: Klaviatur oben (Ziel-Tasten gold ▼ rechts, blau ◆ links), großes Notenblatt darunter als Band. Die aktuellen Noten stehen immer an der roten Linie in der Mitte, vergangene links, kommende rechts – und das Band <b>wartet dort, bis alle Ziel-Tasten beider Hände richtig gedrückt sind</b>, erst dann wandert es weiter. Falsche Tasten lassen es stehen bleiben. Auch hier stellt der <b>Zoom-Regler</b> unten ein, wie viele Takte im Band sichtbar sind (kleiner = mehr Takte, größer = größere Noten); die Einstellung wird gespeichert.</p>
+      <p>Zum <b>Nachspielen</b> gibt es in 🎯 Üben die <b>🎼 Notenband-Ansicht</b>: Klaviatur oben (Ziel-Tasten gold ▼ rechts, blau ◆ links), großes Notenblatt darunter als Band. Die aktuellen Noten stehen immer an der roten Linie in der Mitte, vergangene links, kommende rechts – und das Band <b>wartet dort, bis alle Ziel-Tasten beider Hände richtig gedrückt sind</b>, erst dann wandert es weiter. Falsche Tasten lassen es stehen bleiben. Auch hier stellt der <b>Zoom-Regler</b> unten ein, wie viele Takte im Band sichtbar sind (kleiner = mehr Takte, größer = größere Noten); die Einstellung wird gespeichert.</p>
       <p><b>Akkorde:</b> Über dem oberen System steht pro Takt der erkannte
         Akkordname (z. B. <b>C</b>, <b>Am</b>, <b>F</b>, <b>G7</b>, auch
         maj7, sus2/sus4 und dim) – aus dem Zusammenklang beider Hände,
@@ -3217,15 +3540,17 @@
         eingefügt und der Cursor springt weiter, sodass du eine Melodie
         einfach einspielen kannst. Chip aus = das Casio klingt nur normal
         mit und schreibt nichts. Voraussetzung wie überall: Casio im
-        MIDI-Tab verbinden (Chrome/Android, USB-OTG).</p>
+        über 🔌 MIDI verbinden (Chrome/Android, USB-OTG).</p>
     </details>
   </section>
 
-  <!-- MIDI: Casio Digital Piano -->
-  <section class="panel hidden" id="panelMidi">
+  <!-- MIDI: Casio Digital Piano (Slide-in über der Ansicht) -->
+  <div class="midi-backdrop hidden" id="midiBackdrop"></div>
+  <section class="panel hidden" id="panelMidi" role="dialog" aria-label="MIDI-Einstellungen">
     <div class="midi-head">
         <span class="midi-status"><span class="midi-dot" id="midiDot"></span><span id="midiStatus">Nicht verbunden</span></span>
       <button class="bigbtn" id="btnMidiConnect" type="button">🔌 Verbinden</button>
+      <button class="chip" id="btnMidiClose" type="button" aria-label="MIDI-Einstellungen schließen">✕ Schließen</button>
     </div>
     <p class="midi-hint" id="midiHint" role="status" aria-live="polite" hidden></p>
     <div class="midi-card playmode-card" id="midiPlayCard">
@@ -3631,7 +3956,7 @@
         </div>
         <details class="help-details">
           <summary>ℹ️ Klangziel beim Abspielen</summary>
-          <p>Es gilt das Klangziel aus dem MIDI-Tab: <b>App</b>, <b>MIDI-Piano</b> oder
+          <p>Es gilt das Klangziel aus 🔌 MIDI: <b>App</b>, <b>MIDI-Piano</b> oder
             <b>beides</b>. Ans Casio gehen die Kanäle und Instrumente der Datei; in der App
             klingt alles in den gewählten App-Instrumenten pro Hand (Klavier, E-Piano, Orgel, Glocke, Streicher, Gitarre, Flöte, Trompete, Chor, Synth).</p>
         </details>
@@ -3777,7 +4102,7 @@
           </select>
           <span class="lbl">Klang</span>
           <button class="chip" id="vizSoundChip" type="button"
-            title="Klangziel umschalten: App, MIDI-Piano (Casio) oder beides – verbinden im MIDI-Tab">🔊 App</button>
+            title="Klangziel umschalten: App, MIDI-Piano (Casio) oder beides – verbinden über 🔌 MIDI">🔊 App</button>
           <button class="chip" id="vizWaitChip" type="button" aria-pressed="false"
             title="Warte-Modus: Balken und Cursor pausieren an der Tastenlinie, bis alle Ziel-Tasten der aktiven Hand/Hände (Hören: Beide/R/L) per Casio, Bildschirmtasten oder Computertastatur gedrückt sind. Gilt bei Noten+Balken und Nur Balken.">⏸ Warten</button>
         </div>
@@ -3835,6 +4160,25 @@
        und GitHub-Sync funktionieren unverändert weiter).
        Initialisiert wird erst beim ersten Öffnen (lazy). -->
   <section class="panel hidden" id="tab-lernen" aria-label="Lernen: Klavier-Lernstunden">
+    <div class="lernen-setlist-card">
+      <div class="lernen-setlist-main">
+        <div class="lernen-setlist-kicker">🎄 Heiligabend-Setlist</div>
+        <div class="lernen-setlist-title" id="lernenSetlistTitle">1/6 – Alle Jahre wieder</div>
+        <div class="lernen-setlist-sub" id="lernenSetlistSub">Weiter öffnet das Stück in Üben.</div>
+      </div>
+      <button id="lernenSetlistNext" type="button">▶ Weiter</button>
+    </div>
+    <div class="lernen-pieces">
+      <div class="lernen-pieces-head"><h3>Stücke üben</h3><span id="lernenPiecesCount"></span></div>
+      <input type="search" id="lernenPieceSearch" placeholder="Stück oder Komponist suchen" aria-label="Stück oder Komponist suchen">
+      <div class="lernen-piece-filters" role="group" aria-label="Stücke filtern">
+        <button type="button" data-piece-filter="all" class="on" aria-pressed="true">Alle</button>
+        <button type="button" data-piece-filter="1" aria-pressed="false">Leicht</button>
+        <button type="button" data-piece-filter="2" aria-pressed="false">Mittel</button>
+        <button type="button" data-piece-filter="archive" aria-pressed="false">Archiv</button>
+      </div>
+      <div id="lernenPieceList"></div>
+    </div>
     <div class="lernen-head">
       <h2>📚 Lernen</h2>
       <span class="lernen-summary" id="lernenSummary">Lektionen werden geladen …</span>
@@ -3888,7 +4232,7 @@
         die gerade klingenden Tasten leuchten <b>blau (rechte Hand)</b> bzw.
         <b>grün (linke Hand)</b>, die Zahl darauf ist der Finger.</p>
       <p>Im <b>Übungs-Modus</b> wartet die App auf die richtigen Tasten – am
-        Casio per MIDI (Knopf „Casio verbinden“, USB-OTG wie im MIDI-Tab) oder
+        Casio per MIDI (Knopf „Casio verbinden“, USB-OTG wie bei 🔌 MIDI) oder
         direkt auf den Bildschirmtasten. Richtige Tasten gehen weiter, falsche
         werden rot gezeigt und gezählt. Akkorde: alle farbigen Tasten
         zusammen drücken (Reihenfolge egal). Eine fertig gespielte Lektion
@@ -4151,7 +4495,7 @@
   <div class="help-sheet" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
     <div class="grab" aria-hidden="true"></div>
     <div class="help-sheet-head">
-      <h2 id="helpTitle">ℹ️ Hilfe</h2>
+      <h2 id="helpTitle">Hilfe &amp; Tipps</h2>
       <button class="iconbtn" id="helpClose" type="button" aria-label="Hilfe schließen">✕</button>
     </div>
     <div id="helpBody"></div>
@@ -6502,7 +6846,7 @@ setTimeout(function(){
       var hint = document.createElement("p");
       hint.textContent = pair[0] === "panelSources"
         ? "Quelle, Lizenz und Status stehen bei jedem Stück im " +
-          "Noten-Tab unter „Quelle · Lizenz · Status“ und gesammelt " +
+          "Noten-Bereich unter „Quelle · Lizenz · Status“ und gesammelt " +
           "im Quellen-Bereich (⋮-Menü oben rechts)."
         : "Alles Wichtige steht direkt hier im Bereich.";
       body.appendChild(hint);
@@ -11103,7 +11447,7 @@ function editorSyncMidiChip(){
     chip.title = editorMidiRec
       ? "MIDI-Aufnahme an: Casio-Tasten schreiben in den Editor" +
         (midiInputCount > 0 ? " (Eingang verbunden)."
-          : " – noch kein MIDI-Eingang verbunden (MIDI-Tab), " +
+          : " – noch kein MIDI-Eingang verbunden (🔌 MIDI), " +
             "Bildschirm-/Computertastatur geht auch.")
       : "MIDI-Aufnahme aus: Casio klingt nur normal mit. Antippen = " +
         "Tasten schreiben in den Editor.";
@@ -11234,7 +11578,7 @@ edEl("edMidiRec").addEventListener("click", function(){
   editorStatus(editorMidiRec
     ? "🎹 MIDI-Aufnahme an: Casio-Tasten schreiben in den Editor" +
       (midiInputCount > 0 ? "."
-        : " – Casio noch im MIDI-Tab verbinden; Bildschirm-/" +
+        : " – Casio noch über 🔌 MIDI verbinden; Bildschirm-/" +
           "Computertastatur geht auch.")
     : "🎹 MIDI-Aufnahme aus: Casio klingt nur normal mit.");
 });
@@ -16672,7 +17016,7 @@ function syncSoundTargetUI(){
     chip.title = "Klangziel umschalten: App, MIDI-Piano oder beides" +
       (midiProgram !== null
         ? " · Casio-Instrument: Nr. " + (midiProgram + 1) + " " + gmName(midiProgram)
-        : " · Instrument im MIDI-Tab wählen");
+        : " · Instrument über 🔌 MIDI wählen");
   }
   var hint = document.getElementById("midiTargetHint");
   if (hint){
@@ -17868,7 +18212,7 @@ function vizSyncSoundChip(){
     : soundTarget === "both" ? "🔊+🎹 App + Piano" : "🔊 App";
   chip.title = "Klangziel umschalten: App, MIDI-Piano (Casio) oder beides" +
     (midiOutput ? " · verbunden: " + midiLabel(midiOutput)
-                : " · Casio im MIDI-Tab verbinden");
+                : " · Casio über 🔌 MIDI verbinden");
 }
 function vizRefreshSetup(){
   /* Lazy: Visualizer-Vorbereitung (Stück parsen, Geometrie,
@@ -17925,7 +18269,7 @@ function vizHandleFile(file){
     if (idx >= 0) selectMelody(idx);
     vizRefreshSetup();
     vizSetStatus("📥 „" + item.title + "“ geladen – jetzt ⛶ Vollbild-Visualizer starten. " +
-      "Vereinfachen geht im Archiv-Tab.", false);
+      "Vereinfachen geht im Archiv (⋮-Menü).", false);
   }).catch(function(err){
     vizSetStatus("MIDI-Datei konnte nicht geladen werden: " + err.message, true);
   });
@@ -22360,6 +22704,577 @@ try { if (window.__diagMark) window.__diagMark("Tabs verdrahtet"); } catch (e) {
   window.__lernenStop = function(){
     if (inited) pausePreview();
   };
+})();
+</script>
+<script>
+/* ============================================================
+   v74 UI/UX-Schicht: Simple|Pro, Übe-Presets, ⚙-Drawer,
+   Fokus-Modus, MIDI-Slide-in, Noten-Modi, Lernen-Karte/Liste.
+   Bewusst nur eine dünne Schicht über der bestehenden App:
+   Presets bedienen die vorhandenen Schalter (Warten, Hören,
+   Tempo, Finger, Akkorde, Band/Viewer) per Klick/Change,
+   damit alle Speicher-, MIDI- und Audio-Logiken unverändert
+   weiterlaufen. Eigene Speicher-Keys nur für UI-Modus und
+   das optionale eigene Preset.
+   ============================================================ */
+(function(){
+  "use strict";
+  function $(id){ return document.getElementById(id); }
+  function lsGet(k){ try { return localStorage.getItem(k); } catch (e){ return null; } }
+  function lsSet(k, v){ try { localStorage.setItem(k, v); } catch (e){} }
+
+  /* ---------- Simple | Pro ---------- */
+  var uiMode = lsGet("klavier-ui-mode") === "pro" ? "pro" : "simple";
+  function applyUiMode(next, save){
+    uiMode = next === "pro" ? "pro" : "simple";
+    document.body.classList.toggle("ui-simple", uiMode === "simple");
+    document.body.classList.toggle("ui-pro", uiMode === "pro");
+    [["uiModeSimple", "simple"], ["uiModePro", "pro"]].forEach(function(p){
+      var b = $(p[0]); if (!b) return;
+      var on = uiMode === p[1];
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    /* Pro: Feinjustierung direkt aufgeklappt; Simple: Drawer zu. */
+    var opt = $("learnOptions"), optBtn = $("btnLearnOptions");
+    if (opt){
+      if (uiMode === "pro") opt.classList.remove("hidden");
+      else opt.classList.add("hidden");
+      if (optBtn){
+        var open = !opt.classList.contains("hidden");
+        optBtn.setAttribute("aria-expanded", open ? "true" : "false");
+        optBtn.classList.toggle("on", open);
+      }
+    }
+    syncDrawer();
+    if (save) lsSet("klavier-ui-mode", uiMode);
+  }
+  if ($("uiModeSimple"))
+    $("uiModeSimple").addEventListener("click", function(){ applyUiMode("simple", true); });
+  if ($("uiModePro"))
+    $("uiModePro").addEventListener("click", function(){ applyUiMode("pro", true); });
+
+  /* ---------- ⚙-Drawer (Simple: Bottom-Sheet) ---------- */
+  function syncDrawer(){
+    var opt = $("learnOptions"), bd = $("learnDrawerBackdrop");
+    if (!bd) return;
+    var open = opt && !opt.classList.contains("hidden");
+    bd.classList.toggle("hidden", !(open && uiMode === "simple"));
+  }
+  var optBtn = $("btnLearnOptions");
+  if (optBtn) optBtn.addEventListener("click", syncDrawer);
+  function closeDrawer(){
+    var opt = $("learnOptions");
+    if (opt && !opt.classList.contains("hidden") && optBtn) optBtn.click();
+    syncDrawer();
+  }
+  if ($("learnOptionsClose"))
+    $("learnOptionsClose").addEventListener("click", closeDrawer);
+  if ($("learnDrawerBackdrop"))
+    $("learnDrawerBackdrop").addEventListener("click", closeDrawer);
+
+  /* ---------- MIDI-Status-Punkt + Slide-in ---------- */
+  function syncMidiDot(){
+    var dot = $("midiDot"), chip = $("learnCasioChip"), top = $("midiTopDot");
+    if (!top) return;
+    var on = (dot && dot.classList.contains("on")) ||
+             (chip && chip.classList.contains("on"));
+    top.classList.toggle("on", !!on);
+    var btn = $("tabMidi");
+    if (btn) btn.setAttribute("aria-label",
+      on ? "MIDI verbunden – Einstellungen öffnen"
+         : "MIDI getrennt – Einstellungen öffnen");
+  }
+  ["midiDot", "learnCasioChip"].forEach(function(id){
+    var el = $(id);
+    if (el && window.MutationObserver)
+      new MutationObserver(syncMidiDot).observe(el,
+        { attributes:true, attributeFilter:["class"] });
+  });
+  syncMidiDot();
+
+  var lastMainTab = "tabFree";
+  ["tabFree", "tabLearn", "tabSheet", "tabLernen"].forEach(function(id){
+    var b = $(id);
+    if (b) b.addEventListener("click", function(){
+      lastMainTab = id; syncChrome();
+    });
+  });
+  function syncChrome(){
+    /* ⋮-Punkt, wenn Archiv/Studio/Quellen aktiv sind */
+    var secondary = ["tabArchive", "tabViz", "tabSources"].some(function(id){
+      var b = $(id); return b && b.classList.contains("on");
+    });
+    var menu = $("btnMenu");
+    if (menu) menu.classList.toggle("secondary-on", secondary);
+    /* MIDI-Backdrop nur, solange das MIDI-Sheet offen ist */
+    var panel = $("panelMidi"), bd = $("midiBackdrop");
+    if (bd && panel)
+      bd.classList.toggle("hidden", panel.classList.contains("hidden"));
+    syncMidiDot();
+  }
+  ["tabMidi", "tabArchive", "tabViz", "tabSources"].forEach(function(id){
+    var b = $(id);
+    if (b) b.addEventListener("click", syncChrome);
+  });
+  var midiPanel = $("panelMidi");
+  if (midiPanel && window.MutationObserver)
+    new MutationObserver(syncChrome).observe(midiPanel,
+      { attributes:true, attributeFilter:["class"] });
+  function closeMidiSheet(){
+    var back = $(lastMainTab) || $("tabFree");
+    if (back) back.click();
+    syncChrome();
+  }
+  if ($("btnMidiClose"))
+    $("btnMidiClose").addEventListener("click", closeMidiSheet);
+  if ($("midiBackdrop"))
+    $("midiBackdrop").addEventListener("click", closeMidiSheet);
+  document.addEventListener("keydown", function(e){
+    if (e.key !== "Escape") return;
+    var bd = $("learnDrawerBackdrop");
+    if (bd && !bd.classList.contains("hidden")){ closeDrawer(); return; }
+    var panel = $("panelMidi");
+    if (panel && !panel.classList.contains("hidden")) closeMidiSheet();
+  });
+
+  /* ---------- Frei: Archiv-Knopf erst mit Aufnahme ---------- */
+  function syncRecArchive(){
+    var play = $("btnPlayRec"), btn = $("btnOpenArchive"),
+        row = document.querySelector("#recRow .ctl-btns");
+    if (!btn) return;
+    var has = !!(play && !play.disabled);
+    btn.classList.toggle("has-rec", has);
+    if (row) row.classList.toggle("has-rec", has);
+  }
+  var playRec = $("btnPlayRec");
+  if (playRec && window.MutationObserver)
+    new MutationObserver(syncRecArchive).observe(playRec,
+      { attributes:true, attributeFilter:["disabled"] });
+  ["btnRec", "btnDelRec"].forEach(function(id){
+    var b = $(id);
+    if (b) b.addEventListener("click", function(){
+      setTimeout(syncRecArchive, 0);
+    });
+  });
+  syncRecArchive();
+
+  /* ---------- Übe-Presets ---------- */
+  var PRESET_HINTS = {
+    lernen: "Wartet auf die richtige Taste – ideal für den Einstieg (Tempo 80 %).",
+    band: "Notenband mit roter Linie – wartet an der Linie, Akkorde an.",
+    viewer: "Große Noten zum freien Spielen am E-Piano – ohne Warten.",
+    nurich: "Hören: Keine – echtes Durchspielen, nur du klingst.",
+    custom: "Dein gespeichertes Preset."
+  };
+  function setToggle(id, want){
+    var b = $(id); if (!b) return;
+    var on = b.getAttribute("aria-pressed") === "true" ||
+             b.classList.contains("on");
+    if (on !== !!want) b.click();
+  }
+  function setHear(value){
+    var sel = document.querySelector("#panelLearn .hear-select");
+    if (sel && sel.value !== value){
+      sel.value = value;
+      sel.dispatchEvent(new Event("change", { bubbles:true }));
+    }
+  }
+  function pieceTempo(){
+    try {
+      if (typeof PIECES !== "undefined" && typeof learn !== "undefined"){
+        var p = PIECES[learn.melody];
+        if (p && p.tempo) return p.tempo;
+      }
+    } catch (e) {}
+    var t = $("tempo");
+    return t ? (+t.value || 100) : 100;
+  }
+  function setTempoPct(pct){
+    var t = $("tempo"); if (!t) return;
+    var v = Math.round(pieceTempo() * pct / 100);
+    v = Math.max(+t.min || 40, Math.min(+t.max || 200, v));
+    t.value = v;
+    t.dispatchEvent(new Event("input", { bubbles:true }));
+  }
+  function closeStages(){
+    try { if (typeof bandClose === "function") bandClose(); } catch (e) {}
+    try { if (typeof readerClose === "function") readerClose(); } catch (e) {}
+    syncViewSeg("keys");
+  }
+  function syncViewSeg(view){
+    var k = $("viewKeys");
+    if (k){
+      k.classList.toggle("on", view === "keys");
+      k.setAttribute("aria-pressed", view === "keys" ? "true" : "false");
+    }
+  }
+  if ($("viewKeys"))
+    $("viewKeys").addEventListener("click", closeStages);
+  if ($("btnBandOpen"))
+    $("btnBandOpen").addEventListener("click", function(){ syncViewSeg("band"); });
+  if ($("btnReaderOpenLearn"))
+    $("btnReaderOpenLearn").addEventListener("click", function(){ syncViewSeg("viewer"); });
+
+  function markPreset(name){
+    document.querySelectorAll(".preset-row [data-preset]").forEach(function(b){
+      var on = b.dataset.preset === name;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    var hint = $("presetHint");
+    if (hint) hint.textContent = PRESET_HINTS[name] || "";
+  }
+  function applyPreset(name){
+    if (name === "lernen"){
+      closeStages();
+      setHear("both");
+      setToggle("btnLearnFingering", true);
+      setTempoPct(80);
+      setToggle("btnWaitMode", true);
+    } else if (name === "band"){
+      setHear("both");
+      setToggle("btnLearnChords", true);
+      setToggle("btnWaitMode", true);
+      try { if (typeof setBandZoom === "function") setBandZoom(100); } catch (e) {}
+      syncViewSeg("band");
+      if ($("btnBandOpen")) $("btnBandOpen").click();
+    } else if (name === "viewer"){
+      setToggle("btnWaitMode", false);
+      syncViewSeg("viewer");
+      if ($("btnReaderOpenLearn")) $("btnReaderOpenLearn").click();
+    } else if (name === "nurich"){
+      closeStages();
+      setHear("none");
+      setToggle("btnWaitMode", false);
+    } else if (name === "custom"){
+      var raw = lsGet("klavier-ui-preset"), cfg = null;
+      try { cfg = raw ? JSON.parse(raw) : null; } catch (e) {}
+      if (!cfg) return;
+      if (cfg.hear) setHear(cfg.hear);
+      setToggle("btnWaitMode", !!cfg.wait);
+      setToggle("btnMetronome", !!cfg.metronome);
+      setToggle("btnLearnFingering", cfg.finger !== false);
+      setToggle("btnLearnChords", cfg.chords !== false);
+      if (cfg.tempoPct) setTempoPct(cfg.tempoPct);
+      if (cfg.view === "band" && $("btnBandOpen")) $("btnBandOpen").click();
+      else if (cfg.view === "viewer" && $("btnReaderOpenLearn"))
+        $("btnReaderOpenLearn").click();
+      else closeStages();
+    }
+    markPreset(name);
+  }
+  document.querySelectorAll(".preset-row [data-preset]").forEach(function(b){
+    b.addEventListener("click", function(){ applyPreset(b.dataset.preset); });
+  });
+  /* Eigenes Preset (Pro): aktuelle Kombination speichern */
+  function syncCustomPresetBtn(){
+    var b = $("presetCustom");
+    if (b) b.classList.toggle("hidden", !lsGet("klavier-ui-preset"));
+  }
+  if ($("presetSave"))
+    $("presetSave").addEventListener("click", function(){
+      var sel = document.querySelector("#panelLearn .hear-select");
+      var view = "keys";
+      try {
+        if (typeof band !== "undefined" && band.open) view = "band";
+        else if (typeof reader !== "undefined" && reader.open) view = "viewer";
+      } catch (e) {}
+      var cfg = {
+        wait: $("btnWaitMode") &&
+          $("btnWaitMode").getAttribute("aria-pressed") === "true",
+        metronome: $("btnMetronome") &&
+          $("btnMetronome").getAttribute("aria-pressed") === "true",
+        finger: !$("btnLearnFingering") ||
+          $("btnLearnFingering").getAttribute("aria-pressed") === "true",
+        chords: !$("btnLearnChords") ||
+          $("btnLearnChords").getAttribute("aria-pressed") === "true",
+        hear: sel ? sel.value : "both",
+        tempoPct: Math.round((+$("tempo").value || 100) /
+          Math.max(1, pieceTempo()) * 100),
+        view: view
+      };
+      lsSet("klavier-ui-preset", JSON.stringify(cfg));
+      syncCustomPresetBtn();
+      markPreset("custom");
+    });
+  syncCustomPresetBtn();
+
+  /* ---------- Fokus-Modus beim Spielen ---------- */
+  var focusPaused = false;
+  function isPlaying(){
+    try {
+      if (typeof learn !== "undefined" && learn.active) return true;
+      if (typeof playing !== "undefined" && playing === "preview") return true;
+    } catch (e) {}
+    return false;
+  }
+  function syncFocus(){
+    var panel = $("panelLearn");
+    if (!panel || panel.classList.contains("hidden")){
+      document.body.classList.remove("learn-playing");
+      return;
+    }
+    var on = isPlaying();
+    document.body.classList.toggle("learn-playing", on);
+    var bar = $("learnFocusBar");
+    if (bar) bar.hidden = !on;
+    if (!on){ focusPaused = false; return; }
+    var info = $("learnFocusInfo");
+    if (info){
+      var barTxt = $("statBar") ? $("statBar").textContent : "–";
+      var tempo = $("tempo") ? $("tempo").value : "–";
+      var txt = "Takt " + String(barTxt).replace(" / ", "/") +
+        " · ♩ " + tempo;
+      if (info.textContent !== txt) info.textContent = txt;
+    }
+    var pauseBtn = $("learnFocusPause");
+    if (pauseBtn){
+      var paused = focusPaused ||
+        (typeof learn !== "undefined" && learn.clockPaused &&
+         !(typeof waitMode !== "undefined" && waitMode));
+      var label = paused ? "▶ Weiter" : "⏸ Pause";
+      if (pauseBtn.textContent !== label) pauseBtn.textContent = label;
+    }
+  }
+  if ($("learnFocusStop"))
+    $("learnFocusStop").addEventListener("click", function(){
+      try {
+        if (typeof playing !== "undefined" && playing === "preview" &&
+            $("btnPreview")) $("btnPreview").click();
+        if (typeof learn !== "undefined") learn.active = false;
+        if (typeof stopLearnClock === "function") stopLearnClock();
+        if (typeof stopPlayback === "function") stopPlayback();
+        if (typeof clearTarget === "function") clearTarget();
+        var start = $("btnStart");
+        if (start) start.textContent = "▶ Start";
+        if (typeof setMsg === "function")
+          setMsg("Gestoppt – Preset wählen oder ▶ Start für einen neuen Durchlauf.", "");
+      } catch (e) {}
+      focusPaused = false;
+      syncFocus();
+    });
+  if ($("learnFocusPause"))
+    $("learnFocusPause").addEventListener("click", function(){
+      try {
+        if (focusPaused){
+          focusPaused = false;
+          if (typeof resumeLearnClock === "function") resumeLearnClock();
+          if (typeof showTarget === "function") showTarget();
+        } else {
+          focusPaused = true;
+          if (typeof pauseLearnClock === "function") pauseLearnClock();
+        }
+      } catch (e) {}
+      syncFocus();
+    });
+  if ($("learnFocusOptions"))
+    $("learnFocusOptions").addEventListener("click", function(){
+      if (optBtn) optBtn.click();
+    });
+  ["btnStart", "btnPreview", "tabLearn"].forEach(function(id){
+    var b = $(id);
+    if (b) b.addEventListener("click", function(){
+      setTimeout(syncFocus, 60);
+    });
+  });
+  /* Leichter Takt nur für die Fokus-Leiste (Klasse/Text bei Änderung) */
+  setInterval(function(){
+    if (document.visibilityState === "visible") syncFocus();
+  }, 600);
+
+  /* ---------- Noten: Lesen | Editor | Eigenes Stück ---------- */
+  function setSheetUiMode(name){
+    var panel = $("panelSheet");
+    if (!panel) return;
+    panel.dataset.uiMode = name;
+    document.querySelectorAll("[data-sheet-mode]").forEach(function(b){
+      var on = b.dataset.sheetMode === name;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    var editorOpenNow = false;
+    try { editorOpenNow = typeof editor !== "undefined" && editor.open; }
+    catch (e) {}
+    if (name === "editor"){
+      if (!editorOpenNow && $("btnEditor")) $("btnEditor").click();
+    } else if (editorOpenNow){
+      try { if (typeof editorClose === "function") editorClose(); } catch (e) {}
+    }
+    if (name === "custom"){
+      var box = $("customBox");
+      if (box) box.classList.remove("hidden");
+    }
+  }
+  document.querySelectorAll("[data-sheet-mode]").forEach(function(b){
+    b.addEventListener("click", function(){
+      setSheetUiMode(b.dataset.sheetMode);
+    });
+  });
+  if ($("edClose"))
+    $("edClose").addEventListener("click", function(){
+      setSheetUiMode("read");
+    });
+  setSheetUiMode("read");
+
+  /* ---------- Lernen: Heiligabend-Karte + Stückliste ---------- */
+  var SETLIST = [
+    ["alle-jahre-wieder", "Alle Jahre wieder"],
+    ["weihnachtsmann", "Morgen kommt der Weihnachtsmann"],
+    ["jingle-bells", "Jingle Bells"],
+    ["o-tannenbaum", "O Tannenbaum"],
+    ["o-du-froehliche", "O du fröhliche"],
+    ["stille-nacht", "Stille Nacht"]
+  ];
+  function pieceIndexById(id){
+    try {
+      if (typeof PIECES === "undefined") return -1;
+      for (var i = 0; i < PIECES.length; i++)
+        if (PIECES[i].id === id) return i;
+    } catch (e) {}
+    return -1;
+  }
+  function starsOf(piece){
+    try {
+      if (typeof bestStarsForPiece === "function")
+        return bestStarsForPiece(piece) || 0;
+    } catch (e) {}
+    return 0;
+  }
+  function nextSetlistIndex(){
+    for (var i = 0; i < SETLIST.length; i++){
+      var idx = pieceIndexById(SETLIST[i][0]);
+      if (idx < 0) continue;
+      if (!starsOf(PIECES[idx])) return i;
+    }
+    return SETLIST.length - 1;
+  }
+  function renderSetlistCard(){
+    var title = $("lernenSetlistTitle"), sub = $("lernenSetlistSub");
+    if (!title) return;
+    var i = nextSetlistIndex();
+    var done = SETLIST.filter(function(s){
+      var idx = pieceIndexById(s[0]);
+      return idx >= 0 && starsOf(PIECES[idx]) > 0;
+    }).length;
+    title.textContent = (i + 1) + "/6 – " + SETLIST[i][1];
+    if (sub) sub.textContent = done >= 6
+      ? "Alle sechs gespielt 🎄 – gern nochmal von vorn."
+      : done + " von 6 gespielt · Weiter öffnet das Stück in Üben.";
+  }
+  function openPieceInLearn(idx){
+    if (idx < 0) return;
+    if ($("tabLearn")) $("tabLearn").click();
+    try {
+      if (typeof selectMelody === "function") selectMelody(idx);
+      if (typeof syncSetlist === "function") syncSetlist();
+    } catch (e) {}
+  }
+  if ($("lernenSetlistNext"))
+    $("lernenSetlistNext").addEventListener("click", function(){
+      var i = nextSetlistIndex();
+      openPieceInLearn(pieceIndexById(SETLIST[i][0]));
+    });
+
+  var pieceFilter = "all";
+  function norm(s){
+    return String(s || "").toLowerCase()
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/ß/g, "ss");
+  }
+  function renderPieceList(){
+    var list = $("lernenPieceList"), count = $("lernenPiecesCount");
+    if (!list) return;
+    var q = norm($("lernenPieceSearch") ? $("lernenPieceSearch").value : "");
+    list.innerHTML = "";
+    var shown = 0;
+    try {
+      if (typeof PIECES === "undefined") return;
+      PIECES.forEach(function(piece, i){
+        var isArchive = !!piece.dynamic;
+        if (pieceFilter === "archive" && !isArchive) return;
+        if (pieceFilter === "1" && (isArchive || piece.diff !== 1)) return;
+        if (pieceFilter === "2" && (isArchive || piece.diff !== 2)) return;
+        if (q && norm(piece.title + " " + (piece.composer || ""))
+            .indexOf(q) < 0) return;
+        shown++;
+        var stars = starsOf(piece);
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "lernen-piece-item" + (stars ? " done" : "") +
+          (typeof learn !== "undefined" && i === learn.melody
+            ? " current" : "");
+        var check = document.createElement("span");
+        check.className = "lernen-piece-check";
+        check.setAttribute("aria-hidden", "true");
+        check.textContent = "✓";
+        var main = document.createElement("span");
+        main.className = "lernen-piece-main";
+        var t = document.createElement("span");
+        t.className = "lernen-piece-title";
+        t.textContent = piece.title;
+        var meta = document.createElement("span");
+        meta.className = "lernen-piece-meta";
+        meta.textContent = isArchive
+          ? "Archiv" + (piece.composer ? " · " + piece.composer : "")
+          : (piece.composer || "") + " · " +
+            (piece.diff === 1 ? "Leicht" :
+             piece.diff === 2 ? "Mittel" : "Schwer");
+        main.appendChild(t); main.appendChild(meta);
+        b.appendChild(check); b.appendChild(main);
+        if (stars){
+          var st = document.createElement("span");
+          st.className = "lernen-piece-stars";
+          st.textContent = "⭐".repeat(Math.min(3, stars));
+          b.appendChild(st);
+        }
+        b.setAttribute("aria-label", piece.title + " in Üben öffnen" +
+          (stars ? " (gespielt)" : ""));
+        b.addEventListener("click", function(){ openPieceInLearn(i); });
+        list.appendChild(b);
+      });
+    } catch (e) {}
+    if (!shown){
+      var empty = document.createElement("div");
+      empty.className = "lernen-piece-empty";
+      empty.textContent = pieceFilter === "archive"
+        ? "Noch keine Archiv-Stücke – im ⋮-Menü unter Archiv importieren."
+        : "Kein Stück gefunden – Suche ändern.";
+      list.appendChild(empty);
+    }
+    if (count) count.textContent = shown + (shown === 1 ? " Stück" : " Stücke");
+  }
+  document.querySelectorAll("[data-piece-filter]").forEach(function(b){
+    b.addEventListener("click", function(){
+      pieceFilter = b.dataset.pieceFilter;
+      document.querySelectorAll("[data-piece-filter]").forEach(function(x){
+        var on = x === b;
+        x.classList.toggle("on", on);
+        x.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+      if (pieceFilter === "archive"){
+        try {
+          if (typeof loadArchiveOnce === "function")
+            loadArchiveOnce(true).then(renderPieceList);
+        } catch (e) {}
+      }
+      renderPieceList();
+    });
+  });
+  if ($("lernenPieceSearch"))
+    $("lernenPieceSearch").addEventListener("input", renderPieceList);
+  if ($("tabLernen"))
+    $("tabLernen").addEventListener("click", function(){
+      try { if (typeof ensureCustomPieces === "function") ensureCustomPieces(); }
+      catch (e) {}
+      renderSetlistCard();
+      renderPieceList();
+    });
+
+  /* Startzustand */
+  applyUiMode(uiMode, false);
+  syncChrome();
+  renderSetlistCard();
 })();
 </script>
 <script>if('serviceWorker' in navigator && !location.search.includes('lite=1')){navigator.serviceWorker.register('sw.js').catch(()=>{})}</script></body>
