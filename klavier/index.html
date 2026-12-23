@@ -110,7 +110,7 @@
       if (!ensureBar()) return;
       var boot = window.__boot;
       var step = boot ? (boot.done ? "fertig" : boot.step) : "-";
-      var txt = "DIAG " + (window.__appVersion || "v74") +
+      var txt = "DIAG " + (window.__appVersion || "v75") +
         " \u00b7 Puls " + beats +
         " \u00b7 Bilder " + frames +
         " \u00b7 l\u00e4uft " + secs(Date.now() - t0) +
@@ -285,8 +285,8 @@
      Kopfzeile neben den Tabs (immer sichtbar), zusaetzlich in
      der Start-Pille beim Laden und unten im ⋮-Menü – so sieht
      man sofort, ob die neue Version geladen ist. */
-  var APP_VERSION = "v74";
-  var APP_BUILD = "23.12.2026, 09:26 Uhr";
+  var APP_VERSION = "v75";
+  var APP_BUILD = "23.12.2026, 09:39 Uhr";
   window.__appVersion = APP_VERSION;
   window.__appBuild = APP_BUILD;
   /* Kein Browser-Ausschluss fuer MIDI: Auch DuckDuckGo/Silk auf
@@ -2919,7 +2919,7 @@
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#101018"><link rel="apple-touch-icon" href="icon.svg"></head>
 <body>
 <div id="bootPill" role="status" aria-live="polite">
-  <span id="bootStep">🎹 Seite lädt … · v74 · 23.12.2026, 09:26 Uhr</span>
+  <span id="bootStep">🎹 Seite lädt … · v75 · 23.12.2026, 09:39 Uhr</span>
   <span id="bootErr" style="display:none"></span>
   <span id="bootActs" style="display:none">
     <button id="bootLite" type="button">🐢 Lite · nur Frei</button>
@@ -2954,7 +2954,7 @@
     <button id="btnLiteSoundMenu" class="lite-sound-toggle" type="button" role="menuitem" aria-pressed="true" title="Einfacher Ton im Lite-Modus (ein Oszillator, keine Effekte): Antippen schaltet ihn aus – Anzeige und MIDI ans Casio gehen weiter.">🔊 Ton an</button>
     <button id="btnHelp" type="button" role="menuitem" aria-label="Hilfe und Tipps öffnen" title="Hilfe &amp; Tipps">ℹ️ Hilfe &amp; Tipps</button>
     <button id="btnReload" type="button" role="menuitem" title="Neu laden">🔄 Neu laden</button>
-    <div class="menu-version" id="menuVersion">Version v74 · 23.12.2026, 09:26 Uhr</div>
+    <div class="menu-version" id="menuVersion">Version v75 · 23.12.2026, 09:39 Uhr</div>
   </div>
 </div>
 
@@ -3257,7 +3257,10 @@
         ein; im Simple-Modus liegen sie hinter dem <b>⚙</b>-Knopf
         (Tempo &amp; Takt, Hände &amp; Klang, Anzeige). Die Wahl wird
         auf diesem Gerät gespeichert.</p>
-      <p><b>Presets:</b> <b>🎯 Lernen</b> = Warten an, Tasten-Ansicht,
+      <p><b>Presets:</b> Im <b>Simple</b>-Modus ist in Üben
+        <b>🎼 Band</b> voreingestellt – <b>▶ Start</b> öffnet dann
+        direkt das Notenband und startet dort.
+        <b>🎯 Lernen</b> = Warten an, Tasten-Ansicht,
         Fingerzahlen an, Tempo 80 %, beide Hände hören.
         <b>🎼 Band</b> = Notenband mit roter Linie, Warten an,
         Akkorde an. <b>📖 Viewer</b> = große Noten ohne Warten.
@@ -22710,6 +22713,8 @@ try { if (window.__diagMark) window.__diagMark("Tabs verdrahtet"); } catch (e) {
 /* ============================================================
    v74 UI/UX-Schicht: Simple|Pro, Übe-Presets, ⚙-Drawer,
    Fokus-Modus, MIDI-Slide-in, Noten-Modi, Lernen-Karte/Liste.
+   v75: Im Simple-Modus ist 🎼 Band das voreingestellte
+   Übe-Preset; ▶ Start öffnet das Notenband und startet dort.
    Bewusst nur eine dünne Schicht über der bestehenden App:
    Presets bedienen die vorhandenen Schalter (Warten, Hören,
    Tempo, Finger, Akkorde, Band/Viewer) per Klick/Change,
@@ -22748,6 +22753,17 @@ try { if (window.__diagMark) window.__diagMark("Tabs verdrahtet"); } catch (e) {
     }
     syncDrawer();
     if (save) lsSet("klavier-ui-mode", uiMode);
+    /* Simple-Standard in Üben: 🎼 Band ist das voreingestellte
+       Preset (markiert + Einstellungen gesetzt, ohne die Bühne
+       ungefragt zu öffnen – ▶ Start öffnet dann das Notenband).
+       Läuft gerade ein Durchlauf, bleibt er ungestört und nur
+       die Markierung wechselt. */
+    if (uiMode === "simple"){
+      if (typeof isPlaying === "function" && isPlaying())
+        markPreset("band");
+      else
+        applyPreset("band", { openStage:false });
+    }
   }
   if ($("uiModeSimple"))
     $("uiModeSimple").addEventListener("click", function(){ applyUiMode("simple", true); });
@@ -22860,6 +22876,7 @@ try { if (window.__diagMark) window.__diagMark("Tabs verdrahtet"); } catch (e) {
   syncRecArchive();
 
   /* ---------- Übe-Presets ---------- */
+  var activePreset = null;
   var PRESET_HINTS = {
     lernen: "Wartet auf die richtige Taste – ideal für den Einstieg (Tempo 80 %).",
     band: "Notenband mit roter Linie – wartet an der Linie, Akkorde an.",
@@ -22910,22 +22927,34 @@ try { if (window.__diagMark) window.__diagMark("Tabs verdrahtet"); } catch (e) {
     }
   }
   if ($("viewKeys"))
-    $("viewKeys").addEventListener("click", closeStages);
+    $("viewKeys").addEventListener("click", function(){
+      closeStages();
+      /* Tasten-Ansicht von Hand gewählt: Band/Viewer-Preset gilt
+         nicht mehr, ▶ Start bleibt dann in der Tasten-Ansicht. */
+      if (activePreset === "band" || activePreset === "viewer")
+        markPreset(null);
+    });
   if ($("btnBandOpen"))
     $("btnBandOpen").addEventListener("click", function(){ syncViewSeg("band"); });
   if ($("btnReaderOpenLearn"))
     $("btnReaderOpenLearn").addEventListener("click", function(){ syncViewSeg("viewer"); });
 
   function markPreset(name){
+    activePreset = name || null;
     document.querySelectorAll(".preset-row [data-preset]").forEach(function(b){
       var on = b.dataset.preset === name;
       b.classList.toggle("on", on);
       b.setAttribute("aria-pressed", on ? "true" : "false");
     });
     var hint = $("presetHint");
-    if (hint) hint.textContent = PRESET_HINTS[name] || "";
+    if (hint) hint.textContent = PRESET_HINTS[name] ||
+      "Preset wählen – oder einfach ▶ Start.";
   }
-  function applyPreset(name){
+  function applyPreset(name, opts){
+    /* openStage:false = nur Einstellungen + Markierung setzen
+       (Simple-Standard Band), Bühne öffnet erst ▶ Start bzw.
+       ein Tipp aufs Preset. */
+    var openStage = !opts || opts.openStage !== false;
     if (name === "lernen"){
       closeStages();
       setHear("both");
@@ -22938,11 +22967,11 @@ try { if (window.__diagMark) window.__diagMark("Tabs verdrahtet"); } catch (e) {
       setToggle("btnWaitMode", true);
       try { if (typeof setBandZoom === "function") setBandZoom(100); } catch (e) {}
       syncViewSeg("band");
-      if ($("btnBandOpen")) $("btnBandOpen").click();
+      if (openStage && $("btnBandOpen")) $("btnBandOpen").click();
     } else if (name === "viewer"){
       setToggle("btnWaitMode", false);
       syncViewSeg("viewer");
-      if ($("btnReaderOpenLearn")) $("btnReaderOpenLearn").click();
+      if (openStage && $("btnReaderOpenLearn")) $("btnReaderOpenLearn").click();
     } else if (name === "nurich"){
       closeStages();
       setHear("none");
@@ -22957,8 +22986,9 @@ try { if (window.__diagMark) window.__diagMark("Tabs verdrahtet"); } catch (e) {
       setToggle("btnLearnFingering", cfg.finger !== false);
       setToggle("btnLearnChords", cfg.chords !== false);
       if (cfg.tempoPct) setTempoPct(cfg.tempoPct);
-      if (cfg.view === "band" && $("btnBandOpen")) $("btnBandOpen").click();
-      else if (cfg.view === "viewer" && $("btnReaderOpenLearn"))
+      if (cfg.view === "band" && openStage && $("btnBandOpen"))
+        $("btnBandOpen").click();
+      else if (cfg.view === "viewer" && openStage && $("btnReaderOpenLearn"))
         $("btnReaderOpenLearn").click();
       else closeStages();
     }
@@ -22967,6 +22997,24 @@ try { if (window.__diagMark) window.__diagMark("Tabs verdrahtet"); } catch (e) {
   document.querySelectorAll(".preset-row [data-preset]").forEach(function(b){
     b.addEventListener("click", function(){ applyPreset(b.dataset.preset); });
   });
+  /* ▶ Start bei aktivem Band-Preset (Simple-Standard): Notenband
+     öffnen und dort starten, statt in der Tasten-Ansicht zu
+     beginnen. Capture auf dem Panel, damit der normale
+     Start-Handler nicht vorher läuft. Ist die Bühne schon offen,
+     startet ihr eigener ▶-Knopf wie bisher. */
+  var learnPanel = $("panelLearn");
+  if (learnPanel) learnPanel.addEventListener("click", function(e){
+    if (activePreset !== "band") return;
+    var t = e.target;
+    var startBtn = t && t.closest ? t.closest("#btnStart") : null;
+    if (!startBtn) return;
+    var stage = $("bandStage");
+    if (stage && stage.classList.contains("open")) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if ($("btnBandOpen")) $("btnBandOpen").click();
+    if ($("bandStart")) $("bandStart").click();
+  }, true);
   /* Eigenes Preset (Pro): aktuelle Kombination speichern */
   function syncCustomPresetBtn(){
     var b = $("presetCustom");
