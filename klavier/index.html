@@ -110,7 +110,7 @@
       if (!ensureBar()) return;
       var boot = window.__boot;
       var step = boot ? (boot.done ? "fertig" : boot.step) : "-";
-      var txt = "DIAG " + (window.__appVersion || "v75") +
+      var txt = "DIAG " + (window.__appVersion || "v77") +
         " \u00b7 Puls " + beats +
         " \u00b7 Bilder " + frames +
         " \u00b7 l\u00e4uft " + secs(Date.now() - t0) +
@@ -285,8 +285,8 @@
      Kopfzeile neben den Tabs (immer sichtbar), zusaetzlich in
      der Start-Pille beim Laden und unten im ⋮-Menü – so sieht
      man sofort, ob die neue Version geladen ist. */
-  var APP_VERSION = "v75";
-  var APP_BUILD = "23.12.2026, 09:39 Uhr";
+  var APP_VERSION = "v77";
+  var APP_BUILD = "23.12.2026, 14:35 Uhr";
   window.__appVersion = APP_VERSION;
   window.__appBuild = APP_BUILD;
   /* Kein Browser-Ausschluss fuer MIDI: Auch DuckDuckGo/Silk auf
@@ -2720,6 +2720,13 @@
   /* Simple/Pro: Detail-Controls nur im Pro-Modus direkt sichtbar.
      Im Simple-Modus bleiben sie über ⚙ bzw. ⋮ erreichbar. */
   body.ui-simple .pro-only{display:none !important;}
+  /* v76 HQ Piano (Pro): Chip in der Klang-Zeile, Status daneben.
+     In Lite nie zeigen (Samples bleiben dort komplett aus). */
+  body.ui-pro #panelFree .ctl-btns.cols-sound{
+    grid-template-columns:1fr 1fr auto auto;}
+  html.lite .hq-piano-ui{display:none !important;}
+  .hq-piano-status{font-size:12.5px; font-weight:600;
+    color:var(--ink-soft); line-height:1.35;}
   body.ui-simple #panelFree .hear-pill{display:none !important;}
   body.ui-simple #panelFree .ctl-btns.cols-oct{
     grid-template-columns:42px minmax(76px,1fr) 42px;}
@@ -2919,7 +2926,7 @@
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#101018"><link rel="apple-touch-icon" href="icon.svg"></head>
 <body>
 <div id="bootPill" role="status" aria-live="polite">
-  <span id="bootStep">🎹 Seite lädt … · v75 · 23.12.2026, 09:39 Uhr</span>
+  <span id="bootStep">🎹 Seite lädt … · v77 · 23.12.2026, 14:35 Uhr</span>
   <span id="bootErr" style="display:none"></span>
   <span id="bootActs" style="display:none">
     <button id="bootLite" type="button">🐢 Lite · nur Frei</button>
@@ -2954,7 +2961,7 @@
     <button id="btnLiteSoundMenu" class="lite-sound-toggle" type="button" role="menuitem" aria-pressed="true" title="Einfacher Ton im Lite-Modus (ein Oszillator, keine Effekte): Antippen schaltet ihn aus – Anzeige und MIDI ans Casio gehen weiter.">🔊 Ton an</button>
     <button id="btnHelp" type="button" role="menuitem" aria-label="Hilfe und Tipps öffnen" title="Hilfe &amp; Tipps">ℹ️ Hilfe &amp; Tipps</button>
     <button id="btnReload" type="button" role="menuitem" title="Neu laden">🔄 Neu laden</button>
-    <div class="menu-version" id="menuVersion">Version v75 · 23.12.2026, 09:39 Uhr</div>
+    <div class="menu-version" id="menuVersion">Version v77 · 23.12.2026, 14:35 Uhr</div>
   </div>
 </div>
 
@@ -2989,6 +2996,7 @@
           <label class="sound-sel" title="Instrument rechte Hand (gold) – ab mittlerem C, gilt auch beim Abspielen"><span class="hand-r">R▼</span><select class="mini-select sound-select" data-hand="rh" aria-label="Instrument rechte Hand"></select></label>
           <label class="sound-sel" title="Instrument linke Hand (blau) – unter mittlerem C, gilt auch beim Abspielen"><span class="hand-l">L◆</span><select class="mini-select sound-select" data-hand="bass" aria-label="Instrument linke Hand"></select></label>
           <button class="chip" id="btnPedal" type="button" aria-pressed="false" title="Pedal (Nachklang)">Pedal</button>
+          <button class="chip pro-only hq-piano-ui hq-piano-toggle" type="button" aria-pressed="false" title="HQ Piano (nur Pro): echtes Klavier statt Synthese – CC0-Samples (Meta Piano), werden erst beim Einschalten per CDN geladen (wenige MB, Internet nötig), danach aus dem Browser-Cache. Gilt nur für das Instrument Klavier, in Simple/Lite bleibt die Synthese.">🎹 HQ Piano</button>
         </div>
       </div>
       <div class="ctl-row">
@@ -3051,8 +3059,20 @@
           <b>R▼</b> rechts (gold, ab mittlerem C) und <b>L◆</b> links (blau,
           darunter) – Klavier, E-Piano, Orgel, Glocke, Streicher, Gitarre,
           Flöte, Trompete, Chor oder Synth. Alle Klänge werden synthetisiert
-          (keine Dateien, keine echten Samples) und gelten überall beim
-          Abspielen, Vorhören, im Viewer/Band und Studio. Am Casio bleibt
+          und gelten überall beim
+          Abspielen, Vorhören, im Viewer/Band und Studio. Nur im
+          <b>Pro</b>-Modus gibt es zusätzlich <b>🎹 HQ Piano</b> (bei
+          <b>Klang</b> in Frei bzw. in Üben hinter ⚙): Dann klingt das
+          Instrument <b>Klavier</b> mit echten Aufnahmen eines Klaviers
+          (Meta Piano, CC0 – keine Namensnennung nötig) statt Synthese.
+          Die Samples werden erst beim Einschalten geladen (52 kleine
+          OGG-Dateien per CDN von jsDelivr (einzelne ersatzweise direkt
+          von GitHub), zusammen ca. 7,7 MB, zwei
+          Anschlagstärken, Rest per Tonhöhen-Verschiebung), nicht beim
+          Start und nicht in der App-Datei selbst; dafür ist einmal
+          Internet nötig, danach kommen sie aus dem Browser-Cache.
+          Bis sie da sind – und in Simple/Lite immer, auch offline –
+          spielt die Synthese weiter. Am Casio bleibt
           alles wie bisher: dort wählst du über 🔌 MIDI aus 128
           General-MIDI-Instrumenten.</p>
       </details>
@@ -3173,6 +3193,10 @@
         <div class="opt-row"><span class="lbl">Klang</span>
           <label class="sound-sel" title="Instrument rechte Hand (gold)"><span class="hand-r">R▼</span><select class="mini-select sound-select" data-hand="rh" aria-label="Instrument rechte Hand"></select></label>
           <label class="sound-sel" title="Instrument linke Hand (blau)"><span class="hand-l">L◆</span><select class="mini-select sound-select" data-hand="bass" aria-label="Instrument linke Hand"></select></label>
+        </div>
+        <div class="opt-row pro-only hq-piano-ui"><span class="lbl">HQ Piano</span>
+          <button class="chip hq-piano-toggle" type="button" aria-pressed="false" title="HQ Piano (nur Pro): echtes Klavier statt Synthese – CC0-Samples (Meta Piano), werden erst beim Einschalten per CDN geladen (wenige MB, Internet nötig). Gilt nur für das Instrument Klavier.">🎹 HQ Piano</button>
+          <span class="hq-piano-status" role="status" aria-live="polite">Aus – Klavier wird synthetisiert</span>
         </div>
         <div class="opt-row"><span class="lbl">Klanglänge</span>
           <span class="filter-row" role="group" aria-label="Klanglänge: wie lange Töne nachklingen (Sustain/Pedal-Effekt)">
@@ -4045,6 +4069,18 @@
         <p><b>Lizenz:</b> Ein Arrangement ist ein eigenes Werk des Bearbeiters, Qualität schwankt,
           Download-Bedingungen prüfen – also nicht blind übernehmen, sondern gegen IMSLP/Mutopia abgleichen.</p>
       </div>
+      <div class="src-card">
+        <span class="tag">Samples · CC0</span>
+        <h3><a href="https://github.com/facebookincubator/Meta-open-sound" target="_blank" rel="noopener">Meta Piano (Meta Open Sound) ↗</a></h3>
+        <p>Aufnahmen eines echten Klaviers (88 Tasten, 4 Anschlagstärken) für
+          <b>🎹 HQ Piano</b> im Pro-Modus. Wir laden davon nur eine kleine
+          Auswahl (alle 3 Halbtöne, 2 Anschlagstärken) erst
+          beim Einschalten per jsDelivr-CDN (einzelne ersatzweise direkt
+          von GitHub, zusammen ca. 7,7 MB) und verschieben die Tonhöhe
+          für die Tasten dazwischen.</p>
+        <p><b>Lizenz:</b> CC0 1.0 – gemeinfrei, keine Namensnennung nötig,
+          Quelle hier nur der Übersicht halber.</p>
+      </div>
     </div>
     <div class="src-rule">
       <b>So erweitern wir:</b> Stück bei Mutopia oder OpenScore suchen (maschinenlesbar), sonst bei IMSLP
@@ -4765,6 +4801,16 @@ var INSTRUMENTS = [
   ["synth", "🎛 Synth"]
 ];
 var soundRh = "piano", soundLh = "piano";
+/* v76 HQ Piano (nur Pro, nie Lite): echtes Klavier (Meta Piano,
+   CC0, keine Namensnennung nötig) statt Synthese, nur für das
+   Instrument "piano". Samples liegen NICHT in der App (keine
+   Binärdateien im Repo), sondern werden als OGG erst beim
+   Einschalten bzw. beim ersten Klavierton per jsDelivr-CDN aus
+   dem Meta-open-sound-Repo geladen (alle 3 Halbtöne MIDI 24–99,
+   2 Anschlagstärken, zusammen wenige MB, CORS ok) – nie beim
+   Start, nie in Simple/Lite. Bis sie da sind (oder wenn Laden
+   fehlschlägt, z. B. offline) spielt die Synthese weiter. */
+var hqPianoOn = false;
 function validInstrument(v){
   return INSTRUMENTS.some(function(x){ return x[0] === v; }) ? v : null;
 }
@@ -5181,7 +5227,7 @@ function saveSettings(){
   lsSet(SETTINGS_KEY, JSON.stringify({
     midiVolume: midiVolume, soundTarget: soundTarget, midiProgram: midiProgram,
     baseMidi: freeBaseMidi, sound: soundRh, soundRh: soundRh,
-    soundLh: soundLh, countIn: countInOn,
+    soundLh: soundLh, hqPiano: hqPianoOn, countIn: countInOn,
     octavesMode: keyOctavesMode, hearMode: hearMode, lhMode: lhMode,
     waitMode: waitMode, metronome: metronomeOn, autoTempo: autoTempoOn,
     vizWaitMode: vizWaitMode, chordsOn: chordsOn,
@@ -5224,6 +5270,7 @@ function saveSettings(){
   soundRh = validInstrument(st.soundRh) || legacySound || "piano";
   soundLh = validInstrument(st.soundLh) || legacySound || soundRh;
   sound = soundRh;
+  if (typeof st.hqPiano === "boolean") hqPianoOn = st.hqPiano;
   countInOn = !!st.countIn;
   if (["both","right","left","none"].indexOf(st.hearMode) >= 0)
     hearMode = st.hearMode;
@@ -5277,6 +5324,7 @@ function syncInstrumentUI(){
 }
 function applySettingsUI(){
   syncInstrumentUI();
+  if (typeof syncHqPianoUI === "function") syncHqPianoUI();
   document.querySelectorAll(".oct-count").forEach(function(sel){
     sel.value = String(keyOctavesMode);
   });
@@ -5986,6 +6034,172 @@ function stealOldestVoice(){
   var victim = oldestHeld !== null ? oldestHeld : oldest;
   if (victim !== null) stopVoice(+victim, 0.04);
 }
+/* ---------- HQ Piano (v76, nur Pro) ---------- */
+var hqBuffers = {};        // "60-3" -> AudioBuffer (Anker-Anschlag)
+var hqState = "off";       // off | loading | ready | error
+var hqLoadedCount = 0, hqFailedCount = 0;
+var HQ_ANCHORS = [];
+for (var hqA = 24; hqA <= 99; hqA += 3) HQ_ANCHORS.push(hqA);
+var HQ_TOTAL = HQ_ANCHORS.length * 2;   // 52 OGG-Dateien, wenige MB
+function hqActive(){
+  /* Nur Pro + nicht Lite. In Simple bleibt die Synthese, auch
+     wenn HQ Piano eingeschaltet gespeichert ist. */
+  return hqPianoOn && !window.__lite &&
+    document.body.classList.contains("ui-pro");
+}
+function hqAnchorFor(midi){
+  var a = Math.round((midi - 24) / 3) * 3 + 24;
+  return Math.max(24, Math.min(99, a));
+}
+function hqKeyFor(midi, vel){
+  return hqAnchorFor(midi) + "-" + (vel < 0.58 ? 2 : 3);
+}
+function syncHqPianoUI(){
+  var label = "🎹 HQ Piano", status;
+  if (!hqPianoOn) status = "Aus – Klavier wird synthetisiert";
+  else if (window.__lite) status = "Im Lite-Modus aus – Synthese";
+  else if (hqState === "loading"){
+    label = "🎹 HQ lädt " + hqLoadedCount + "/" + HQ_TOTAL + " …";
+    status = "Samples laden (wenige MB, Internet nötig) – bis dahin Synthese";
+  } else if (hqState === "ready")
+    status = hqFailedCount
+      ? "Bereit (" + hqLoadedCount + "/" + HQ_TOTAL +
+        " Samples, Rest Synthese)"
+      : "Bereit – echtes Klavier (CC0-Samples)";
+  else if (hqState === "error"){
+    label = "🎹 HQ Piano ⚠";
+    status = "Samples nicht ladbar (Internet?) – Synthese spielt weiter";
+  } else status = "An – lädt beim ersten Klavierton (wenige MB)";
+  document.querySelectorAll(".hq-piano-toggle").forEach(function(b){
+    b.classList.toggle("on", hqPianoOn);
+    b.setAttribute("aria-pressed", hqPianoOn ? "true" : "false");
+    b.textContent = label;
+  });
+  document.querySelectorAll(".hq-piano-status").forEach(function(el){
+    el.textContent = status;
+  });
+}
+function hqDecode(data){
+  return new Promise(function(resolve, reject){
+    var p;
+    try { p = AC.decodeAudioData(data, resolve, reject); }
+    catch (e){ reject(e); return; }
+    if (p && p.then) p.then(resolve, reject);
+  });
+}
+/* v77: korrekter Pfad im Repo (@main, systems/instruments/
+   meta-piano/ogg/, Dateien flach darin; Kreuze als "s", z. B.
+   Ds1). jsDelivr lehnt einzelne Dateien dieses über 50 MB
+   großen Pakets mit 403 ab, darum pro Datei GitHub Raw als
+   Ersatz (beide CORS-offen, geprüft: alle 52 Samples 200,
+   zusammen ca. 7,7 MB). */
+var HQ_CDN = "https://cdn.jsdelivr.net/gh/" +
+  "facebookincubator/Meta-open-sound@main/" +
+  "systems/instruments/meta-piano/ogg/";
+var HQ_FALLBACK = "https://raw.githubusercontent.com/" +
+  "facebookincubator/Meta-open-sound/main/" +
+  "systems/instruments/meta-piano/ogg/";
+function hqSampleFile(key){
+  /* key = "60-3" (Anker-MIDI + Anschlagstärke) ->
+     INSPiano_Vel03_C4_01.ogg (C4 = MIDI 60, Kreuz = "s") */
+  var midi = parseInt(key, 10), layer = key.slice(-1);
+  var names = ["C","Cs","D","Ds","E","F","Fs","G","Gs","A","As","B"];
+  var note = names[midi % 12] + (Math.floor(midi / 12) - 1);
+  return "INSPiano_Vel0" + layer + "_" + note + "_01.ogg";
+}
+function hqFetchSample(key){
+  var file = hqSampleFile(key);
+  function grab(url){
+    return fetch(url).then(function(r){
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.arrayBuffer();
+    });
+  }
+  return grab(HQ_CDN + file).catch(function(){
+    return grab(HQ_FALLBACK + file);
+  });
+}
+function hqLoadSamples(){
+  if (hqState === "loading" || hqState === "ready")
+    return Promise.resolve(hqState === "ready");
+  audio();
+  if (!AC || typeof fetch !== "function"){
+    hqState = "error"; syncHqPianoUI();
+    return Promise.resolve(false);
+  }
+  hqState = "loading"; hqLoadedCount = 0; hqFailedCount = 0;
+  syncHqPianoUI();
+  var jobs = [];
+  HQ_ANCHORS.forEach(function(a){
+    [2, 3].forEach(function(layer){ jobs.push(a + "-" + layer); });
+  });
+  var next = 0;
+  function worker(){
+    if (next >= jobs.length) return Promise.resolve();
+    var key = jobs[next++];
+    return hqFetchSample(key)
+      .then(hqDecode)
+      .then(function(buf){ hqBuffers[key] = buf; hqLoadedCount++; })
+      .catch(function(){ hqFailedCount++; })
+      .then(function(){ syncHqPianoUI(); return worker(); });
+  }
+  var workers = [];
+  for (var i = 0; i < 6; i++) workers.push(worker());
+  return Promise.all(workers).then(function(){
+    hqState = hqLoadedCount > 0 ? "ready" : "error";
+    syncHqPianoUI();
+    return hqState === "ready";
+  });
+}
+function setHqPiano(on){
+  hqPianoOn = !!on;
+  saveSettings();
+  syncHqPianoUI();
+  if (!hqPianoOn || !hqActive()) return;
+  userInteracted = true;
+  hqLoadSamples().then(function(ok){
+    if (!ok || !hqActive()) return;
+    /* Testton, sobald die Samples da sind. */
+    pressMidi(72, 0.85, {source:"auto", highlightOffset:null,
+                         hand:"rh"});
+    setTimeout(function(){ releaseMidi(72, {}); }, 900);
+  });
+}
+document.querySelectorAll(".hq-piano-toggle").forEach(function(b){
+  b.addEventListener("click", function(){ setHqPiano(!hqPianoOn); });
+});
+syncHqPianoUI();
+/* Sample-Stimme: gleiche voices-Verwaltung wie die Synthese
+   (Retrigger, Stimmenlimit, Pedal, Release), nur die Quelle ist
+   ein Buffer statt Oszillatoren. Tonhöhe per playbackRate vom
+   nächsten Anker (max. 1 Halbton daneben, an den Rändern mehr). */
+function startHqVoice(midi, vel, whenCtx){
+  var key = hqKeyFor(midi, vel);
+  var buf = hqBuffers[key];
+  if (!buf) return false;
+  var anchor = parseInt(key, 10);
+  delete pedalHeld[midi];
+  stopVoice(midi, 0.03);
+  stealOldestVoice();
+  var t = Math.max(AC.currentTime, whenCtx || 0);
+  var g = AC.createGain(); g.connect(master);
+  var src = AC.createBufferSource(); src.buffer = buf;
+  src.playbackRate.value = Math.pow(2, (midi - anchor) / 12);
+  /* Pegel wie Synthese-Klavier (peak 0,5); weiche Schicht etwas
+     leiser, damit der Anschlag-Wechsel nicht springt. */
+  var peak = vel * (key.slice(-1) === "2" ? 0.66 : 0.78);
+  g.gain.setValueAtTime(Math.max(0.0008, peak), t);
+  src.connect(g); src.start(t);
+  voices[midi] = {oscs:[src], nodes:[src], gain:g, inst:"piano",
+                  release:Math.max(0.3, sustainProfile().release * 0.9),
+                  ringOut:midi >= 90,
+                  startCtx:t,
+                  startedAt:performance.now() +
+                    Math.max(0, (t - AC.currentTime) * 1000),
+                  sustainMinMs:0};
+  voiceCount++;
+  return true;
+}
 function startVoice(midi, vel, inst, whenCtx){
   /* v67 Lite: ein einfacher Oszillator-Ton (monophon), keine
      Instrumenten-Stimme. „Ton aus“: gar kein Ton – Anzeige und
@@ -5996,6 +6210,12 @@ function startVoice(midi, vel, inst, whenCtx){
   }
   audio();
   if (!AC || !master) return;
+  /* v76 HQ Piano: nur Instrument Klavier, nur Pro. Sample da ->
+     Sample; sonst Synthese und Laden anstoßen (einmalig). */
+  if ((validInstrument(inst) || "piano") === "piano" && hqActive()){
+    if (startHqVoice(midi, vel, whenCtx)) return;
+    if (hqState === "off") hqLoadSamples();
+  }
   startVoiceNow(midi, vel, inst, whenCtx);
 }
 function startVoiceNow(midi, vel, inst, whenCtx){
@@ -14841,6 +15061,10 @@ function applyBackupSettings(st){
   if (validInstrument(st.soundLh) || legacySound){
     soundLh = validInstrument(st.soundLh) || legacySound;
     applied++;
+  }
+  if (typeof st.hqPiano === "boolean"){
+    hqPianoOn = st.hqPiano; applied++;
+    if (typeof syncHqPianoUI === "function") syncHqPianoUI();
   }
   if (typeof st.countIn === "boolean"){ countInOn = st.countIn; applied++; }
   if (["both", "right", "left", "none"].indexOf(st.hearMode) >= 0){
