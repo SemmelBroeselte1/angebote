@@ -110,7 +110,7 @@
       if (!ensureBar()) return;
       var boot = window.__boot;
       var step = boot ? (boot.done ? "fertig" : boot.step) : "-";
-      var txt = "DIAG " + (window.__appVersion || "v77") +
+      var txt = "DIAG " + (window.__appVersion || "v78") +
         " \u00b7 Puls " + beats +
         " \u00b7 Bilder " + frames +
         " \u00b7 l\u00e4uft " + secs(Date.now() - t0) +
@@ -285,8 +285,8 @@
      Kopfzeile neben den Tabs (immer sichtbar), zusaetzlich in
      der Start-Pille beim Laden und unten im ⋮-Menü – so sieht
      man sofort, ob die neue Version geladen ist. */
-  var APP_VERSION = "v77";
-  var APP_BUILD = "23.12.2026, 14:35 Uhr";
+  var APP_VERSION = "v78";
+  var APP_BUILD = "23.12.2026, 14:58 Uhr";
   window.__appVersion = APP_VERSION;
   window.__appBuild = APP_BUILD;
   /* Kein Browser-Ausschluss fuer MIDI: Auch DuckDuckGo/Silk auf
@@ -2724,6 +2724,39 @@
      In Lite nie zeigen (Samples bleiben dort komplett aus). */
   body.ui-pro #panelFree .ctl-btns.cols-sound{
     grid-template-columns:1fr 1fr auto auto;}
+  /* v78 Klang-Auswahl lesbar: Seit HQ Piano (v76) stehen im Pro-Modus
+     vier Elemente in der Klang-Zeile (R▼, L◆, Pedal, HQ Piano) – auf
+     dem Handy blieben für die beiden Instrumenten-Dropdowns nur wenige
+     Pixel, der gewählte Klang (z. B. „🎹 Klavier“) war nicht mehr zu
+     sehen, nur noch der Pfeil. Darum bei schmaler Zeile zwei Zeilen:
+     oben R▼/L◆ mit vollem Instrumentennamen, darunter Pedal/HQ Piano.
+     Die Container-Abfrage greift auch im Tablet-Hochformat, wo die
+     Klang-Zeile durch das zweispaltige Raster schmal ist; die
+     Media-Abfrage ist der Rückfall für Browser ohne Container Queries.
+     Auf breiten Bildschirmen bleibt alles wie bisher in einer Zeile. */
+  #panelFree .ctl-row-sound{container-type:inline-size;}
+  @media (max-width:600px){
+    #panelFree .ctl-btns.cols-sound,
+    body.ui-pro #panelFree .ctl-btns.cols-sound{
+      grid-template-columns:minmax(0,1fr) minmax(0,1fr);}
+    body.ui-simple #panelFree .cols-sound #btnPedal{grid-column:1 / -1;}
+  }
+  @container (max-width:560px){
+    #panelFree .ctl-btns.cols-sound,
+    body.ui-pro #panelFree .ctl-btns.cols-sound{
+      grid-template-columns:minmax(0,1fr) minmax(0,1fr);}
+    body.ui-simple #panelFree .cols-sound #btnPedal{grid-column:1 / -1;}
+  }
+  @media (max-width:560px){
+    /* Handy: „Klang“ über den Reglern, damit R▼/L◆ die volle Breite
+       bekommen und auch „🎻 Streicher“ komplett ins Dropdown passt. */
+    #panelFree .ctl-row-sound{grid-template-columns:1fr; gap:4px;}
+    .sound-sel .mini-select{padding:6px 18px 6px 6px;}
+    /* Gleiche Klang-Auswahl in Üben (⚙ Optionen): Beschriftung eigene
+       Zeile, R▼/L◆ gleich breit nebeneinander statt ungleich gestapelt. */
+    .options-panel .opt-row-sound .lbl{flex:1 1 100%;}
+    .options-panel .opt-row-sound .sound-sel{flex:1 1 0;}
+  }
   html.lite .hq-piano-ui{display:none !important;}
   .hq-piano-status{font-size:12.5px; font-weight:600;
     color:var(--ink-soft); line-height:1.35;}
@@ -2926,7 +2959,7 @@
 </head>
 <body>
 <div id="bootPill" role="status" aria-live="polite">
-  <span id="bootStep">🎹 Seite lädt … · v77 · 23.12.2026, 14:35 Uhr</span>
+  <span id="bootStep">🎹 Seite lädt … · v78 · 23.12.2026, 14:58 Uhr</span>
   <span id="bootErr" style="display:none"></span>
   <span id="bootActs" style="display:none">
     <button id="bootLite" type="button">🐢 Lite · nur Frei</button>
@@ -2961,7 +2994,7 @@
     <button id="btnLiteSoundMenu" class="lite-sound-toggle" type="button" role="menuitem" aria-pressed="true" title="Einfacher Ton im Lite-Modus (ein Oszillator, keine Effekte): Antippen schaltet ihn aus – Anzeige und MIDI ans Casio gehen weiter.">🔊 Ton an</button>
     <button id="btnHelp" type="button" role="menuitem" aria-label="Hilfe und Tipps öffnen" title="Hilfe &amp; Tipps">ℹ️ Hilfe &amp; Tipps</button>
     <button id="btnReload" type="button" role="menuitem" title="Neu laden">🔄 Neu laden</button>
-    <div class="menu-version" id="menuVersion">Version v77 · 23.12.2026, 14:35 Uhr</div>
+    <div class="menu-version" id="menuVersion">Version v78 · 23.12.2026, 14:58 Uhr</div>
   </div>
 </div>
 
@@ -2990,7 +3023,7 @@
         title="Einfacher Ton im Lite-Modus (ein Oszillator, keine Effekte): Antippen schaltet ihn aus – Anzeige und MIDI ans Casio gehen weiter.">🔊 Ton an</button>
     </div>
     <div class="ctl-grid">
-      <div class="ctl-row">
+      <div class="ctl-row ctl-row-sound">
         <span class="lbl">Klang</span>
         <div class="ctl-btns cols-sound">
           <label class="sound-sel" title="Instrument rechte Hand (gold) – ab mittlerem C, gilt auch beim Abspielen"><span class="hand-r">R▼</span><select class="mini-select sound-select" data-hand="rh" aria-label="Instrument rechte Hand"></select></label>
@@ -3190,7 +3223,7 @@
             <span><span class="sw sw-lh" aria-hidden="true">◆</span>Links</span>
           </span>
         </div>
-        <div class="opt-row"><span class="lbl">Klang</span>
+        <div class="opt-row opt-row-sound"><span class="lbl">Klang</span>
           <label class="sound-sel" title="Instrument rechte Hand (gold)"><span class="hand-r">R▼</span><select class="mini-select sound-select" data-hand="rh" aria-label="Instrument rechte Hand"></select></label>
           <label class="sound-sel" title="Instrument linke Hand (blau)"><span class="hand-l">L◆</span><select class="mini-select sound-select" data-hand="bass" aria-label="Instrument linke Hand"></select></label>
         </div>
