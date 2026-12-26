@@ -177,7 +177,7 @@
     <div id="overlay" hidden>
       <div class="card">
         <h1 id="ovTitle">🏰 Burg-Würmer 🐛</h1>
-        <p id="ovText">Jede Runde steht eine <b>neue Düne</b> zwischen den Burgen ⛰️ – mal hoch, mal riesig und immer an einer anderen Stelle! Hoch drüber spritzen geht, aber Wasser wäscht auch den Sand weg: Spritz einen <b>Tunnel durch den Hügel</b>, der bleibt offen. Fliegt dein Wasserstrahl durch ein <b>Tor</b>, werden aus einem Tropfen ganz viele. Die Würmer werden nur nass und lachen. 😄</p>
+        <p id="ovText">Bei jedem neuen Spiel steht eine <b>neue Düne</b> zwischen den Burgen ⛰️ – mal hoch, mal riesig und immer an einer anderen Stelle! Sie bleibt das ganze Spiel gleich. Hoch drüber spritzen geht, aber Wasser wäscht auch den Sand weg: Spritz einen <b>Tunnel durch den Hügel</b>, der bleibt offen. Fliegt dein Wasserstrahl durch ein <b>Tor</b>, werden aus einem Tropfen ganz viele. Die Würmer werden nur nass und lachen. 😄</p>
         <div class="zones">
           <span class="zone">⭕ Tor <b>×2</b> = 2 Tropfen</span>
           <span class="zone">⭕ Tor <b>×5</b> = 5 Tropfen</span>
@@ -283,10 +283,10 @@ function makeCastle(frac,dir,colors,names){
 }
 var player, enemy;
 function castleX(c){return c.frac*W;}
-/* Düne zwischen den Burgen: pro Runde neu zufällig in Höhe, Breite und Position.
+/* Düne zwischen den Burgen: nur bei jedem neuen Spiel neu zufällig in Höhe,
+   Breite und Position – zwischen den Spielzügen bleibt sie gleich.
    Manchmal ist sie riesig – dann hilft ein Tunnel, den das Wasser in den
-   Sandhügel wäscht. Die Tunnel-Löcher bleiben offen, auch wenn die nächste
-   Runde eine neue Düne bringt. */
+   Sandhügel wäscht. Die Tunnel-Löcher bleiben das ganze Spiel offen. */
 var dune={cxFrac:0.5,halfFrac:0.21,peak:330,exp:1.1,mode:'hoch',holes:[]};
 function newDune(keepHoles){
   var r=Math.random(), peak, half, cx, exp, mode;
@@ -701,17 +701,12 @@ function endVolley(){
     phase='wait';
   }else{
     round++; fuel=100; armed=null; newWind();
-    newDune(true);                                    /* neue Düne, Tunnel bleibt offen */
+    /* Düne bleibt das ganze Spiel gleich – neu erst beim nächsten Spiel (newGame) */
     newGates();
     if(!crate)spawnCrate();
-    else if(crate.landed){                            /* Kiste auf die neue Düne setzen */
-      var crateX=crate.frac*W;
-      if(duneHeightAt(crateX)>200){crate.frac=dune.cxFrac-dune.halfFrac-0.06;crateX=crate.frac*W;}
-      crate.y=groundY(crateX)-20;
-    }
     phase='aim'; lockControls(false); updateHUD(); updatePowerRow();
-    say('Runde '+round+': '+duneLabel()+' an neuer Stelle!'
-      +(dune.holes.length?' Tunnel bleibt offen 💦':' Durchs Tor = mehr Tropfen ⭕')); 
+    say('Runde '+round+': Du bist dran! 💦'
+      +(dune.holes.length?' Tunnel bleibt offen ⛰️':' Durchs Tor = mehr Tropfen ⭕'));
   }
 }
 var lastShooter='player';
