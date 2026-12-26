@@ -7,10 +7,14 @@
 <link rel="icon" href="data:,">
 <title>Burg-Würmer</title>
 <style>
-  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{height:100%}
+  /* Langes Drücken darf nirgends Text markieren oder ein Kontextmenü öffnen */
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  ::selection{background:transparent}
+  html,body{height:100%;overscroll-behavior:none}
   body{margin:0;font-family:"Baloo 2","Comic Sans MS","Chalkboard SE",system-ui,sans-serif;background:#7ec8e3;color:#173a4d;overflow:hidden;padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
-  button{font-family:inherit;cursor:pointer}
+  button{font-family:inherit;cursor:pointer;touch-action:manipulation;-webkit-user-drag:none}
+  #controls,#hud,#overlay{touch-action:manipulation}
+  #fireBtn,.bigBtn,#cv,#minimap{touch-action:none}
   #app{display:flex;flex-direction:column;height:100dvh}
   /* ---------- HUD ---------- */
   #hud{display:flex;align-items:center;gap:8px;padding:6px 10px;background:linear-gradient(#fff8e6,#ffeec4);border-bottom:3px solid #e8c87a;z-index:5;flex-wrap:wrap}
@@ -58,7 +62,7 @@
   .sliderRow{display:flex;align-items:center;gap:8px}
   .sliderRow label{font-weight:800;font-size:14px;width:86px;white-space:nowrap}
   .sliderRow output{font-weight:900;font-size:16px;width:52px;text-align:right;color:#0b6e8c}
-  input[type=range]{flex:1;min-width:60px;height:40px;accent-color:#1288ad;margin:0}
+  input[type=range]{flex:1;min-width:60px;height:40px;accent-color:#1288ad;margin:0;touch-action:pan-y}
   input[type=range]::-webkit-slider-thumb{width:30px;height:30px}
   #powerRow{display:flex;gap:6px;flex-wrap:wrap;margin-top:2px}
   .puBtn{pointer-events:auto;border:2.5px solid #c9a44a;background:#fffdf4;border-radius:12px;padding:4px 8px;font-weight:800;font-size:13px;min-height:40px;color:#173a4d}
@@ -247,6 +251,18 @@
    Zwei fahrbare Sandburgen, Wasserpistolen, Power-ups.
    Trefferflächen = sichtbare Flächen (Fenster, Fahne, Goldmuschel, Burgkörper). */
 var stage=document.getElementById('stage'), cv=document.getElementById('cv'), ctx=cv.getContext('2d');
+/* Langes Drücken auf Spritzen-Knopf, Steuerung oder Spielfeld darf keinen
+   Text markieren und kein Kontextmenü / keine Lupe öffnen (Handy). */
+document.addEventListener('contextmenu',function(e){e.preventDefault();});
+document.addEventListener('selectstart',function(e){e.preventDefault();});
+document.addEventListener('dragstart',function(e){e.preventDefault();});
+document.addEventListener('pointerdown',function(e){
+  if(window.getSelection)window.getSelection().removeAllRanges();
+  var t=e.target;
+  if(!t||!t.closest)return;
+  if(t.closest('select,input'))return;   /* Auswahl & Schieberegler normal bedienen */
+  if(t.closest('#stage,#controls,#hud,#overlay,button,canvas'))e.preventDefault();
+},{passive:false});
 var toastEl=document.getElementById('toast');
 var W=960, H=600, GROUND=472, GRAV=520;
 var view={w:0,h:0,scale:1,ox:0,oy:0,vx0:0,vx1:960,vy0:0,vy1:600};
@@ -962,12 +978,27 @@ function lockControls(lock){
   angleEl.disabled=lock; powerEl.disabled=lock;
   updatePowerRow();
 }
-document.getElementById('fireBtn').addEventListener('click',function(){
+function tryFire(){
   if(phase!=='aim')return; audio();
   phase='flying'; lastShooter='player'; lockControls(true);
   fire(player,angle,power,armed,true);
   if(armed){inventory[armed]--; }
   armed=null; updatePowerRow();
+}
+/* Spritzen löst schon beim Antippen aus – langes Drücken markiert nichts
+   und der Klick beim Loslassen schießt nicht ein zweites Mal. */
+var fireBtnEl=document.getElementById('fireBtn'), fireClickSuppress=false;
+fireBtnEl.addEventListener('pointerdown',function(e){
+  e.preventDefault(); fireClickSuppress=true; tryFire();
+});
+function clearFireSuppress(){
+  if(fireClickSuppress)setTimeout(function(){fireClickSuppress=false;},400);
+}
+window.addEventListener('pointerup',clearFireSuppress);
+window.addEventListener('pointercancel',clearFireSuppress);
+fireBtnEl.addEventListener('click',function(){
+  if(fireClickSuppress){fireClickSuppress=false;return;}
+  tryFire();   /* Tastatur (Leertaste/Enter) */
 });
 function bindDrive(id,dir){
   var el=document.getElementById(id);
@@ -984,7 +1015,7 @@ function toWorld(e){
   return {x:(e.clientX-r.left-view.ox)/view.scale, y:(e.clientY-r.top-view.oy)/view.scale};
 }
 stage.addEventListener('pointerdown',function(e){
-  audio();
+  e.preventDefault(); audio();
   if(e.target!==cv)return;
   pointers[e.pointerId]={x:e.clientX,y:e.clientY};
   var ids=Object.keys(pointers);
@@ -1032,7 +1063,7 @@ function mapJump(e){
 }
 var minimapEl=document.getElementById('minimap');
 minimapEl.addEventListener('pointerdown',function(e){e.preventDefault();e.stopPropagation();mapDrag=true;mapJump(e);});
-minimapEl.addEventListener('pointermove',function(e){if(mapDrag)mapJump(e);});
+minimapEl.addEventListener('pointermove',function(e){if(mapDrag){e.preventDefault();mapJump(e);}});
 minimapEl.addEventListener('pointerup',function(){mapDrag=false;});
 minimapEl.addEventListener('pointercancel',function(){mapDrag=false;});
 function zoomBy(f){
