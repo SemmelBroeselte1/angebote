@@ -110,7 +110,7 @@
   /* ---------- Schutzschild-Knopf (groß, mit Lade-Anzeige) ---------- */
   #shieldBtn{pointer-events:auto;width:106px;height:96px;border-radius:22px;border:4px solid #0b6e8c;background:rgba(255,251,238,.96);color:#0b6e8c;font-weight:900;font-size:15px;line-height:1.15;padding:6px 8px;box-shadow:0 6px 0 #0b6e8c;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;touch-action:none}
   #shieldBtn:active{transform:translateY(4px);box-shadow:0 2px 0 #0b6e8c}
-  #shieldBtn:disabled{opacity:.85;box-shadow:0 3px 0 #0b6e8c}
+  #shieldBtn.notReady{opacity:.72;box-shadow:0 3px 0 #0b6e8c;filter:saturate(.55)}
   #shieldIcon{font-size:26px;line-height:1;flex:none}
   #shieldLabel{flex:none;text-align:center}
   #shieldBar{display:block;flex:none;width:100%;height:11px;background:#e9dcc0;border-radius:99px;overflow:hidden;border:1.5px solid #c9a44a}
@@ -272,7 +272,7 @@
     <div id="overlay" hidden>
       <div class="card">
         <h1 id="ovTitle">🏰 Burg-Würmer 🐛</h1>
-        <p id="ovText">Bei jedem neuen Spiel steht eine <b>neue Düne</b> zwischen den Burgen ⛰️ – mal hoch, mal riesig und immer an einer anderen Stelle! Sie bleibt das ganze Spiel gleich. Hoch drüber spritzen geht, aber Wasser wäscht auch den Sand weg: Spritz einen <b>Tunnel durch den Hügel</b>, der bleibt offen. Fliegt dein Wasserstrahl durch ein <b>Tor</b>, werden aus einem Tropfen ganz viele. Die Würmer werden nur nass und lachen. 😄 Spritz eine <b>Möwe</b> nass, gibt es <b>+50 Bonus-Punkte</b> – sie lacht und flattert davon. 🕊️ Mit dem <b>🛡️ Schild-Knopf</b> spannst du einen Schutzschild auf: Er hält einen ganzen gegnerischen Schuss ab und lädt danach langsam neu auf. Allein gegen den Computer oder zu zweit an einem Gerät!</p>
+        <p id="ovText">Bei jedem neuen Spiel steht eine <b>neue Düne</b> zwischen den Burgen ⛰️ – mal hoch, mal riesig und immer an einer anderen Stelle! Sie bleibt das ganze Spiel gleich. Hoch drüber spritzen geht, aber Wasser wäscht auch den Sand weg: Spritz einen <b>Tunnel durch den Hügel</b>, der bleibt offen. Fliegt dein Wasserstrahl durch ein <b>Tor</b>, werden aus einem Tropfen ganz viele. Die Würmer werden nur nass und lachen. 😄 Spritz eine <b>Möwe</b> nass, gibt es <b>+50 Bonus-Punkte</b> – sie lacht und flattert davon. 🕊️ Mit dem <b>🛡️ Schild-Knopf</b> spannst du einen Schutzschild auf: Er hält einen ganzen gegnerischen Schuss ab, geht dann aus und lädt ca. 40 Sekunden neu auf – das gilt genauso für den Computer und beide Spieler. Erst bei 100 % kann er wieder aktiviert werden. Allein gegen den Computer oder zu zweit an einem Gerät!</p>
         <div class="zones">
           <span class="zone">⭕ Tor <b>×2</b> = 2 Tropfen</span>
           <span class="zone">⭕ Tor <b>×5</b> = 5 Tropfen</span>
@@ -282,7 +282,7 @@
           <span class="zone">🐚 Goldmuschel <b>×20</b> Punkte</span>
           <span class="zone">🎁 Kiste treffen = Power-up</span>
           <span class="zone">🕊️ Möwe nass spritzen <b>+50</b> Punkte</span>
-          <span class="zone">🛡️ Schild hält <b>einen Schuss</b> ab, lädt dann neu</span>
+          <span class="zone">🛡️ Schild hält <b>einen Schuss</b> ab, dann aus + ca. 40 s laden</span>
         </div>
         <div class="modeRow" id="modeRow">
           <button class="modeBtn sel" data-mode="solo">🤖 Gegen Computer</button>
@@ -427,7 +427,7 @@ var gates=[], aimGateIds={}, volleyGranted=false, volleyHpFloor=0;
 var driveDir=0, keys={}, shake=0, timeMs=0;
 
 function makeCastle(frac,dir,colors,names){
-  return {frac:frac,dir:dir,hp:100,holes:[],wetUntil:0,shield:false,shieldCharge:100,shieldHitVolley:0,wheel:0,colors:colors,names:names,tilt:0,dmgL:0,dmgR:0,dmgC:0};
+  return {frac:frac,dir:dir,hp:100,holes:[],wetUntil:0,shield:false,shieldCharge:100,shieldHitVolley:0,shieldActivatedRound:-99,wheel:0,colors:colors,names:names,tilt:0,dmgL:0,dmgR:0,dmgC:0};
 }
 var player, enemy;
 function castleX(c){return c.frac*W;}
@@ -838,22 +838,36 @@ function collectCrate(byPlayer){
     updatePowerRow();
   }else{
     if(k==='bucket'){enemy.hp=Math.min(100,enemy.hp+24);enemy.holes.splice(0,10);enemy.dmgL*=0.4;enemy.dmgR*=0.4;enemy.dmgC*=0.4;say('Computer schnappt sich die Kiste und repariert mit Sand 🪣');}
-    else if(k==='umbrella'){enemy.shieldCharge=100;enemy.shield=true;enemy.shieldHitVolley=0;say('Computer schnappt sich die Kiste: Schutzschild sofort aktiv! 🛡️');}
+    else if(k==='umbrella'){enemy.shieldCharge=100;say('Computer schnappt sich die Kiste: Sein Schild ist wieder geladen, aber noch nicht aktiv 🛡️');}
     else{aiMod=k;say('Computer schnappt sich die Kiste: '+PU[k].name+'! 🎁');}
   }
   updateHUD();
 }
 
-/* ---------- Schutzschild: manuell aktivieren, hält einen ganzen Schuss ab,
-   lädt danach langsam wieder auf (sichtbar am Knopf und über der Burg) ---------- */
-function activateShield(castle,side){
-  if(castle.shield||castle.shieldCharge<100)return false;
-  castle.shield=true; castle.shieldHitVolley=0;
+/* ---------- Schutzschild: gleiche Regeln für alle (Du, Computer, Spieler 1+2) ----------
+   Nur bei 100 % Ladung aktivierbar, hält einen ganzen gegnerischen Schuss ab,
+   geht danach aus und lädt ca. 40 Sekunden neu auf (Balken über der Burg +
+   Schild-Knopf). Kein Weg schaltet ihn an der Ladung vorbei ein: Das
+   Sonnenschirm-Power-up füllt nur die Ladung, aktiviert wird danach normal. */
+var SHIELD_RECHARGE_SEC=40;
+function shieldReady(castle){return !castle.shield&&castle.shieldCharge>=100;}
+function shieldSecondsLeft(castle){
+  return Math.max(0,Math.ceil((100-castle.shieldCharge)/100*SHIELD_RECHARGE_SEC));
+}
+function activateShield(castle,side,quiet){
+  if(!shieldReady(castle))return false;
+  castle.shield=true; castle.shieldHitVolley=0; castle.shieldActivatedRound=round;
   splashParticles(castleX(castle),castleGeom(castle).topY+40,26,'#7fd4f7',170);
-  addFloater(castleX(castle),castleGeom(castle).topY-58,'🛡️ Schild aktiv!','#0b6e8c',28);
-  say(actorName(side)+': Schutzschild aufgespannt! 🛡️ Hält einen gegnerischen Schuss ab.');
+  addFloater(castleX(castle),castleGeom(castle).topY-58,'🛡️ Schild aktiv!',side===1?'#c73e1d':'#0b6e8c',28);
+  if(!quiet)say(actorName(side)+': Schutzschild aufgespannt! 🛡️ Hält einen gegnerischen Schuss ab, lädt danach ca. 40 Sekunden neu.');
   sfx.pling(3); updateHUD();
   return true;
+}
+/* Schuss abgehalten: Schild geht aus, Ladung startet bei 0 (ca. 40 s bis bereit) */
+function consumeShield(castle){
+  castle.shield=false; castle.shieldCharge=0; castle.shieldHitVolley=0;
+  addFloater(castleX(castle),castleGeom(castle).topY-54,'🛡️ Schild aus – lädt ca. 40 s …',
+    castle===enemy?'#c73e1d':'#0b6e8c',23);
 }
 function markShieldHit(p,target){
   var first=target.shieldHitVolley!==p.volley;
@@ -861,7 +875,7 @@ function markShieldHit(p,target){
   splashParticles(p.x,p.y,22,'#7fd4f7',190);
   if(first){
     addFloater(p.x,p.y-34,'🛡️ Schild hält!','#0b6e8c',27);
-    say('Schutzschild hält den ganzen Schuss ab! 🛡️ Danach lädt er neu auf.');
+    say('Schutzschild hält den ganzen Schuss ab! 🛡️ Danach geht er aus und lädt ca. 40 Sekunden neu auf.');
     sfx.pling(2);
   }
 }
@@ -871,13 +885,19 @@ function updateShieldBtn(){
   var c=isDuo()?activeCastle():player;
   var pct=Math.floor(c.shieldCharge);
   document.getElementById('shieldLabel').textContent=
-    c.shield?'Schild aktiv!':(pct>=100?'Schild bereit!':'Schild lädt '+pct+'%');
-  document.getElementById('shieldFill').style.width=(c.shield?100:pct)+'%';
-  btn.classList.toggle('ready',!c.shield&&pct>=100&&phase==='aim');
+    c.shield?'Schild aktiv!':(pct>=100?'Schild bereit!':'Schild lädt '+shieldSecondsLeft(c)+' s');
+  document.getElementById('shieldFill').style.width=(c.shield?100:c.shieldCharge)+'%';
+  var canActivate=shieldReady(c)&&phase==='aim';
+  btn.classList.toggle('ready',canActivate);
   btn.classList.toggle('active',c.shield);
-  btn.disabled=phase!=='aim'||c.shield||pct<100;
+  btn.classList.toggle('notReady',!canActivate&&!c.shield);
+  /* Nie hart deaktivieren: Der Knopf bleibt immer antippbar und erklärt dann,
+     warum der Schild noch nicht geht. Bei 100 % im eigenen Zug aktiviert er –
+     auch beim zweiten, dritten und jedem weiteren Mal nach dem Aufladen. */
+  btn.disabled=false;
+  btn.setAttribute('aria-disabled',canActivate?'false':'true');
   btn.setAttribute('aria-label',c.shield?'Schutzschild ist aktiv'
-    :(pct>=100?'Schutzschild aktivieren':'Schutzschild lädt noch, '+pct+' Prozent'));
+    :(pct>=100?'Schutzschild aktivieren':'Schutzschild lädt noch, '+pct+' Prozent, noch '+shieldSecondsLeft(c)+' Sekunden'));
 }
 
 /* ---------- Computer ---------- */
@@ -997,9 +1017,13 @@ function aiTurn(id){
   phase='ai'; lockControls(true);
   if(extremWorld){camManual=false;camTarget=castleX(enemy)-viewBaseW*0.23;}
   var aiShield='';
-  if(!enemy.shield&&enemy.shieldCharge>=100&&(enemy.hp<=78||Math.random()<0.65)){
-    enemy.shield=true; enemy.shieldHitVolley=0; aiShield=' + Schutzschild 🛡️';
-    addFloater(castleX(enemy),castleGeom(enemy).topY-58,'🛡️ Schild aktiv!','#c73e1d',26);
+  /* Computer-Schild: nur wenn voll geladen, frühestens ab Runde 2, mit
+     mindestens einer Runde Abstand zur letzten Aktivierung und nur, wenn es
+     sinnvoll ist (je kaputter die Burg, desto eher). Nie jeden Zug neu. */
+  var aiShieldChance=enemy.hp<=35?1:(enemy.hp<=55?0.8:(enemy.hp<=75?0.5:(enemy.hp<=90?0.3:0.15)));
+  if(shieldReady(enemy)&&round>=2&&round-enemy.shieldActivatedRound>=2
+     &&Math.random()<aiShieldChance&&activateShield(enemy,1,true)){
+    aiShield=' + Schutzschild 🛡️ (hält einen Schuss, lädt danach ca. 40 s)';
   }
   say('Computer fährt seine Burg … 🚗'+aiShield);
   updateHUD();
@@ -1045,7 +1069,7 @@ function startHumanTurn(first,intro){
   var windInfo=diff>=2?' Wind: '+windText()+' 🍃':'';
   var ac2=activeCastle();
   var shieldInfo=ac2.shield?' Schild ist aktiv 🛡️'
-    :(ac2.shieldCharge>=100?' Schild bereit 🛡️':'');
+    :(ac2.shieldCharge>=100?' Schild bereit 🛡️':' Schild lädt noch '+shieldSecondsLeft(ac2)+' s 🛡️');
   if(isDuo()){
     phase='handover'; lockControls(true); showTurnBanner(first);
     var id=gameId;
@@ -1063,14 +1087,13 @@ function startHumanTurn(first,intro){
   updateHUD(); updatePowerRow();
 }
 function endVolley(){
-  if(enemy.hp<=0||player.hp<=0)return gameOver();
-  /* Schild, der diesen Schuss abgehalten hat, geht aus und lädt von vorn */
+  /* Schild, der diesen Schuss abgehalten hat, geht aus und lädt von vorn –
+     für Spieler, Computer und beide Spieler im 2-Spieler-Modus gleich. */
   [player,enemy].forEach(function(c){
-    if(c.shield&&c.shieldHitVolley===volleyId){
-      c.shield=false; c.shieldCharge=0; c.shieldHitVolley=0;
-      addFloater(castleX(c),castleGeom(c).topY-54,'🛡️ Schild lädt neu …','#0b6e8c',23);
-    }
+    if(c.shield&&c.shieldHitVolley===volleyId)consumeShield(c);
   });
+  updateHUD();
+  if(enemy.hp<=0||player.hp<=0)return gameOver();
   if(isDuo())aims[lastShooterSide]={angle:angle,power:power};
   if(isDuo()){
     if(turnSide===0){turnSide=1;startHumanTurn(false);}
@@ -1246,7 +1269,7 @@ function lockControls(lock){
   document.getElementById('driveL').disabled=lock;
   document.getElementById('driveR').disabled=lock;
   angleEl.disabled=lock; powerEl.disabled=lock;
-  updatePowerRow();
+  updatePowerRow(); updateShieldBtn();
 }
 function tryFire(){
   if(phase!=='aim')return; audio();
@@ -1274,15 +1297,22 @@ fireBtnEl.addEventListener('click',function(){
 /* Schild-Knopf: löst beim Antippen aus, langes Drücken markiert nichts */
 var shieldBtnEl=document.getElementById('shieldBtn'), shieldClickSuppress=false;
 function tryShield(){
-  if(phase!=='aim')return; audio();
-  activateShield(activeCastle(),turnSide);
+  audio();
+  var c=activeCastle();
+  if(phase==='aim'&&activateShield(c,turnSide))return;  /* geht jedes Mal bei 100 % */
+  if(c.shield)say('Schutzschild ist schon aktiv! 🛡️ Er hält den nächsten gegnerischen Schuss ab.');
+  else if(c.shieldCharge<100)say('Schild lädt noch '+shieldSecondsLeft(c)+' s ('+Math.floor(c.shieldCharge)+' %) 🛡️ Bei 100 % kannst du ihn wieder aktivieren.');
+  else say('Schild ist bereit! 🛡️ Aktivieren geht in deinem Zug, vor dem Spritzen.');
+  updateShieldBtn();
 }
 shieldBtnEl.addEventListener('pointerdown',function(e){
   e.preventDefault(); shieldClickSuppress=true; tryShield();
 });
-window.addEventListener('pointerup',function(){
+function clearShieldSuppress(){
   if(shieldClickSuppress)setTimeout(function(){shieldClickSuppress=false;},400);
-});
+}
+window.addEventListener('pointerup',clearShieldSuppress);
+window.addEventListener('pointercancel',clearShieldSuppress);
 shieldBtnEl.addEventListener('click',function(){
   if(shieldClickSuppress){shieldClickSuppress=false;return;}
   tryShield();   /* Tastatur */
@@ -1410,8 +1440,11 @@ function usePU(k){
     say(isDuo()?'Neuer Sand! Burg von '+sideName(turnSide)+' ist repariert 🪣':'Neuer Sand! Deine Burg ist repariert 🪣'); sfx.pling(3);
   }else if(k==='umbrella'){
     if(ac.shield){say('Schutzschild ist schon aktiv! 🛡️');return;}
+    if(ac.shieldCharge>=100){say('Schild ist schon voll geladen – einfach den Schild-Knopf drücken! 🛡️');return;}
     inventory[k]--; ac.shieldCharge=100;
-    activateShield(ac,turnSide);
+    addFloater(castleX(ac),castleGeom(ac).topY-54,'🛡️ Schild voll geladen!','#0b6e8c',25);
+    say('Sonnenschirm füllt die Schild-Ladung auf 100 % ⛱️ Jetzt den Schild-Knopf drücken!');
+    sfx.pling(3); updateShieldBtn();
   }else if(k==='windstop'){
     inventory[k]--; windStopped=true;
     say('Windstopp! Jetzt weht gar nichts 🍃'); sfx.pop(); updateHUD();
@@ -1667,13 +1700,17 @@ function update(dt){
     }
   }
   updateGulls(dt);
-  /* Schutzschild lädt langsam wieder auf (voll in ca. 40 Sekunden) */
+  /* Schutzschild lädt langsam wieder auf: 0 -> 100 % in ca. 40 Sekunden,
+     für beide Burgen gleich schnell, auch während der Gegner dran ist. */
   [player,enemy].forEach(function(c){
     if(!c.shield&&c.shieldCharge<100){
-      c.shieldCharge=Math.min(100,c.shieldCharge+dt*2.5);
+      c.shieldCharge=Math.min(100,c.shieldCharge+dt*100/SHIELD_RECHARGE_SEC);
       if(c.shieldCharge>=100){
-        addFloater(castleX(c),castleGeom(c).topY-54,'🛡️ Schild bereit!','#0b6e8c',24);
+        addFloater(castleX(c),castleGeom(c).topY-54,
+          (!isDuo()&&c===enemy)?'🛡️ Gegner-Schild bereit!':'🛡️ Schild bereit!',
+          c===enemy?'#c73e1d':'#0b6e8c',24);
         if(c===activeCastle()&&phase==='aim')sfx.pop();
+        updateShieldBtn();
       }
     }
   });
@@ -2243,15 +2280,17 @@ function drawCastle(c){
     }
     ctx.fillStyle='#c73e1d';circle(ux,uy-4,5);ctx.fill();
   }else if(c.shieldCharge<100){
-    /* Lade-Anzeige über der Burg, solange der Schild auflädt */
-    var bw=84,bx=x-bw/2,by=g.topY-84;
-    ctx.fillStyle='rgba(255,251,238,.9)';rr(bx-3,by-3,bw+6,17,8);ctx.fill();
-    ctx.strokeStyle='#c9a44a';ctx.lineWidth=2;rr(bx-3,by-3,bw+6,17,8);ctx.stroke();
-    ctx.fillStyle='#e9dcc0';rr(bx,by,bw,11,5.5);ctx.fill();
-    ctx.fillStyle='#1288ad';
-    if(c.shieldCharge>1){rr(bx,by,Math.max(9,bw*c.shieldCharge/100),11,5.5);ctx.fill();}
-    ctx.font='15px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.fillText('🛡️',bx-16,by+6);
+    /* Lade-Anzeige über der Burg (auch über der Gegnerburg), solange der
+       Schild auflädt: Balken + Prozent + Restsekunden, ca. 40 s insgesamt. */
+    var bw=104,bx=x-bw/2,by=g.topY-88;
+    ctx.fillStyle='rgba(255,251,238,.94)';rr(bx-4,by-16,bw+8,36,10);ctx.fill();
+    ctx.strokeStyle=c===enemy?'#f06423':'#1288ad';ctx.lineWidth=2.4;rr(bx-4,by-16,bw+8,36,10);ctx.stroke();
+    ctx.fillStyle='#173a4d';ctx.font='900 13.5px "Baloo 2",system-ui,sans-serif';
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText('🛡️ lädt '+Math.floor(c.shieldCharge)+' % · '+shieldSecondsLeft(c)+' s',x,by-6);
+    ctx.fillStyle='#e9dcc0';rr(bx,by+3,bw,11,5.5);ctx.fill();
+    ctx.fillStyle=c===enemy?'#f06423':'#1288ad';
+    if(c.shieldCharge>1){rr(bx,by+3,Math.max(9,bw*c.shieldCharge/100),11,5.5);ctx.fill();}
   }
   /* Kraterränder: nur innerhalb der Burgform, sonst Kritzel im Himmel */
   ctx.save();
