@@ -177,7 +177,7 @@
     <div id="overlay" hidden>
       <div class="card">
         <h1 id="ovTitle">🏰 Burg-Würmer 🐛</h1>
-        <p id="ovText">Zwischen den Burgen steht eine <b>riesige Düne</b> ⛰️ – flache Schüsse bleiben darin stecken, du musst hoch drüber spritzen! Fliegt dein Wasserstrahl durch ein <b>Tor</b>, werden aus einem Tropfen ganz viele. Die Würmer werden nur nass und lachen. 😄</p>
+        <p id="ovText">Jede Runde steht eine <b>neue Düne</b> zwischen den Burgen ⛰️ – mal hoch, mal riesig und immer an einer anderen Stelle! Hoch drüber spritzen geht, aber Wasser wäscht auch den Sand weg: Spritz einen <b>Tunnel durch den Hügel</b>, der bleibt offen. Fliegt dein Wasserstrahl durch ein <b>Tor</b>, werden aus einem Tropfen ganz viele. Die Würmer werden nur nass und lachen. 😄</p>
         <div class="zones">
           <span class="zone">⭕ Tor <b>×2</b> = 2 Tropfen</span>
           <span class="zone">⭕ Tor <b>×5</b> = 5 Tropfen</span>
@@ -214,6 +214,7 @@ function resize(){
   var oldW=W;
   W = (r.width < r.height*0.95) ? 660 : 960;      /* Hochformat: näher dran, größere Burgen */
   if(oldW&&oldW!==W&&typeof gates!=='undefined'&&gates)gates.forEach(function(g){g.x*=W/oldW;});
+  if(oldW&&oldW!==W&&typeof dune!=='undefined'&&dune&&dune.holes)dune.holes.forEach(function(h){h.x*=W/oldW;h.r*=W/oldW;});
   view.scale=Math.min(r.width/W, r.height/H);
   var ctrl=document.getElementById('controls');
   var ctrlH=ctrl?ctrl.offsetHeight:110;
@@ -274,7 +275,7 @@ var diff=1, score=0, record=0, round=1, wind=0, windStopped=false;
 var angle=52, power=66, fuel=100, armed=null;
 var inventory={double:1,giant:0,bubbles:0,bucket:0,umbrella:0,windstop:0};
 var projectiles=[], particles=[], floaters=[], crate=null, aiMod=null, aiPlan=null;
-var gates=[], aimGateIds={}, volleyGranted=false;
+var gates=[], aimGateIds={}, volleyGranted=false, volleyHpFloor=0;
 var driveDir=0, keys={}, shake=0, timeMs=0;
 
 function makeCastle(frac,dir,colors,names){
@@ -282,29 +283,84 @@ function makeCastle(frac,dir,colors,names){
 }
 var player, enemy;
 function castleX(c){return c.frac*W;}
-/* Riesige Düne in der Mitte: blockiert flache Schüsse, man muss hoch drüber spritzen */
-var DUNE_PEAK=258;
-function groundY(x){
-  var d=(x-W/2)/(W*0.21);
-  if(Math.abs(d)>=1)return GROUND;
-  return GROUND-DUNE_PEAK*Math.pow(0.5+0.5*Math.cos(Math.PI*d),1.2);
+/* Düne zwischen den Burgen: pro Runde neu zufällig in Höhe, Breite und Position.
+   Manchmal ist sie riesig – dann hilft ein Tunnel, den das Wasser in den
+   Sandhügel wäscht. Die Tunnel-Löcher bleiben offen, auch wenn die nächste
+   Runde eine neue Düne bringt. */
+var dune={cxFrac:0.5,halfFrac:0.21,peak:330,exp:1.1,mode:'hoch',holes:[]};
+function newDune(keepHoles){
+  var r=Math.random(), peak, half, cx, exp, mode;
+  if(r<0.36){            /* Riesen-Düne: Tunnel spritzen ist der kurze Weg */
+    mode='riesig'; peak=398+Math.random()*56; half=0.19+Math.random()*0.035;
+    cx=0.47+Math.random()*0.06; exp=0.82+Math.random()*0.22;
+  }else if(r<0.74){      /* Hohe Düne */
+    mode='hoch'; peak=318+Math.random()*68; half=0.175+Math.random()*0.045;
+    cx=0.45+Math.random()*0.10; exp=0.95+Math.random()*0.3;
+  }else{                 /* Mittlere Düne */
+    mode='mittel'; peak=252+Math.random()*62; half=0.16+Math.random()*0.05;
+    cx=0.44+Math.random()*0.12; exp=1.05+Math.random()*0.35;
+  }
+  if(W<800){half*=1.22;peak*=0.92;}   /* Hochformat: breiter statt schmaler Turm */
+  /* Fuß der Düne bleibt weg von den Burgen, damit sie auf flachem Sand stehen */
+  half=Math.min(half,cx-0.29,0.71-cx);
+  if(half<0.15){cx=0.5;half=0.19;}
+  dune={cxFrac:cx,halfFrac:half,peak:peak,exp:exp,mode:mode,
+        holes:keepHoles?dune.holes:[]};
+  return dune;
 }
-function onDune(x){return groundY(x)<GROUND-70;}
+function duneLabel(){
+  return dune.mode==='riesig'?'Riesen-Düne ⛰️':(dune.mode==='hoch'?'Hohe Düne ⛰️':'Düne 🏖️');
+}
+function groundY(x){
+  var d=(x-dune.cxFrac*W)/(W*dune.halfFrac);
+  if(Math.abs(d)>=1)return GROUND;
+  return GROUND-dune.peak*Math.pow(0.5+0.5*Math.cos(Math.PI*d),dune.exp);
+}
+function duneHeightAt(x){return GROUND-groundY(x);}
+function onDune(x){return duneHeightAt(x)>60;}
+function inTunnel(x,y){
+  var holes=dune.holes;
+  for(var i=0;i<holes.length;i++){
+    var h=holes[i], dx=x-h.x;
+    if(dx>h.r||dx<-h.r)continue;
+    var dy=y-h.y;
+    if(dx*dx+dy*dy<h.r*h.r*0.92)return true;
+  }
+  return false;
+}
+/* Fester Sand? Im offenen Tunnel ist kein Sand – da fliegt das Wasser durch. */
+function solidAt(x,y){return y>=groundY(x)-2&&!inTunnel(x,y);}
+function addTunnelHole(x,y,r){
+  x=Math.max(W*0.24,Math.min(W*0.76,x));
+  y=Math.min(y,GROUND-14);
+  for(var i=0;i<dune.holes.length;i++){
+    var h=dune.holes[i];
+    if(Math.hypot(x-h.x,y-h.y)<(r+h.r)*0.36)return;
+  }
+  dune.holes.push({x:x,y:y,r:r,seed:Math.random()*100});
+  if(dune.holes.length>170)dune.holes.splice(0,dune.holes.length-170);
+}
 function newGame(){
   gameId++; phase='aim'; score=0; round=1; armed=null; aiMod=null; crate=null;
   projectiles=[];particles=[];floaters=[];fuel=100;
   inventory={double:1,giant:0,bubbles:1,bucket:0,umbrella:0,windstop:0};
   player=makeCastle(0.155,1,{flag:'#12a5b8',accent:'#0b6e8c',worm:['#7ac74f','#ff8fab','#ffb020']},WORM_NAMES_P);
   enemy =makeCastle(0.845,-1,{flag:'#f06423',accent:'#c73e1d',worm:['#4dabf7','#b197fc','#63e6be']},WORM_NAMES_E);
+  newDune(false);
+  document.getElementById('angle').value=dune.mode==='riesig'?64:(dune.mode==='hoch'?58:52);
+  syncAimUI();
   power=defaultPower(); document.getElementById('power').value=power;
   newWind(); newGates(); spawnCrate();
   updateHUD(); updatePowerRow(); syncAimUI();
-  say('Über die Riesendüne – durchs Tor = mehr Tropfen! ⭕💦');
+  say(dune.mode==='riesig'
+    ?'Riesen-Düne! Drüber oder Tunnel spritzen! ⛰️💦'
+    :duneLabel()+'! Drüber oder Tunnel waschen 💦');
   lockControls(false);
 }
 function defaultPower(){
   var dist=Math.abs(castleX(enemy)-castleX(player));
-  var v=Math.sqrt(dist*GRAV/Math.sin(2*52*Math.PI/180));
+  var a=+document.getElementById('angle').value||52;
+  var v=Math.sqrt(dist*GRAV/Math.sin(2*a*Math.PI/180));
   return Math.max(30,Math.min(95,Math.round((v-200)/5.2)));
 }
 function newWind(){ wind=Math.round((Math.random()*2-1)*3); windStopped=false; updateHUD(); }
@@ -366,6 +422,8 @@ function launchVelocity(c,ang,pow){
 }
 function fire(c,ang,pow,mod,byPlayer){
   if(byPlayer)volleyGranted=false;
+  var targetCastle=byPlayer?enemy:player;
+  volleyHpFloor=Math.max(0,targetCastle.hp-60);   /* eine Salve spült nie die ganze Burg weg */
   var g=castleGeom(c), shots=[];
   if(mod==='double'){shots=[{a:ang+4.5,p:pow},{a:ang-4.5,p:pow}];}
   else if(mod==='bubbles'){for(var i=0;i<7;i++)shots.push({a:ang+(i-3)*3.2,p:pow+(i%3-1)*4});}
@@ -386,19 +444,26 @@ function fire(c,ang,pow,mod,byPlayer){
 function windAccel(){return windStopped?0:wind*15;}
 
 /* ---------- Vervielfacher-Tore ×2 / ×5 / ×20 ---------- */
+/* Tore schweben in erreichbarer Höhe über der jeweiligen Düne:
+   ×2 tief über der Flanke (gut zum Tunnel-Waschen), ×5 höher, ×20 am höchsten.
+   Nie im Sand und nie oben aus dem Bild. */
 var GATE_DEFS=[
-  {mult:2, r:42,color:'#0e9bb5',dark:'#0b6e8c',xMin:0.38,xMax:0.62,yMin:194,yMax:214},
-  {mult:5, r:33,color:'#f06423',dark:'#c73e1d',xMin:0.40,xMax:0.60,yMin:148,yMax:166},
-  {mult:20,r:22,color:'#e0a800',dark:'#8a5a00',xMin:0.42,xMax:0.58,yMin:112,yMax:128}
+  {mult:2, r:42,color:'#0e9bb5',dark:'#0b6e8c',altMin:58, altMax:104,offMin:-0.95,offMax:0.95},
+  {mult:5, r:33,color:'#f06423',dark:'#c73e1d',altMin:104,altMax:158,offMin:-0.85,offMax:0.85},
+  {mult:20,r:22,color:'#e0a800',dark:'#8a5a00',altMin:158,altMax:222,offMin:-0.75,offMax:0.75}
 ];
 function newGates(){
   gates=[];
+  var topLimit=view.vy0+((toastEl?toastEl.offsetHeight:44)+16)/Math.max(0.2,view.scale);
   GATE_DEFS.forEach(function(d,idx){
     var best=null,bestScore=-1e9;
-    for(var t=0;t<140;t++){
-      var gx=(d.xMin+Math.random()*(d.xMax-d.xMin))*W;
-      var gy=d.yMin+Math.random()*(d.yMax-d.yMin);
-      if(gy+d.r>groundY(gx)-4)continue;               /* Tor schwebt über der Düne */
+    for(var t=0;t<220;t++){
+      var off=d.offMin+Math.random()*(d.offMax-d.offMin);
+      var gx=(dune.cxFrac+off*dune.halfFrac)*W;
+      var alt=d.altMin+Math.random()*(d.altMax-d.altMin);
+      var gy=groundY(gx)-alt;
+      if(gy-d.r<Math.max(40,topLimit))continue;       /* nicht hinter der Meldung / aus dem Bild */
+      if(gy+d.r>groundY(gx)-6)continue;               /* Tor schwebt über dem Sand */
       var score=1e9;
       for(var i=0;i<gates.length;i++){
         var clearance=Math.hypot(gx-gates[i].x,gy-gates[i].y)-(d.r+gates[i].r);
@@ -408,9 +473,14 @@ function newGates(){
         bestScore=score;
         best={id:idx,mult:d.mult,r:d.r,color:d.color,dark:d.dark,x:gx,y:gy,phase:Math.random()*6.28,flashUntil:0};
       }
-      if(score>10)break;                              /* genug Abstand zu den anderen Toren */
+      if(score>12)break;                              /* genug Abstand zu den anderen Toren */
     }
-    if(best)gates.push(best);
+    if(!best){                                        /* Notfall-Platz an der Flanke */
+      var side=idx===1?1:-1, fx=(dune.cxFrac+side*dune.halfFrac*1.12)*W;
+      var fy=Math.max(Math.max(40,topLimit)+d.r,groundY(fx)-d.altMin-26);
+      best={id:idx,mult:d.mult,r:d.r,color:d.color,dark:d.dark,x:fx,y:fy,phase:Math.random()*6.28,flashUntil:0};
+    }
+    gates.push(best);
   });
 }
 function gateY(g){return g.y+Math.sin(timeMs/900+g.phase)*5;}
@@ -463,7 +533,7 @@ function resolveHit(p,hit,target){
   if(p.type==='bubble')baseDmg=5;
   if(big)baseDmg=Math.round(baseDmg*1.6);
   baseDmg=Math.max(2,Math.round(baseDmg*(p.powerScale||1)));
-  target.hp=Math.max(0,target.hp-baseDmg);
+  target.hp=Math.max(volleyHpFloor,target.hp-baseDmg);
   target.wetUntil=timeMs+2600;
   /* Echter Krater: wird aus der Burgform herausgeschnitten (siehe drawCastle) */
   var craterR=(big?40:(p.type==='bubble'?17:27+Math.random()*10))*(0.62+0.38*(p.powerScale||1));
@@ -500,7 +570,7 @@ function resolveSplashNear(p,target){
   sandParticles(p.x,p.y,10);
   if(!target.shield){
     var splashDmg=Math.max(1,Math.round(5*(p.powerScale||1)));
-    target.hp=Math.max(0,target.hp-splashDmg);
+    target.hp=Math.max(volleyHpFloor,target.hp-splashDmg);
     target.wetUntil=timeMs+1800;
     target.holes.push({dx:p.x-castleX(target),dy:p.y-castleGeom(target).baseY,r:16*(0.62+0.38*(p.powerScale||1)),seed:Math.random()*100});
     if(target.holes.length>42)target.holes.shift();
@@ -536,52 +606,81 @@ function collectCrate(byPlayer){
 /* ---------- Computer ---------- */
 function simulatePath(c,ang,pow){
   var g=castleGeom(c), v=launchVelocity(c,ang,pow);
-  var x=g.launch.x,y=g.launch.y,vx=v.vx,vy=v.vy,dt=0.03,pts=[];
+  var x=g.launch.x,y=g.launch.y,vx=v.vx,vy=v.vy,dt=0.03,pts=[],hitDune=false;
   for(var t=0;t<4;t+=dt){
     vx+=windAccel()*dt; vy+=GRAV*dt; x+=vx*dt; y+=vy*dt;
     pts.push({x:x,y:y});
-    if(y>=groundY(x))break;
+    if(solidAt(x,y)){hitDune=duneHeightAt(x)>45;break;}   /* offener Tunnel zählt nicht als Sand */
   }
-  return {pts:pts,landX:x};
+  return {pts:pts,landX:x,landY:y,hitDune:hitDune};
 }
-function simulateLanding(c,ang,pow){return simulatePath(c,ang,pow).landX;}
 function aiChooseShot(){
-  var targetX=castleX(player)+(Math.random()*2-1)*10;
-  function powerFor(ang){
-    var lo=20,hi=100;
-    for(var i=0;i<24;i++){
-      var mid=(lo+hi)/2, lx=simulateLanding(enemy,ang,mid);
-      if((lx-targetX)*enemy.dir<0)lo=mid; else hi=mid;
-    }
-    return (lo+hi)/2;
-  }
-  var ang=46+Math.random()*18, pow=powerFor(ang), gateShot=false;
-  /* Computer versucht auch, durch ein Tor zu spritzen */
-  if(gates.length&&Math.random()<[0.3,0.62,0.9][diff]){
-    var pool=diff===0?[0,0,1]:(diff===1?[0,1,1,2]:[0,1,2,2]);
-    var gate=gates[pool[Math.floor(Math.random()*pool.length)]];
-    var best=null;
-    for(var a=36;a<=76;a+=2.5){
-      var pw=powerFor(a), path=simulatePath(enemy,a,pw), md=1e9;
+  var target=castleGeom(player), targetX=target.x+(Math.random()*2-1)*10;
+  var gateWish=Math.random()<[0.3,0.62,0.9][diff];   /* einmal pro Schuss, nicht pro Kandidat */
+  var best=null;
+  /* Viele Winkel/Druck-Kombinationen durchrechnen: über die Düne, durchs
+     Tor oder durch den offenen Tunnel – was am besten zur Spieler-Burg führt. */
+  for(var a=28;a<=80;a+=4){
+    for(var pw=34;pw<=100;pw+=5){
+      var path=simulatePath(enemy,a,pw);
+      var minCastle=1e9, gateBonus=0;
       for(var j=0;j<path.pts.length;j++){
-        var d=Math.hypot(path.pts[j].x-gate.x,path.pts[j].y-gate.y);
-        if(d<md)md=d;
+        var pt=path.pts[j];
+        var dc=Math.hypot(pt.x-target.x,pt.y-(target.baseY-86));
+        if(dc<minCastle)minCastle=dc;
       }
-      if(onDune(path.landX))md+=160;                 /* in der Düne landen = schlecht */
-      if(!best||md<best.md)best={ang:a,pow:pw,md:md};
+      if(gateWish){
+        for(var gi=0;gi<gates.length;gi++){
+          var gt=gates[gi], md=1e9;
+          for(var k=0;k<path.pts.length;k++){
+            var dg=Math.hypot(path.pts[k].x-gt.x,path.pts[k].y-gt.y);
+            if(dg<md)md=dg;
+          }
+          if(md<gt.r)gateBonus=Math.max(gateBonus,gt.mult===20?90:(gt.mult===5?55:30));
+        }
+      }
+      /* Zufalls-Rauschen: Der Computer zielt gut, aber nicht perfekt wie ein Rechner */
+      var score=-Math.abs(path.landX-targetX)*1.15-minCastle*0.85+gateBonus
+        +(Math.random()*2-1)*[270,160,60][diff];
+      if(path.hitDune)score-=260;                     /* in der Düne stecken bleiben = schlecht */
+      if(minCastle<92)score+=190;                     /* trifft die Burg direkt */
+      if(!best||score>best.score)best={ang:a,pow:pw,score:score,hitDune:path.hitDune,minCastle:minCastle};
     }
-    if(best&&best.md<gate.r*1.15){ang=best.ang;pow=best.pow;gateShot=true;}
   }
-  var err=[16,8.5,3.5][diff]*(gateShot?0.55:1);
+  var ang=best.ang, pow=best.pow;
+  /* Kein Schuss kommt rüber (Riesen-Düne, Tunnel noch zu): Der Computer
+     spritzt selbst einen Tunnel in seine Seite der Düne. */
+  if(best.hitDune||best.minCastle>190){
+    var mouth=null;
+    dune.holes.forEach(function(h){
+      if(h.x>dune.cxFrac*W&&(!mouth||h.x>mouth.x))mouth=h;
+    });
+    var tx=mouth?mouth.x:(dune.cxFrac+dune.halfFrac*0.62)*W;
+    var ty=mouth?mouth.y:GROUND-138;
+    var bestDig=null;
+    for(var a2=18;a2<=58;a2+=3){
+      for(var pw2=40;pw2<=100;pw2+=5){
+        var p2=simulatePath(enemy,a2,pw2), md2=1e9;
+        for(var j2=0;j2<p2.pts.length;j2++){
+          var dd=Math.hypot(p2.pts[j2].x-tx,p2.pts[j2].y-ty);
+          if(dd<md2)md2=dd;
+        }
+        if(!bestDig||md2<bestDig.md)bestDig={ang:a2,pow:pw2,md:md2};
+      }
+    }
+    if(bestDig){ang=bestDig.ang;pow=bestDig.pow;}
+  }
+  var err=[18,10.5,4][diff];
   pow+=(Math.random()*2-1)*err;
-  ang+=(Math.random()*2-1)*err*0.55;
+  ang+=(Math.random()*2-1)*err*0.5;
   return {ang:Math.max(15,Math.min(80,ang)),pow:Math.max(20,Math.min(100,pow))};
 }
 function aiTurn(id){
   phase='ai'; lockControls(true);
   say('Computer fährt seine Burg … 🚗');
   var shift=(Math.random()*2-1)*0.045;
-  var targetFrac=Math.max(0.70,Math.min(0.90,enemy.frac+shift));
+  var minFrac=Math.max(0.70,dune.cxFrac+dune.halfFrac+0.015);
+  var targetFrac=Math.max(minFrac,Math.min(0.90,enemy.frac+shift));
   aiPlan={targetFrac:targetFrac,shot:null,stage:'drive',t:0};
   setTimeout(function(){
     if(id!==gameId||phase!=='ai')return;
@@ -601,10 +700,18 @@ function endVolley(){
     setTimeout(function(){if(phase!=='over')aiTurn(gameId);},750);
     phase='wait';
   }else{
-    round++; fuel=100; armed=null; newWind(); newGates();
+    round++; fuel=100; armed=null; newWind();
+    newDune(true);                                    /* neue Düne, Tunnel bleibt offen */
+    newGates();
     if(!crate)spawnCrate();
+    else if(crate.landed){                            /* Kiste auf die neue Düne setzen */
+      var crateX=crate.frac*W;
+      if(duneHeightAt(crateX)>200){crate.frac=dune.cxFrac-dune.halfFrac-0.06;crateX=crate.frac*W;}
+      crate.y=groundY(crateX)-20;
+    }
     phase='aim'; lockControls(false); updateHUD(); updatePowerRow();
-    say('Runde '+round+': Neue Tore! Durchs Tor spritzen = mehr Tropfen ⭕💦');
+    say('Runde '+round+': '+duneLabel()+' an neuer Stelle!'
+      +(dune.holes.length?' Tunnel bleibt offen 💦':' Durchs Tor = mehr Tropfen ⭕')); 
   }
 }
 var lastShooter='player';
@@ -629,11 +736,13 @@ function gameOver(){
 
 /* ---------- Power-up-Kiste ---------- */
 function spawnCrate(){
-  var keys2=Object.keys(PU), frac=0.5;
-  for(var t=0;t<40;t++){
-    frac=0.30+Math.random()*0.40;
+  var keys2=Object.keys(PU), frac=0.36;
+  for(var t=0;t<60;t++){
+    frac=0.23+Math.random()*0.54;
+    if(duneHeightAt(frac*W)>175)continue;             /* nicht unerreichbar auf dem Gipfel */
+    if(Math.abs(frac-player.frac)<0.10||Math.abs(frac-enemy.frac)<0.10)continue;
     var clear=true;
-    for(var i=0;i<gates.length;i++)if(Math.abs(frac*W-gates[i].x)<90){clear=false;break;}
+    for(var i=0;i<gates.length;i++)if(Math.abs(frac*W-gates[i].x)<85){clear=false;break;}
     if(clear)break;
   }
   crate={frac:frac,y:Math.max(-40,view.vy0+135),vy:52,type:keys2[Math.floor(Math.random()*keys2.length)],landed:false,sway:Math.random()*6.28};
@@ -792,6 +901,75 @@ document.getElementById('startBtn').addEventListener('click',function(){
   audio(); document.getElementById('overlay').hidden=true; newGame(); sfx.pling(3);
 });
 
+/* ---------- Tunnel durch die Düne waschen ---------- */
+var tunnelMsgAt=0;
+function tunnelSay(text){
+  if(timeMs-tunnelMsgAt<1400)return;
+  tunnelMsgAt=timeMs; say(text);
+}
+function tunnelRadius(p){
+  var base=p.type==='giant'?50:(p.type==='bubble'?27:35);
+  return base*(0.72+0.28*(p.powerScale||1));
+}
+function startBurrow(p){
+  var speed=Math.hypot(p.vx,p.vy);
+  var factor=p.type==='giant'?1.4:(p.type==='bubble'?0.45:1);
+  p.burrowing=true; p.burrowTravel=0; p.carveAt=0;
+  p.burrowLeft=Math.max(55,Math.min(205,speed*0.30))*factor*(0.62+0.38*(p.powerScale||1));
+  p.entrySide=p.x<dune.cxFrac*W?-1:1;
+  var damp=Math.min(0.62,385/Math.max(1,speed));
+  p.vx*=damp; p.vy*=damp;
+  addTunnelHole(p.x,p.y,tunnelRadius(p));
+  sfx.splash(p.type==='giant');
+  sandParticles(p.x,p.y,p.type==='giant'?34:22);
+  splashParticles(p.x,p.y,16,'#4db8e8',170);
+  shake=Math.max(shake,3.5);
+  tunnelSay(p.byPlayer
+    ?'Tunnel wird länger! 💦⛰️'
+    :'Computer wäscht einen Tunnel! 💦⛰️');
+}
+/* Ein Schritt im Sand: weiter graben, durchbrechen oder stecken bleiben.
+   Gibt true zurück, wenn der Tropfen verbraucht ist. */
+function burrowStep(p,sdt){
+  var drag=Math.max(0,1-1.25*sdt);
+  p.vx*=drag; p.vy=p.vy*drag+GRAV*0.10*sdt;
+  var mx=p.vx*sdt, my=p.vy*sdt;
+  p.x+=mx; p.y+=my;
+  p.burrowTravel+=Math.hypot(mx,my);
+  if(p.burrowTravel-p.carveAt>15){
+    p.carveAt=p.burrowTravel;
+    addTunnelHole(p.x,p.y,tunnelRadius(p));
+    if(Math.random()<0.55)sandParticles(p.x,p.y,3);
+  }
+  var gy=groundY(p.x);
+  if(p.burrowTravel>28&&p.y<gy-10){
+    /* Durchbruch: auf der anderen Seite wieder raus */
+    p.burrowing=false; p.vx*=0.92; p.vy*=0.92;
+    addTunnelHole(p.x,gy+8,tunnelRadius(p)*0.9);
+    splashParticles(p.x,p.y,24,'#4db8e8',210);
+    sandParticles(p.x,p.y,18);
+    var crossed=(p.x-dune.cxFrac*W)*p.entrySide>0;
+    if(crossed){
+      sfx.pling(3);
+      addFloater(p.x,p.y-36,'Durchbruch! 🎉','#0b6e8c',30);
+      if(p.byPlayer){score+=10;if(score>record)record=score;updateHUD();}
+      tunnelSay(p.byPlayer?'Durchbruch! Durch den Tunnel zur Burg! 🎉💦':'Computer kommt durch den Tunnel! 💦');
+    }
+    return false;
+  }
+  if(p.burrowTravel>=p.burrowLeft||p.y>GROUND-16){
+    addTunnelHole(p.x,Math.min(p.y,GROUND-18),tunnelRadius(p)*1.08);
+    sfx.splash(false);
+    sandParticles(p.x,p.y,20);
+    splashParticles(p.x,p.y,14,'#8a5a24',120);
+    tunnelSay(p.byPlayer
+      ?'Tunnel tiefer! Weiter geht es durch 💦'
+      :'Computer-Tunnel ist tiefer geworden 💦');
+    return true;
+  }
+  return false;
+}
+
 /* ---------- Update ---------- */
 var lastT=performance.now(), volleyEndAt=0;
 function update(dt){
@@ -801,7 +979,9 @@ function update(dt){
   var dir=driveDir||kd;
   if(phase==='aim'&&dir!==0&&fuel>0){
     var step=dir*95*dt;
-    var nf=Math.max(0.085,Math.min(0.34,player.frac+step/W));
+    var maxFrac=Math.min(0.34,dune.cxFrac-dune.halfFrac-0.015);
+    var nf=player.frac+step/W;
+    nf=dir>0?Math.min(Math.max(player.frac,maxFrac),nf):Math.max(0.085,nf);
     var moved=(nf-player.frac)*W;
     if(moved!==0&&fuel>0){
       var use=Math.min(fuel,Math.abs(moved)/1.15);
@@ -833,6 +1013,7 @@ function update(dt){
     var steps=3, dead=false;
     for(var s=0;s<steps&&!dead;s++){
       var sdt=dt/steps;
+      if(p.burrowing){ if(burrowStep(p,sdt))dead=true; continue; }
       p.vx+=windAccel()*sdt;
       p.vy+=(p.type==='bubble'?GRAV*0.55:GRAV)*sdt;
       if(p.type==='bubble'){p.wob+=sdt*7;p.x+=Math.sin(p.wob)*22*sdt;}
@@ -863,12 +1044,25 @@ function update(dt){
       var target=p.byPlayer?enemy:player;
       var hit=hitTest(target,p.x,p.y);
       if(hit){resolveHit(p,hit,target);dead=true;break;}
-      if(p.y>=groundY(p.x)-2){
-        p.y=groundY(p.x)-2;
+      if(solidAt(p.x,p.y)){
+        var gy2=groundY(p.x);
+        var inDuneSpan=Math.abs(p.x-dune.cxFrac*W)<W*dune.halfFrac*1.04;
+        var speed2=Math.hypot(p.vx,p.vy);
+        if((duneHeightAt(p.x)>45||(inDuneSpan&&p.y>gy2-6&&dune.holes.length))&&speed2>165){
+          /* Treffer in der Düne: Wasser wäscht sich als Tunnel weiter,
+             statt nur zu platschen. Auch die Tunnelwand wird so erweitert. */
+          if(p.y<gy2)p.y=gy2;
+          startBurrow(p);
+          continue;
+        }
+        p.y=Math.min(p.y,gy2+16);
         if(nearCastle(target,p.x,p.y,p.type==='giant'?56:30))resolveSplashNear(p,target);
         else{
           sfx.splash(false); splashParticles(p.x,p.y,20,'#4db8e8',190); sandParticles(p.x,p.y,8);
-          if(onDune(p.x))say(p.byPlayer?'In die Riesendüne! Höher zielen, dann geht es drüber ⛰️':'Computer spritzt in die Riesendüne! ⛰️');
+          if(onDune(p.x)){
+            addTunnelHole(p.x,p.y,tunnelRadius(p)*0.85);
+            say(p.byPlayer?'In die Düne! Stärker spritzen gräbt einen Tunnel ⛰️💦':'Computer spritzt in die Düne! ⛰️');
+          }
           else if(p.byPlayer)say('Platsch in den Sand! Winkel oder Druck ändern 🏖️');
           else say('Daneben! Platsch in den Sand 🏖️');
         }
@@ -960,56 +1154,82 @@ function drawBackground(){
 }
 function drawGround(){
   var x0=view.vx0-40,x1=view.vx1+40;
-  ctx.beginPath();ctx.moveTo(x0,view.vy1+40);
-  for(var x=x0;x<=x1;x+=14)ctx.lineTo(x,groundY(x));
-  ctx.lineTo(x1,view.vy1+40);ctx.closePath();
-  var g=ctx.createLinearGradient(0,GROUND-90,0,view.vy1);
-  g.addColorStop(0,'#f7dfa8');g.addColorStop(.35,'#f2d492');g.addColorStop(1,'#e8bd72');
-  ctx.fillStyle=g;ctx.fill();
+  var footL=(dune.cxFrac-dune.halfFrac)*W, footR=(dune.cxFrac+dune.halfFrac)*W;
+  var cxW=dune.cxFrac*W;
+  function silhouette(){
+    var path=new Path2D();
+    path.moveTo(x0,view.vy1+40);
+    for(var x=x0;x<=x1;x+=12)path.lineTo(x,groundY(x));
+    path.lineTo(x1,view.vy1+40);path.closePath();
+    return path;
+  }
+  var sil=silhouette();
+  /* Dunkles, nasses Tunnel-Inneres unter dem Sand: Wo Wasser einen Tunnel
+     gewaschen hat, sieht man hinein statt auf Sand. */
+  var dark=ctx.createLinearGradient(0,GROUND-dune.peak,0,GROUND+40);
+  dark.addColorStop(0,'#96662e');dark.addColorStop(1,'#5f3c1a');
+  ctx.fillStyle=dark;ctx.fill(sil);
+  /* Sand nur dort zeichnen, wo kein Tunnel-Loch ist (evenodd-Clip) */
+  ctx.save();
+  var clip=silhouette();
+  dune.holes.forEach(function(h){addCraterPath(clip,h.x,h.y,h.r,h.seed);});
+  ctx.clip(clip,'evenodd');
+  var g=ctx.createLinearGradient(0,GROUND-dune.peak*0.6,0,view.vy1);
+  g.addColorStop(0,'#f9e3ae');g.addColorStop(.4,'#f2d492');g.addColorStop(1,'#e8bd72');
+  ctx.fillStyle=g;ctx.fill(sil);
   ctx.strokeStyle='#dfae57';ctx.lineWidth=4;ctx.beginPath();
-  for(var x2=x0;x2<=x1;x2+=14){var y=groundY(x2);if(x2===x0)ctx.moveTo(x2,y);else ctx.lineTo(x2,y);}
+  for(var x2=x0;x2<=x1;x2+=12){var y=groundY(x2);if(x2===x0)ctx.moveTo(x2,y);else ctx.lineTo(x2,y);}
   ctx.stroke();
-  /* Riesendüne: Schattenseite, Höhenlinien und helle Kante, damit sie wie ein Berg wirkt */
-  var dx0=W*0.29,dx1=W*0.71;
-  ctx.beginPath();ctx.moveTo(dx0,GROUND+30);
-  for(var x3=dx0;x3<=dx1;x3+=10)ctx.lineTo(x3,groundY(x3));
-  ctx.lineTo(dx1,GROUND+30);ctx.closePath();
-  var dg=ctx.createLinearGradient(W*0.29,0,W*0.71,0);
-  dg.addColorStop(0,'rgba(255,240,200,.30)');dg.addColorStop(.5,'rgba(222,170,84,.10)');
-  dg.addColorStop(1,'rgba(176,124,44,.38)');
+  /* Düne: Schattenseite, Höhenlinien und helle Kante, damit sie wie ein Berg wirkt */
+  ctx.beginPath();ctx.moveTo(footL,GROUND+30);
+  for(var x3=footL;x3<=footR;x3+=10)ctx.lineTo(x3,groundY(x3));
+  ctx.lineTo(footR,GROUND+30);ctx.closePath();
+  var dg=ctx.createLinearGradient(footL,0,footR,0);
+  dg.addColorStop(0,'rgba(255,240,200,.32)');dg.addColorStop(.5,'rgba(222,170,84,.10)');
+  dg.addColorStop(1,'rgba(176,124,44,.40)');
   ctx.fillStyle=dg;ctx.fill();
   ctx.strokeStyle='rgba(176,124,44,.35)';ctx.lineWidth=3;ctx.lineCap='round';
-  [0.42,0.66,0.86].forEach(function(f){
+  [0.30,0.52,0.72,0.88].forEach(function(f){
     ctx.beginPath();
-    for(var x4=dx0;x4<=dx1;x4+=10){
+    for(var x4=footL;x4<=footR;x4+=10){
       var yy=GROUND-(GROUND-groundY(x4))*f+10;
-      if(x4===dx0)ctx.moveTo(x4,yy);else ctx.lineTo(x4,yy);
+      if(x4===footL)ctx.moveTo(x4,yy);else ctx.lineTo(x4,yy);
     }
     ctx.stroke();
   });
   ctx.strokeStyle='rgba(255,246,214,.85)';ctx.lineWidth=4.5;ctx.beginPath();
-  for(var x5=W*0.40;x5<=W*0.60;x5+=8){
+  for(var x5=cxW-dune.halfFrac*W*0.48;x5<=cxW+dune.halfFrac*W*0.48;x5+=8){
     var y5=groundY(x5)+2;
-    if(x5===W*0.40)ctx.moveTo(x5,y5);else ctx.lineTo(x5,y5);
+    if(x5===cxW-dune.halfFrac*W*0.48)ctx.moveTo(x5,y5);else ctx.lineTo(x5,y5);
   }
   ctx.stroke();
   /* Dünengras */
   ctx.strokeStyle='#5da85f';ctx.lineWidth=3;ctx.lineCap='round';
   for(var i=0;i<38;i++){
-    var gx=W/2+(i-19)*W*0.0115+Math.sin(i*7.3)*9, gy=groundY(gx);
-    if(gy>GROUND-16)continue;
+    var gx=cxW+(i/37*2-1)*dune.halfFrac*W*0.96+Math.sin(i*7.3)*8, gy=groundY(gx);
+    if(gy>GROUND-18||inTunnel(gx,gy+6))continue;
     for(var b=-1;b<=1;b++){ctx.beginPath();ctx.moveTo(gx,gy+2);
-      ctx.quadraticCurveTo(gx+b*6,gy-13,gx+b*11+wind*2.2,gy-22-Math.abs(b)*-4);ctx.stroke();}
+      ctx.quadraticCurveTo(gx+b*6,gy-13,gx+b*11+wind*2.2,gy-22);ctx.stroke();}
   }
-  /* Muscheln, Seestern, Eimer */
-  drawShell(W*0.07,groundY(W*0.07)+26,13,'#ffb3c7');
-  drawShell(W*0.93,groundY(W*0.93)+30,11,'#ffd6a5');
-  drawShell(W*0.5-70,groundY(W*0.5-70)+44,10,'#cdb4f6');
-  drawStarfish(W*0.36,groundY(W*0.36)+52,15);
-  drawStarfish(W*0.66,groundY(W*0.66)+58,12);
-  var ex=W*0.055,ey=groundY(ex)+8;
+  /* Muscheln, Seestern, Eimer auf dem flachen Sand */
+  drawShell(W*0.07,GROUND+26,13,'#ffb3c7');
+  drawShell(W*0.93,GROUND+30,11,'#ffd6a5');
+  drawShell(Math.max(W*0.05,footL-42),GROUND+40,10,'#cdb4f6');
+  drawStarfish(Math.min(W*0.95,footR+44),GROUND+48,13);
+  var ex=W*0.055,ey=GROUND+8;
   ctx.fillStyle='#ff6b6b';ctx.beginPath();ctx.moveTo(ex-15,ey-24);ctx.lineTo(ex+15,ey-24);ctx.lineTo(ex+11,ey);ctx.lineTo(ex-11,ey);ctx.closePath();ctx.fill();
   ctx.strokeStyle='#c73e1d';ctx.lineWidth=3;ctx.beginPath();ctx.arc(ex,ey-24,14,Math.PI,0);ctx.stroke();
+  ctx.restore();
+  /* Tunnel-Ränder: nasser Sand um jedes gewaschene Loch */
+  if(dune.holes.length){
+    ctx.save();ctx.clip(sil);
+    dune.holes.forEach(function(h){
+      var rim=new Path2D();addCraterPath(rim,h.x,h.y,h.r,h.seed);
+      ctx.strokeStyle='rgba(110,70,28,.75)';ctx.lineWidth=7;ctx.stroke(rim);
+      ctx.strokeStyle='rgba(255,240,200,.55)';ctx.lineWidth=2.4;ctx.stroke(rim);
+    });
+    ctx.restore();
+  }
 }
 function drawShell(x,y,r,color){
   ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(x,y);
@@ -1035,7 +1255,7 @@ function drawPreview(){
     for(var t=0;t<2.4;t+=dt){
       vx+=windAccel()*dt; vy+=(armed==='bubbles'?GRAV*0.55:GRAV)*dt;
       x+=vx*dt; y+=vy*dt;
-      if(y>=groundY(x))break;
+      if(solidAt(x,y))break;
       if(Math.round(t/dt)%2===0){
         ctx.fillStyle=vi?'rgba(18,136,173,.35)':'rgba(18,136,173,.75)';
         circle(x,y,vi?3.4:4.6);ctx.fill();
@@ -1049,7 +1269,7 @@ function drawPreview(){
   for(var t2=0;t2<3&&!gateHit;t2+=pdt){
     pvx+=windAccel()*pdt; pvy+=(armed==='bubbles'?GRAV*0.55:GRAV)*pdt;
     px+=pvx*pdt; py+=pvy*pdt;
-    if(py>=groundY(px))break;
+    if(solidAt(px,py))break;
     for(var gi2=0;gi2<gates.length;gi2++){
       var gt2=gates[gi2];
       if(Math.hypot(px-gt2.x,py-gateY(gt2))<gt2.r*0.94){
@@ -1066,7 +1286,7 @@ function drawPreview(){
       var fx=hitState.x,fy=hitState.y,fvx=Math.cos(ba2+off2)*sp2,fvy=Math.sin(ba2+off2)*sp2;
       for(var ft=0;ft<2.2;ft+=0.055){
         fvx+=windAccel()*0.055; fvy+=GRAV*0.055; fx+=fvx*0.055; fy+=fvy*0.055;
-        if(fy>=groundY(fx))break;
+        if(solidAt(fx,fy))break;
         if(Math.round(ft/0.055)%2===0){
           ctx.fillStyle='rgba(240,100,35,.55)';circle(fx,fy,3.6);ctx.fill();
         }
@@ -1368,7 +1588,6 @@ player=makeCastle(0.155,1,{flag:'#12a5b8',accent:'#0b6e8c',worm:['#7ac74f','#ff8
 enemy=makeCastle(0.845,-1,{flag:'#f06423',accent:'#c73e1d',worm:['#4dabf7','#b197fc','#63e6be']},WORM_NAMES_E);
 resize(); syncAimUI();
 newGame();
-say('Über die Riesendüne – durchs Tor = mehr Tropfen! ⭕💦');
 requestAnimationFrame(frame);
 /* Nach dem Laden noch einmal messen (Schriften/Balken) */
 setTimeout(resize,120); setTimeout(resize,600);
