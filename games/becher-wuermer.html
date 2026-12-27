@@ -308,21 +308,35 @@ function lowWaterAt() { return Math.max(18, S.maxWater * 0.18); }
    anders – aber fair: immer ist mindestens ein oberes und ein unteres
    Tor offen, alles ist mit dem Becher erreichbar. Barrieren (🧱) liegen
    als Deckel auf Toren oder als Brett im Weg: Tropfen drauf = Schaden,
-   erst kaputt = Weg/Tor frei. Nicht immer ist alles versperrt. */
+   erst kaputt = Weg/Tor frei. Nicht immer ist alles versperrt.
+   WICHTIG: Kein Brett darf direkt am Becher kleben – sonst starten die
+   Tropfen auf Brett-Höhe (oder darunter) und können es gar nicht
+   treffen. Deshalb hängt ×35 deutlich tiefer als früher und
+   minBarrierTopY() erzwingt zusätzlich einen Mindestabstand zwischen
+   Tropfen-Start und Brett-Oberkante, egal wie die Höhle gewürfelt wird
+   oder wie klein das Fenster ist. Waagerecht sind alle Brett-Mitten
+   mit dem Becher erreichbar (Becher fährt fast die ganze Breite,
+   ×35 wandert nur in der Mitte). */
 function rnd(a, b) { return a + Math.random() * (b - a); }
+/* Mindestabstand Tropfen-Start -> Brett-Oberkante: genug Fallstrecke,
+   damit Tropfen von oben aufs Brett fallen und es abbauen können. */
+function barrierClearance() { return Math.max(42, Math.min(70, L.caveH * 0.15)); }
+function minBarrierTopY() { return L.cupY + 15 + barrierClearance(); }
 function makeCave(wave) {
   var basinCx = rnd(0.42, 0.58), basinHalf = D.basin * rnd(0.92, 1.08);
   // Schmale Tore mit Lücken dazwischen: Nicht die ganze Fläche vermehrt
   // Tropfen – nur wer genau trifft, bekommt den Bonus.
+  // ×35 hängt bewusst tiefer (früher 0.19–0.23): Sein Brett liegt noch
+  // darüber und klebte sonst direkt am Becher – unerreichbar.
   var gates = [
-    { id: 0, cx: rnd(0.15, 0.22), cy: rnd(0.285, 0.325), w: rnd(0.17, 0.20),  mult: 2,  col: "#43a047", dark: "#2e7d32" },
-    { id: 1, cx: 0.50,            cy: rnd(0.19, 0.23),   w: D.gate35,        mult: 35, col: "#ffb300", dark: "#e65100" },
-    { id: 2, cx: rnd(0.78, 0.85), cy: rnd(0.285, 0.325), w: rnd(0.15, 0.18), mult: 3,  col: "#43a047", dark: "#2e7d32" },
+    { id: 0, cx: rnd(0.15, 0.22), cy: rnd(0.295, 0.325), w: rnd(0.17, 0.20),  mult: 2,  col: "#43a047", dark: "#2e7d32" },
+    { id: 1, cx: 0.50,            cy: rnd(0.34, 0.365),   w: D.gate35,        mult: 35, col: "#ffb300", dark: "#e65100" },
+    { id: 2, cx: rnd(0.78, 0.85), cy: rnd(0.295, 0.325), w: rnd(0.15, 0.18), mult: 3,  col: "#43a047", dark: "#2e7d32" },
     { id: 3, cx: Math.max(0.14, basinCx - rnd(0.19, 0.30)), cy: rnd(0.535, 0.595), w: rnd(0.15, 0.18), mult: 3,  col: "#43a047", dark: "#2e7d32" },
     { id: 4, cx: Math.min(0.86, basinCx + rnd(0.19, 0.30)), cy: rnd(0.535, 0.595), w: rnd(0.17, 0.20),  mult: 2,  col: "#43a047", dark: "#2e7d32" }
   ];
   var pegs = [];
-  var rowY1 = rnd(0.40, 0.45), rowY2 = rnd(0.66, 0.71);
+  var rowY1 = rnd(0.44, 0.475), rowY2 = rnd(0.66, 0.71);
   [0.10, 0.30, 0.50, 0.70, 0.90].forEach(function (x) { pegs.push({ x: Math.min(0.94, Math.max(0.06, x + rnd(-0.04, 0.04))), y: rowY1 + rnd(-0.015, 0.015) }); });
   [0.25, 0.50, 0.75].forEach(function (x) { pegs.push({ x: Math.min(0.94, Math.max(0.06, x + rnd(-0.04, 0.04))), y: rowY2 + rnd(-0.015, 0.015) }); });
   // Auffang-Trichter-Bretter: zwei schräge Holzbretter unten leiten
@@ -373,11 +387,15 @@ function gateCovered(gateId) {
 }
 function barrierRect(b) {
   if (b.gateId != null) {
+    // gateRect() hält schon den Mindestabstand zum Becher ein,
+    // das Brett darüber ist damit immer von oben treffbar.
     var gr = gateRect(L.gates[b.gateId]);
     return { x: gr.x - W * 0.035, y: gr.y - Math.max(21, L.caveH * 0.048),
              w: gr.w + W * 0.07, h: Math.max(15, L.caveH * 0.034) };
   }
-  return { x: (b.cx - b.w / 2) * W, y: L.caveY + b.cy * L.caveH,
+  // Freie Bretter (Ablenk-/Becken-Brett): gleiche Abstands-Regel.
+  return { x: (b.cx - b.w / 2) * W,
+           y: Math.max(L.caveY + b.cy * L.caveH, minBarrierTopY()),
            w: b.w * W, h: Math.max(15, L.caveH * 0.034) };
 }
 
@@ -424,9 +442,9 @@ function layout() {
     basinHalf: (cave ? cave.basinHalf : 0.13) * W
   };
   L.gates = cave ? cave.gates : [
-    { id: 0, cx: 0.185, cy: 0.30, w: 0.145, mult: 2,  col: "#43a047", dark: "#2e7d32" },
-    { id: 1, cx: 0.50,  cy: 0.205, w: D.gate35, mult: 35, col: "#ffb300", dark: "#e65100" },
-    { id: 2, cx: 0.815, cy: 0.30, w: 0.13, mult: 3,  col: "#43a047", dark: "#2e7d32" },
+    { id: 0, cx: 0.185, cy: 0.31, w: 0.145, mult: 2,  col: "#43a047", dark: "#2e7d32" },
+    { id: 1, cx: 0.50,  cy: 0.352, w: D.gate35, mult: 35, col: "#ffb300", dark: "#e65100" },
+    { id: 2, cx: 0.815, cy: 0.31, w: 0.13, mult: 3,  col: "#43a047", dark: "#2e7d32" },
     { id: 3, cx: 0.295, cy: 0.565, w: 0.13, mult: 3,  col: "#43a047", dark: "#2e7d32" },
     { id: 4, cx: 0.705, cy: 0.565, w: 0.145, mult: 2,  col: "#43a047", dark: "#2e7d32" }
   ];
@@ -440,8 +458,15 @@ function layout() {
 function gateRect(g) {
   // Das ×35-Tor wandert langsam hin und her: Timing + Becher-Position zählen,
   // man kann es nicht einfach dauerhaft von einer Stelle aus farmen.
-  var cx = g.mult >= 35 ? 0.5 + Math.sin(S.time * 0.45) * 0.16 : g.cx;
-  return { x: cx * W - g.w * W / 2, y: L.caveY + g.cy * L.caveH, w: g.w * W, h: Math.max(17, L.caveH * 0.038) };
+  var cx = g.mult >= 35 ? 0.5 + Math.sin(S.time * 0.45) * 0.13 : g.cx;
+  // Mindestabstand zum Becher: Auch wenn die Zufalls-Höhle ein Tor hoch
+  // würfelt oder das Fenster klein ist, bleibt über jedem Tor genug
+  // Platz, dass ein mögliches Brett darüber nicht am Becher klebt und
+  // Tropfen von oben darauf fallen können. Gilt für alle Tore, damit
+  // keins springt, wenn sein Brett kaputtgeht.
+  var minY = minBarrierTopY() + Math.max(21, L.caveH * 0.048);
+  return { x: cx * W - g.w * W / 2, y: Math.max(L.caveY + g.cy * L.caveH, minY),
+           w: g.w * W, h: Math.max(17, L.caveH * 0.038) };
 }
 
 /* ---------- Ton (WebAudio) ---------- */
@@ -688,7 +713,7 @@ function showMenu() {
     '<div class="howto">' +
     '<div>🎯 <b>Oben ziehen</b> = Strahl folgt Finger. ⭐-Schwachstelle = <b>Krit!</b> Loslassen = <b>💥 Druckschuss</b>.</div>' +
     '<div>🥤 <b>Unten genau zielen:</b> Tore schmal, <b>×35 immer aktiv</b> (außer 🧱 drauf), nur <b>eine</b> Vermehrung pro Tropfen. <b>Auffang-Bretter</b> leiten ins Becken – an den Rändern sind Lücken, daneben versickert alles!</div>' +
-    '<div>🧱 <b>Barrieren sind zäh:</b> Nur Becher-Tropfen von oben zählen, die <b>🎯-Mitte</b> trifft dreifach – und wer sie liegen lässt, dem wächst sie nach!</div>' +
+    '<div>🧱 <b>Barrieren sind zäh, hängen aber nie am Becher:</b> Tropfen von oben draufkippen, die <b>🎯-Mitte</b> trifft dreifach – und wer sie liegen lässt, dem wächst sie nach!</div>' +
     '<div>💧 <b>Voller Tank = ⚡ Turbo, leert sich aber schnell.</b> Tank voll kriegen und halten ist die Kunst – oder für 🌊 Flutwelle sparen?</div>' +
     '</div>' + diffGridHTML() +
     '<button class="bigBtn" id="startBtn">▶ Los geht\'s!</button></div>';
