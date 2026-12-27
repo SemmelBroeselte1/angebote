@@ -282,10 +282,25 @@ var DIFFS = {
     start:75, maxWater:220, castle:95, cup:23, refill:3.75, pour:12, cost:1.76,
     countMul:1.26, hpMul:1.16, speedMul:1.28, dmgMul:1.15, spawn:1.34,
     fastChance:0.34, tankChance:0.22, autoInt:0.23, autoDmg:0.80, manInt:0.10, manDmg:1.05, scoreMul:2.5, gate35:0.082, barriers:2, barrierHp:130, basin:0.145, barrierRegen:2.6 },
-  extrem: { key:"extrem", label:"Extrem", emo:"🌋", desc:"Monster-Flut · für Profis",
-    start:80, maxWater:235, castle:100, cup:22, refill:3.7, pour:11.5, cost:1.85,
-    countMul:1.27, hpMul:1.16, speedMul:1.34, dmgMul:1.2, spawn:1.34,
-    fastChance:0.40, tankChance:0.26, autoInt:0.24, autoDmg:0.78, manInt:0.105, manDmg:1.0, scoreMul:4, gate35:0.075, barriers:3, barrierHp:145, basin:0.15, barrierRegen:2.9 }
+  /* EXTREM ist ein eigener Modus, nicht nur "Schwer + ein bisschen":
+     Monster kommen in Gruppen, viele sind gepanzert (Auto-Feuer prallt
+     fast ab – nur manuelles Zielen/Krits zählen), manche springen in
+     Sätzen vor, Renner werden verwundet noch schneller, der Boss kommt
+     schon in Welle 3 und früh in der Welle, und zwischen den Wellen
+     gibt es keine Pause (Upgrade-Wahl läuft gegen die Uhr).
+     Dafür ist der Tank klein, die Kanone durstig, der Becher klein,
+     alle Tore schmal, ×35 schmaler/schneller wandernd, die Barrieren
+     zäh und das Becken klein mit größeren Trichter-Lücken: Den Tank
+     voll zu kriegen und zu halten ist hier die eigentliche Aufgabe.
+     Alle Extrem-Sonderwerte stehen nur hier; die anderen Stufen
+     nutzen überall ihre bisherigen Standardwerte. */
+  extrem: { key:"extrem", label:"Extrem", emo:"🌋", desc:"Gruppen · Panzer · Boss ab Welle 3",
+    start:80, maxWater:165, castle:100, cup:18, refill:3.5, pour:11.5, cost:1.95,
+    countMul:1.42, hpMul:1.55, speedMul:1.5, dmgMul:1.3, spawn:1.02,
+    fastChance:0.42, tankChance:0.30, autoInt:0.34, autoDmg:0.5, manInt:0.09, manDmg:1.25, scoreMul:4, gate35:0.062, barriers:3, barrierHp:170, basin:0.12, barrierRegen:3.6,
+    gateScale:0.78, funnelGapMul:1.4, gate35Speed:0.8, gate35Amp:0.18,
+    groupChance:0.5, armorChance:0.32, jumpChance:0.30, sprint:true,
+    bossEvery:3, bossEarly:0.45, spawnDelay:0.05, upgradeSecs:5, cupScale:0.82 }
 };
 var selectedDiff = "mittel";
 var D = DIFFS[selectedDiff];
@@ -328,12 +343,13 @@ function makeCave(wave) {
   // Tropfen – nur wer genau trifft, bekommt den Bonus.
   // ×35 hängt bewusst tiefer (früher 0.19–0.23): Sein Brett liegt noch
   // darüber und klebte sonst direkt am Becher – unerreichbar.
+  var gs = D.gateScale || 1;   // Extrem: alle Tore deutlich schmaler
   var gates = [
-    { id: 0, cx: rnd(0.15, 0.22), cy: rnd(0.295, 0.325), w: rnd(0.17, 0.20),  mult: 2,  col: "#43a047", dark: "#2e7d32" },
+    { id: 0, cx: rnd(0.15, 0.22), cy: rnd(0.295, 0.325), w: rnd(0.17, 0.20) * gs,  mult: 2,  col: "#43a047", dark: "#2e7d32" },
     { id: 1, cx: 0.50,            cy: rnd(0.34, 0.365),   w: D.gate35,        mult: 35, col: "#ffb300", dark: "#e65100" },
-    { id: 2, cx: rnd(0.78, 0.85), cy: rnd(0.295, 0.325), w: rnd(0.15, 0.18), mult: 3,  col: "#43a047", dark: "#2e7d32" },
-    { id: 3, cx: Math.max(0.14, basinCx - rnd(0.19, 0.30)), cy: rnd(0.535, 0.595), w: rnd(0.15, 0.18), mult: 3,  col: "#43a047", dark: "#2e7d32" },
-    { id: 4, cx: Math.min(0.86, basinCx + rnd(0.19, 0.30)), cy: rnd(0.535, 0.595), w: rnd(0.17, 0.20),  mult: 2,  col: "#43a047", dark: "#2e7d32" }
+    { id: 2, cx: rnd(0.78, 0.85), cy: rnd(0.295, 0.325), w: rnd(0.15, 0.18) * gs, mult: 3,  col: "#43a047", dark: "#2e7d32" },
+    { id: 3, cx: Math.max(0.14, basinCx - rnd(0.19, 0.30)), cy: rnd(0.535, 0.595), w: rnd(0.15, 0.18) * gs, mult: 3,  col: "#43a047", dark: "#2e7d32" },
+    { id: 4, cx: Math.min(0.86, basinCx + rnd(0.19, 0.30)), cy: rnd(0.535, 0.595), w: rnd(0.17, 0.20) * gs,  mult: 2,  col: "#43a047", dark: "#2e7d32" }
   ];
   var pegs = [];
   var rowY1 = rnd(0.44, 0.475), rowY2 = rnd(0.66, 0.71);
@@ -345,9 +361,10 @@ function makeCave(wave) {
   // Tropfen prallen ab und können in den Sand springen – wer nur
   // wild kippt, verliert weiter Wasser daneben. Lage/Länge/Neigung
   // sind Teil der Zufalls-Höhle und stehen jede Welle anders.
-  var gapL = rnd(0.12, 0.20), gapR = rnd(0.12, 0.20);
+  var gapMul = D.funnelGapMul || 1;    // Extrem: größere Lücken an den Brettern
+  var gapL = rnd(0.12, 0.20) * gapMul, gapR = rnd(0.12, 0.20) * gapMul;
   if (Math.random() < 0.4) {           // eine Seite kürzer = größere Lücke
-    if (Math.random() < 0.5) gapL = rnd(0.20, 0.27); else gapR = rnd(0.20, 0.27);
+    if (Math.random() < 0.5) gapL = rnd(0.20, 0.27) * gapMul; else gapR = rnd(0.20, 0.27) * gapMul;
   }
   var funnelInY = rnd(0.875, 0.90);    // innere Kante über dem Becken
   var ramps = [
@@ -412,7 +429,8 @@ function freshState(diffKey) {
     cupX: 0.26, cupWater: D.cup, cupMax: D.cup, cupTilt: 0, tiltCharge: 0, cupVel: 0,
     pouring: false, moveDir: 0,
     monsters: [], drops: [], shots: [], parts: [], floats: [], piles: [],
-    spawnLeft: 0, spawnTimer: 0, bossSpawned: false,
+    spawnLeft: 0, spawnTotal: 0, spawnTimer: 0, bossSpawned: false,
+    upgradeTimer: 0, upgradePicks: null,
     fireTimer: [0, 0.2], manualTimer: 0, shake: 0, time: 0,
     cave: makeCave(1), aimCharge: 0, bigCd: 0, lastShotSfx: -9,
     hintDone: false, aimDone: false,
@@ -458,7 +476,7 @@ function layout() {
 function gateRect(g) {
   // Das ×35-Tor wandert langsam hin und her: Timing + Becher-Position zählen,
   // man kann es nicht einfach dauerhaft von einer Stelle aus farmen.
-  var cx = g.mult >= 35 ? 0.5 + Math.sin(S.time * 0.45) * 0.13 : g.cx;
+  var cx = g.mult >= 35 ? 0.5 + Math.sin(S.time * (D.gate35Speed || 0.45)) * (D.gate35Amp || 0.13) : g.cx;
   // Mindestabstand zum Becher: Auch wenn die Zufalls-Höhle ein Tor hoch
   // würfelt oder das Fenster klein ist, bleibt über jedem Tor genug
   // Platz, dass ein mögliches Brett darüber nicht am Becher klebt und
@@ -592,9 +610,11 @@ function startWave(n) {
   S.drops.forEach(function (d) { d.barHit = 0; });
   S.shots = [];
   layout();
-  var boss = (n % 5 === 0);
+  var boss = (n % (D.bossEvery || 5) === 0);   // Extrem: Boss schon ab Welle 3
   S.spawnLeft = Math.round((boss ? 4 + n : 9 + n * 2.2) * D.countMul);
-  S.spawnTimer = 0.45; S.bossSpawned = false;
+  S.spawnTotal = S.spawnLeft;
+  S.spawnTimer = D.spawnDelay != null ? D.spawnDelay : 0.45;  // Extrem: keine Anlauf-Pause
+  S.bossSpawned = false;
   S.mode = "play";
   overlay.classList.add("hidden");
   banner(boss ? "⚠️ Sand-Riese kommt!" : "Welle " + n + " · 🎲 neue Höhle!");
@@ -603,8 +623,10 @@ function startWave(n) {
 }
 function spawnMonster() {
   var n = S.wave;
-  var bossWave = (n % 5 === 0);
-  if (bossWave && !S.bossSpawned && S.spawnLeft <= 3) {
+  var bossWave = (n % (D.bossEvery || 5) === 0);
+  // Extrem: Der Boss stürmt schon früh in der Welle los, nicht erst am Ende.
+  var bossAt = D.bossEarly ? Math.max(3, Math.ceil(S.spawnTotal * D.bossEarly)) : 3;
+  if (bossWave && !S.bossSpawned && S.spawnLeft <= bossAt) {
     S.bossSpawned = true;
     var bhp = Math.round((24 + n * 5) * D.hpMul);
     S.monsters.push({ x: W + 70, lane: 0.55, hp: bhp, maxHp: bhp, r: Math.min(52, W * 0.13),
@@ -628,11 +650,33 @@ function spawnMonster() {
   else                      { m.hp = Math.round(base * D.hpMul);                   m.r = 19; m.speed = (25 + n * 1.1) * D.speedMul; m.dmg = 4; m.pts = 10; }
   m.dmg = Math.max(1, Math.round(m.dmg * D.dmgMul));
   m.r *= Math.min(1.15, Math.max(0.8, W / 420));
+  /* Extrem-Sondertypen (nur wenn die Stufe sie definiert):
+     🛡️ gepanzert – Auto-Feuer prallt fast ab, manuell/Krit zählt;
+     🦘 Springer – hüpft in großen Sätzen auf die Burg zu. */
+  if (D.armorChance && kind !== "fast" && Math.random() < D.armorChance) {
+    m.armor = true;
+    m.hp = Math.round(m.hp * 1.5);
+    m.speed *= 0.85;
+    m.pts += 15;
+    if (!S.armorWarned) {
+      S.armorWarned = true;
+      floatText(W / 2, L.battleH * 0.30, "🛡️ Gepanzert! Nur ⭐ Krit + 💥 trifft voll!", "#eceff1", 16);
+      sfx.warn();
+    }
+  } else if (D.jumpChance && Math.random() < D.jumpChance) {
+    m.jumper = true;
+    m.hopPhase = Math.random() * Math.PI * 2;
+    m.hopFreq = rnd(4.2, 5.4);
+    m.hopH = 0;
+    m.hp = Math.max(2, Math.round(m.hp * 0.9));
+    m.speed *= 1.05;
+    m.pts += 5;
+  }
   m.maxHp = m.hp;
   S.monsters.push(m);
 }
 function weakPos(m) { return { x: m.x + (m.weakDx || 0) * m.r, y: monsterY(m) + (m.weakDy || -0.5) * m.r }; }
-function monsterY(m) { return L.groundY - m.r * 0.94 + (m.lane - 0.5) * Math.min(26, L.battleH * 0.16); }
+function monsterY(m) { return L.groundY - m.r * 0.94 + (m.lane - 0.5) * Math.min(26, L.battleH * 0.16) - (m.hopH || 0); }
 
 /* ---------- Upgrades ---------- */
 var UPGRADES = [
@@ -652,8 +696,12 @@ function showUpgrades() {
   // mischen, 3 zeigen
   pool.sort(function () { return Math.random() - 0.5; });
   var picks = pool.slice(0, 3);
+  S.upgradePicks = picks;
+  S.upgradeTimer = D.upgradeSecs || 0;   // Extrem: keine Pause zwischen Wellen
   var html = '<div class="panel"><h2>🎉 Welle ' + S.wave + ' geschafft!</h2>' +
-    '<p>Wähle eine Belohnung:</p><div class="cards">';
+    '<p>Wähle eine Belohnung:' +
+    (D.upgradeSecs ? ' <b id="upCount">⏱️ ' + D.upgradeSecs + '</b> – sonst wählt der Zufall, die nächste Welle wartet nicht!' : '') +
+    '</p><div class="cards">';
   picks.forEach(function (u, i) {
     html += '<button class="card" data-up="' + u.key + '"><span class="emo">' + u.emo + '</span>' +
       '<b>' + u.name + '</b><span>' + u.desc + '</span>' +
@@ -910,6 +958,15 @@ function update(dt) {
   S.time += dt;
   // Partikel & Texte laufen immer (auch im Menü hübsch)
   updateFx(dt);
+  if (S.mode === "upgrade" && D.upgradeSecs && S.upgradePicks && S.upgradePicks.length) {
+    // Extrem: Die Upgrade-Wahl läuft gegen die Uhr – keine Verschnaufpause.
+    S.upgradeTimer -= dt;
+    var upEl = document.getElementById("upCount");
+    if (upEl) upEl.textContent = "⏱️ " + Math.max(0, Math.ceil(S.upgradeTimer));
+    if (S.upgradeTimer <= 0) {
+      applyUpgrade(S.upgradePicks[Math.floor(Math.random() * S.upgradePicks.length)].key);
+    }
+  }
   if (S.mode !== "play") return;
 
   /* Becher bewegen / füllen / kippen.
@@ -947,12 +1004,25 @@ function update(dt) {
     if (Math.random() < dt * 7) sfx.plip();
   } else pourAcc = 0;
 
-  /* Monster spawnen */
+  /* Monster spawnen – Extrem schickt sie in Gruppen los: 2–4 auf
+     einmal, gestaffelt hintereinander, statt brav einzeln. */
   if (S.spawnLeft > 0) {
     S.spawnTimer -= dt;
     if (S.spawnTimer <= 0) {
-      spawnMonster(); S.spawnLeft--;
-      S.spawnTimer = Math.max(0.42, D.spawn * (1 - (S.wave - 1) * 0.03)) * (0.75 + Math.random() * 0.5);
+      var groupN = 1;
+      if (D.groupChance && S.spawnLeft > 2 && Math.random() < D.groupChance) {
+        groupN = Math.min(S.spawnLeft, 2 + Math.floor(Math.random() * 3));
+      }
+      for (var gi = 0; gi < groupN; gi++) {
+        spawnMonster(); S.spawnLeft--;
+        var gm = S.monsters[S.monsters.length - 1];
+        if (gm && gi > 0) {
+          gm.x += gi * rnd(30, 58);
+          gm.lane = Math.min(1, Math.max(0.05, gm.lane + rnd(-0.22, 0.22)));
+        }
+      }
+      S.spawnTimer = Math.max(0.42, D.spawn * (1 - (S.wave - 1) * 0.03)) * (0.75 + Math.random() * 0.5)
+                   * (groupN > 1 ? 1.3 : 1);
     }
   }
 
@@ -968,9 +1038,21 @@ function update(dt) {
     var m = S.monsters[i];
     m.flash = Math.max(0, m.flash - dt * 5);
     if (m.x - m.r * 0.75 > frontX) {
-      m.x -= m.speed * dt;
+      var spdNow = m.speed;
+      if (m.jumper) {
+        // 🦘 Satzweise vorwärts: in der Luft schnell, am Boden kurz langsam.
+        m.hopPhase += dt * m.hopFreq;
+        var hopS = Math.sin(m.hopPhase);
+        m.hopH = hopS > 0 ? hopS * m.r * 1.15 : 0;
+        spdNow *= hopS > 0 ? 1 + 1.35 * hopS : 0.72;
+      }
+      // 🏃 Extrem-Renner: verwundet werden sie erst richtig schnell.
+      m.sprinting = !!(D.sprint && m.kind === "fast" && m.hp < m.maxHp * 0.55);
+      if (m.sprinting) spdNow *= 1.55;
+      m.x -= spdNow * dt;
       m.wob += dt * (m.kind === "fast" ? 11 : 7);
     } else {
+      m.hopH = 0; m.sprinting = false;
       m.x = frontX + m.r * 0.75;
       m.atk -= dt;
       m.wob += dt * 3;
@@ -1203,6 +1285,11 @@ function fireShot(wp, tx, ty, dmg, manual, crit, big, splashR) {
     manual: manual, crit: crit, big: !!big, splash: splashR || 0 });
 }
 function damageMonster(m, dmg, sh) {
+  /* 🛡️ Panzer (Extrem): Auto-Feuer prallt fast wirkungslos ab,
+     manuelle Treffer kommen gedämpft durch – nur Krits auf die
+     ⭐-Schwachstelle und der 💥 Druckschuss treffen voll.
+     Zuschauen und Auto machen lassen reicht hier nicht. */
+  if (m.armor && sh && !sh.big && !sh.crit) dmg *= sh.manual ? 0.75 : 0.3;
   m.hp -= dmg; m.flash = 1;
   m.wet = Math.min(1, 1 - Math.max(0, m.hp) / m.maxHp);
 }
@@ -1776,9 +1863,20 @@ function drawMonster(m) {
   var step = Math.sin(m.wob) * r * 0.10;
   ctx.save();
   ctx.translate(m.x, y);
-  // Schatten
-  ctx.fillStyle = "rgba(160,110,50,.35)";
-  ctx.beginPath(); ctx.ellipse(0, r * 0.78, r * 0.95, r * 0.20, 0, 0, Math.PI * 2); ctx.fill();
+  // Schatten (bleibt beim 🦘 Sprung am Boden und wird kleiner)
+  var hopFrac = Math.min(1, (m.hopH || 0) / (r * 1.15));
+  ctx.fillStyle = "rgba(160,110,50," + (0.35 - hopFrac * 0.16) + ")";
+  ctx.beginPath(); ctx.ellipse(0, r * 0.78 + (m.hopH || 0), r * 0.95 * (1 - hopFrac * 0.3), r * 0.20, 0, 0, Math.PI * 2); ctx.fill();
+  // 🏃 Windlinien, wenn der Renner verwundet durchstartet
+  if (m.sprinting) {
+    ctx.strokeStyle = "rgba(255,255,255,.85)"; ctx.lineWidth = 3; ctx.lineCap = "round";
+    [-0.45, 0, 0.45].forEach(function (fy) {
+      ctx.beginPath();
+      ctx.moveTo(r * 1.05, fy * r);
+      ctx.lineTo(r * (1.75 + Math.sin(S.time * 22 + fy * 9) * 0.18), fy * r);
+      ctx.stroke();
+    });
+  }
   // Füße
   ctx.fillStyle = "#b57e3e";
   ctx.beginPath(); ctx.ellipse(-r * 0.38 + step, r * 0.74, r * 0.30, r * 0.16, 0, 0, Math.PI * 2); ctx.fill();
@@ -1857,6 +1955,37 @@ function drawMonster(m) {
     ctx.lineTo(r * 0.42, -r * 1.18 * shrink); ctx.lineTo(-r * 0.42, -r * 1.18 * shrink);
     ctx.closePath(); ctx.fill();
     ctx.fillStyle = "#546e7a"; ctx.fillRect(-r * 0.58, -r * 0.78 * shrink, r * 1.16, r * 0.12);
+  }
+  if (m.armor) { // 🛡️ Stahlpanzer: Helm + Brustplatte mit Nieten
+    var steel = ctx.createLinearGradient(0, -r * 1.25, 0, r * 0.4);
+    steel.addColorStop(0, "#cfd8dc"); steel.addColorStop(0.55, "#90a4ae"); steel.addColorStop(1, "#607d8b");
+    ctx.fillStyle = steel;
+    ctx.beginPath(); ctx.ellipse(0, -r * 0.58 * shrink, r * 0.88 * shrink, r * 0.62 * shrink, 0, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = "#546e7a"; ctx.fillRect(-r * 0.88 * shrink, -r * 0.62 * shrink, r * 1.76 * shrink, r * 0.13);
+    ctx.fillStyle = steel;
+    rr(-r * 0.52 * shrink, r * 0.02, r * 1.04 * shrink, r * 0.62 * shrink, r * 0.18); ctx.fill();
+    ctx.strokeStyle = "#455a64"; ctx.lineWidth = Math.max(1.6, r * 0.06);
+    rr(-r * 0.52 * shrink, r * 0.02, r * 1.04 * shrink, r * 0.62 * shrink, r * 0.18); ctx.stroke();
+    ctx.fillStyle = "#37474f";
+    [[-0.38, 0.14], [0.38, 0.14], [-0.38, 0.50], [0.38, 0.50]].forEach(function (p) {
+      circle(p[0] * r * shrink, p[1] * r * shrink, Math.max(1.8, r * 0.07)); ctx.fill();
+    });
+    ctx.font = "900 " + Math.max(11, r * 0.55) + "px ui-rounded, system-ui, sans-serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText("🛡️", 0, r * 0.34 * shrink);
+    ctx.textBaseline = "alphabetic";
+  }
+  if (m.jumper) { // 🦘 Sprungfedern an den Füßen
+    ctx.strokeStyle = "#ef5350"; ctx.lineWidth = Math.max(2, r * 0.09); ctx.lineCap = "round";
+    [-0.38, 0.38].forEach(function (fx) {
+      ctx.beginPath();
+      for (var zz = 0; zz <= 4; zz++) {
+        var zx = fx * r + (zz % 2 ? r * 0.13 : -r * 0.13);
+        var zy = r * 0.52 + zz * r * 0.075;
+        if (zz === 0) ctx.moveTo(fx * r, zy); else ctx.lineTo(zx, zy);
+      }
+      ctx.stroke();
+    });
   }
   // ⭐ Schwachstelle: hierhin zielen = Krit
   var wpulse = 1 + Math.sin(S.time * 6 + m.wob) * 0.18;
@@ -2076,7 +2205,8 @@ function drawCup() {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(S.cupTilt * (0.45 + 0.62 * S.tiltCharge)); // lang halten = stärker kippen
-  var cw2 = 30 + S.up.cup * 2.4, ch = 34 + S.up.cup * 2;
+  var cupScale = D.cupScale || 1;   // Extrem: sichtbar kleinerer Becher
+  var cw2 = (30 + S.up.cup * 2.4) * cupScale, ch = (34 + S.up.cup * 2) * cupScale;
   // Becher-Körper
   var grad = ctx.createLinearGradient(-cw2 / 2, 0, cw2 / 2, 0);
   grad.addColorStop(0, "#eceff1"); grad.addColorStop(0.5, "#ffffff"); grad.addColorStop(1, "#b0bec5");
