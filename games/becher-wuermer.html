@@ -7,10 +7,10 @@
 <link rel="icon" href="data:,">
 <title>Becher-Würmer</title>
 <style>
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
   html, body { height: 100%; }
   body {
-    margin: 0; overflow: hidden; background: #173f4d;
+    margin: 0; overflow: hidden; overscroll-behavior: none; background: #173f4d;
     font-family: ui-rounded, "SF Pro Rounded", "Comic Sans MS", "Chalkboard SE", system-ui, sans-serif;
     color: #21303a;
     user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
@@ -31,6 +31,9 @@
   .pill small { font-weight: 700; color: #8a6d2f; font-size: 10px; display:block; }
   .pill .col { display:flex; flex-direction:column; }
   #waterPill { border-color:#7cc7ee; background:#eaf7ff; }
+  #waterPill.low { border-color:#e53935; background:#ffebee; color:#b71c1c; animation: lowPulse .55s ease-in-out infinite alternate; }
+  #waterPill.low #waterBar { background: linear-gradient(90deg,#ef5350,#b71c1c); }
+  @keyframes lowPulse { from { transform: scale(1); } to { transform: scale(1.07); } }
   #castlePill { border-color:#f2a9a9; background:#fff1f1; }
   .bar { width: 52px; height: 9px; background: #e3e9ec; border-radius: 99px; overflow: hidden; }
   .bar > i { display:block; height:100%; width:100%; border-radius:99px; transition: width .18s; }
@@ -50,9 +53,23 @@
     .spacer { display: none; }
     #recordPill { margin-right: auto; }
     .iconBtn { width: 38px; height: 38px; min-height: 38px; font-size: 17px; }
-    .panel { padding: 14px 14px 12px; }
-    .panel p { font-size: 14px; }
-    .howto { font-size: 13.5px; }
+    .moveBtn { flex-basis: 50px; font-size: 22px; }
+    #specialBtn { flex-basis: 58px; }
+    #controls { gap: 6px; padding-left: 7px; padding-right: 7px; }
+    .panel { padding: 10px 12px 10px; }
+    .panel h1 { font-size: 24px; }
+    .panel h2 { font-size: 22px; }
+    .panel p { font-size: 13px; margin: 3px 0; line-height: 1.35; }
+    .howto { font-size: 12px; line-height: 1.32; margin-top: 5px; }
+    .howto div { margin: 3px 0; }
+    .diffGrid { gap: 6px; margin-top: 7px; }
+    .diffBtn { min-height: 0; padding: 5px 6px 4px; border-radius: 13px; }
+    .diffBtn b { font-size: 14.5px; }
+    .diffBtn span { font-size: 10px; line-height: 1.25; }
+    .diffBtn span:last-child { display: none; }
+    #overlay { padding: 8px; }
+    .bigBtn { font-size: 17px; padding: 8px 26px; min-height: 44px; margin-top: 6px; }
+    .ghostBtn { font-size: 14px; padding: 9px 16px; min-height: 44px; margin-top: 8px; }
   }
 
   /* ---------- Stage ---------- */
@@ -119,6 +136,15 @@
   .card .lvl { font-size: 11px; font-weight:800; color:#e8a13a; }
   @media (max-width: 430px) { .cards { gap: 7px; } .card b{font-size:13px} .card span{font-size:11px} }
 
+  .diffGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 2px; }
+  .diffBtn {
+    border: 3px solid #d8c690; background: #fff; border-radius: 16px; cursor: pointer; font: inherit;
+    padding: 8px 8px 7px; min-height: 58px; touch-action: manipulation; text-align: center; color: #4c3f16;
+  }
+  .diffBtn b { display: block; font-size: 16px; line-height: 1.15; }
+  .diffBtn span { display: block; font-size: 11px; line-height: 1.3; color: #6d5a25; margin-top: 2px; }
+  .diffBtn.sel { border-color: #0288d1; background: #e1f5fe; color: #01579b; box-shadow: 0 3px 0 #0288d1; }
+  .diffBtn:active { transform: scale(.97); }
   /* ---------- Controls ---------- */
   #controls {
     flex: 0 0 auto; display: flex; align-items: stretch; gap: 8px; z-index: 5;
@@ -126,7 +152,7 @@
     background: linear-gradient(#5d4037,#4e342e); border-top: 3px solid #3e2723;
   }
   .moveBtn {
-    flex: 0 0 64px; border: 0; border-radius: 18px; cursor: pointer; font: inherit;
+    flex: 0 0 58px; border: 0; border-radius: 18px; cursor: pointer; font: inherit;
     font-size: 26px; font-weight: 900; color: #4e342e; background: linear-gradient(#ffe082,#ffb300);
     box-shadow: 0 4px 0 #b28704; min-height: 58px; touch-action: none;
   }
@@ -139,6 +165,14 @@
   }
   #pourBtn:active, #pourBtn.held { transform: translateY(3px); box-shadow: 0 2px 0 #014a75; }
   #pourBtn:disabled { filter: grayscale(.7) brightness(.85); }
+  #specialBtn {
+    flex: 0 0 64px; border: 0; border-radius: 18px; cursor: pointer; font: inherit;
+    font-size: 21px; font-weight: 900; line-height: 1.05; color: #fff; min-height: 58px;
+    background: linear-gradient(#90a4ae,#607d8b); box-shadow: 0 4px 0 #37474f; touch-action: none;
+  }
+  #specialBtn small { display: block; font-size: 11px; font-weight: 900; }
+  #specialBtn.ready { background: linear-gradient(#26c6da,#00838f); box-shadow: 0 4px 0 #004d5a, 0 0 16px rgba(38,198,218,.85); animation: lowPulse .5s ease-in-out infinite alternate; }
+  #specialBtn:active { transform: translateY(3px); }
   @media (max-height: 480px) {
     #hud { padding: 3px 8px; }
     .iconBtn { width: 36px; height: 36px; min-height:36px; }
@@ -153,7 +187,7 @@
 <body>
 <div id="app">
   <div id="hud">
-    <div class="pill" id="wavePill">🌊<span class="col"><small>WELLE</small><span id="waveVal">1</span></span></div>
+    <div class="pill" id="wavePill">🌊<span class="col"><small id="diffLabel">MITTEL · WELLE</small><span id="waveVal">1</span></span></div>
     <div class="pill" id="waterPill">💧<span class="col"><small>WASSER</small><span><span id="waterVal">50</span></span></span><span class="bar"><i id="waterBar"></i></span></div>
     <div class="pill" id="castlePill">🏰<span class="col"><small>BURG</small><span id="castleVal">100</span></span><span class="bar"><i id="castleBar"></i></span></div>
     <div class="pill">⭐<span class="col"><small>PUNKTE</small><span id="scoreVal">0</span></span></div>
@@ -167,13 +201,14 @@
   <div id="stage">
     <canvas id="game" aria-label="Spielfeld: Oben verteidigt der Wurm die Sandburg, unten kippst du den Becher in der Höhle"></canvas>
     <div id="banner"></div>
-    <div id="hint">Ziehe den Becher und halte gedrückt zum Kippen! 💧</div>
+    <div id="hint">🎯 Oben antippen = Strahl · 🥤 unten kippen!</div>
     <div id="overlay"></div>
   </div>
 
   <div id="controls">
     <button class="moveBtn" id="leftBtn" aria-label="Becher nach links">◀</button>
-    <button id="pourBtn">💧 KIPPEN (halten)</button>
+    <button id="pourBtn">💧 KIPPEN</button>
+    <button id="specialBtn" aria-label="Flutwelle, wenn der Tank voll ist">🌊<small id="specialVal">0%</small></button>
     <button class="moveBtn" id="rightBtn" aria-label="Becher nach rechts">▶</button>
   </div>
 </div>
@@ -202,22 +237,57 @@ function resize() {
 }
 window.addEventListener("resize", resize);
 
+/* ---------- Schwierigkeitsstufen ----------
+   Balance: Die Kanone verbraucht jetzt deutlich Wasser. Auto-Feuer ist
+   schwach, der manuelle Strahl (oben tippen/ziehen) ist stark, frisst
+   aber den Tank in wenigen Sekunden leer. Nachschub kommt nur über den
+   Becher und die Tore – der Tank ist deshalb selten lange voll. */
+var DIFFS = {
+  leicht: { key:"leicht", label:"Leicht", emo:"🌱", desc:"Für Kinder · langsam",
+    start:50, maxWater:220, castle:120, cup:23, refill:1.9, pour:13, cost:7,
+    countMul:1.05, hpMul:1.0, speedMul:0.85, dmgMul:0.7, spawn:1.85,
+    fastChance:0.20, tankChance:0.12, autoInt:0.50, autoDmg:0.85, manDmg:1.8, scoreMul:1, gate35:0.17, jackpotCd:4 },
+  mittel: { key:"mittel", label:"Mittel", emo:"💧", desc:"Mehr Monster · Wasser einteilen",
+    start:70, maxWater:270, castle:100, cup:23, refill:2.4, pour:12, cost:7,
+    countMul:1.3, hpMul:1.2, speedMul:1.2, dmgMul:1.0, spawn:1.38,
+    fastChance:0.28, tankChance:0.18, autoInt:0.58, autoDmg:0.7, manDmg:1.65, scoreMul:1.5, gate35:0.145, jackpotCd:5 },
+  schwer: { key:"schwer", label:"Schwer", emo:"🔥", desc:"Schnell · knapper Tank",
+    start:65, maxWater:290, castle:95, cup:22, refill:2.2, pour:12, cost:7,
+    countMul:1.45, hpMul:1.35, speedMul:1.42, dmgMul:1.25, spawn:1.15,
+    fastChance:0.34, tankChance:0.22, autoInt:0.62, autoDmg:0.65, manDmg:1.65, scoreMul:2.5, gate35:0.125, jackpotCd:6 },
+  extrem: { key:"extrem", label:"Extrem", emo:"🌋", desc:"Monster-Flut · für Profis",
+    start:60, maxWater:310, castle:95, cup:21, refill:2.0, pour:11.5, cost:7,
+    countMul:1.5, hpMul:1.4, speedMul:1.42, dmgMul:1.35, spawn:1.12,
+    fastChance:0.40, tankChance:0.26, autoInt:0.66, autoDmg:0.6, manDmg:1.65, scoreMul:4, gate35:0.105, jackpotCd:7 }
+};
+var selectedDiff = "mittel";
+var D = DIFFS[selectedDiff];
+function manualCost() { return D.cost * 1.15 * (1 + S.up.pistol * 0.45); }
+function autoCost() { return D.cost * 0.7 * (1 + S.up.pistol * 0.45); }
+function lowWaterAt() { return Math.max(18, S.maxWater * 0.18); }
+
 /* ---------- Spielzustand ---------- */
 var S = null;
-function freshState() {
+function freshState(diffKey) {
+  D = DIFFS[diffKey || selectedDiff];
   return {
     mode: "menu",            // menu | play | upgrade | pause | over
+    diffKey: D.key,
     wave: 1, score: 0, record: S ? S.record : 0,
-    water: 50, maxWater: 160,
-    castle: 100, maxCastle: 100,
-    cupX: 0.26, cupWater: 24, cupMax: 24, cupTilt: 0,
+    water: D.start, maxWater: D.maxWater,
+    castle: D.castle, maxCastle: D.castle,
+    cupX: 0.26, cupWater: D.cup, cupMax: D.cup, cupTilt: 0, tiltCharge: 0, cupVel: 0,
     pouring: false, moveDir: 0,
     monsters: [], drops: [], shots: [], parts: [], floats: [], piles: [],
     spawnLeft: 0, spawnTimer: 0, bossSpawned: false,
-    fireTimer: [0, 0.2], shake: 0, time: 0, hintDone: false,
+    fireTimer: [0, 0.2], manualTimer: 0, shake: 0, time: 0,
+    hintDone: false, aimDone: false,
+    aim: { x: 0, y: 0, active: false, target: null },
+    combo: 0, comboTimer: 0, bestCombo: 0,
+    specialReady: false, waveFx: 0, jackpotCd: 0,
     up: { pistol: 0, worm2: 0, shield: 0, cup: 0, tank: 0 },
     shieldCharge: 0, shieldTimer: 0,
-    dryClick: 0, overflowPts: 0
+    dryClick: 0, lowWarned: false, overCarry: 0, lastCritFloat: -9, lastMissFloat: -9
   };
 }
 S = freshState();
@@ -238,7 +308,7 @@ function layout() {
   // Tore: ×35 schmal in der Mitte oben (Jackpot), ×2/×3 breit daneben und darunter
   L.gates = [
     { id: 0, cx: 0.185, cy: 0.30, w: 0.31, mult: 2,  col: "#43a047", dark: "#2e7d32" },
-    { id: 1, cx: 0.50,  cy: 0.205, w: 0.155, mult: 35, col: "#ffb300", dark: "#e65100" },
+    { id: 1, cx: 0.50,  cy: 0.205, w: D.gate35, mult: 35, col: "#ffb300", dark: "#e65100" },
     { id: 2, cx: 0.815, cy: 0.30, w: 0.31, mult: 3,  col: "#43a047", dark: "#2e7d32" },
     { id: 3, cx: 0.315, cy: 0.565, w: 0.29, mult: 3,  col: "#43a047", dark: "#2e7d32" },
     { id: 4, cx: 0.685, cy: 0.565, w: 0.29, mult: 2,  col: "#43a047", dark: "#2e7d32" }
@@ -257,7 +327,10 @@ function layout() {
   ];
 }
 function gateRect(g) {
-  return { x: g.cx * W - g.w * W / 2, y: L.caveY + g.cy * L.caveH, w: g.w * W, h: Math.max(17, L.caveH * 0.038) };
+  // Das ×35-Tor wandert langsam hin und her: Timing + Becher-Position zählen,
+  // man kann es nicht einfach dauerhaft von einer Stelle aus farmen.
+  var cx = g.mult >= 35 ? 0.5 + Math.sin(S.time * 0.45) * 0.16 : g.cx;
+  return { x: cx * W - g.w * W / 2, y: L.caveY + g.cy * L.caveH, w: g.w * W, h: Math.max(17, L.caveH * 0.038) };
 }
 
 /* ---------- Ton (WebAudio) ---------- */
@@ -288,14 +361,21 @@ var sfx = {
   shield: function () { tone(500, 980, 0.18, "sine", 0.12); },
   fanfare:function () { [523,659,784,1047].forEach(function(f,i){ tone(f,f,0.16,"triangle",0.13,i*0.11); }); },
   over:   function () { [392,330,262,196].forEach(function(f,i){ tone(f,f*0.94,0.28,"triangle",0.14,i*0.2); }); },
-  dry:    function () { tone(1400, 900, 0.05, "square", 0.04); }
+  dry:    function () { tone(1400, 900, 0.05, "square", 0.04); },
+  manual: function () { tone(620, 210, 0.16, "sawtooth", 0.075); },
+  crit:   function () { tone(1180, 1760, 0.11, "square", 0.055); },
+  combo:  function () { tone(880, 1320, 0.12, "triangle", 0.1); },
+  wave:   function () { tone(180, 720, 0.55, "sawtooth", 0.09); tone(90, 360, 0.7, "triangle", 0.14, 0.05); },
+  warn:   function () { tone(980, 980, 0.1, "square", 0.05); tone(980, 980, 0.1, "square", 0.05, 0.14); }
 };
 
 /* ---------- HUD ---------- */
 var el = {};
-["waveVal","waterVal","castleVal","scoreVal","recordVal","waterBar","castleBar"].forEach(function(id){ el[id] = document.getElementById(id); });
+["waveVal","waterVal","castleVal","scoreVal","recordVal","waterBar","castleBar","diffLabel","waterPill","specialBtn","specialVal"].forEach(function(id){ el[id] = document.getElementById(id); });
+var lastSpecialTxt = "";
 function hud() {
   el.waveVal.textContent = S.wave;
+  el.diffLabel.textContent = D.label.toUpperCase() + " · WELLE";
   el.waterVal.textContent = Math.floor(S.water);
   el.castleVal.textContent = Math.max(0, Math.ceil(S.castle));
   el.scoreVal.textContent = S.score;
@@ -303,6 +383,14 @@ function hud() {
   el.waterBar.style.width = Math.min(100, S.water / S.maxWater * 100) + "%";
   el.castleBar.style.width = Math.max(0, S.castle / S.maxCastle * 100) + "%";
   document.getElementById("pourBtn").disabled = (S.mode !== "play");
+  el.waterPill.classList.toggle("low", S.mode === "play" && S.water <= lowWaterAt());
+  var pct = Math.min(100, Math.floor(S.water / S.maxWater * 100));
+  var stxt = S.specialReady ? "BEREIT!" : pct + "%";
+  if (stxt !== lastSpecialTxt) { lastSpecialTxt = stxt; el.specialVal.textContent = stxt; }
+  el.specialBtn.classList.toggle("ready", S.specialReady && S.mode === "play");
+  el.specialBtn.setAttribute("aria-label", S.specialReady
+    ? "Flutwelle bereit! Antippen, kostet die Hälfte des Tanks"
+    : "Flutwelle: Tank erst ganz füllen, aktuell " + pct + " Prozent");
 }
 function banner(txt) {
   bannerEl.textContent = txt;
@@ -312,6 +400,44 @@ function banner(txt) {
 function floatText(x, y, txt, col, size) {
   S.floats.push({ x: x, y: y, txt: txt, col: col || "#fff", size: size || 16, life: 1.1, vy: -46 });
   if (S.floats.length > 40) S.floats.shift();
+}
+/* Sammel-Anzeigen statt Bubble pro Tropfen: Tor-Treffer, Wasser-Zuwachs
+   und Überlauf-Punkte werden gezählt und nur gelegentlich zusammengefasst
+   eingeblendet. */
+var gateAgg = { count: 0, best: 0, x: 0, y: 0, timer: 0, lastSound: -9 };
+var waterAgg = { gained: 0, timer: 0 };
+var overAgg = { pts: 0, timer: 0 };
+function noteGate(mult, x, y) {
+  gateAgg.count++; gateAgg.best = Math.max(gateAgg.best, mult);
+  gateAgg.x = x; gateAgg.y = y;
+  gateAgg.timer = Math.max(gateAgg.timer, mult >= 35 ? 0.3 : 0.65);
+  if (S.time - gateAgg.lastSound > 0.22) { gateAgg.lastSound = S.time; sfx.gate(mult); }
+  if (gateAgg.count >= 18) flushGateAgg();
+}
+function flushGateAgg() {
+  if (!gateAgg.count) return;
+  var x = Math.max(76, Math.min(W - 76, gateAgg.x)), y = gateAgg.y - 10;
+  if (gateAgg.best >= 35) floatText(x, y, "×35 JACKPOT! 🎉", "#ffd54f", 25);
+  else if (gateAgg.count >= 4) floatText(x, y, "Tore ×" + gateAgg.best + " · " + gateAgg.count + " Tropfen!", "#c8e6c9", 15);
+  else floatText(x, y, "×" + gateAgg.best + "!", "#c8e6c9", 17);
+  gateAgg.count = 0; gateAgg.best = 0; gateAgg.timer = 0;
+}
+function flushAggregates(dt) {
+  if (gateAgg.count) { gateAgg.timer -= dt; if (gateAgg.timer <= 0) flushGateAgg(); }
+  if (waterAgg.gained > 0) {
+    waterAgg.timer -= dt;
+    if (waterAgg.timer <= 0) {
+      if (waterAgg.gained >= 12) floatText(W / 2, L.basinY - 16, "+" + Math.round(waterAgg.gained) + " 💧", "#b3e5fc", 17);
+      waterAgg.gained = 0;
+    }
+  }
+  if (overAgg.pts > 0) {
+    overAgg.timer -= dt;
+    if (overAgg.timer <= 0) {
+      if (overAgg.pts >= 8) floatText(W / 2, L.basinY - 38, "Tank voll! +" + overAgg.pts + " ⭐", "#ffe082", 15);
+      overAgg.pts = 0;
+    }
+  }
 }
 function burst(x, y, n, col, spd, grav, r) {
   for (var i = 0; i < n; i++) {
@@ -326,12 +452,12 @@ function burst(x, y, n, col, spd, grav, r) {
 function startWave(n) {
   S.wave = n;
   var boss = (n % 5 === 0);
-  S.spawnLeft = boss ? 4 + n : 6 + n * 3;
+  S.spawnLeft = Math.round((boss ? 4 + n : 9 + n * 3) * D.countMul);
   S.spawnTimer = 0.45; S.bossSpawned = false;
   S.mode = "play";
   overlay.classList.add("hidden");
-  banner(boss ? "⚠️ Sand-Riese kommt!" : "Welle " + n);
-  hintEl.style.opacity = S.hintDone ? 0 : 1;
+  banner(boss ? "⚠️ Sand-Riese kommt!" : "Welle " + n + " · " + D.label);
+  hintEl.style.opacity = (S.hintDone && S.aimDone) ? 0 : 1;
   hud();
 }
 function spawnMonster() {
@@ -339,23 +465,25 @@ function spawnMonster() {
   var bossWave = (n % 5 === 0);
   if (bossWave && !S.bossSpawned && S.spawnLeft <= 3) {
     S.bossSpawned = true;
-    var bhp = 55 + n * 16;
+    var bhp = Math.round((26 + n * 6) * D.hpMul);
     S.monsters.push({ x: W + 70, lane: 0.55, hp: bhp, maxHp: bhp, r: Math.min(52, W * 0.13),
-      speed: 11 + n * 0.5, kind: "boss", wet: 0, wob: Math.random() * 9, atk: 0, flash: 0, dmg: 14, pts: 300 });
+      speed: (10 + n * 0.5) * D.speedMul, kind: "boss", wet: 0, wob: Math.random() * 9, atk: 0, flash: 0,
+      dmg: Math.max(1, Math.round(13 * D.dmgMul)), pts: 300 });
     banner("👑 Der Sand-Riese!");
     sfx.thud();
     return;
   }
   var roll = Math.random();
   var kind = "normal";
-  if (n >= 2 && roll < 0.28) kind = "fast";
-  else if (n >= 3 && roll > 0.82) kind = "tank";
-  var base = 3 + Math.floor(n * 0.85);
+  if (n >= 2 && roll < D.fastChance) kind = "fast";
+  else if (n >= 3 && roll > 1 - D.tankChance) kind = "tank";
+  var base = 3 + Math.floor((n - 1) * 0.65);
   var m = { x: W + 36, lane: 0.15 + Math.random() * 0.85, wob: Math.random() * 9,
             wet: 0, atk: 0, flash: 0, kind: kind };
-  if (kind === "fast")      { m.hp = Math.max(2, base - 1); m.r = 15; m.speed = 34 + n * 2.2; m.dmg = 3; m.pts = 15; }
-  else if (kind === "tank") { m.hp = base * 3;             m.r = 27; m.speed = 13 + n * 0.8; m.dmg = 8; m.pts = 30; }
-  else                      { m.hp = base;                 m.r = 19; m.speed = 27 + n * 1.6; m.dmg = 4; m.pts = 10; }
+  if (kind === "fast")      { m.hp = Math.max(2, Math.round((base - 1) * D.hpMul)); m.r = 15; m.speed = (32 + n * 2) * D.speedMul;   m.dmg = 3; m.pts = 15; }
+  else if (kind === "tank") { m.hp = Math.round(base * 2.6 * D.hpMul);             m.r = 27; m.speed = (12 + n * 0.7) * D.speedMul; m.dmg = 8; m.pts = 30; }
+  else                      { m.hp = Math.round(base * D.hpMul);                   m.r = 19; m.speed = (25 + n * 1.5) * D.speedMul; m.dmg = 4; m.pts = 10; }
+  m.dmg = Math.max(1, Math.round(m.dmg * D.dmgMul));
   m.r *= Math.min(1.15, Math.max(0.8, W / 420));
   m.maxHp = m.hp;
   S.monsters.push(m);
@@ -364,14 +492,14 @@ function monsterY(m) { return L.groundY - m.r * 0.94 + (m.lane - 0.5) * Math.min
 
 /* ---------- Upgrades ---------- */
 var UPGRADES = [
-  { key: "pistol", emo: "🔫", name: "Größere Pistole", desc: "Jeder Spritzer macht mehr nass", max: 6 },
+  { key: "pistol", emo: "🔫", name: "Größere Pistole", desc: "Mehr Wumms pro Schuss, verbraucht aber auch mehr Wasser", max: 6 },
   { key: "worm2",  emo: "🪱", name: "Zweiter Wurm",    desc: "Ein Freund hilft beim Spritzen", max: 1 },
   { key: "shield", emo: "🫧", name: "Seifenblasen-Schild", desc: "Hält Monster an der Burg ab, lädt sich wieder auf", max: 3 },
   { key: "cup",    emo: "🥤", name: "Schneller Becher", desc: "Größerer Becher, füllt sich schneller", max: 5 },
-  { key: "tank",   emo: "🛢️", name: "Großer Wassertank", desc: "Mehr Wasser auf Vorrat + Burg wird repariert", max: 5 }
+  { key: "tank",   emo: "🛢️", name: "Großer Wassertank", desc: "Mehr Vorrat für die Flutwelle + Burg wird repariert", max: 5 }
 ];
 function showUpgrades() {
-  S.mode = "upgrade"; S.pouring = false;
+  S.mode = "upgrade"; clearPointers();
   var pool = UPGRADES.filter(function (u) { return S.up[u.key] < u.max; });
   // mischen, 3 zeigen
   pool.sort(function () { return Math.random() - 0.5; });
@@ -393,11 +521,36 @@ function showUpgrades() {
 }
 function applyUpgrade(key) {
   S.up[key]++;
-  if (key === "cup") { S.cupMax = 24 + S.up.cup * 10; S.cupWater = S.cupMax; }
-  if (key === "tank") { S.maxWater += 90; S.castle = Math.min(S.maxCastle, S.castle + 25); }
+  if (key === "cup") { S.cupMax = D.cup + S.up.cup * 8; S.cupWater = S.cupMax; }
+  if (key === "tank") { S.maxWater += 70; S.castle = Math.min(S.maxCastle, S.castle + 25); }
   if (key === "shield") { S.shieldCharge = S.up.shield; }
   floatText(W / 2, L.battleH * 0.5, "⭐ Stark!", "#fff176", 26);
   startWave(S.wave + 1);
+}
+
+function diffGridHTML() {
+  var html = '<div class="diffGrid" role="group" aria-label="Schwierigkeit wählen">';
+  Object.keys(DIFFS).forEach(function (k) {
+    var d = DIFFS[k];
+    html += '<button class="diffBtn' + (k === selectedDiff ? " sel" : "") + '" data-diff="' + k + '">' +
+      '<b>' + d.emo + " " + d.label + '</b><span>' + d.desc + '</span>' +
+      '<span>Manuell ' + Math.round(d.cost * 1.15) + ' 💧/Schuss · Tank ' + d.maxWater + '</span></button>';
+  });
+  return html + "</div>";
+}
+function bindDiffButtons(restartNow) {
+  overlay.querySelectorAll("[data-diff]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      if (restartNow && btn.getAttribute("data-diff") === S.diffKey) { togglePause(); return; }
+      selectedDiff = btn.getAttribute("data-diff");
+      D = DIFFS[selectedDiff]; layout(); audio(); sfx.plip();
+      if (restartNow) { newGame(); return; }
+      overlay.querySelectorAll("[data-diff]").forEach(function (b) {
+        b.classList.toggle("sel", b.getAttribute("data-diff") === selectedDiff);
+      });
+      hud();
+    });
+  });
 }
 
 /* ---------- Bildschirme ---------- */
@@ -406,45 +559,55 @@ function showMenu() {
   hintEl.style.opacity = 0;
   overlay.innerHTML =
     '<div class="panel"><h1>🪣 Becher-Würmer</h1>' +
-    '<p>Die Sand-Monster wollen deine Sandburg platt machen!<br>Spritz sie nass – dann zerfallen sie zu Sandhaufen.</p>' +
+    '<p>Spritz die Sand-Monster nass!</p>' +
     '<div class="howto">' +
-    '<div>🪱 <b>Oben</b> spritzt der Wurm ganz von allein.</div>' +
-    '<div>🥤 <b>Unten</b> ziehst du den Becher und hältst gedrückt zum Kippen.</div>' +
-    '<div>💧 Tropfen durch <b>×2 / ×3 / ×35</b>-Tore vermehren sich und füllen dein Wasser auf!</div>' +
-    '</div>' +
+    '<div>🎯 <b>Oben</b> Monster antippen + halten: starker Strahl! Auto-Feuer ist schwach.</div>' +
+    '<div>🥤 <b>Unten</b> Becher kippen: kurz = gerade, lang = weiter Bogen durch <b>×2 / ×3</b>-Tore. <b>×35</b> wandert + lädt nach!</div>' +
+    '<div>💧 Kanone frisst viel Wasser – Tank voll = <b>🌊 Flutwelle</b> bereit. Combo gibt Bonuspunkte!</div>' +
+    '</div>' + diffGridHTML() +
     '<button class="bigBtn" id="startBtn">▶ Los geht\'s!</button></div>';
   overlay.classList.remove("hidden");
+  bindDiffButtons(false);
   document.getElementById("startBtn").addEventListener("click", function () { audio(); newGame(); });
   hud();
 }
 function newGame() {
   var rec = S.record;
-  S = freshState(); S.record = rec;
+  S = freshState(selectedDiff); S.record = rec;
+  gateAgg.count = 0; gateAgg.best = 0; waterAgg.gained = 0; overAgg.pts = 0;
+  layout();
+  hintEl.textContent = "🎯 Oben antippen = Strahl · 🥤 unten kippen!";
   hintEl.style.opacity = 1;
   startWave(1);
 }
 function gameOver() {
-  S.mode = "over"; S.pouring = false;
+  S.mode = "over"; clearPointers();
   if (S.score > S.record) S.record = S.score;
   sfx.over();
   overlay.innerHTML =
     '<div class="panel"><h2>🏖️ Die Burg ist platt!</h2>' +
-    '<p>Du hast es bis <b>Welle ' + S.wave + '</b> geschafft.<br>' +
-    '⭐ Punkte: <b>' + S.score + '</b> &nbsp; 🏆 Rekord: <b>' + S.record + '</b></p>' +
+    '<p>Du hast es auf <b>' + D.label + '</b> bis <b>Welle ' + S.wave + '</b> geschafft.<br>' +
+    '⭐ Punkte: <b>' + S.score + '</b> &nbsp; 🏆 Rekord: <b>' + S.record + '</b>' +
+    (S.bestCombo >= 5 ? '<br>🔥 Beste Combo: <b>×' + S.bestCombo + '</b>' : "") + '</p>' +
     '<p>Die Würmer bauen die Burg einfach neu – versuch es noch einmal!</p>' +
+    diffGridHTML() +
     '<button class="bigBtn" id="againBtn">↻ Nochmal spielen</button></div>';
   overlay.classList.remove("hidden");
+  bindDiffButtons(false);
   document.getElementById("againBtn").addEventListener("click", function () { audio(); newGame(); });
   hud();
 }
+function clearPointers() { pointers = {}; btnPour = false; if (S) { S.aim.active = false; S.pouring = false; } }
 function togglePause(force) {
   if (S.mode === "play" || force === true && S.mode === "play") {
-    S.mode = "pause"; S.pouring = false;
+    S.mode = "pause"; clearPointers();
     overlay.innerHTML =
-      '<div class="panel"><h2>⏸️ Pause</h2><p>Kurz durchatmen. Die Sand-Monster warten.</p>' +
+      '<div class="panel"><h2>⏸️ Pause</h2><p>Kurz durchatmen. Die Sand-Monster warten.<br>Schwierigkeit wechseln startet ein neues Spiel:</p>' +
+      diffGridHTML() +
       '<button class="bigBtn" id="resumeBtn">▶ Weiter</button>' +
       '<button class="ghostBtn" id="restartBtn2">↻ Neustart</button></div>';
     overlay.classList.remove("hidden");
+    bindDiffButtons(true);
     document.getElementById("resumeBtn").addEventListener("click", togglePause);
     document.getElementById("restartBtn2").addEventListener("click", function () { newGame(); });
   } else if (S.mode === "pause") {
@@ -453,30 +616,72 @@ function togglePause(force) {
   hud();
 }
 
-/* ---------- Eingabe ---------- */
-var pointerPour = false, btnPour = false;
+/* ---------- Eingabe ----------
+   Oben (Strand): tippen/ziehen/halten = manuell zielen und spritzen.
+   Unten (Höhle): ziehen/halten = Becher bewegen und kippen.
+   Beides geht auch gleichzeitig mit zwei Fingern. */
+var btnPour = false;
+var pointers = {};   // pointerId -> {type:"aim"|"cup", x, y, t}
 function cupPx() { return 34 + S.cupX * (W - 68); }
 function setCupFromClientX(clientX) {
   var r = canvas.getBoundingClientRect();
   var x = clientX - r.left;
+  var old = cupPx();
   S.cupX = Math.min(1, Math.max(0, (x - 34) / (W - 68)));
+  return cupPx() - old;
+}
+function pointerPouring() {
+  for (var id in pointers) if (pointers[id].type === "cup") return true;
+  return false;
+}
+function refreshAim() {
+  S.aim.active = false;
+  for (var id in pointers) {
+    if (pointers[id].type === "aim") {
+      S.aim.active = true; S.aim.x = pointers[id].x; S.aim.y = pointers[id].y;
+    }
+  }
 }
 canvas.addEventListener("pointerdown", function (e) {
   audio();
   if (S.mode !== "play") return;
-  canvas.setPointerCapture(e.pointerId);
-  setCupFromClientX(e.clientX);
-  pointerPour = true;
+  try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+  var r = canvas.getBoundingClientRect();
+  var x = e.clientX - r.left, y = e.clientY - r.top;
+  if (y < L.battleH + 4) {
+    pointers[e.pointerId] = { type: "aim", x: x, y: y, t: e.timeStamp };
+    refreshAim();
+    S.manualTimer = 0;   // Tap = sofortiger gezielter Schuss
+  } else {
+    pointers[e.pointerId] = { type: "cup", x: x, y: y, t: e.timeStamp };
+    setCupFromClientX(e.clientX);
+  }
   e.preventDefault();
 });
 canvas.addEventListener("pointermove", function (e) {
-  if (!pointerPour) return;
-  setCupFromClientX(e.clientX);
+  var pt = pointers[e.pointerId];
+  if (!pt) return;
+  var r = canvas.getBoundingClientRect();
+  var x = e.clientX - r.left, y = e.clientY - r.top;
+  if (pt.type === "aim") {
+    pt.x = x; pt.y = Math.min(y, L.battleH - 4);
+    refreshAim();
+  } else {
+    var dx = setCupFromClientX(e.clientX);
+    var dtm = Math.max(8, e.timeStamp - pt.t) / 1000;
+    // Schwung des Bechers lenkt den Tropfenstrahl spürbar mit
+    S.cupVel = Math.max(-320, Math.min(320, dx / dtm));
+    pt.x = x; pt.y = y; pt.t = e.timeStamp;
+  }
   e.preventDefault();
 });
-function endPointer() { pointerPour = false; }
+function endPointer(e) {
+  delete pointers[e.pointerId];
+  refreshAim();
+}
 canvas.addEventListener("pointerup", endPointer);
 canvas.addEventListener("pointercancel", endPointer);
+canvas.addEventListener("lostpointercapture", endPointer);
 canvas.addEventListener("contextmenu", function (e) { e.preventDefault(); });
 document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
 
@@ -494,6 +699,9 @@ holdButton("pourBtn", function () { btnPour = true; }, function () { btnPour = f
 holdButton("leftBtn",  function () { S.moveDir = -1; }, function () { if (S.moveDir < 0) S.moveDir = 0; });
 holdButton("rightBtn", function () { S.moveDir = 1; },  function () { if (S.moveDir > 0) S.moveDir = 0; });
 
+document.getElementById("specialBtn").addEventListener("pointerdown", function (e) {
+  audio(); useSpecial(); e.preventDefault();
+});
 document.getElementById("pauseBtn").addEventListener("click", function () { audio(); togglePause(); });
 document.getElementById("restartBtn").addEventListener("click", function () { audio(); newGame(); });
 document.getElementById("soundBtn").addEventListener("click", function () {
@@ -506,6 +714,7 @@ window.addEventListener("keydown", function (e) {
   if (e.key === "ArrowRight") S.moveDir = 1;
   if (e.key === " " || e.key === "ArrowDown") { btnPour = true; e.preventDefault(); }
   if (e.key === "p" || e.key === "Escape") togglePause();
+  if (e.key === "f" || e.key === "F") useSpecial();
 });
 window.addEventListener("keyup", function (e) {
   if (e.key === "ArrowLeft" && S.moveDir < 0) S.moveDir = 0;
@@ -524,21 +733,36 @@ function update(dt) {
   updateFx(dt);
   if (S.mode !== "play") return;
 
-  /* Becher bewegen / füllen / kippen */
-  if (S.moveDir !== 0) S.cupX = Math.min(1, Math.max(0, S.cupX + S.moveDir * dt * 0.85));
-  S.pouring = (pointerPour || btnPour) && S.cupWater > 0.05;
-  var refill = 5 + S.up.cup * 3.5;
-  if (!S.pouring) S.cupWater = Math.min(S.cupMax, S.cupWater + refill * dt);
+  /* Becher bewegen / füllen / kippen.
+     Kippwinkel: kurz halten = Tropfen fallen fast gerade, lang halten =
+     stärkerer Bogen nach rechts. Schwung beim Ziehen lenkt mit. */
+  if (S.moveDir !== 0) {
+    S.cupX = Math.min(1, Math.max(0, S.cupX + S.moveDir * dt * 0.85));
+    S.cupVel = S.moveDir * W * 0.85;
+  } else {
+    S.cupVel *= Math.exp(-dt * 5);
+  }
+  S.pouring = (pointerPouring() || btnPour) && S.cupWater > 0.05;
+  var refill = D.refill + S.up.cup * 0.9;
+  // Der Hahn über der Schiene füllt immer nach – auch beim Kippen.
+  // (Sonst würde Dauer-Halten den leeren Becher blockieren und verhungern.)
+  S.cupWater = Math.min(S.cupMax, S.cupWater + refill * dt);
   S.cupTilt += ((S.pouring ? 1 : 0) - S.cupTilt) * Math.min(1, dt * 9);
+  if (S.pouring) S.tiltCharge = Math.min(1, S.tiltCharge + dt / 0.85);
+  else S.tiltCharge = Math.max(0, S.tiltCharge - dt * 1.8);
   if (S.pouring) {
-    if (!S.hintDone) { S.hintDone = true; hintEl.style.opacity = 0; }
-    var rate = 13 + S.up.cup * 3;
+    if (!S.hintDone) {
+      S.hintDone = true;
+      if (!S.aimDone) hintEl.textContent = "🎯 Jetzt oben Monster antippen + halten!";
+      else hintEl.style.opacity = 0;
+    }
+    var rate = (D.pour + S.up.cup * 1.5) * (0.85 + 0.45 * S.tiltCharge);
     pourAcc += rate * dt;
     while (pourAcc >= 1 && S.cupWater >= 1) {
       pourAcc -= 1; S.cupWater -= 1;
       if (S.drops.length < 300) {
-        S.drops.push({ x: cupPx() + 16 + (Math.random() - 0.5) * 7, y: L.cupY + 16,
-          vx: 26 + (Math.random() - 0.5) * 36, vy: 30, r: 4.6, gates: 0 });
+        S.drops.push({ x: cupPx() + 13 + S.tiltCharge * 15 + (Math.random() - 0.5) * 6, y: L.cupY + 15,
+          vx: 8 + S.tiltCharge * 58 + S.cupVel * 0.55 + (Math.random() - 0.5) * 30, vy: 26, r: 4.6, gates: 0 });
       }
     }
     if (Math.random() < dt * 7) sfx.plip();
@@ -549,7 +773,7 @@ function update(dt) {
     S.spawnTimer -= dt;
     if (S.spawnTimer <= 0) {
       spawnMonster(); S.spawnLeft--;
-      S.spawnTimer = Math.max(0.55, 2.1 - S.wave * 0.13) * (0.75 + Math.random() * 0.5);
+      S.spawnTimer = Math.max(0.42, D.spawn * (1 - (S.wave - 1) * 0.045)) * (0.75 + Math.random() * 0.5);
     }
   }
 
@@ -591,69 +815,170 @@ function update(dt) {
     }
   }
 
-  /* Würmer spritzen (automatisch aufs vorderste Monster) */
+  /* Ziel bestimmen: Finger oben markiert ein Monster (Ring), sonst
+     schießt das schwache Auto-Feuer aufs vorderste Monster. */
+  S.aim.target = null;
+  if (S.aim.active) {
+    var bestD = 1e9;
+    for (var ai = 0; ai < S.monsters.length; ai++) {
+      var am = S.monsters[ai];
+      var adx = am.x - S.aim.x, ady = monsterY(am) - S.aim.y;
+      var ad = Math.hypot(adx, ady);
+      if (ad < Math.max(52, am.r + 30) && ad < bestD) { bestD = ad; S.aim.target = am; }
+    }
+  }
   var worms = wormPositions();
+  worms[0].target = S.aim.target;
+
+  /* Manueller Strahl: deutlich stärker als Auto, frisst aber viel Wasser */
+  S.manualTimer -= dt;
+  if (S.aim.active && S.manualTimer <= 0) {
+    var mCost = manualCost();
+    if (S.water >= mCost) {
+      S.water -= mCost;
+      S.manualTimer = 0.22;
+      if (!S.aimDone) {
+        S.aimDone = true;
+        if (S.hintDone) hintEl.style.opacity = 0;
+        else hintEl.textContent = "🥤 Wasser leer? Unten Becher kippen!";
+      }
+      var wp0 = worms[0];
+      var tx, ty, crit = false;
+      if (S.aim.target) {
+        var tm = S.aim.target;
+        var dist0 = Math.hypot(tm.x - wp0.gunX, monsterY(tm) - wp0.gunY);
+        tx = tm.x - tm.speed * (dist0 / 640);            // vorhalten
+        ty = monsterY(tm) - tm.r * 0.25;
+        crit = S.aim.y < monsterY(tm) - tm.r * 0.35;     // oben getroffen = kritisch
+      } else { tx = S.aim.x; ty = S.aim.y; }
+      fireShot(wp0, tx, ty, D.manDmg * (1 + S.up.pistol), true, crit);
+      burst(wp0.gunX, wp0.gunY, 4, "#4fc3f7", 80, 60, 2.6);
+      sfx.manual();
+    } else {
+      S.manualTimer = 0.3;
+      dryWarning(worms[0]);
+    }
+  }
+
+  /* Auto-Feuer: schwach und sparsam. Haupt-Wurm nur, wenn du nicht
+     selbst zielst; der zweite Wurm hilft immer automatisch. */
   for (var wi = 0; wi < worms.length; wi++) {
+    if (wi === 0 && S.aim.active) continue;
     S.fireTimer[wi] -= dt;
     var target = null;
     for (var j = 0; j < S.monsters.length; j++) {
       var mm = S.monsters[j];
       if (mm.x < L.castleW + W * 0.58 && (!target || mm.x < target.x)) target = mm;
     }
-    worms[wi].target = target;
+    if (wi > 0 || !S.aim.target) worms[wi].target = target;
     if (target && S.fireTimer[wi] <= 0) {
-      if (S.water >= 1) {
-        S.water -= 1;
-        S.fireTimer[wi] = 0.38;
-        var wp = worms[wi], tx = target.x, ty = monsterY(target) - target.r * 0.25;
-        var dx = tx - wp.gunX, dy = ty - wp.gunY, dist = Math.hypot(dx, dy) || 1;
-        var spd = 560, tFly = dist / spd;
-        S.shots.push({ x: wp.gunX, y: wp.gunY,
-          vx: dx / tFly, vy: dy / tFly - 0.5 * 340 * tFly,
-          dmg: 1 + S.up.pistol, r: 4.5 + S.up.pistol * 0.7 });
-        burst(wp.gunX, wp.gunY, 2, "#81d4fa", 50, 60, 2.2);
+      var aCost = autoCost();
+      if (S.water >= aCost) {
+        S.water -= aCost;
+        S.fireTimer[wi] = D.autoInt;
+        fireShot(worms[wi], target.x, monsterY(target) - target.r * 0.25,
+                 D.autoDmg * (1 + S.up.pistol * 0.7), false, false);
         sfx.squirt();
       } else {
         S.fireTimer[wi] = 0.45;
-        if (S.time - S.dryClick > 1.4) {
-          S.dryClick = S.time; sfx.dry();
-          floatText(worms[wi].x + 8, worms[wi].y - 40, "💧 Wasser leer! Kippen!", "#fff59d", 15);
-          hintEl.style.opacity = 1;
-          hintEl.textContent = "Wasser leer! Becher kippen: ziehen + halten! 💧";
-        }
+        dryWarning(worms[wi]);
       }
     }
+  }
+
+  /* Combo verfällt ohne Treffer */
+  if (S.combo > 0) {
+    S.comboTimer -= dt;
+    if (S.comboTimer <= 0) S.combo = 0;
   }
 
   /* Spritzer fliegen */
   for (var si = S.shots.length - 1; si >= 0; si--) {
     var sh = S.shots[si];
     sh.vy += 340 * dt; sh.x += sh.vx * dt; sh.y += sh.vy * dt;
-    var hit = false;
-    for (var mi = S.monsters.length - 1; mi >= 0; mi--) {
+    if (sh.manual && Math.random() < 0.65) {
+      S.parts.push({ x: sh.x, y: sh.y, vx: -sh.vx * 0.04, vy: 26, life: 0.3, col: "#81d4fa", grav: 160, r: 2.4 });
+    }
+    var hitMon = null;
+    for (var mi = 0; mi < S.monsters.length; mi++) {
       var mon = S.monsters[mi];
       var ddx = sh.x - mon.x, ddy = sh.y - (monsterY(mon) - mon.r * 0.2);
-      if (ddx * ddx + ddy * ddy < Math.pow(mon.r * 0.92 + sh.r, 2)) {
-        mon.hp -= sh.dmg; mon.flash = 1;
-        mon.wet = Math.min(1, 1 - mon.hp / mon.maxHp);
-        burst(sh.x, sh.y, 7, "#4fc3f7", 120, 420, 2.6);
-        sfx.splat();
-        hit = true;
-        if (mon.hp <= 0) killMonster(mi);
-        break;
-      }
+      if (ddx * ddx + ddy * ddy < Math.pow(mon.r * 0.92 + sh.r, 2)) { hitMon = mon; break; }
     }
-    if (hit || sh.x > W + 30 || sh.y > L.groundY + 8) {
-      if (!hit && sh.y > L.groundY + 8) burst(sh.x, L.groundY + 4, 4, "#81d4fa", 70, 300, 2);
+    if (hitMon) {
+      var dmg = sh.dmg;
+      if (sh.manual) {
+        S.combo++; S.comboTimer = 2.2;
+        S.bestCombo = Math.max(S.bestCombo, S.combo);
+        if (S.combo % 5 === 0) {
+          dmg *= 1.5;
+          var cBonus = Math.round(5 * (S.combo / 5) * D.scoreMul);
+          S.score += cBonus;
+          floatText(hitMon.x, monsterY(hitMon) - hitMon.r - 22,
+                    "🔥 Combo ×" + S.combo + " +" + cBonus, "#ffcc80", 18);
+          sfx.combo();
+        }
+        if (sh.crit) {
+          dmg *= 1.8;
+          if (S.time - S.lastCritFloat > 1.2) {
+            S.lastCritFloat = S.time;
+            floatText(hitMon.x, monsterY(hitMon) - hitMon.r - 8, "🎯 Kritisch!", "#fff59d", 16);
+          }
+          sfx.crit();
+        }
+      }
+      var dead = [];
+      damageMonster(hitMon, dmg, sh);
+      if (hitMon.hp <= 0) dead.push(hitMon);
+      if (sh.manual) {  // Spritzwasser trifft Nachbarn mit
+        for (var sj = 0; sj < S.monsters.length; sj++) {
+          var nb = S.monsters[sj];
+          if (nb !== hitMon && Math.abs(nb.x - hitMon.x) < 42 && nb.hp > 0) {
+            damageMonster(nb, dmg * 0.35, sh);
+            if (nb.hp <= 0) dead.push(nb);
+          }
+        }
+      }
+      burst(sh.x, sh.y, sh.manual ? 11 : 6, "#4fc3f7", 130, 420, 2.7);
+      sfx.splat();
+      dead.forEach(function (dm) {
+        var idx = S.monsters.indexOf(dm);
+        if (idx >= 0) killMonster(idx, sh.manual);
+      });
+      S.shots.splice(si, 1);
+    } else if (sh.x > W + 30 || sh.y > L.groundY + 8) {
+      if (sh.y > L.groundY + 8) burst(sh.x, L.groundY + 4, 4, "#81d4fa", 70, 300, 2);
+      if (sh.manual && S.combo >= 3 && S.time - S.lastMissFloat > 1.5) {
+        S.lastMissFloat = S.time;
+        floatText(Math.max(60, Math.min(W - 60, sh.x)), L.groundY - 34, "Daneben – Combo weg!", "#ffccbc", 14);
+      }
+      if (sh.manual) S.combo = 0;
       S.shots.splice(si, 1);
     }
   }
+
+  /* Wasser-Warnung, bevor der Tank leer ist */
+  if (S.water <= lowWaterAt()) {
+    if (!S.lowWarned) {
+      S.lowWarned = true;
+      floatText(W / 2, L.battleH * 0.42, "⚠️ Wasser knapp! Becher kippen!", "#fff59d", 19);
+      hintEl.textContent = "⚠️ Wasser knapp! Becher kippen!";
+      hintEl.style.opacity = 1;
+      sfx.warn();
+    }
+  } else if (S.water > lowWaterAt() * 1.6 && S.lowWarned) {
+    S.lowWarned = false;
+    if (S.hintDone && S.aimDone) hintEl.style.opacity = 0;
+  }
+  if (S.waveFx > 0) S.waveFx = Math.max(0, S.waveFx - dt);
+  if (S.jackpotCd > 0) S.jackpotCd = Math.max(0, S.jackpotCd - dt);
+  flushAggregates(dt);
 
   updateDrops(dt);
 
   /* Welle geschafft? */
   if (S.mode === "play" && S.spawnLeft <= 0 && S.monsters.length === 0) {
-    var bonus = 40 + S.wave * 20;
+    var bonus = Math.round((40 + S.wave * 20) * D.scoreMul);
     S.score += bonus;
     if (S.score > S.record) S.record = S.score;
     floatText(W / 2, L.battleH * 0.45, "🎉 +" + bonus + " Punkte", "#fff176", 24);
@@ -663,17 +988,87 @@ function update(dt) {
   hud();
 }
 
-function killMonster(idx) {
+function fireShot(wp, tx, ty, dmg, manual, crit) {
+  var dx = tx - wp.gunX, dy = ty - wp.gunY, dist = Math.hypot(dx, dy) || 1;
+  var spd = manual ? 640 : 540, tFly = dist / spd;
+  S.shots.push({ x: wp.gunX, y: wp.gunY,
+    vx: dx / tFly, vy: dy / tFly - 0.5 * 340 * tFly,
+    dmg: dmg, r: (manual ? 6.4 : 4.2) + S.up.pistol * 0.6, manual: manual, crit: crit });
+}
+function damageMonster(m, dmg, sh) {
+  m.hp -= dmg; m.flash = 1;
+  m.wet = Math.min(1, 1 - Math.max(0, m.hp) / m.maxHp);
+}
+function dryWarning(wp) {
+  if (S.time - S.dryClick > 1.6) {
+    S.dryClick = S.time; sfx.dry();
+    floatText(wp.x + 14, wp.y - 44, "💧 Wasser leer! Kippen!", "#fff59d", 15);
+    hintEl.textContent = "💧 Wasser leer! Becher kippen!";
+    hintEl.style.opacity = 1;
+  }
+}
+/* Flutwelle: wird bereit, sobald der Tank einmal ganz voll war.
+   Kostet die Hälfte des Tanks, wirft alle Monster zurück. */
+function useSpecial() {
+  if (S.mode !== "play") return;
+  if (!S.specialReady) {
+    floatText(W / 2, L.battleH * 0.45,
+      "🌊 Tank erst ganz füllen! (" + Math.floor(S.water / S.maxWater * 100) + "%)", "#b3e5fc", 16);
+    sfx.dry();
+    return;
+  }
+  var cost = Math.round(S.maxWater * 0.5);
+  if (S.water < cost) {
+    floatText(W / 2, L.battleH * 0.45, "🌊 Braucht " + cost + " 💧 – erst nachkippen!", "#fff59d", 16);
+    sfx.dry();
+    return;
+  }
+  S.water -= cost;
+  S.specialReady = false;
+  S.waveFx = 0.9; S.shake = 6;
+  banner("🌊 Flutwelle!");
+  sfx.wave();
+  var dmg = 7 + S.up.pistol * 2;
+  var dead = [];
+  S.monsters.forEach(function (m) {
+    m.x += m.kind === "boss" ? 38 : 95;
+    m.hp -= dmg; m.flash = 1;
+    m.wet = Math.min(1, 1 - Math.max(0, m.hp) / m.maxHp);
+    burst(m.x, monsterY(m), 16, "#4fc3f7", 170, 380, 3);
+    if (m.hp <= 0) dead.push(m);
+  });
+  dead.forEach(function (dm) {
+    var idx = S.monsters.indexOf(dm);
+    if (idx >= 0) killMonster(idx, true);
+  });
+  for (var i = 0; i < 46; i++) {
+    S.parts.push({ x: L.castleW + Math.random() * (W - L.castleW), y: L.groundY - Math.random() * 46,
+      vx: 190 + Math.random() * 190, vy: -60 - Math.random() * 110,
+      life: 0.55 + Math.random() * 0.5, col: i % 3 ? "#29b6f6" : "#b3e5fc", grav: 520, r: 3.4 });
+  }
+  hud();
+}
+
+function killMonster(idx, manual) {
   var m = S.monsters[idx];
+  if (S.aim.target === m) S.aim.target = null;
   var y = monsterY(m);
-  S.score += m.pts;
+  var pts = Math.round(m.pts * D.scoreMul);
+  // Timing-Bonus: Monster kurz vor der Burg manuell erwischt
+  if (manual && m.kind !== "boss" && m.x < L.castleW + 82) {
+    var knapp = Math.round(15 * D.scoreMul);
+    pts += knapp;
+    S.combo += 2; S.comboTimer = 2.2;
+    floatText(m.x, y - m.r - 26, "😅 Knapp gerettet! +" + knapp, "#a5d6a7", 16);
+  }
+  S.score += pts;
   if (S.score > S.record) S.record = S.score;
   // zerfällt zu Sandhaufen (kindgerecht, kein Blut)
   S.piles.push({ x: m.x, r: m.r, life: 6 });
   if (S.piles.length > 14) S.piles.shift();
   burst(m.x, y, m.kind === "boss" ? 60 : 22, "#d9a95c", 150, 460, 3.4);
   burst(m.x, y - 6, 12, "#4fc3f7", 110, 420, 2.6);
-  floatText(m.x, y - m.r - 10, "+" + m.pts, "#fff176", m.kind === "boss" ? 26 : 16);
+  floatText(m.x, y - m.r - 10, "+" + pts, "#fff176", m.kind === "boss" ? 26 : 14);
   if (m.kind === "boss") { banner("🎉 Sand-Riese zerfallen!"); sfx.fanfare(); S.shake = 5; }
   S.monsters.splice(idx, 1);
 }
@@ -741,6 +1136,11 @@ function updateDrops(dt) {
           prevY < gr.y + gr.h / 2 && d.y >= gr.y + gr.h / 2 &&
           d.x > gr.x && d.x < gr.x + gr.w) {
         d.gates |= (1 << gate.id);
+        if (gate.mult >= 35) {
+          if (S.jackpotCd > 0) continue;   // Tor lädt noch nach: Tropfen fällt einfach durch
+          S.jackpotCd = D.jackpotCd;
+          floatText(d.x, gr.y - 26, "×35 lädt nach …", "#ffe082", 13);
+        }
         var copies = gate.mult - 1;
         var spawned = 0;
         for (var c = 0; c < copies; c++) {
@@ -753,9 +1153,8 @@ function updateDrops(dt) {
         }
         var overflow = copies - spawned;
         if (overflow > 0) { addWater(overflow, d.x, gr.y); }
-        burst(d.x, gr.y + gr.h / 2, gate.mult >= 35 ? 26 : 10, gate.mult >= 35 ? "#ffd54f" : "#a5d6a7", 130, 200, 2.8);
-        floatText(d.x, gr.y - 8, "×" + gate.mult + "!", gate.mult >= 35 ? "#ffd54f" : "#c8e6c9", gate.mult >= 35 ? 26 : 17);
-        sfx.gate(gate.mult);
+        burst(d.x, gr.y + gr.h / 2, gate.mult >= 35 ? 22 : 6, gate.mult >= 35 ? "#ffd54f" : "#a5d6a7", 130, 200, 2.8);
+        noteGate(gate.mult, d.x, gr.y);   // gesammelte Anzeige statt Bubble pro Tropfen
       }
     }
 
@@ -778,10 +1177,27 @@ function addWater(n, x, y) {
   var before = S.water;
   S.water = Math.min(S.maxWater, S.water + n);
   var gained = S.water - before, over = n - gained;
+  if (gained > 0) {
+    if (waterAgg.gained === 0) waterAgg.timer = 1.4;
+    waterAgg.gained += gained;
+    if (waterAgg.gained >= 45) waterAgg.timer = Math.min(waterAgg.timer, 0.7);
+  }
+  if (S.water >= S.maxWater - 0.5 && !S.specialReady && S.mode === "play") {
+    S.specialReady = true;
+    floatText(W / 2, L.battleH * 0.45, "🌊 Tank voll – Flutwelle bereit!", "#80deea", 19);
+    sfx.shield();
+  }
   if (over > 0) {
-    S.score += over; // Tank voll: Überschuss wird zu Punkten
-    if (S.score > S.record) S.record = S.score;
-    if (over >= 5) floatText(x, y - 14, "Tank voll! +" + over + " ⭐", "#ffe082", 15);
+    // Tank voll: Überschuss wird zu Punkten (ganzzahlig, gesammelt angezeigt)
+    S.overCarry += over;
+    var overPts = Math.floor(S.overCarry);
+    if (overPts > 0) {
+      S.overCarry -= overPts;
+      S.score += overPts;
+      if (S.score > S.record) S.record = S.score;
+      if (overAgg.pts === 0) overAgg.timer = 2.2;
+      overAgg.pts += overPts;
+    }
   }
 }
 
@@ -908,9 +1324,55 @@ function drawBattle() {
   wormPositions().forEach(drawWorm);
   // Spritzer
   S.shots.forEach(function (sh) {
-    ctx.fillStyle = "#29b6f6"; circle(sh.x, sh.y, sh.r); ctx.fill();
+    ctx.fillStyle = sh.manual ? "#039be5" : "#7cc7ee"; circle(sh.x, sh.y, sh.r); ctx.fill();
     ctx.fillStyle = "rgba(255,255,255,.8)"; circle(sh.x - sh.r * 0.3, sh.y - sh.r * 0.3, sh.r * 0.35); ctx.fill();
   });
+  // Ziel-Ring auf dem anvisierten Monster / Fadenkreuz am Finger
+  if (S.mode === "play" && S.aim.active) {
+    var ax = S.aim.target ? S.aim.target.x : S.aim.x;
+    var ay = S.aim.target ? monsterY(S.aim.target) - S.aim.target.r * 0.2 : S.aim.y;
+    var ar = (S.aim.target ? S.aim.target.r * 1.18 : 17) + Math.sin(S.time * 9) * 2.5;
+    ctx.strokeStyle = "#ff7043"; ctx.lineWidth = 3.4;
+    circle(ax, ay, ar); ctx.stroke();
+    ctx.beginPath();
+    [[0,-1],[0,1],[-1,0],[1,0]].forEach(function (d) {
+      ctx.moveTo(ax + d[0] * (ar + 2), ay + d[1] * (ar + 2));
+      ctx.lineTo(ax + d[0] * (ar + 10), ay + d[1] * (ar + 10));
+    });
+    ctx.stroke();
+    // schwache Ziel-Linie von der Pistole
+    var wpA = wormPositions()[0];
+    ctx.strokeStyle = "rgba(255,112,67,.4)"; ctx.lineWidth = 2;
+    ctx.setLineDash([3, 7]);
+    ctx.beginPath(); ctx.moveTo(wpA.gunX, wpA.gunY); ctx.lineTo(ax, ay); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  // Combo-Anzeige
+  if (S.mode === "play" && S.combo >= 2) {
+    ctx.font = "900 17px ui-rounded, 'Comic Sans MS', system-ui, sans-serif";
+    ctx.textAlign = "left";
+    ctx.lineWidth = 4; ctx.strokeStyle = "rgba(90,40,0,.55)";
+    var ctxt = "🔥 Combo ×" + S.combo;
+    ctx.strokeText(ctxt, 10, 24);
+    ctx.fillStyle = "#ffcc80"; ctx.fillText(ctxt, 10, 24);
+    ctx.fillStyle = "rgba(90,40,0,.4)"; rr(10, 30, 92, 6, 3); ctx.fill();
+    ctx.fillStyle = "#ff7043"; rr(10, 30, 92 * Math.max(0, S.comboTimer / 2.2), 6, 3); ctx.fill();
+  }
+  // Flutwelle
+  if (S.waveFx > 0) {
+    var wf = 1 - S.waveFx / 0.9;
+    var wx = L.castleW * 0.6 + wf * (W - L.castleW * 0.6);
+    ctx.fillStyle = "rgba(41,182,246,.5)";
+    ctx.beginPath();
+    ctx.moveTo(wx - 90, gy + 4);
+    ctx.quadraticCurveTo(wx - 30, gy - bh * 0.52, wx + 26, gy - bh * 0.30);
+    ctx.quadraticCurveTo(wx + 44, gy - bh * 0.10, wx + 30, gy + 4);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.85)";
+    circle(wx + 18, gy - bh * 0.32, 9); ctx.fill();
+    circle(wx - 8, gy - bh * 0.44, 7); ctx.fill();
+    circle(wx - 34, gy - bh * 0.36, 6); ctx.fill();
+  }
   // Erd-Kante zur Höhle
   ctx.fillStyle = "#8d5a33"; ctx.fillRect(-10, bh - 3, W + 20, 6);
   ctx.fillStyle = "#6d4525";
@@ -1193,7 +1655,8 @@ function drawCave() {
   // Tore
   L.gates.forEach(function (g) {
     var gr = gateRect(g), gold = g.mult >= 35;
-    if (gold) { // Leuchten
+    var charging = gold && S.jackpotCd > 0;
+    if (gold && !charging) { // Leuchten
       ctx.fillStyle = "rgba(255,193,7," + (0.20 + Math.sin(S.time * 4) * 0.08) + ")";
       rr(gr.x - 7, gr.y - 7, gr.w + 14, gr.h + 14, 13); ctx.fill();
     }
@@ -1203,13 +1666,13 @@ function drawCave() {
     ctx.fillRect(gr.x + gr.w - 1, gr.y - 3, 6, gr.h + 6);
     // Balken
     var grad = ctx.createLinearGradient(0, gr.y, 0, gr.y + gr.h);
-    grad.addColorStop(0, g.col); grad.addColorStop(1, g.dark);
+    grad.addColorStop(0, charging ? "#90a4ae" : g.col); grad.addColorStop(1, charging ? "#607d8b" : g.dark);
     ctx.fillStyle = grad; rr(gr.x, gr.y, gr.w, gr.h, gr.h / 2); ctx.fill();
     ctx.fillStyle = "rgba(255,255,255,.28)"; rr(gr.x + 4, gr.y + 2.5, gr.w - 8, gr.h * 0.34, gr.h / 4); ctx.fill();
     ctx.font = "900 " + Math.max(13, gr.h * 0.78) + "px ui-rounded, 'Comic Sans MS', system-ui, sans-serif";
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.fillStyle = gold ? "#4e2600" : "#ffffff";
-    ctx.fillText("×" + g.mult, gr.x + gr.w / 2, gr.y + gr.h / 2 + 1);
+    ctx.fillText(charging ? "×35 ⏳" + Math.ceil(S.jackpotCd) : "×" + g.mult, gr.x + gr.w / 2, gr.y + gr.h / 2 + 1);
     ctx.textBaseline = "alphabetic";
   });
 
@@ -1255,7 +1718,7 @@ function drawCup() {
 
   ctx.save();
   ctx.translate(x, y);
-  ctx.rotate(S.cupTilt * 0.85); // kippt nach rechts aus
+  ctx.rotate(S.cupTilt * (0.45 + 0.62 * S.tiltCharge)); // lang halten = stärker kippen
   var cw2 = 30 + S.up.cup * 2.4, ch = 34 + S.up.cup * 2;
   // Becher-Körper
   var grad = ctx.createLinearGradient(-cw2 / 2, 0, cw2 / 2, 0);
@@ -1288,12 +1751,23 @@ function drawCup() {
   ctx.fillText(String(Math.floor(S.cupWater)), 0, ch * 0.02);
   ctx.restore();
 
-  // Ziel-Linie (wo Tropfen fallen)
-  if (S.mode === "play" && !S.pouring) {
-    ctx.strokeStyle = "rgba(129,212,250,.4)"; ctx.lineWidth = 2.4;
-    ctx.setLineDash([2, 8]); ctx.lineCap = "round";
-    ctx.beginPath(); ctx.moveTo(x + 16, y + 24); ctx.lineTo(x + 16, y + 64); ctx.stroke();
-    ctx.setLineDash([]);
+  // Flugbogen-Vorschau: zeigt, wo die Tropfen landen (Position + Kippwinkel + Schwung)
+  if (S.mode === "play") {
+    var pvx = 8 + S.tiltCharge * 58 + S.cupVel * 0.55;
+    var px0 = x + 13 + S.tiltCharge * 15, py0 = y + 15;
+    ctx.fillStyle = "rgba(129,212,250,.75)";
+    for (var t = 0.09; t < 0.62; t += 0.09) {
+      var ddx2 = px0 + pvx * t, ddy2 = py0 + 26 * t + 0.5 * 980 * t * t;
+      if (ddy2 > L.basinY) break;
+      ctx.globalAlpha = 0.85 - t;
+      circle(ddx2, ddy2, 3); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    if (S.tiltCharge > 0.55) {  // starker Bogen wird angezeigt
+      ctx.font = "900 13px ui-rounded, 'Comic Sans MS', system-ui, sans-serif";
+      ctx.textAlign = "center"; ctx.fillStyle = "#ffe082";
+      ctx.fillText("starker Bogen!", Math.max(52, Math.min(W - 52, x + 30)), y - 36);
+    }
   }
 }
 
@@ -1330,9 +1804,10 @@ function drawBasin() {
   ctx.font = "900 " + Math.max(14, Math.min(19, W * 0.045)) + "px ui-rounded, 'Comic Sans MS', system-ui, sans-serif";
   ctx.textAlign = "center";
   ctx.lineWidth = 4; ctx.strokeStyle = "rgba(1,60,90,.65)";
-  var label = "💧 " + Math.floor(S.water) + " / " + S.maxWater;
+  var low = S.mode === "play" && S.water <= lowWaterAt();
+  var label = (low && Math.sin(S.time * 7) > 0 ? "⚠️ " : "💧 ") + Math.floor(S.water) + " / " + S.maxWater;
   ctx.strokeText(label, cx, by + bh * 0.72);
-  ctx.fillStyle = "#ffffff"; ctx.fillText(label, cx, by + bh * 0.72);
+  ctx.fillStyle = low ? "#ffcdd2" : "#ffffff"; ctx.fillText(label, cx, by + bh * 0.72);
 }
 
 /* ---------- Hauptschleife ---------- */
