@@ -1,5 +1,5 @@
-const CACHE = "angebote-v160";
-const ASSETS = ['games/burg-wuermer.html',
+const CACHE = "angebote-v161";
+const ASSETS = ['games/burg-wuermer.html','games/becher-wuermer.html',
   "./",
   "./index.html",
   "./supermarkt.html", "./games.html", "./info.html", "./rezepte.html", "./landkreis.html",

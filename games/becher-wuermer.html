@@ -1,0 +1,1355 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="data:,">
+<title>Becher-Würmer</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; overflow: hidden; background: #173f4d;
+    font-family: ui-rounded, "SF Pro Rounded", "Comic Sans MS", "Chalkboard SE", system-ui, sans-serif;
+    color: #21303a;
+    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  }
+  #app { height: 100%; display: flex; flex-direction: column; max-width: 780px; margin: 0 auto; background:#7ed6f2; box-shadow: 0 0 40px rgba(0,0,0,.35); }
+
+  /* ---------- HUD ---------- */
+  #hud {
+    flex: 0 0 auto; display: flex; align-items: center; gap: 6px;
+    padding: 6px 8px; background: linear-gradient(#fff8e6,#ffe9b8);
+    border-bottom: 3px solid #e8b84b; z-index: 5;
+  }
+  .pill {
+    display: flex; align-items: center; gap: 4px; background: #fff; border: 2px solid #f0d48a;
+    border-radius: 999px; padding: 3px 9px; font-weight: 800; font-size: 14px; line-height: 1.15;
+    white-space: nowrap; min-height: 34px;
+  }
+  .pill small { font-weight: 700; color: #8a6d2f; font-size: 10px; display:block; }
+  .pill .col { display:flex; flex-direction:column; }
+  #waterPill { border-color:#7cc7ee; background:#eaf7ff; }
+  #castlePill { border-color:#f2a9a9; background:#fff1f1; }
+  .bar { width: 52px; height: 9px; background: #e3e9ec; border-radius: 99px; overflow: hidden; }
+  .bar > i { display:block; height:100%; width:100%; border-radius:99px; transition: width .18s; }
+  #waterBar { background: linear-gradient(90deg,#29b6f6,#0277bd); }
+  #castleBar { background: linear-gradient(90deg,#ff8a80,#e53935); }
+  .spacer { flex: 1 1 auto; }
+  .iconBtn {
+    flex: 0 0 auto; width: 42px; height: 42px; min-height: 42px; border-radius: 14px;
+    border: 2px solid #e8b84b; background: #fff; font-size: 19px; cursor: pointer;
+    display:flex; align-items:center; justify-content:center; touch-action: manipulation;
+  }
+  .iconBtn:active { transform: scale(.94); }
+  @media (max-width: 560px) {
+    #hud { flex-wrap: wrap; gap: 5px; padding: 5px 7px; }
+    .pill { font-size: 12.5px; padding: 2px 7px; min-height: 32px; }
+    .bar { width: 30px; }
+    .spacer { display: none; }
+    #recordPill { margin-right: auto; }
+    .iconBtn { width: 38px; height: 38px; min-height: 38px; font-size: 17px; }
+    .panel { padding: 14px 14px 12px; }
+    .panel p { font-size: 14px; }
+    .howto { font-size: 13.5px; }
+  }
+
+  /* ---------- Stage ---------- */
+  #stage { position: relative; flex: 1 1 auto; min-height: 0; }
+  #game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #hint {
+    position: absolute; left: 50%; transform: translateX(-50%); bottom: 52px; z-index: 3;
+    background: rgba(20,50,66,.82); color: #fff; font-weight: 700; font-size: 13.5px;
+    padding: 7px 14px; border-radius: 999px; pointer-events: none; text-align: center;
+    max-width: 94%; transition: opacity .4s;
+  }
+  #banner {
+    position: absolute; left: 50%; top: 16%; transform: translate(-50%,-50%) scale(.8); z-index: 3;
+    font-size: clamp(26px, 7vw, 44px); font-weight: 900; color: #fff; pointer-events: none;
+    text-shadow: 0 3px 0 #0277bd, 0 6px 14px rgba(0,0,0,.35); opacity: 0; text-align:center; width: 96%;
+  }
+  #banner.show { animation: bannerPop 1.6s ease forwards; }
+  @keyframes bannerPop {
+    0% { opacity:0; transform: translate(-50%,-50%) scale(.7); }
+    18% { opacity:1; transform: translate(-50%,-50%) scale(1.06); }
+    30% { transform: translate(-50%,-50%) scale(1); }
+    80% { opacity:1; }
+    100% { opacity:0; transform: translate(-50%,-62%) scale(1); }
+  }
+
+  /* ---------- Overlay panels ---------- */
+  #overlay {
+    position: absolute; inset: 0; z-index: 4; display: flex; align-items: center; justify-content: center;
+    background: rgba(23,63,77,.45); padding: 14px;
+  }
+  #overlay.hidden { display: none; }
+  .panel {
+    background: #fffdf4; border: 4px solid #f2c14e; border-radius: 24px; max-width: 520px; width: 100%;
+    max-height: 100%; overflow-y: auto; padding: 18px 18px 16px; text-align: center;
+    box-shadow: 0 14px 34px rgba(0,0,0,.35);
+  }
+  .panel h1 { margin: 0 0 4px; font-size: clamp(26px, 6.5vw, 38px); color: #0277bd; letter-spacing: .2px; }
+  .panel h2 { margin: 0 0 6px; font-size: clamp(22px, 5.5vw, 30px); color: #0277bd; }
+  .panel p { margin: 6px 0; font-size: 15px; line-height: 1.45; }
+  .howto { text-align: left; margin: 10px auto 4px; max-width: 400px; font-size: 14.5px; line-height: 1.5; }
+  .howto div { margin: 5px 0; }
+  .bigBtn {
+    display: inline-block; margin-top: 12px; border: 0; cursor: pointer; color: #fff; font: inherit;
+    font-size: 20px; font-weight: 900; padding: 14px 34px; min-height: 54px; border-radius: 999px;
+    background: linear-gradient(#38c6f4,#0288d1); box-shadow: 0 5px 0 #01579b, 0 10px 18px rgba(2,119,189,.35);
+    touch-action: manipulation;
+  }
+  .bigBtn:active { transform: translateY(3px); box-shadow: 0 2px 0 #01579b; }
+  .ghostBtn {
+    display: inline-block; margin: 12px 0 0 8px; border: 2px solid #d8c690; cursor: pointer; font: inherit;
+    font-size: 16px; font-weight: 800; padding: 12px 20px; min-height: 50px; border-radius: 999px;
+    background: #fff; color: #6d5a25; touch-action: manipulation;
+  }
+  .cards { display: flex; gap: 10px; margin-top: 12px; }
+  .card {
+    flex: 1 1 0; border: 3px solid #bfe3f5; background: #f2fbff; border-radius: 18px; cursor: pointer;
+    font: inherit; padding: 12px 6px 10px; min-height: 118px; touch-action: manipulation;
+    display:flex; flex-direction:column; align-items:center; gap:4px;
+  }
+  .card:active { transform: scale(.96); border-color:#29b6f6; }
+  .card .emo { font-size: 34px; line-height: 1.1; }
+  .card b { font-size: 14.5px; color:#01579b; line-height:1.2; }
+  .card span { font-size: 12px; color:#4c6572; line-height:1.3; }
+  .card .lvl { font-size: 11px; font-weight:800; color:#e8a13a; }
+  @media (max-width: 430px) { .cards { gap: 7px; } .card b{font-size:13px} .card span{font-size:11px} }
+
+  /* ---------- Controls ---------- */
+  #controls {
+    flex: 0 0 auto; display: flex; align-items: stretch; gap: 8px; z-index: 5;
+    padding: 8px 10px calc(8px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    background: linear-gradient(#5d4037,#4e342e); border-top: 3px solid #3e2723;
+  }
+  .moveBtn {
+    flex: 0 0 64px; border: 0; border-radius: 18px; cursor: pointer; font: inherit;
+    font-size: 26px; font-weight: 900; color: #4e342e; background: linear-gradient(#ffe082,#ffb300);
+    box-shadow: 0 4px 0 #b28704; min-height: 58px; touch-action: none;
+  }
+  .moveBtn:active, .moveBtn.held { transform: translateY(3px); box-shadow: 0 1px 0 #b28704; }
+  #pourBtn {
+    flex: 1 1 auto; border: 0; border-radius: 18px; cursor: pointer; font: inherit;
+    font-size: clamp(18px, 5vw, 23px); font-weight: 900; color: #fff;
+    background: linear-gradient(#4fc3f7,#0277bd); box-shadow: 0 5px 0 #014a75; min-height: 58px;
+    touch-action: none;
+  }
+  #pourBtn:active, #pourBtn.held { transform: translateY(3px); box-shadow: 0 2px 0 #014a75; }
+  #pourBtn:disabled { filter: grayscale(.7) brightness(.85); }
+  @media (max-height: 480px) {
+    #hud { padding: 3px 8px; }
+    .iconBtn { width: 36px; height: 36px; min-height:36px; }
+    .pill { min-height: 30px; }
+    .moveBtn, #pourBtn { min-height: 46px; }
+    #controls { padding-top: 5px; }
+    .panel { padding: 10px 14px; }
+    .howto { font-size: 13px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud">
+    <div class="pill" id="wavePill">🌊<span class="col"><small>WELLE</small><span id="waveVal">1</span></span></div>
+    <div class="pill" id="waterPill">💧<span class="col"><small>WASSER</small><span><span id="waterVal">50</span></span></span><span class="bar"><i id="waterBar"></i></span></div>
+    <div class="pill" id="castlePill">🏰<span class="col"><small>BURG</small><span id="castleVal">100</span></span><span class="bar"><i id="castleBar"></i></span></div>
+    <div class="pill">⭐<span class="col"><small>PUNKTE</small><span id="scoreVal">0</span></span></div>
+    <div class="pill" id="recordPill">🏆<span class="col"><small>REKORD</small><span id="recordVal">0</span></span></div>
+    <div class="spacer"></div>
+    <button class="iconBtn" id="soundBtn" aria-label="Ton an oder aus">🔊</button>
+    <button class="iconBtn" id="pauseBtn" aria-label="Pause">⏸️</button>
+    <button class="iconBtn" id="restartBtn" aria-label="Neu starten">↻</button>
+  </div>
+
+  <div id="stage">
+    <canvas id="game" aria-label="Spielfeld: Oben verteidigt der Wurm die Sandburg, unten kippst du den Becher in der Höhle"></canvas>
+    <div id="banner"></div>
+    <div id="hint">Ziehe den Becher und halte gedrückt zum Kippen! 💧</div>
+    <div id="overlay"></div>
+  </div>
+
+  <div id="controls">
+    <button class="moveBtn" id="leftBtn" aria-label="Becher nach links">◀</button>
+    <button id="pourBtn">💧 KIPPEN (halten)</button>
+    <button class="moveBtn" id="rightBtn" aria-label="Becher nach rechts">▶</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ================= Becher-Würmer =================
+   Oben: Wurm mit Wasserpistole verteidigt die Sandburg gegen Sand-Monster.
+   Unten: Becher kippen, Tropfen fallen durch ×2/×3/×35-Tore und werden
+   zu Wasser für die Pistole. ============================================ */
+
+var canvas = document.getElementById("game");
+var ctx = canvas.getContext("2d");
+var stage = document.getElementById("stage");
+var overlay = document.getElementById("overlay");
+var hintEl = document.getElementById("hint");
+var bannerEl = document.getElementById("banner");
+
+var W = 390, H = 640, DPR = 1;
+function resize() {
+  var r = stage.getBoundingClientRect();
+  W = Math.max(280, r.width); H = Math.max(300, r.height);
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+  layout();
+}
+window.addEventListener("resize", resize);
+
+/* ---------- Spielzustand ---------- */
+var S = null;
+function freshState() {
+  return {
+    mode: "menu",            // menu | play | upgrade | pause | over
+    wave: 1, score: 0, record: S ? S.record : 0,
+    water: 50, maxWater: 160,
+    castle: 100, maxCastle: 100,
+    cupX: 0.26, cupWater: 24, cupMax: 24, cupTilt: 0,
+    pouring: false, moveDir: 0,
+    monsters: [], drops: [], shots: [], parts: [], floats: [], piles: [],
+    spawnLeft: 0, spawnTimer: 0, bossSpawned: false,
+    fireTimer: [0, 0.2], shake: 0, time: 0, hintDone: false,
+    up: { pistol: 0, worm2: 0, shield: 0, cup: 0, tank: 0 },
+    shieldCharge: 0, shieldTimer: 0,
+    dryClick: 0, overflowPts: 0
+  };
+}
+S = freshState();
+
+/* ---------- Layout der Höhle (relativ, passt sich an) ---------- */
+var L = {};
+function layout() {
+  var battleH = H * (W > H ? 0.40 : 0.34);
+  var caveY = battleH, caveH = H - battleH;
+  L = {
+    battleH: battleH, caveY: caveY, caveH: caveH,
+    groundY: battleH - Math.max(16, H * 0.035),
+    castleW: Math.min(150, Math.max(68, Math.max(W * 0.24, battleH * 0.40))),
+    cupY: caveY + Math.max(30, caveH * 0.075),
+    basinY: H - Math.max(30, caveH * 0.07),
+    basinHalf: W * 0.23
+  };
+  // Tore: ×35 schmal in der Mitte oben (Jackpot), ×2/×3 breit daneben und darunter
+  L.gates = [
+    { id: 0, cx: 0.185, cy: 0.30, w: 0.31, mult: 2,  col: "#43a047", dark: "#2e7d32" },
+    { id: 1, cx: 0.50,  cy: 0.205, w: 0.155, mult: 35, col: "#ffb300", dark: "#e65100" },
+    { id: 2, cx: 0.815, cy: 0.30, w: 0.31, mult: 3,  col: "#43a047", dark: "#2e7d32" },
+    { id: 3, cx: 0.315, cy: 0.565, w: 0.29, mult: 3,  col: "#43a047", dark: "#2e7d32" },
+    { id: 4, cx: 0.685, cy: 0.565, w: 0.29, mult: 2,  col: "#43a047", dark: "#2e7d32" }
+  ];
+  L.pegs = [];
+  var pegRows = [ { y: 0.42, xs: [0.10, 0.30, 0.50, 0.70, 0.90] },
+                  { y: 0.68, xs: [0.20, 0.40, 0.60, 0.80] } ];
+  pegRows.forEach(function (row) {
+    row.xs.forEach(function (x) { L.pegs.push({ x: x * W, y: caveY + row.y * caveH, r: Math.max(5, W * 0.014) }); });
+  });
+  // Rutschbretter führen zum Sammelbecken in der Mitte
+  var rampY = caveY + caveH * 0.80;
+  L.ramps = [
+    { x1: W * 0.03, y1: rampY - caveH * 0.055, x2: W * 0.335, y2: rampY + caveH * 0.045 },
+    { x1: W * 0.97, y1: rampY - caveH * 0.055, x2: W * 0.665, y2: rampY + caveH * 0.045 }
+  ];
+}
+function gateRect(g) {
+  return { x: g.cx * W - g.w * W / 2, y: L.caveY + g.cy * L.caveH, w: g.w * W, h: Math.max(17, L.caveH * 0.038) };
+}
+
+/* ---------- Ton (WebAudio) ---------- */
+var AC = null, soundOn = true;
+function audio() {
+  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { AC = null; } }
+  if (AC && AC.state === "suspended") AC.resume();
+  return AC;
+}
+function tone(f1, f2, dur, type, vol, delay) {
+  if (!soundOn || !audio()) return;
+  var t = AC.currentTime + (delay || 0);
+  var o = AC.createOscillator(), g = AC.createGain();
+  o.type = type || "sine";
+  o.frequency.setValueAtTime(f1, t);
+  o.frequency.exponentialRampToValueAtTime(Math.max(30, f2), t + dur);
+  g.gain.setValueAtTime(vol || 0.12, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g); g.connect(AC.destination);
+  o.start(t); o.stop(t + dur + 0.02);
+}
+var sfx = {
+  squirt: function () { tone(900, 300, 0.13, "sawtooth", 0.045); },
+  splat:  function () { tone(320, 90, 0.16, "triangle", 0.13); },
+  plip:   function () { tone(700 + Math.random() * 500, 1200, 0.07, "sine", 0.05); },
+  gate:   function (m) { var b = m >= 35 ? 660 : 520; tone(b, b, 0.09, "square", 0.05); tone(b * 1.25, b * 1.25, 0.09, "square", 0.05, 0.07); if (m >= 35) { tone(b*1.5,b*1.5,0.12,"square",0.06,0.14); tone(b*2,b*2,0.2,"square",0.06,0.21); } },
+  thud:   function () { tone(110, 55, 0.22, "triangle", 0.2); },
+  shield: function () { tone(500, 980, 0.18, "sine", 0.12); },
+  fanfare:function () { [523,659,784,1047].forEach(function(f,i){ tone(f,f,0.16,"triangle",0.13,i*0.11); }); },
+  over:   function () { [392,330,262,196].forEach(function(f,i){ tone(f,f*0.94,0.28,"triangle",0.14,i*0.2); }); },
+  dry:    function () { tone(1400, 900, 0.05, "square", 0.04); }
+};
+
+/* ---------- HUD ---------- */
+var el = {};
+["waveVal","waterVal","castleVal","scoreVal","recordVal","waterBar","castleBar"].forEach(function(id){ el[id] = document.getElementById(id); });
+function hud() {
+  el.waveVal.textContent = S.wave;
+  el.waterVal.textContent = Math.floor(S.water);
+  el.castleVal.textContent = Math.max(0, Math.ceil(S.castle));
+  el.scoreVal.textContent = S.score;
+  el.recordVal.textContent = S.record;
+  el.waterBar.style.width = Math.min(100, S.water / S.maxWater * 100) + "%";
+  el.castleBar.style.width = Math.max(0, S.castle / S.maxCastle * 100) + "%";
+  document.getElementById("pourBtn").disabled = (S.mode !== "play");
+}
+function banner(txt) {
+  bannerEl.textContent = txt;
+  bannerEl.classList.remove("show"); void bannerEl.offsetWidth;
+  bannerEl.classList.add("show");
+}
+function floatText(x, y, txt, col, size) {
+  S.floats.push({ x: x, y: y, txt: txt, col: col || "#fff", size: size || 16, life: 1.1, vy: -46 });
+  if (S.floats.length > 40) S.floats.shift();
+}
+function burst(x, y, n, col, spd, grav, r) {
+  for (var i = 0; i < n; i++) {
+    if (S.parts.length > 320) return;
+    var a = Math.random() * Math.PI * 2, v = (0.3 + Math.random() * 0.7) * (spd || 120);
+    S.parts.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40,
+      life: 0.5 + Math.random() * 0.6, col: col, grav: grav == null ? 420 : grav, r: r || 3 });
+  }
+}
+
+/* ---------- Wellen ---------- */
+function startWave(n) {
+  S.wave = n;
+  var boss = (n % 5 === 0);
+  S.spawnLeft = boss ? 4 + n : 6 + n * 3;
+  S.spawnTimer = 0.45; S.bossSpawned = false;
+  S.mode = "play";
+  overlay.classList.add("hidden");
+  banner(boss ? "⚠️ Sand-Riese kommt!" : "Welle " + n);
+  hintEl.style.opacity = S.hintDone ? 0 : 1;
+  hud();
+}
+function spawnMonster() {
+  var n = S.wave;
+  var bossWave = (n % 5 === 0);
+  if (bossWave && !S.bossSpawned && S.spawnLeft <= 3) {
+    S.bossSpawned = true;
+    var bhp = 55 + n * 16;
+    S.monsters.push({ x: W + 70, lane: 0.55, hp: bhp, maxHp: bhp, r: Math.min(52, W * 0.13),
+      speed: 11 + n * 0.5, kind: "boss", wet: 0, wob: Math.random() * 9, atk: 0, flash: 0, dmg: 14, pts: 300 });
+    banner("👑 Der Sand-Riese!");
+    sfx.thud();
+    return;
+  }
+  var roll = Math.random();
+  var kind = "normal";
+  if (n >= 2 && roll < 0.28) kind = "fast";
+  else if (n >= 3 && roll > 0.82) kind = "tank";
+  var base = 3 + Math.floor(n * 0.85);
+  var m = { x: W + 36, lane: 0.15 + Math.random() * 0.85, wob: Math.random() * 9,
+            wet: 0, atk: 0, flash: 0, kind: kind };
+  if (kind === "fast")      { m.hp = Math.max(2, base - 1); m.r = 15; m.speed = 34 + n * 2.2; m.dmg = 3; m.pts = 15; }
+  else if (kind === "tank") { m.hp = base * 3;             m.r = 27; m.speed = 13 + n * 0.8; m.dmg = 8; m.pts = 30; }
+  else                      { m.hp = base;                 m.r = 19; m.speed = 27 + n * 1.6; m.dmg = 4; m.pts = 10; }
+  m.r *= Math.min(1.15, Math.max(0.8, W / 420));
+  m.maxHp = m.hp;
+  S.monsters.push(m);
+}
+function monsterY(m) { return L.groundY - m.r * 0.94 + (m.lane - 0.5) * Math.min(26, L.battleH * 0.16); }
+
+/* ---------- Upgrades ---------- */
+var UPGRADES = [
+  { key: "pistol", emo: "🔫", name: "Größere Pistole", desc: "Jeder Spritzer macht mehr nass", max: 6 },
+  { key: "worm2",  emo: "🪱", name: "Zweiter Wurm",    desc: "Ein Freund hilft beim Spritzen", max: 1 },
+  { key: "shield", emo: "🫧", name: "Seifenblasen-Schild", desc: "Hält Monster an der Burg ab, lädt sich wieder auf", max: 3 },
+  { key: "cup",    emo: "🥤", name: "Schneller Becher", desc: "Größerer Becher, füllt sich schneller", max: 5 },
+  { key: "tank",   emo: "🛢️", name: "Großer Wassertank", desc: "Mehr Wasser auf Vorrat + Burg wird repariert", max: 5 }
+];
+function showUpgrades() {
+  S.mode = "upgrade"; S.pouring = false;
+  var pool = UPGRADES.filter(function (u) { return S.up[u.key] < u.max; });
+  // mischen, 3 zeigen
+  pool.sort(function () { return Math.random() - 0.5; });
+  var picks = pool.slice(0, 3);
+  var html = '<div class="panel"><h2>🎉 Welle ' + S.wave + ' geschafft!</h2>' +
+    '<p>Wähle eine Belohnung:</p><div class="cards">';
+  picks.forEach(function (u, i) {
+    html += '<button class="card" data-up="' + u.key + '"><span class="emo">' + u.emo + '</span>' +
+      '<b>' + u.name + '</b><span>' + u.desc + '</span>' +
+      '<span class="lvl">' + (S.up[u.key] > 0 ? "Stufe " + S.up[u.key] + " → " + (S.up[u.key] + 1) : "Neu!") + '</span></button>';
+  });
+  html += '</div></div>';
+  overlay.innerHTML = html;
+  overlay.classList.remove("hidden");
+  overlay.querySelectorAll("[data-up]").forEach(function (btn) {
+    btn.addEventListener("click", function () { applyUpgrade(btn.getAttribute("data-up")); });
+  });
+  sfx.fanfare(); hud();
+}
+function applyUpgrade(key) {
+  S.up[key]++;
+  if (key === "cup") { S.cupMax = 24 + S.up.cup * 10; S.cupWater = S.cupMax; }
+  if (key === "tank") { S.maxWater += 90; S.castle = Math.min(S.maxCastle, S.castle + 25); }
+  if (key === "shield") { S.shieldCharge = S.up.shield; }
+  floatText(W / 2, L.battleH * 0.5, "⭐ Stark!", "#fff176", 26);
+  startWave(S.wave + 1);
+}
+
+/* ---------- Bildschirme ---------- */
+function showMenu() {
+  S.mode = "menu";
+  hintEl.style.opacity = 0;
+  overlay.innerHTML =
+    '<div class="panel"><h1>🪣 Becher-Würmer</h1>' +
+    '<p>Die Sand-Monster wollen deine Sandburg platt machen!<br>Spritz sie nass – dann zerfallen sie zu Sandhaufen.</p>' +
+    '<div class="howto">' +
+    '<div>🪱 <b>Oben</b> spritzt der Wurm ganz von allein.</div>' +
+    '<div>🥤 <b>Unten</b> ziehst du den Becher und hältst gedrückt zum Kippen.</div>' +
+    '<div>💧 Tropfen durch <b>×2 / ×3 / ×35</b>-Tore vermehren sich und füllen dein Wasser auf!</div>' +
+    '</div>' +
+    '<button class="bigBtn" id="startBtn">▶ Los geht\'s!</button></div>';
+  overlay.classList.remove("hidden");
+  document.getElementById("startBtn").addEventListener("click", function () { audio(); newGame(); });
+  hud();
+}
+function newGame() {
+  var rec = S.record;
+  S = freshState(); S.record = rec;
+  hintEl.style.opacity = 1;
+  startWave(1);
+}
+function gameOver() {
+  S.mode = "over"; S.pouring = false;
+  if (S.score > S.record) S.record = S.score;
+  sfx.over();
+  overlay.innerHTML =
+    '<div class="panel"><h2>🏖️ Die Burg ist platt!</h2>' +
+    '<p>Du hast es bis <b>Welle ' + S.wave + '</b> geschafft.<br>' +
+    '⭐ Punkte: <b>' + S.score + '</b> &nbsp; 🏆 Rekord: <b>' + S.record + '</b></p>' +
+    '<p>Die Würmer bauen die Burg einfach neu – versuch es noch einmal!</p>' +
+    '<button class="bigBtn" id="againBtn">↻ Nochmal spielen</button></div>';
+  overlay.classList.remove("hidden");
+  document.getElementById("againBtn").addEventListener("click", function () { audio(); newGame(); });
+  hud();
+}
+function togglePause(force) {
+  if (S.mode === "play" || force === true && S.mode === "play") {
+    S.mode = "pause"; S.pouring = false;
+    overlay.innerHTML =
+      '<div class="panel"><h2>⏸️ Pause</h2><p>Kurz durchatmen. Die Sand-Monster warten.</p>' +
+      '<button class="bigBtn" id="resumeBtn">▶ Weiter</button>' +
+      '<button class="ghostBtn" id="restartBtn2">↻ Neustart</button></div>';
+    overlay.classList.remove("hidden");
+    document.getElementById("resumeBtn").addEventListener("click", togglePause);
+    document.getElementById("restartBtn2").addEventListener("click", function () { newGame(); });
+  } else if (S.mode === "pause") {
+    S.mode = "play"; overlay.classList.add("hidden");
+  }
+  hud();
+}
+
+/* ---------- Eingabe ---------- */
+var pointerPour = false, btnPour = false;
+function cupPx() { return 34 + S.cupX * (W - 68); }
+function setCupFromClientX(clientX) {
+  var r = canvas.getBoundingClientRect();
+  var x = clientX - r.left;
+  S.cupX = Math.min(1, Math.max(0, (x - 34) / (W - 68)));
+}
+canvas.addEventListener("pointerdown", function (e) {
+  audio();
+  if (S.mode !== "play") return;
+  canvas.setPointerCapture(e.pointerId);
+  setCupFromClientX(e.clientX);
+  pointerPour = true;
+  e.preventDefault();
+});
+canvas.addEventListener("pointermove", function (e) {
+  if (!pointerPour) return;
+  setCupFromClientX(e.clientX);
+  e.preventDefault();
+});
+function endPointer() { pointerPour = false; }
+canvas.addEventListener("pointerup", endPointer);
+canvas.addEventListener("pointercancel", endPointer);
+canvas.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+
+function holdButton(id, on, off) {
+  var b = document.getElementById(id);
+  function start(e) { audio(); b.classList.add("held"); on(); e.preventDefault(); }
+  function end(e) { b.classList.remove("held"); off(); if (e) e.preventDefault(); }
+  b.addEventListener("pointerdown", start);
+  b.addEventListener("pointerup", end);
+  b.addEventListener("pointercancel", end);
+  b.addEventListener("pointerleave", end);
+  b.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+}
+holdButton("pourBtn", function () { btnPour = true; }, function () { btnPour = false; });
+holdButton("leftBtn",  function () { S.moveDir = -1; }, function () { if (S.moveDir < 0) S.moveDir = 0; });
+holdButton("rightBtn", function () { S.moveDir = 1; },  function () { if (S.moveDir > 0) S.moveDir = 0; });
+
+document.getElementById("pauseBtn").addEventListener("click", function () { audio(); togglePause(); });
+document.getElementById("restartBtn").addEventListener("click", function () { audio(); newGame(); });
+document.getElementById("soundBtn").addEventListener("click", function () {
+  soundOn = !soundOn;
+  this.textContent = soundOn ? "🔊" : "🔇";
+  if (soundOn) { audio(); sfx.plip(); }
+});
+window.addEventListener("keydown", function (e) {
+  if (e.key === "ArrowLeft") S.moveDir = -1;
+  if (e.key === "ArrowRight") S.moveDir = 1;
+  if (e.key === " " || e.key === "ArrowDown") { btnPour = true; e.preventDefault(); }
+  if (e.key === "p" || e.key === "Escape") togglePause();
+});
+window.addEventListener("keyup", function (e) {
+  if (e.key === "ArrowLeft" && S.moveDir < 0) S.moveDir = 0;
+  if (e.key === "ArrowRight" && S.moveDir > 0) S.moveDir = 0;
+  if (e.key === " " || e.key === "ArrowDown") btnPour = false;
+});
+document.addEventListener("visibilitychange", function () {
+  if (document.hidden && S.mode === "play") togglePause(true);
+});
+
+/* ---------- Spiellogik ---------- */
+var pourAcc = 0;
+function update(dt) {
+  S.time += dt;
+  // Partikel & Texte laufen immer (auch im Menü hübsch)
+  updateFx(dt);
+  if (S.mode !== "play") return;
+
+  /* Becher bewegen / füllen / kippen */
+  if (S.moveDir !== 0) S.cupX = Math.min(1, Math.max(0, S.cupX + S.moveDir * dt * 0.85));
+  S.pouring = (pointerPour || btnPour) && S.cupWater > 0.05;
+  var refill = 5 + S.up.cup * 3.5;
+  if (!S.pouring) S.cupWater = Math.min(S.cupMax, S.cupWater + refill * dt);
+  S.cupTilt += ((S.pouring ? 1 : 0) - S.cupTilt) * Math.min(1, dt * 9);
+  if (S.pouring) {
+    if (!S.hintDone) { S.hintDone = true; hintEl.style.opacity = 0; }
+    var rate = 13 + S.up.cup * 3;
+    pourAcc += rate * dt;
+    while (pourAcc >= 1 && S.cupWater >= 1) {
+      pourAcc -= 1; S.cupWater -= 1;
+      if (S.drops.length < 300) {
+        S.drops.push({ x: cupPx() + 16 + (Math.random() - 0.5) * 7, y: L.cupY + 16,
+          vx: 26 + (Math.random() - 0.5) * 36, vy: 30, r: 4.6, gates: 0 });
+      }
+    }
+    if (Math.random() < dt * 7) sfx.plip();
+  } else pourAcc = 0;
+
+  /* Monster spawnen */
+  if (S.spawnLeft > 0) {
+    S.spawnTimer -= dt;
+    if (S.spawnTimer <= 0) {
+      spawnMonster(); S.spawnLeft--;
+      S.spawnTimer = Math.max(0.55, 2.1 - S.wave * 0.13) * (0.75 + Math.random() * 0.5);
+    }
+  }
+
+  /* Schild lädt nach */
+  if (S.up.shield > 0 && S.shieldCharge < S.up.shield) {
+    S.shieldTimer += dt;
+    if (S.shieldTimer > 14) { S.shieldTimer = 0; S.shieldCharge++; floatText(L.castleW + 16, L.groundY - 74, "🫧 Schild bereit!", "#b3e5fc", 14); sfx.shield(); }
+  }
+
+  /* Monster laufen / greifen an */
+  var frontX = L.castleW + 14;
+  for (var i = S.monsters.length - 1; i >= 0; i--) {
+    var m = S.monsters[i];
+    m.flash = Math.max(0, m.flash - dt * 5);
+    if (m.x - m.r * 0.75 > frontX) {
+      m.x -= m.speed * dt;
+      m.wob += dt * (m.kind === "fast" ? 11 : 7);
+    } else {
+      m.x = frontX + m.r * 0.75;
+      m.atk -= dt;
+      m.wob += dt * 3;
+      if (m.atk <= 0) {
+        m.atk = 1.0;
+        if (S.shieldCharge > 0) {
+          S.shieldCharge--; S.shieldTimer = 0;
+          burst(frontX + 6, monsterY(m), 18, "#b3e5fc", 130, 160, 3.4);
+          floatText(frontX + 26, monsterY(m) - m.r - 8, "🫧 Abgewehrt!", "#b3e5fc", 15);
+          m.x += 46; m.hp -= 2; m.wet = 1 - m.hp / m.maxHp; m.flash = 1;
+          sfx.shield();
+          if (m.hp <= 0) killMonster(i);
+        } else {
+          S.castle -= m.dmg; S.shake = Math.min(7, 2 + m.dmg * 0.4);
+          burst(frontX, monsterY(m), 10, "#e6c07a", 110, 380, 3.2);
+          floatText(frontX + 10, monsterY(m) - m.r - 6, "💥 -" + m.dmg, "#ffccbc", 15);
+          sfx.thud();
+          if (S.castle <= 0) { S.castle = 0; hud(); gameOver(); return; }
+        }
+      }
+    }
+  }
+
+  /* Würmer spritzen (automatisch aufs vorderste Monster) */
+  var worms = wormPositions();
+  for (var wi = 0; wi < worms.length; wi++) {
+    S.fireTimer[wi] -= dt;
+    var target = null;
+    for (var j = 0; j < S.monsters.length; j++) {
+      var mm = S.monsters[j];
+      if (mm.x < L.castleW + W * 0.58 && (!target || mm.x < target.x)) target = mm;
+    }
+    worms[wi].target = target;
+    if (target && S.fireTimer[wi] <= 0) {
+      if (S.water >= 1) {
+        S.water -= 1;
+        S.fireTimer[wi] = 0.38;
+        var wp = worms[wi], tx = target.x, ty = monsterY(target) - target.r * 0.25;
+        var dx = tx - wp.gunX, dy = ty - wp.gunY, dist = Math.hypot(dx, dy) || 1;
+        var spd = 560, tFly = dist / spd;
+        S.shots.push({ x: wp.gunX, y: wp.gunY,
+          vx: dx / tFly, vy: dy / tFly - 0.5 * 340 * tFly,
+          dmg: 1 + S.up.pistol, r: 4.5 + S.up.pistol * 0.7 });
+        burst(wp.gunX, wp.gunY, 2, "#81d4fa", 50, 60, 2.2);
+        sfx.squirt();
+      } else {
+        S.fireTimer[wi] = 0.45;
+        if (S.time - S.dryClick > 1.4) {
+          S.dryClick = S.time; sfx.dry();
+          floatText(worms[wi].x + 8, worms[wi].y - 40, "💧 Wasser leer! Kippen!", "#fff59d", 15);
+          hintEl.style.opacity = 1;
+          hintEl.textContent = "Wasser leer! Becher kippen: ziehen + halten! 💧";
+        }
+      }
+    }
+  }
+
+  /* Spritzer fliegen */
+  for (var si = S.shots.length - 1; si >= 0; si--) {
+    var sh = S.shots[si];
+    sh.vy += 340 * dt; sh.x += sh.vx * dt; sh.y += sh.vy * dt;
+    var hit = false;
+    for (var mi = S.monsters.length - 1; mi >= 0; mi--) {
+      var mon = S.monsters[mi];
+      var ddx = sh.x - mon.x, ddy = sh.y - (monsterY(mon) - mon.r * 0.2);
+      if (ddx * ddx + ddy * ddy < Math.pow(mon.r * 0.92 + sh.r, 2)) {
+        mon.hp -= sh.dmg; mon.flash = 1;
+        mon.wet = Math.min(1, 1 - mon.hp / mon.maxHp);
+        burst(sh.x, sh.y, 7, "#4fc3f7", 120, 420, 2.6);
+        sfx.splat();
+        hit = true;
+        if (mon.hp <= 0) killMonster(mi);
+        break;
+      }
+    }
+    if (hit || sh.x > W + 30 || sh.y > L.groundY + 8) {
+      if (!hit && sh.y > L.groundY + 8) burst(sh.x, L.groundY + 4, 4, "#81d4fa", 70, 300, 2);
+      S.shots.splice(si, 1);
+    }
+  }
+
+  updateDrops(dt);
+
+  /* Welle geschafft? */
+  if (S.mode === "play" && S.spawnLeft <= 0 && S.monsters.length === 0) {
+    var bonus = 40 + S.wave * 20;
+    S.score += bonus;
+    if (S.score > S.record) S.record = S.score;
+    floatText(W / 2, L.battleH * 0.45, "🎉 +" + bonus + " Punkte", "#fff176", 24);
+    showUpgrades();
+  }
+  S.shake = Math.max(0, S.shake - dt * 16);
+  hud();
+}
+
+function killMonster(idx) {
+  var m = S.monsters[idx];
+  var y = monsterY(m);
+  S.score += m.pts;
+  if (S.score > S.record) S.record = S.score;
+  // zerfällt zu Sandhaufen (kindgerecht, kein Blut)
+  S.piles.push({ x: m.x, r: m.r, life: 6 });
+  if (S.piles.length > 14) S.piles.shift();
+  burst(m.x, y, m.kind === "boss" ? 60 : 22, "#d9a95c", 150, 460, 3.4);
+  burst(m.x, y - 6, 12, "#4fc3f7", 110, 420, 2.6);
+  floatText(m.x, y - m.r - 10, "+" + m.pts, "#fff176", m.kind === "boss" ? 26 : 16);
+  if (m.kind === "boss") { banner("🎉 Sand-Riese zerfallen!"); sfx.fanfare(); S.shake = 5; }
+  S.monsters.splice(idx, 1);
+}
+
+function wormPositions() {
+  var gy = L.groundY;
+  var list = [{ x: L.castleW * 0.52, y: gy - Math.min(74, L.battleH * 0.42), main: true }];
+  if (S.up.worm2 > 0) list.push({ x: L.castleW * 0.16, y: gy - Math.min(48, L.battleH * 0.28), main: false });
+  list.forEach(function (w) { w.gunX = w.x + 17; w.gunY = w.y - 12; });
+  return list;
+}
+
+/* ---------- Tropfen-Physik in der Höhle ---------- */
+function updateDrops(dt) {
+  var newDrops = [];
+  for (var i = S.drops.length - 1; i >= 0; i--) {
+    var d = S.drops[i];
+    var prevY = d.y;
+    d.vy += 980 * dt;
+    d.x += d.vx * dt; d.y += d.vy * dt;
+
+    // Wände
+    if (d.x < 12 + d.r) { d.x = 12 + d.r; d.vx = Math.abs(d.vx) * 0.55; }
+    if (d.x > W - 12 - d.r) { d.x = W - 12 - d.r; d.vx = -Math.abs(d.vx) * 0.55; }
+
+    // Fels-Kugeln (Pegs)
+    for (var p = 0; p < L.pegs.length; p++) {
+      var peg = L.pegs[p];
+      var px = d.x - peg.x, py = d.y - peg.y, rr = peg.r + d.r;
+      var pd2 = px * px + py * py;
+      if (pd2 < rr * rr && pd2 > 0.01) {
+        var pd = Math.sqrt(pd2), nx = px / pd, ny = py / pd;
+        d.x = peg.x + nx * rr; d.y = peg.y + ny * rr;
+        var vn = d.vx * nx + d.vy * ny;
+        if (vn < 0) {
+          d.vx = (d.vx - 2 * vn * nx) * 0.62;
+          d.vy = (d.vy - 2 * vn * ny) * 0.62;
+          if (Math.abs(vn) > 130 && Math.random() < 0.3) sfx.plip();
+        }
+      }
+    }
+    // Rutschbretter
+    for (var rp = 0; rp < L.ramps.length; rp++) {
+      var r = L.ramps[rp];
+      var abx = r.x2 - r.x1, aby = r.y2 - r.y1;
+      var tt = Math.max(0, Math.min(1, ((d.x - r.x1) * abx + (d.y - r.y1) * aby) / (abx * abx + aby * aby)));
+      var cx = r.x1 + abx * tt, cy = r.y1 + aby * tt;
+      var qx = d.x - cx, qy = d.y - cy, qd2 = qx * qx + qy * qy, qr = d.r + 4;
+      if (qd2 < qr * qr && qd2 > 0.01 && d.vy > -60) {
+        var qd = Math.sqrt(qd2), qnx = qx / qd, qny = qy / qd;
+        if (qny < 0.2) { // nur von oben
+          d.x = cx + qnx * qr; d.y = cy + qny * qr;
+          var qvn = d.vx * qnx + d.vy * qny;
+          if (qvn < 0) { d.vx = (d.vx - 2 * qvn * qnx) * 0.45; d.vy = (d.vy - 2 * qvn * qny) * 0.45; }
+          // Richtung Becken schieben (Brett neigt sich dorthin)
+          d.vx += (r.x2 > r.x1 ? 1 : -1) * 260 * dt * 8;
+        }
+      }
+    }
+
+    // Tore: beim Durchfallen vermehren
+    for (var g = 0; g < L.gates.length; g++) {
+      var gate = L.gates[g], gr = gateRect(gate);
+      if (!(d.gates & (1 << gate.id)) && d.vy > 0 &&
+          prevY < gr.y + gr.h / 2 && d.y >= gr.y + gr.h / 2 &&
+          d.x > gr.x && d.x < gr.x + gr.w) {
+        d.gates |= (1 << gate.id);
+        var copies = gate.mult - 1;
+        var spawned = 0;
+        for (var c = 0; c < copies; c++) {
+          if (S.drops.length + newDrops.length >= 300) break;
+          newDrops.push({ x: d.x + (Math.random() - 0.5) * Math.min(46, gr.w * 0.5),
+            y: gr.y + gr.h + 4 + Math.random() * 8,
+            vx: d.vx * 0.5 + (Math.random() - 0.5) * 170, vy: Math.abs(d.vy) * 0.55,
+            r: d.r, gates: d.gates });
+          spawned++;
+        }
+        var overflow = copies - spawned;
+        if (overflow > 0) { addWater(overflow, d.x, gr.y); }
+        burst(d.x, gr.y + gr.h / 2, gate.mult >= 35 ? 26 : 10, gate.mult >= 35 ? "#ffd54f" : "#a5d6a7", 130, 200, 2.8);
+        floatText(d.x, gr.y - 8, "×" + gate.mult + "!", gate.mult >= 35 ? "#ffd54f" : "#c8e6c9", gate.mult >= 35 ? 26 : 17);
+        sfx.gate(gate.mult);
+      }
+    }
+
+    // Sammelbecken / Boden
+    if (d.y >= L.basinY) {
+      if (Math.abs(d.x - W / 2) < L.basinHalf) {
+        addWater(1, d.x, L.basinY);
+        if (Math.random() < 0.25) burst(d.x, L.basinY, 3, "#81d4fa", 60, 300, 2);
+      } else {
+        burst(d.x, H - 8, 4, "#8d6e63", 60, 300, 2.2);
+      }
+      S.drops.splice(i, 1);
+    } else if (d.y > H + 20) {
+      S.drops.splice(i, 1);
+    }
+  }
+  for (var nd = 0; nd < newDrops.length; nd++) S.drops.push(newDrops[nd]);
+}
+function addWater(n, x, y) {
+  var before = S.water;
+  S.water = Math.min(S.maxWater, S.water + n);
+  var gained = S.water - before, over = n - gained;
+  if (over > 0) {
+    S.score += over; // Tank voll: Überschuss wird zu Punkten
+    if (S.score > S.record) S.record = S.score;
+    if (over >= 5) floatText(x, y - 14, "Tank voll! +" + over + " ⭐", "#ffe082", 15);
+  }
+}
+
+function updateFx(dt) {
+  for (var i = S.parts.length - 1; i >= 0; i--) {
+    var p = S.parts[i];
+    p.life -= dt; p.vy += p.grav * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+    if (p.life <= 0) S.parts.splice(i, 1);
+  }
+  for (var f = S.floats.length - 1; f >= 0; f--) {
+    var fl = S.floats[f];
+    fl.life -= dt; fl.y += fl.vy * dt;
+    if (fl.life <= 0) S.floats.splice(f, 1);
+  }
+  for (var pl = S.piles.length - 1; pl >= 0; pl--) {
+    S.piles[pl].life -= dt;
+    if (S.piles[pl].life <= 0) S.piles.splice(pl, 1);
+  }
+}
+
+/* ================= Zeichnen ================= */
+function rr(x, y, w, h, r) {
+  r = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+function circle(x, y, r) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); }
+
+function draw() {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  var shx = S.shake ? (Math.random() - 0.5) * S.shake : 0;
+  var shy = S.shake ? (Math.random() - 0.5) * S.shake : 0;
+  ctx.save(); ctx.translate(shx, shy);
+  drawBattle();
+  drawCave();
+  // Partikel + Texte oben drauf
+  S.parts.forEach(function (p) {
+    ctx.globalAlpha = Math.max(0, Math.min(1, p.life * 1.6));
+    ctx.fillStyle = p.col; circle(p.x, p.y, p.r); ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+  S.floats.forEach(function (f) {
+    ctx.globalAlpha = Math.max(0, Math.min(1, f.life));
+    ctx.font = "900 " + f.size + "px ui-rounded, 'Comic Sans MS', system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.lineWidth = 4; ctx.strokeStyle = "rgba(30,50,60,.55)";
+    ctx.strokeText(f.txt, f.x, f.y);
+    ctx.fillStyle = f.col; ctx.fillText(f.txt, f.x, f.y);
+  });
+  ctx.globalAlpha = 1;
+  ctx.restore();
+}
+
+function drawBattle() {
+  var bh = L.battleH, gy = L.groundY;
+  // Himmel
+  var sky = ctx.createLinearGradient(0, 0, 0, bh);
+  sky.addColorStop(0, "#4fc3f7"); sky.addColorStop(0.75, "#b3e5fc"); sky.addColorStop(1, "#fff3c4");
+  ctx.fillStyle = sky; ctx.fillRect(-10, -10, W + 20, bh + 10);
+  // Sonne
+  var sunX = W - 44, sunY = Math.min(42, bh * 0.24);
+  ctx.fillStyle = "rgba(255,235,150,.55)"; circle(sunX, sunY, 30); ctx.fill();
+  ctx.fillStyle = "#ffeb3b"; circle(sunX, sunY, 20); ctx.fill();
+  ctx.fillStyle = "#f9a825";
+  circle(sunX - 6, sunY - 3, 2.4); ctx.fill(); circle(sunX + 6, sunY - 3, 2.4); ctx.fill();
+  ctx.strokeStyle = "#f9a825"; ctx.lineWidth = 2.4; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.arc(sunX, sunY + 3, 8, 0.25, Math.PI - 0.25); ctx.stroke();
+  // Wolken
+  ctx.fillStyle = "rgba(255,255,255,.92)";
+  [[0.24, 0.16, 1], [0.58, 0.10, 0.75], [0.82, 0.30, 0.6]].forEach(function (c, i) {
+    var cx = ((c[0] * W + S.time * (4 + i * 2)) % (W + 130)) - 65;
+    var cy = bh * c[1], s = c[2] * Math.min(1.1, W / 420);
+    circle(cx, cy, 15 * s); ctx.fill();
+    circle(cx + 16 * s, cy + 3 * s, 12 * s); ctx.fill();
+    circle(cx - 16 * s, cy + 4 * s, 11 * s); ctx.fill();
+    rr(cx - 24 * s, cy, 48 * s, 12 * s, 6 * s); ctx.fill();
+  });
+  // ferne Dünen + Palmen-Silhouetten
+  ctx.fillStyle = "#ffe0a3";
+  ctx.beginPath(); ctx.moveTo(0, gy);
+  ctx.quadraticCurveTo(W * 0.35, gy - bh * 0.30, W * 0.62, gy - bh * 0.10);
+  ctx.quadraticCurveTo(W * 0.85, gy - bh * 0.26, W, gy - bh * 0.12);
+  ctx.lineTo(W, gy); ctx.closePath(); ctx.fill();
+  // Strand
+  var sand = ctx.createLinearGradient(0, gy, 0, bh);
+  sand.addColorStop(0, "#ffe6ae"); sand.addColorStop(1, "#f2c572");
+  ctx.fillStyle = sand; ctx.fillRect(-10, gy, W + 20, bh - gy + 2);
+  ctx.fillStyle = "rgba(210,160,80,.5)";
+  for (var i = 0; i < 14; i++) {
+    var sx = ((i * 97) % 100) / 100 * W, sy = gy + 6 + ((i * 53) % 100) / 100 * (bh - gy - 8);
+    circle(sx, sy, 1.8); ctx.fill();
+  }
+  // Sandhaufen besiegter Monster
+  S.piles.forEach(function (p) {
+    ctx.globalAlpha = Math.min(1, p.life / 2);
+    ctx.fillStyle = "#e3b96e";
+    ctx.beginPath(); ctx.ellipse(p.x, gy + 4, p.r * 1.05, p.r * 0.34, 0, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = "#c9974a"; circle(p.x - p.r * 0.3, gy - p.r * 0.16, 2.2); ctx.fill();
+    circle(p.x + p.r * 0.35, gy - p.r * 0.1, 1.8); ctx.fill();
+    ctx.globalAlpha = 1;
+  });
+
+  drawCastle();
+  // Schild-Blase
+  if (S.up.shield > 0 && S.shieldCharge > 0) {
+    var pulse = 1 + Math.sin(S.time * 3) * 0.02;
+    ctx.strokeStyle = "rgba(129,212,250,.9)"; ctx.lineWidth = 3;
+    ctx.fillStyle = "rgba(179,229,252,.20)";
+    ctx.beginPath();
+    ctx.ellipse(L.castleW * 0.52, gy - bh * 0.20, L.castleW * 0.72 * pulse, bh * 0.30 * pulse, 0, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "rgba(255,255,255,.75)";
+    ctx.beginPath(); ctx.ellipse(L.castleW * 0.30, gy - bh * 0.38, 12, 5, -0.6, 0, Math.PI * 2); ctx.fill();
+  }
+  // Monster (hintere zuerst)
+  var sorted = S.monsters.slice().sort(function (a, b) { return a.lane - b.lane; });
+  sorted.forEach(drawMonster);
+  // Würmer
+  wormPositions().forEach(drawWorm);
+  // Spritzer
+  S.shots.forEach(function (sh) {
+    ctx.fillStyle = "#29b6f6"; circle(sh.x, sh.y, sh.r); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.8)"; circle(sh.x - sh.r * 0.3, sh.y - sh.r * 0.3, sh.r * 0.35); ctx.fill();
+  });
+  // Erd-Kante zur Höhle
+  ctx.fillStyle = "#8d5a33"; ctx.fillRect(-10, bh - 3, W + 20, 6);
+  ctx.fillStyle = "#6d4525";
+  for (var gx = 4; gx < W; gx += 26) { circle(gx + (gx % 7), bh, 3.4); ctx.fill(); }
+}
+
+function drawCastle() {
+  var gy = L.groundY, cw = L.castleW;
+  var dmg = 1 - S.castle / S.maxCastle;
+  ctx.save();
+  // Hauptturm
+  ctx.fillStyle = "#f0c678";
+  rr(cw * 0.30, gy - Math.min(78, L.battleH * 0.44), cw * 0.46, Math.min(78, L.battleH * 0.44) + 4, 6); ctx.fill();
+  // Seitenturm
+  rr(cw * 0.02, gy - Math.min(52, L.battleH * 0.30), cw * 0.34, Math.min(52, L.battleH * 0.30) + 4, 6); ctx.fill();
+  // Mauer
+  rr(cw * 0.02, gy - Math.min(34, L.battleH * 0.20), cw * 0.96, Math.min(34, L.battleH * 0.20) + 4, 5); ctx.fill();
+  // Zinnen
+  ctx.fillStyle = "#e3ae54";
+  var topY = gy - Math.min(78, L.battleH * 0.44);
+  for (var i = 0; i < 3; i++) ctx.fillRect(cw * 0.30 + i * cw * 0.165, topY - 9, cw * 0.11, 11);
+  var topY2 = gy - Math.min(52, L.battleH * 0.30);
+  for (var j = 0; j < 2; j++) ctx.fillRect(cw * 0.02 + j * cw * 0.19, topY2 - 8, cw * 0.12, 10);
+  // Schatten / Körnung
+  ctx.fillStyle = "rgba(190,135,60,.45)";
+  ctx.fillRect(cw * 0.66, topY + 4, cw * 0.10, gy - topY);
+  for (var k = 0; k < 10; k++) { circle(cw * (0.08 + (k * 37 % 85) / 100), gy - 6 - (k * 29 % 40), 1.7); ctx.fill(); }
+  // Tor + Fenster
+  ctx.fillStyle = "#8d5a33";
+  ctx.beginPath(); ctx.arc(cw * 0.52, gy - 2, cw * 0.13, Math.PI, 0); ctx.fill();
+  ctx.fillRect(cw * 0.39, gy - 14, cw * 0.26, 14);
+  ctx.fillStyle = "#6d4525";
+  rr(cw * 0.47, topY + 16, cw * 0.12, 15, 6); ctx.fill();
+  // Risse bei Schaden
+  if (dmg > 0.35) {
+    ctx.strokeStyle = "rgba(120,80,40,.8)"; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cw * 0.62, topY + 8); ctx.lineTo(cw * 0.56, topY + 26); ctx.lineTo(cw * 0.64, topY + 42);
+    if (dmg > 0.65) { ctx.moveTo(cw * 0.14, topY2 + 6); ctx.lineTo(cw * 0.20, topY2 + 24); ctx.lineTo(cw * 0.13, gy - 8); }
+    ctx.stroke();
+  }
+  // Fahne
+  var fx = cw * 0.53, fy = topY - 9;
+  ctx.strokeStyle = "#795548"; ctx.lineWidth = 3; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx, fy - 24); ctx.stroke();
+  var wave = Math.sin(S.time * 6) * 3;
+  ctx.fillStyle = "#ef5350";
+  ctx.beginPath();
+  ctx.moveTo(fx, fy - 24);
+  ctx.quadraticCurveTo(fx + 13, fy - 27 + wave, fx + 24, fy - 20 + wave);
+  ctx.quadraticCurveTo(fx + 12, fy - 15 + wave, fx, fy - 13);
+  ctx.closePath(); ctx.fill();
+  // Muschel-Deko
+  ctx.fillStyle = "#f8bbd0"; circle(cw * 0.86, gy - 6, 5); ctx.fill();
+  ctx.strokeStyle = "#ec407a"; ctx.lineWidth = 1.4;
+  ctx.beginPath(); ctx.arc(cw * 0.86, gy - 6, 3, 0.4, 2.6); ctx.stroke();
+  ctx.restore();
+}
+
+function drawWorm(w) {
+  var bob = Math.sin(S.time * 3.2 + (w.main ? 0 : 1.7)) * 2;
+  var x = w.x, y = w.y + bob;
+  var s = (w.main ? 1 : 0.82) * Math.min(1.35, Math.max(0.92, L.battleH / 230));
+  // Körper (Segmente)
+  var cols = w.main ? ["#f48fb1", "#f06292", "#ec407a"] : ["#81c784", "#66bb6a", "#43a047"];
+  for (var i = 2; i >= 0; i--) {
+    ctx.fillStyle = cols[i];
+    circle(x - i * 9 * s, y + 8 * s + i * 3.5 * s, (13 - i * 2.4) * s); ctx.fill();
+  }
+  // Bauchstreifen
+  ctx.strokeStyle = "rgba(255,255,255,.45)"; ctx.lineWidth = 2.4 * s;
+  ctx.beginPath(); ctx.arc(x - 2 * s, y + 9 * s, 9 * s, 0.5, 2.2); ctx.stroke();
+  // Kopf
+  ctx.fillStyle = cols[0]; circle(x + 3 * s, y - 6 * s, 12.5 * s); ctx.fill();
+  // Sonnenhut
+  ctx.fillStyle = "#ffd54f";
+  ctx.beginPath(); ctx.ellipse(x + 2 * s, y - 15 * s, 15 * s, 4.6 * s, -0.12, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(x + 2 * s, y - 15 * s, 8.5 * s, Math.PI, 0); ctx.fill();
+  ctx.fillStyle = w.main ? "#ef5350" : "#29b6f6";
+  ctx.fillRect(x - 6.5 * s, y - 17.5 * s, 17 * s, 3.4 * s);
+  // Augen (schauen zum Ziel)
+  var look = w.target ? 2.2 : 0.8;
+  ctx.fillStyle = "#fff";
+  circle(x + 6 * s, y - 9 * s, 4.4 * s); ctx.fill();
+  circle(x + 13 * s, y - 8 * s, 3.8 * s); ctx.fill();
+  ctx.fillStyle = "#263238";
+  circle(x + 6 * s + look * s, y - 9 * s, 2.1 * s); ctx.fill();
+  circle(x + 13 * s + look * s, y - 8 * s, 1.8 * s); ctx.fill();
+  // Wangen + Mund
+  ctx.fillStyle = "rgba(244,143,177,.75)";
+  circle(x + 1 * s, y - 2 * s, 3.4 * s); ctx.fill();
+  ctx.strokeStyle = "#880e4f"; ctx.lineWidth = 2 * s; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.arc(x + 9 * s, y - 3.5 * s, 4.4 * s, 0.15, Math.PI * 0.75); ctx.stroke();
+  // Wasserpistole (zeigt aufs Ziel)
+  var ang = -0.12;
+  if (w.target) {
+    ang = Math.atan2((monsterY(w.target) - w.target.r * 0.25) - w.gunY, w.target.x - w.gunX);
+    ang = Math.max(-0.65, Math.min(0.45, ang));
+  }
+  var gunScale = (1 + S.up.pistol * 0.13) * s;
+  ctx.save();
+  ctx.translate(w.gunX, w.gunY + bob); ctx.rotate(ang); ctx.scale(gunScale, gunScale);
+  ctx.fillStyle = "#fb8c00"; rr(-3, 2, 8, 11, 3); ctx.fill();            // Griff
+  ctx.fillStyle = "#29b6f6"; rr(-6, -6, 26, 11, 5); ctx.fill();          // Körper
+  ctx.fillStyle = "#0288d1"; rr(14, -4.5, 10, 7, 3); ctx.fill();         // Lauf
+  ctx.fillStyle = "#b3e5fc"; rr(-3, -13, 15, 8, 4); ctx.fill();          // Wassertank
+  ctx.fillStyle = "#4fc3f7";
+  var fillH = 6 * Math.min(1, S.water / Math.max(1, S.maxWater));
+  rr(-1.5, -5 - fillH, 12, fillH, 2); ctx.fill();
+  ctx.fillStyle = "#ef5350"; circle(25, -1, 3.4); ctx.fill();            // Düse
+  ctx.restore();
+  // Ärmchen
+  ctx.strokeStyle = cols[1]; ctx.lineWidth = 5 * s; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(x + 8 * s, y + 6 * s); ctx.lineTo(w.gunX - 2, w.gunY + bob + 6 * s); ctx.stroke();
+}
+
+function drawMonster(m) {
+  var y = monsterY(m), r = m.r;
+  var step = Math.sin(m.wob) * r * 0.10;
+  ctx.save();
+  ctx.translate(m.x, y);
+  // Schatten
+  ctx.fillStyle = "rgba(160,110,50,.35)";
+  ctx.beginPath(); ctx.ellipse(0, r * 0.78, r * 0.95, r * 0.20, 0, 0, Math.PI * 2); ctx.fill();
+  // Füße
+  ctx.fillStyle = "#b57e3e";
+  ctx.beginPath(); ctx.ellipse(-r * 0.38 + step, r * 0.74, r * 0.30, r * 0.16, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(r * 0.38 - step, r * 0.74, r * 0.30, r * 0.16, 0, 0, Math.PI * 2); ctx.fill();
+  // Körper: trocken hell, nass dunkel & kleiner (schmilzt)
+  var shrink = 1 - m.wet * 0.22;
+  var dry = m.kind === "tank" ? [222, 178, 105] : m.kind === "fast" ? [238, 205, 140] : [232, 190, 118];
+  if (m.kind === "boss") dry = [216, 164, 92];
+  var wetC = [150, 105, 58];
+  var col = dry.map(function (v, i) { return Math.round(v + (wetC[i] - v) * m.wet); });
+  ctx.fillStyle = "rgb(" + col[0] + "," + col[1] + "," + col[2] + ")";
+  ctx.beginPath();
+  ctx.ellipse(0, 0, r * shrink, r * 1.02 * shrink, 0, 0, Math.PI * 2); ctx.fill();
+  // Sand-Klumpen oben
+  circle(-r * 0.45 * shrink, -r * 0.78 * shrink, r * 0.34 * shrink); ctx.fill();
+  circle(r * 0.30 * shrink, -r * 0.88 * shrink, r * 0.40 * shrink); ctx.fill();
+  circle(r * 0.72 * shrink, -r * 0.45 * shrink, r * 0.28 * shrink); ctx.fill();
+  // Körnung
+  ctx.fillStyle = "rgba(140,95,45,.55)";
+  [[-0.5,0.25],[0.15,0.5],[0.55,0.1],[-0.2,-0.35],[0.4,-0.5]].forEach(function (p) {
+    circle(p[0] * r * shrink, p[1] * r * shrink, Math.max(1.6, r * 0.07)); ctx.fill();
+  });
+  // Arme (winken beim Laufen)
+  ctx.strokeStyle = "rgb(" + col[0] + "," + col[1] + "," + col[2] + ")";
+  ctx.lineWidth = r * 0.30; ctx.lineCap = "round";
+  var armSwing = Math.sin(m.wob) * r * 0.22;
+  ctx.beginPath(); ctx.moveTo(-r * 0.8 * shrink, r * 0.05); ctx.lineTo(-r * 1.18 * shrink, r * 0.38 + armSwing); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(r * 0.8 * shrink, r * 0.05); ctx.lineTo(r * 1.18 * shrink, r * 0.38 - armSwing); ctx.stroke();
+  // Augen (schauen zur Burg = links)
+  var ey = -r * 0.30 * shrink;
+  ctx.fillStyle = "#fff";
+  circle(-r * 0.34 * shrink, ey, r * 0.21); ctx.fill();
+  circle(r * 0.20 * shrink, ey, r * 0.24); ctx.fill();
+  ctx.fillStyle = "#3e2723";
+  var blink = (Math.sin(S.time * 1.7 + m.wob * 3) > 0.97) ? 0.15 : 1;
+  ctx.beginPath(); ctx.ellipse(-r * 0.40 * shrink, ey, r * 0.095, r * 0.11 * blink, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(r * 0.13 * shrink, ey, r * 0.105, r * 0.12 * blink, 0, 0, Math.PI * 2); ctx.fill();
+  // Mund: grimmig -> nass überrascht (O)
+  ctx.strokeStyle = "#6d4525"; ctx.lineWidth = Math.max(2, r * 0.08);
+  if (m.wet > 0.45 || m.flash > 0.4) {
+    circle(-r * 0.08 * shrink, r * 0.22 * shrink, r * 0.15); ctx.stroke();
+  } else {
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.34 * shrink, r * 0.30 * shrink);
+    ctx.quadraticCurveTo(-r * 0.08 * shrink, r * 0.12 * shrink, r * 0.20 * shrink, r * 0.30 * shrink);
+    ctx.stroke();
+    // kleine Zähne
+    ctx.fillStyle = "#fff";
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.24 * shrink, r * 0.24 * shrink);
+    ctx.lineTo(-r * 0.16 * shrink, r * 0.24 * shrink);
+    ctx.lineTo(-r * 0.20 * shrink, r * 0.36 * shrink);
+    ctx.closePath(); ctx.fill();
+  }
+  // Boss-Krone aus Muscheln
+  if (m.kind === "boss") {
+    ctx.fillStyle = "#ffd54f";
+    var cy = -r * 1.18 * shrink;
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.42, cy + r * 0.22);
+    ctx.lineTo(-r * 0.42, cy - r * 0.10); ctx.lineTo(-r * 0.20, cy + r * 0.06);
+    ctx.lineTo(0, cy - r * 0.22); ctx.lineTo(r * 0.20, cy + r * 0.06);
+    ctx.lineTo(r * 0.42, cy - r * 0.10); ctx.lineTo(r * 0.42, cy + r * 0.22);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#ef5350"; circle(0, cy + r * 0.08, r * 0.09); ctx.fill();
+  }
+  if (m.kind === "fast") { // Stirnband
+    ctx.fillStyle = "#ef5350";
+    ctx.beginPath(); ctx.ellipse(0, -r * 0.62 * shrink, r * 0.82 * shrink, r * 0.20 * shrink, 0, Math.PI, 0); ctx.fill();
+    ctx.fillRect(-r * 0.82 * shrink, -r * 0.66 * shrink, r * 1.64 * shrink, r * 0.13);
+  }
+  if (m.kind === "tank") { // Eimer-Helm
+    ctx.fillStyle = "#78909c";
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.55, -r * 0.72 * shrink); ctx.lineTo(r * 0.55, -r * 0.72 * shrink);
+    ctx.lineTo(r * 0.42, -r * 1.18 * shrink); ctx.lineTo(-r * 0.42, -r * 1.18 * shrink);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#546e7a"; ctx.fillRect(-r * 0.58, -r * 0.78 * shrink, r * 1.16, r * 0.12);
+  }
+  // Treffer-Blitz
+  if (m.flash > 0) {
+    ctx.globalAlpha = m.flash * 0.45;
+    ctx.fillStyle = "#b3e5fc";
+    ctx.beginPath(); ctx.ellipse(0, 0, r * shrink, r * 1.02 * shrink, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+  // Lebensbalken (nur wenn angeschlagen oder Boss)
+  if (m.hp < m.maxHp || m.kind === "boss") {
+    var bw = Math.max(34, r * 1.7), bx = m.x - bw / 2, by = y - r * 1.45 - 8;
+    ctx.fillStyle = "rgba(40,30,20,.55)"; rr(bx - 1.5, by - 1.5, bw + 3, 9, 4.5); ctx.fill();
+    ctx.fillStyle = "#ef5350"; rr(bx, by, bw, 6, 3); ctx.fill();
+    ctx.fillStyle = "#66bb6a"; rr(bx, by, bw * Math.max(0, m.hp / m.maxHp), 6, 3); ctx.fill();
+  }
+}
+
+function drawCave() {
+  var cy = L.caveY;
+  // Erde
+  var earth = ctx.createLinearGradient(0, cy, 0, H);
+  earth.addColorStop(0, "#a9713f"); earth.addColorStop(0.25, "#86562e"); earth.addColorStop(1, "#5f3b1e");
+  ctx.fillStyle = earth; ctx.fillRect(-10, cy, W + 20, H - cy + 10);
+  // Höhlen-Innenraum
+  var inner = ctx.createRadialGradient(W / 2, cy + L.caveH * 0.42, 40, W / 2, cy + L.caveH * 0.45, W * 0.85);
+  inner.addColorStop(0, "#7c5029"); inner.addColorStop(1, "#4c2f16");
+  ctx.fillStyle = inner;
+  rr(8, cy + 8, W - 16, H - cy - 14, 26); ctx.fill();
+  // Erd-Schichten + Steinchen
+  ctx.strokeStyle = "rgba(0,0,0,.16)"; ctx.lineWidth = 7;
+  [0.16, 0.38, 0.62, 0.86].forEach(function (f) {
+    ctx.beginPath();
+    ctx.moveTo(10, cy + L.caveH * f);
+    ctx.bezierCurveTo(W * 0.3, cy + L.caveH * (f + 0.03), W * 0.7, cy + L.caveH * (f - 0.03), W - 10, cy + L.caveH * f);
+    ctx.stroke();
+  });
+  ctx.fillStyle = "rgba(255,220,170,.14)";
+  for (var i = 0; i < 26; i++) {
+    circle(16 + ((i * 131) % 100) / 100 * (W - 32), cy + 18 + ((i * 77) % 100) / 100 * (L.caveH - 36), 2 + (i % 3)); ctx.fill();
+  }
+  // Stalaktiten
+  ctx.fillStyle = "#54341c";
+  for (var st = 0; st < 7; st++) {
+    var sx2 = W * (0.06 + st * 0.15), sl = 14 + (st % 3) * 9;
+    ctx.beginPath();
+    ctx.moveTo(sx2 - 9, cy + 6); ctx.lineTo(sx2 + 9, cy + 6); ctx.lineTo(sx2, cy + 6 + sl);
+    ctx.closePath(); ctx.fill();
+  }
+  // Kristalle
+  [[0.06, 0.90, "#ba68c8"], [0.94, 0.88, "#4fc3f7"], [0.90, 0.14, "#ba68c8"]].forEach(function (c) {
+    var x = c[0] * W, y = cy + c[1] * L.caveH;
+    ctx.fillStyle = c[2]; ctx.globalAlpha = 0.85;
+    ctx.beginPath(); ctx.moveTo(x, y - 15); ctx.lineTo(x + 6, y); ctx.lineTo(x, y + 5); ctx.lineTo(x - 6, y); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x + 9, y - 9); ctx.lineTo(x + 13, y + 2); ctx.lineTo(x + 5, y + 3); ctx.closePath(); ctx.fill();
+    ctx.globalAlpha = 1;
+  });
+
+  // Rohr vom Becken hoch zur Burg (links)
+  ctx.strokeStyle = "#37474f"; ctx.lineWidth = 11; ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(W / 2 - L.basinHalf + 8, L.basinY + 12);
+  ctx.lineTo(20, L.basinY + 12); ctx.lineTo(20, cy - 4);
+  ctx.stroke();
+  ctx.strokeStyle = "#29b6f6"; ctx.lineWidth = 5.5;
+  ctx.setLineDash([9, 13]); ctx.lineDashOffset = -S.time * 55;
+  ctx.beginPath();
+  ctx.moveTo(W / 2 - L.basinHalf + 8, L.basinY + 12);
+  ctx.lineTo(20, L.basinY + 12); ctx.lineTo(20, cy - 4);
+  ctx.stroke(); ctx.setLineDash([]);
+
+  // Schiene für den Becher
+  ctx.strokeStyle = "#a1887f"; ctx.lineWidth = 5; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(26, L.cupY - 24); ctx.lineTo(W - 26, L.cupY - 24); ctx.stroke();
+  ctx.fillStyle = "#8d6e63";
+  circle(26, L.cupY - 24, 5); ctx.fill(); circle(W - 26, L.cupY - 24, 5); ctx.fill();
+
+  // Tore
+  L.gates.forEach(function (g) {
+    var gr = gateRect(g), gold = g.mult >= 35;
+    if (gold) { // Leuchten
+      ctx.fillStyle = "rgba(255,193,7," + (0.20 + Math.sin(S.time * 4) * 0.08) + ")";
+      rr(gr.x - 7, gr.y - 7, gr.w + 14, gr.h + 14, 13); ctx.fill();
+    }
+    // Halter
+    ctx.fillStyle = "#8d6e63";
+    ctx.fillRect(gr.x - 5, gr.y - 3, 6, gr.h + 6);
+    ctx.fillRect(gr.x + gr.w - 1, gr.y - 3, 6, gr.h + 6);
+    // Balken
+    var grad = ctx.createLinearGradient(0, gr.y, 0, gr.y + gr.h);
+    grad.addColorStop(0, g.col); grad.addColorStop(1, g.dark);
+    ctx.fillStyle = grad; rr(gr.x, gr.y, gr.w, gr.h, gr.h / 2); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.28)"; rr(gr.x + 4, gr.y + 2.5, gr.w - 8, gr.h * 0.34, gr.h / 4); ctx.fill();
+    ctx.font = "900 " + Math.max(13, gr.h * 0.78) + "px ui-rounded, 'Comic Sans MS', system-ui, sans-serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillStyle = gold ? "#4e2600" : "#ffffff";
+    ctx.fillText("×" + g.mult, gr.x + gr.w / 2, gr.y + gr.h / 2 + 1);
+    ctx.textBaseline = "alphabetic";
+  });
+
+  // Fels-Kugeln
+  L.pegs.forEach(function (p) {
+    ctx.fillStyle = "#b39a7d"; circle(p.x, p.y, p.r); ctx.fill();
+    ctx.fillStyle = "#cdb59a"; circle(p.x - p.r * 0.3, p.y - p.r * 0.35, p.r * 0.55); ctx.fill();
+    ctx.fillStyle = "rgba(90,70,55,.6)"; circle(p.x + p.r * 0.3, p.y + p.r * 0.3, p.r * 0.22); ctx.fill();
+  });
+
+  // Rutschbretter
+  L.ramps.forEach(function (r) {
+    ctx.strokeStyle = "#a1662f"; ctx.lineWidth = 9; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(r.x1, r.y1); ctx.lineTo(r.x2, r.y2); ctx.stroke();
+    ctx.strokeStyle = "#c98a45"; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(r.x1, r.y1 - 2); ctx.lineTo(r.x2, r.y2 - 2); ctx.stroke();
+  });
+
+  // Tropfen
+  S.drops.forEach(function (d) {
+    ctx.fillStyle = "#29b6f6";
+    ctx.beginPath();
+    ctx.moveTo(d.x, d.y - d.r * 1.5);
+    ctx.quadraticCurveTo(d.x + d.r, d.y, d.x, d.y + d.r);
+    ctx.quadraticCurveTo(d.x - d.r, d.y, d.x, d.y - d.r * 1.5);
+    ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.85)";
+    circle(d.x - d.r * 0.32, d.y + d.r * 0.1, d.r * 0.3); ctx.fill();
+  });
+
+  drawCup();
+  drawBasin();
+}
+
+function drawCup() {
+  var x = cupPx(), y = L.cupY;
+  // Aufhängung
+  ctx.strokeStyle = "#d7ccc8"; ctx.lineWidth = 3.4; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(x, y - 24); ctx.lineTo(x - 14, y - 6); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x, y - 24); ctx.lineTo(x + 14, y - 6); ctx.stroke();
+  ctx.fillStyle = "#ffb300"; circle(x, y - 24, 6); ctx.fill();
+  ctx.fillStyle = "#ffe082"; circle(x - 2, y - 26, 2.2); ctx.fill();
+
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(S.cupTilt * 0.85); // kippt nach rechts aus
+  var cw2 = 30 + S.up.cup * 2.4, ch = 34 + S.up.cup * 2;
+  // Becher-Körper
+  var grad = ctx.createLinearGradient(-cw2 / 2, 0, cw2 / 2, 0);
+  grad.addColorStop(0, "#eceff1"); grad.addColorStop(0.5, "#ffffff"); grad.addColorStop(1, "#b0bec5");
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.moveTo(-cw2 / 2, -ch / 2); ctx.lineTo(cw2 / 2, -ch / 2);
+  ctx.lineTo(cw2 * 0.36, ch / 2); ctx.lineTo(-cw2 * 0.36, ch / 2);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = "#90a4ae"; ctx.lineWidth = 2; ctx.stroke();
+  // Wasser im Becher
+  var frac = S.cupWater / S.cupMax;
+  if (frac > 0.02) {
+    var wy = ch / 2 - frac * ch * 0.88;
+    var halfAtY = cw2 * (0.36 + 0.14 * (1 - frac));
+    ctx.fillStyle = "#29b6f6";
+    ctx.beginPath();
+    ctx.moveTo(-halfAtY + 2, wy); ctx.lineTo(halfAtY - 2, wy);
+    ctx.lineTo(cw2 * 0.36 - 2, ch / 2 - 2); ctx.lineTo(-cw2 * 0.36 + 2, ch / 2 - 2);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.5)";
+    ctx.beginPath(); ctx.ellipse(0, wy, halfAtY - 3, 2.6, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  // Rand + Streifen + Zahl
+  ctx.fillStyle = "#ef5350"; rr(-cw2 / 2 - 2, -ch / 2 - 4, cw2 + 4, 8, 4); ctx.fill();
+  ctx.fillStyle = "#ef5350"; ctx.fillRect(-cw2 * 0.44, ch * 0.08, cw2 * 0.88, 5);
+  ctx.font = "900 15px ui-rounded, 'Comic Sans MS', system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#37474f";
+  ctx.fillText(String(Math.floor(S.cupWater)), 0, ch * 0.02);
+  ctx.restore();
+
+  // Ziel-Linie (wo Tropfen fallen)
+  if (S.mode === "play" && !S.pouring) {
+    ctx.strokeStyle = "rgba(129,212,250,.4)"; ctx.lineWidth = 2.4;
+    ctx.setLineDash([2, 8]); ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(x + 16, y + 24); ctx.lineTo(x + 16, y + 64); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+}
+
+function drawBasin() {
+  var cx = W / 2, by = L.basinY, half = L.basinHalf;
+  var bh = Math.min(34, H - by - 4);
+  // Trichter
+  ctx.fillStyle = "#546e7a";
+  ctx.beginPath();
+  ctx.moveTo(cx - half - 12, by - 6); ctx.lineTo(cx + half + 12, by - 6);
+  ctx.lineTo(cx + half * 0.72, by + bh); ctx.lineTo(cx - half * 0.72, by + bh);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#78909c";
+  ctx.beginPath();
+  ctx.moveTo(cx - half - 12, by - 6); ctx.lineTo(cx + half + 12, by - 6);
+  ctx.lineTo(cx + half + 4, by + 4); ctx.lineTo(cx - half - 4, by + 4);
+  ctx.closePath(); ctx.fill();
+  // Wasserstand = Munition
+  var frac = Math.min(1, S.water / S.maxWater);
+  var wy = by + bh - 3 - frac * (bh - 4);
+  var halfAt = half * (0.72 + 0.28 * frac) + 6 * frac;
+  var wgrad = ctx.createLinearGradient(0, wy, 0, by + bh);
+  wgrad.addColorStop(0, "#4fc3f7"); wgrad.addColorStop(1, "#0277bd");
+  ctx.fillStyle = wgrad;
+  ctx.beginPath();
+  ctx.moveTo(cx - halfAt, wy);
+  for (var x = -halfAt; x <= halfAt; x += 14) {
+    ctx.lineTo(cx + x, wy + Math.sin(S.time * 5 + x * 0.14) * 1.8);
+  }
+  ctx.lineTo(cx + half * 0.72 - 2, by + bh - 2);
+  ctx.lineTo(cx - half * 0.72 + 2, by + bh - 2);
+  ctx.closePath(); ctx.fill();
+  // Anzeige
+  ctx.font = "900 " + Math.max(14, Math.min(19, W * 0.045)) + "px ui-rounded, 'Comic Sans MS', system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.lineWidth = 4; ctx.strokeStyle = "rgba(1,60,90,.65)";
+  var label = "💧 " + Math.floor(S.water) + " / " + S.maxWater;
+  ctx.strokeText(label, cx, by + bh * 0.72);
+  ctx.fillStyle = "#ffffff"; ctx.fillText(label, cx, by + bh * 0.72);
+}
+
+/* ---------- Hauptschleife ---------- */
+var lastT = 0;
+function frame(t) {
+  requestAnimationFrame(frame);
+  if (!lastT) lastT = t;
+  var dt = Math.min(0.05, (t - lastT) / 1000);
+  lastT = t;
+  update(dt);
+  draw();
+}
+
+resize();
+showMenu();
+hud();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
