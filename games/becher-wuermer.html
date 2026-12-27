@@ -184,6 +184,26 @@
     .panel { padding: 10px 14px; }
     .howto { font-size: 13px; }
   }
+  /* Handy: Start-Panel kompakt, damit Erklärung, Schwierigkeit und
+     Start-Knopf ohne Überlagerung aufs Bild passen. (Steht bewusst am
+     Ende, damit es die Basis-Regeln oben wirklich überschreibt.) */
+  @media (max-width: 560px) {
+    #overlay { padding: 8px; }
+    .panel { padding: 10px 12px; border-radius: 20px; }
+    .panel h1 { font-size: 23px; margin-bottom: 2px; }
+    .panel h1 + p { display: none; }
+    .panel h2 { font-size: 21px; }
+    .panel p { font-size: 13px; margin: 3px 0; line-height: 1.35; }
+    .howto { font-size: 12px; line-height: 1.35; margin-top: 4px; }
+    .howto div { margin: 4px 0; }
+    .diffGrid { gap: 6px; margin-top: 7px; }
+    .diffBtn { min-height: 0; padding: 5px 6px 4px; border-radius: 13px; }
+    .diffBtn b { font-size: 14.5px; }
+    .diffBtn span { font-size: 10px; line-height: 1.25; }
+    .diffBtn span:last-child { display: none; }
+    .bigBtn { font-size: 17px; padding: 9px 26px; min-height: 46px; margin-top: 8px; }
+    .ghostBtn { font-size: 14px; padding: 9px 16px; min-height: 44px; margin-top: 8px; }
+  }
 </style>
 </head>
 <body>
@@ -243,27 +263,29 @@ window.addEventListener("resize", resize);
    Balance: Die Kanone schießt RICHTIG schnell (Auto + manuell), verbraucht
    aber viel Wasser – ein voller Tank ist Turbo und leert sich entsprechend
    schnell, Dauer-Voll gibt es nicht. Nachschub ist knapp und gezielt:
-   schmale Tore (nur EINE Vermehrung pro Tropfen), kleines Sammelbecken,
-   daneben versickert alles im Sand. Barrieren sind zäh: nur direkte
+   schmale Tore (nur EINE Vermehrung pro Tropfen, ×35 immer aktiv aber
+   schmal/wandernd und weit streuend), kleines Sammelbecken mit
+   Auffang-Trichter-Brettern, die an den Rändern Lücken lassen – daneben
+   versickert alles im Sand. Barrieren sind zäh: nur direkte
    Becher-Tropfen von oben zählen, die 🎯-Mitte trifft dreifach, und wer
    sie liegen lässt, dem wächst sie wieder nach (außer Leicht). */
 var DIFFS = {
   leicht: { key:"leicht", label:"Leicht", emo:"🌱", desc:"Für Kinder · langsam",
     start:75, maxWater:190, castle:120, cup:26, refill:2.6, pour:13, cost:1.68,
     countMul:1.0, hpMul:1.0, speedMul:0.85, dmgMul:0.7, spawn:1.85,
-    fastChance:0.20, tankChance:0.12, autoInt:0.21, autoDmg:0.8, manInt:0.09, manDmg:1.05, scoreMul:1, gate35:0.10, jackpotCd:9, barriers:1, barrierHp:85, basin:0.15, barrierRegen:0 },
+    fastChance:0.20, tankChance:0.12, autoInt:0.21, autoDmg:0.8, manInt:0.09, manDmg:1.05, scoreMul:1, gate35:0.10, barriers:1, barrierHp:85, basin:0.15, barrierRegen:0 },
   mittel: { key:"mittel", label:"Mittel", emo:"💧", desc:"Mehr Monster · Wasser einteilen",
     start:80, maxWater:200, castle:100, cup:24, refill:3.55, pour:12.5, cost:1.72,
     countMul:1.22, hpMul:1.12, speedMul:1.2, dmgMul:1.0, spawn:1.45,
-    fastChance:0.28, tankChance:0.18, autoInt:0.23, autoDmg:0.75, manInt:0.095, manDmg:1.0, scoreMul:1.5, gate35:0.085, jackpotCd:10, barriers:2, barrierHp:115, basin:0.15, barrierRegen:2.2 },
+    fastChance:0.28, tankChance:0.18, autoInt:0.23, autoDmg:0.75, manInt:0.095, manDmg:1.0, scoreMul:1.5, gate35:0.085, barriers:2, barrierHp:115, basin:0.15, barrierRegen:2.2 },
   schwer: { key:"schwer", label:"Schwer", emo:"🔥", desc:"Schnell · knapper Tank",
     start:75, maxWater:220, castle:95, cup:23, refill:3.75, pour:12, cost:1.76,
     countMul:1.26, hpMul:1.16, speedMul:1.28, dmgMul:1.15, spawn:1.34,
-    fastChance:0.34, tankChance:0.22, autoInt:0.23, autoDmg:0.80, manInt:0.10, manDmg:1.05, scoreMul:2.5, gate35:0.082, jackpotCd:11, barriers:2, barrierHp:130, basin:0.145, barrierRegen:2.6 },
+    fastChance:0.34, tankChance:0.22, autoInt:0.23, autoDmg:0.80, manInt:0.10, manDmg:1.05, scoreMul:2.5, gate35:0.082, barriers:2, barrierHp:130, basin:0.145, barrierRegen:2.6 },
   extrem: { key:"extrem", label:"Extrem", emo:"🌋", desc:"Monster-Flut · für Profis",
     start:80, maxWater:235, castle:100, cup:22, refill:3.7, pour:11.5, cost:1.85,
     countMul:1.27, hpMul:1.16, speedMul:1.34, dmgMul:1.2, spawn:1.34,
-    fastChance:0.40, tankChance:0.26, autoInt:0.24, autoDmg:0.78, manInt:0.105, manDmg:1.0, scoreMul:4, gate35:0.075, jackpotCd:13, barriers:3, barrierHp:145, basin:0.15, barrierRegen:2.9 }
+    fastChance:0.40, tankChance:0.26, autoInt:0.24, autoDmg:0.78, manInt:0.105, manDmg:1.0, scoreMul:4, gate35:0.075, barriers:3, barrierHp:145, basin:0.15, barrierRegen:2.9 }
 };
 var selectedDiff = "mittel";
 var D = DIFFS[selectedDiff];
@@ -303,16 +325,30 @@ function makeCave(wave) {
   var rowY1 = rnd(0.40, 0.45), rowY2 = rnd(0.66, 0.71);
   [0.10, 0.30, 0.50, 0.70, 0.90].forEach(function (x) { pegs.push({ x: Math.min(0.94, Math.max(0.06, x + rnd(-0.04, 0.04))), y: rowY1 + rnd(-0.015, 0.015) }); });
   [0.25, 0.50, 0.75].forEach(function (x) { pegs.push({ x: Math.min(0.94, Math.max(0.06, x + rnd(-0.04, 0.04))), y: rowY2 + rnd(-0.015, 0.015) }); });
-  // Keine Rutschbretter mehr, die alles ins Becken funneln: Was das
-  // kleine Becken verfehlt, versickert im trockenen Sand daneben.
-  var ramps = [];
+  // Auffang-Trichter-Bretter: zwei schräge Holzbretter unten leiten
+  // Tropfen ins Sammelbecken. Aber kein Staubsauger: An den Außenrändern
+  // bleiben Lücken (eine Seite manchmal deutlich kürzer), schnelle
+  // Tropfen prallen ab und können in den Sand springen – wer nur
+  // wild kippt, verliert weiter Wasser daneben. Lage/Länge/Neigung
+  // sind Teil der Zufalls-Höhle und stehen jede Welle anders.
+  var gapL = rnd(0.12, 0.20), gapR = rnd(0.12, 0.20);
+  if (Math.random() < 0.4) {           // eine Seite kürzer = größere Lücke
+    if (Math.random() < 0.5) gapL = rnd(0.20, 0.27); else gapR = rnd(0.20, 0.27);
+  }
+  var funnelInY = rnd(0.875, 0.90);    // innere Kante über dem Becken
+  var ramps = [
+    { x1: gapL,     y1: funnelInY - rnd(0.075, 0.105),
+      x2: basinCx - basinHalf * 0.45, y2: funnelInY + rnd(-0.006, 0.006) },
+    { x1: 1 - gapR, y1: funnelInY - rnd(0.075, 0.105),
+      x2: basinCx + basinHalf * 0.45, y2: funnelInY + rnd(-0.006, 0.006) }
+  ];
   // Barriere-Kandidaten: Deckel auf Toren (nie beide oberen/unteren),
   // Brett über halbem Becken, Ablenk-Brett in der Höhle.
   var cands = [
     { gateId: 1 },
     { gateId: Math.random() < 0.5 ? 3 : 4 },
     { gateId: Math.random() < 0.5 ? 0 : 2 },
-    { cx: basinCx + (basinCx < 0.5 ? 1 : -1) * basinHalf * 0.42, cy: rnd(0.845, 0.875), w: basinHalf * 0.95 },
+    { cx: basinCx + (basinCx < 0.5 ? 1 : -1) * basinHalf * 0.42, cy: rnd(0.815, 0.84), w: basinHalf * 0.95 },
     { cx: Math.random() < 0.5 ? rnd(0.24, 0.34) : rnd(0.66, 0.76), cy: rnd(0.44, 0.49), w: rnd(0.22, 0.28) }
   ];
   cands.sort(function () { return Math.random() - 0.5; });
@@ -323,7 +359,7 @@ function makeCave(wave) {
   for (var i = 0; i < cands.length && barriers.length < count; i++) {
     var c = cands[i];
     // Welle 1 fair: kein Deckel auf ×35 und keins übers Becken
-    if (wave === 1 && (c.gateId === 1 || (c.gateId == null && c.cy > 0.8))) continue;
+    if (wave === 1 && (c.gateId === 1 || (c.gateId == null && c.cy > 0.75))) continue;
     var hp = Math.round(D.barrierHp * Math.min(1.45, 0.85 + wave * 0.07) * rnd(0.9, 1.15));
     barriers.push({ id: barriers.length, gateId: c.gateId != null ? c.gateId : null,
       cx: c.cx || 0, cy: c.cy || 0, w: c.w || 0, hp: hp, maxHp: hp, dead: false, flash: 0,
@@ -364,7 +400,7 @@ function freshState(diffKey) {
     hintDone: false, aimDone: false,
     aim: { x: 0, y: 0, active: false, target: null },
     combo: 0, comboTimer: 0, bestCombo: 0,
-    specialReady: false, waveFx: 0, jackpotCd: 0,
+    specialReady: false, waveFx: 0,
     up: { pistol: 0, worm2: 0, shield: 0, cup: 0, tank: 0, rapid: 0, splash: 0, crit: 0, drill: 0 },
     shieldCharge: 0, shieldTimer: 0,
     dryClick: 0, lowWarned: false, overCarry: 0, lastCritFloat: -9, lastMissFloat: -9
@@ -651,7 +687,7 @@ function showMenu() {
     '<p>Spritz die Sand-Monster nass!</p>' +
     '<div class="howto">' +
     '<div>🎯 <b>Oben ziehen</b> = Strahl folgt Finger. ⭐-Schwachstelle = <b>Krit!</b> Loslassen = <b>💥 Druckschuss</b>.</div>' +
-    '<div>🥤 <b>Unten genau zielen:</b> Tore sind <b>schmal</b>, jeder Tropfen vermehrt sich nur <b>einmal</b>, und nur das <b>kleine Becken</b> sammelt – daneben versickert alles im Sand!</div>' +
+    '<div>🥤 <b>Unten genau zielen:</b> Tore schmal, <b>×35 immer aktiv</b> (außer 🧱 drauf), nur <b>eine</b> Vermehrung pro Tropfen. <b>Auffang-Bretter</b> leiten ins Becken – an den Rändern sind Lücken, daneben versickert alles!</div>' +
     '<div>🧱 <b>Barrieren sind zäh:</b> Nur Becher-Tropfen von oben zählen, die <b>🎯-Mitte</b> trifft dreifach – und wer sie liegen lässt, dem wächst sie nach!</div>' +
     '<div>💧 <b>Voller Tank = ⚡ Turbo, leert sich aber schnell.</b> Tank voll kriegen und halten ist die Kunst – oder für 🌊 Flutwelle sparen?</div>' +
     '</div>' + diffGridHTML() +
@@ -1114,10 +1150,12 @@ function update(dt) {
     if (S.hintDone && S.aimDone) hintEl.style.opacity = 0;
   }
   if (S.waveFx > 0) S.waveFx = Math.max(0, S.waveFx - dt);
-  if (S.jackpotCd > 0) S.jackpotCd = Math.max(0, S.jackpotCd - dt);
   flushAggregates(dt);
 
-  updateDrops(dt);
+  // Zwei Physik-Schritte: schnelle Tropfen springen sonst durch die
+  // Auffang-Bretter hindurch, statt darauf zu landen und zu rutschen.
+  updateDrops(dt / 2);
+  updateDrops(dt / 2);
 
   /* Welle geschafft? */
   if (S.mode === "play" && S.spawnLeft <= 0 && S.monsters.length === 0) {
@@ -1254,21 +1292,32 @@ function updateDrops(dt) {
         }
       }
     }
-    // Rutschbretter
+    // Auffang-Trichter-Bretter: harter Aufprall prallt kurz ab (und kann
+    // über die Außenkante in den Sand springen), sonst rutscht der
+    // Tropfen mit Reibung die Schräge hinunter ins Becken. Die
+    // Schwerkraft entlang der Neigung macht das Rutschen – kein
+    // zusätzlicher Schub, der alles einsaugt.
     for (var rp = 0; rp < L.ramps.length; rp++) {
       var r = L.ramps[rp];
       var abx = r.x2 - r.x1, aby = r.y2 - r.y1;
       var tt = Math.max(0, Math.min(1, ((d.x - r.x1) * abx + (d.y - r.y1) * aby) / (abx * abx + aby * aby)));
       var cx = r.x1 + abx * tt, cy = r.y1 + aby * tt;
-      var qx = d.x - cx, qy = d.y - cy, qd2 = qx * qx + qy * qy, qr = d.r + 4;
-      if (qd2 < qr * qr && qd2 > 0.01 && d.vy > -60) {
+      var qx = d.x - cx, qy = d.y - cy, qd2 = qx * qx + qy * qy, qr = d.r + 5;
+      if (qd2 < qr * qr && qd2 > 0.01) {
         var qd = Math.sqrt(qd2), qnx = qx / qd, qny = qy / qd;
-        if (qny < 0.2) { // nur von oben
+        if (qny < 0.15) { // nur von oben auf dem Brett
           d.x = cx + qnx * qr; d.y = cy + qny * qr;
           var qvn = d.vx * qnx + d.vy * qny;
-          if (qvn < 0) { d.vx = (d.vx - 2 * qvn * qnx) * 0.45; d.vy = (d.vy - 2 * qvn * qny) * 0.45; }
-          // Richtung Becken schieben (Brett neigt sich dorthin)
-          d.vx += (r.x2 > r.x1 ? 1 : -1) * 260 * dt * 8;
+          if (qvn < 0) {
+            var tvx = d.vx - qvn * qnx, tvy = d.vy - qvn * qny;
+            if (qvn < -300) {        // harter Aufprall: kleiner Abpraller
+              d.vx = tvx * 0.72 - qnx * qvn * 0.34;
+              d.vy = tvy * 0.72 - qny * qvn * 0.34;
+            } else {                 // rutschen, Reibung zeitbasiert (nicht pro Frame)
+              var fric = Math.exp(-dt * 1.15);
+              d.vx = tvx * fric; d.vy = tvy * fric;
+            }
+          }
         }
       }
     }
@@ -1292,16 +1341,21 @@ function updateDrops(dt) {
           d.vy = -Math.abs(d.vy) * 0.22;
           var toLeft = (d.x - br.x) < (br.x + br.w - d.x);
           d.vx += (toLeft ? -1 : 1) * (110 + Math.random() * 70);
-        } else {                            // seitlich abprallen
+        } else if (d.y < br.y + br.h * 0.55) { // seitlich abprallen
           d.vx = (d.x < br.x + br.w / 2 ? -1 : 1) * Math.max(70, Math.abs(d.vx) * 0.6);
           d.x = d.x < br.x + br.w / 2 ? br.x - d.r - 1 : br.x + br.w + d.r + 1;
         }
+        // sonst: Tropfen rutscht auf dem Auffang-Brett unter dem
+        // Becken-Deckel durch ins Becken, statt daran festzuhängen.
       }
     }
 
     // Tore: beim Durchfallen vermehren (🔒 Deckel drauf = kein Bonus).
     // Jeder Tropfen vermehrt sich nur EINMAL – keine ×3-mal-×2-Ketten
     // über die ganze Höhle, die Route muss man sich aussuchen.
+    // ×35 hat KEINE Nachladezeit: immer aktiv, sobald es freigeschaltet
+    // ist. Knapp bleibt es durchs schmale, wandernde Tor und die weit
+    // streuenden Kopien, von denen viele daneben versickern.
     for (var g = 0; g < L.gates.length && !d.gates; g++) {
       var gate = L.gates[g], gr = gateRect(gate);
       if (!(d.gates & (1 << gate.id)) && d.vy > 0 &&
@@ -1309,17 +1363,13 @@ function updateDrops(dt) {
           d.x > gr.x && d.x < gr.x + gr.w) {
         d.gates |= (1 << gate.id);
         if (gateCovered(gate.id)) continue;
-        if (gate.mult >= 35) {
-          if (S.jackpotCd > 0) continue;   // Tor lädt noch nach: Tropfen fällt einfach durch
-          S.jackpotCd = D.jackpotCd;
-          floatText(d.x, gr.y - 26, "×35 lädt nach …", "#ffe082", 13);
-        }
         var copies = gate.mult - 1;
         for (var c = 0; c < copies; c++) {
           if (S.drops.length + newDrops.length >= 260) break; // Rest ist verloren, kein Gratis-Wasser
           newDrops.push({ x: d.x + (Math.random() - 0.5) * Math.min(30, gr.w * 0.6),
             y: gr.y + gr.h + 4 + Math.random() * 8,
-            vx: d.vx * 0.5 + (Math.random() - 0.5) * (gate.mult >= 35 ? 220 : 150), vy: Math.abs(d.vy) * 0.55,
+            vx: d.vx * 0.5 + (Math.random() - 0.5) * (gate.mult >= 35 ? 430 : 150),
+            vy: Math.abs(d.vy) * (gate.mult >= 35 ? 0.38 : 0.55),
             r: d.r, gates: d.gates, barHit: d.barHit || 0, gen: 1 });
         }
         burst(d.x, gr.y + gr.h / 2, gate.mult >= 35 ? 22 : 6, gate.mult >= 35 ? "#ffd54f" : "#a5d6a7", 130, 200, 2.8);
@@ -1870,9 +1920,8 @@ function drawCave() {
   // Tore
   L.gates.forEach(function (g) {
     var gr = gateRect(g), gold = g.mult >= 35;
-    var charging = gold && S.jackpotCd > 0;
-    var locked = gateCovered(g.id);
-    if (gold && !charging) { // Leuchten
+    var locked = gateCovered(g.id);   // nur ein 🧱-Deckel sperrt noch, keine Wartezeit
+    if (gold && !locked) { // Leuchten: ×35 ist immer aktiv
       ctx.fillStyle = "rgba(255,193,7," + (0.20 + Math.sin(S.time * 4) * 0.08) + ")";
       rr(gr.x - 7, gr.y - 7, gr.w + 14, gr.h + 14, 13); ctx.fill();
     }
@@ -1882,10 +1931,10 @@ function drawCave() {
     ctx.fillRect(gr.x + gr.w - 1, gr.y - 3, 6, gr.h + 6);
     // Balken
     var grad = ctx.createLinearGradient(0, gr.y, 0, gr.y + gr.h);
-    grad.addColorStop(0, (charging || locked) ? "#90a4ae" : g.col); grad.addColorStop(1, (charging || locked) ? "#607d8b" : g.dark);
+    grad.addColorStop(0, locked ? "#90a4ae" : g.col); grad.addColorStop(1, locked ? "#607d8b" : g.dark);
     ctx.fillStyle = grad; rr(gr.x, gr.y, gr.w, gr.h, gr.h / 2); ctx.fill();
     ctx.fillStyle = "rgba(255,255,255,.28)"; rr(gr.x + 4, gr.y + 2.5, gr.w - 8, gr.h * 0.34, gr.h / 4); ctx.fill();
-    var gateTxt = locked ? "🔒×" + g.mult : charging ? "⏳" + Math.ceil(S.jackpotCd) : "×" + g.mult;
+    var gateTxt = locked ? "🔒×" + g.mult : "×" + g.mult;
     ctx.font = "900 " + Math.max(10, Math.min(gr.h * 0.78, gr.w / Math.max(2.2, gateTxt.length * 0.72))) + "px ui-rounded, 'Comic Sans MS', system-ui, sans-serif";
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.fillStyle = gold ? "#4e2600" : "#ffffff";
@@ -1900,12 +1949,34 @@ function drawCave() {
     ctx.fillStyle = "rgba(90,70,55,.6)"; circle(p.x + p.r * 0.3, p.y + p.r * 0.3, p.r * 0.22); ctx.fill();
   });
 
-  // Rutschbretter
+  // Auffang-Trichter-Bretter: dicke Holzplanken, Pfeile zeigen zum Becken
   L.ramps.forEach(function (r) {
-    ctx.strokeStyle = "#a1662f"; ctx.lineWidth = 9; ctx.lineCap = "round";
-    ctx.beginPath(); ctx.moveTo(r.x1, r.y1); ctx.lineTo(r.x2, r.y2); ctx.stroke();
-    ctx.strokeStyle = "#c98a45"; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.moveTo(r.x1, r.y1 - 2); ctx.lineTo(r.x2, r.y2 - 2); ctx.stroke();
+    var rdx = r.x2 - r.x1, rdy = r.y2 - r.y1;
+    var rlen = Math.hypot(rdx, rdy), rang = Math.atan2(rdy, rdx);
+    ctx.save();
+    ctx.translate((r.x1 + r.x2) / 2, (r.y1 + r.y2) / 2);
+    ctx.rotate(rang);   // lokale +x-Richtung zeigt immer zum Becken
+    ctx.fillStyle = "rgba(0,0,0,.30)"; rr(-rlen / 2 + 2, -3, rlen, 12, 6); ctx.fill();
+    var plank = ctx.createLinearGradient(0, -6, 0, 6);
+    plank.addColorStop(0, "#d29a55"); plank.addColorStop(0.45, "#b57a3e"); plank.addColorStop(1, "#7d4f22");
+    ctx.fillStyle = plank; rr(-rlen / 2, -6, rlen, 12, 6); ctx.fill();
+    ctx.strokeStyle = "#5d3a17"; ctx.lineWidth = 2; rr(-rlen / 2, -6, rlen, 12, 6); ctx.stroke();
+    ctx.fillStyle = "rgba(255,235,200,.55)"; rr(-rlen / 2 + 5, -5, rlen - 10, 3.4, 2); ctx.fill();
+    // Maserung + Nägel
+    ctx.strokeStyle = "rgba(93,58,23,.5)"; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(-rlen / 2 + 8, 2.6); ctx.lineTo(rlen / 2 - 8, 1.6); ctx.stroke();
+    ctx.fillStyle = "#4e342e";
+    circle(-rlen / 2 + 11, 0, 2.6); ctx.fill();
+    circle(rlen / 2 - 11, 0, 2.6); ctx.fill();
+    // Pfeile Richtung Becken, damit Kinder die Funktion sofort sehen
+    ctx.strokeStyle = "rgba(255,248,225,.9)"; ctx.lineWidth = 3; ctx.lineCap = "round"; ctx.lineJoin = "round";
+    [-0.20, 0.06].forEach(function (fx) {
+      var ax = rlen * fx;
+      ctx.beginPath();
+      ctx.moveTo(ax - 5, -3.6); ctx.lineTo(ax + 3, 0); ctx.lineTo(ax - 5, 3.6);
+      ctx.stroke();
+    });
+    ctx.restore();
   });
 
   // 🧱 Barrieren: Holzbrett mit Rissen + Lebensbalken
