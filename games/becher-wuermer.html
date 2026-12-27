@@ -292,12 +292,18 @@ var DIFFS = {
      alle Tore schmal, ×35 schmaler/schneller wandernd, die Barrieren
      zäh und das Becken klein mit größeren Trichter-Lücken: Den Tank
      voll zu kriegen und zu halten ist hier die eigentliche Aufgabe.
+     Einzige Ausnahme: Das Brett über ×35 ist in Extrem bewusst viel
+     schwächer (barrier35Hp statt barrierHp, kaum Nachwachsen) – mit
+     den normalen ~170+ HP war es bei nur 3,5 Tropfen/s Nachschub und
+     wanderndem Tor praktisch nie freizuschalten. Alle anderen
+     Barrieren bleiben so zäh wie bisher.
      Alle Extrem-Sonderwerte stehen nur hier; die anderen Stufen
      nutzen überall ihre bisherigen Standardwerte. */
   extrem: { key:"extrem", label:"Extrem", emo:"🌋", desc:"Gruppen · Panzer · Boss ab Welle 3",
     start:80, maxWater:165, castle:100, cup:18, refill:3.5, pour:11.5, cost:1.95,
     countMul:1.42, hpMul:1.55, speedMul:1.5, dmgMul:1.3, spawn:1.02,
     fastChance:0.42, tankChance:0.30, autoInt:0.34, autoDmg:0.5, manInt:0.09, manDmg:1.25, scoreMul:4, gate35:0.062, barriers:3, barrierHp:170, basin:0.12, barrierRegen:3.6,
+    barrier35Hp:36, barrier35Regen:1.2,
     gateScale:0.78, funnelGapMul:1.4, gate35Speed:0.8, gate35Amp:0.18,
     groupChance:0.5, armorChance:0.32, jumpChance:0.30, sprint:true,
     bossEvery:3, bossEarly:0.45, spawnDelay:0.05, upgradeSecs:5, cupScale:0.82 }
@@ -391,10 +397,21 @@ function makeCave(wave) {
     var c = cands[i];
     // Welle 1 fair: kein Deckel auf ×35 und keins übers Becken
     if (wave === 1 && (c.gateId === 1 || (c.gateId == null && c.cy > 0.75))) continue;
-    var hp = Math.round(D.barrierHp * Math.min(1.45, 0.85 + wave * 0.07) * rnd(0.9, 1.15));
+    var hp, regen = D.barrierRegen;
+    if (c.gateId === 1 && D.barrier35Hp) {
+      // Nur Extrem (nur dort ist barrier35Hp gesetzt): Das Brett über
+      // dem wandernden ×35-Tor ist viel schwächer und wächst kaum nach,
+      // damit es in einer Welle realistisch freischaltbar ist. Die
+      // Wellen-Skalierung ist gedeckelt, damit es spät nicht wieder
+      // unerreichbar wird. Alle anderen Barrieren unverändert zäh.
+      hp = Math.round(D.barrier35Hp * Math.min(1.2, 0.92 + wave * 0.03) * rnd(0.95, 1.05));
+      regen = D.barrier35Regen;
+    } else {
+      hp = Math.round(D.barrierHp * Math.min(1.45, 0.85 + wave * 0.07) * rnd(0.9, 1.15));
+    }
     barriers.push({ id: barriers.length, gateId: c.gateId != null ? c.gateId : null,
       cx: c.cx || 0, cy: c.cy || 0, w: c.w || 0, hp: hp, maxHp: hp, dead: false, flash: 0,
-      lastHit: -99, regenWarned: false });
+      lastHit: -99, regenWarned: false, regen: regen });
   }
   return { basinCx: basinCx, basinHalf: basinHalf, gates: gates, pegs: pegs, ramps: ramps, barriers: barriers };
 }
@@ -1098,13 +1115,14 @@ function update(dt) {
     b.flash = Math.max(0, b.flash - dt * 4);
     // Wer eine angeknackste Barriere liegen lässt, dem wächst sie nach:
     // Freischalten heißt dranbleiben und gezielt draufhalten.
-    if (!b.dead && D.barrierRegen > 0 && b.hp < b.maxHp && S.time - b.lastHit > 4) {
+    var bRegen = b.regen != null ? b.regen : D.barrierRegen;
+    if (!b.dead && bRegen > 0 && b.hp < b.maxHp && S.time - b.lastHit > 4) {
       if (!b.regenWarned) {
         b.regenWarned = true;
         var rbr = barrierRect(b);
         floatText(Math.max(84, Math.min(W - 84, rbr.x + rbr.w / 2)), rbr.y - 30, "🧱 wächst nach!", "#ffcc80", 14);
       }
-      b.hp = Math.min(b.maxHp, b.hp + D.barrierRegen * dt);
+      b.hp = Math.min(b.maxHp, b.hp + bRegen * dt);
     }
   });
 
