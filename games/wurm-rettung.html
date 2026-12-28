@@ -76,6 +76,12 @@
   .lvl.cur{border-color:var(--sel-line);background:var(--sel);}
   .howto{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:10px;}
   .howto span{background:var(--chip);border:2px solid var(--line);border-radius:999px;padding:5px 11px;font-weight:800;font-size:14px;}
+  .dirbar{display:none;align-items:center;justify-content:center;gap:8px;margin-top:8px;min-height:52px;flex-wrap:wrap;}
+  .dirbar.show{display:flex;}
+  .dirbar .dlbl{font-family:"Fredoka","Nunito",sans-serif;font-weight:600;font-size:16px;}
+  .dirbtn{background:var(--panel);border:3px solid var(--line);border-radius:14px;min-height:48px;padding:6px 16px;font-family:"Fredoka","Nunito",sans-serif;font-weight:600;font-size:17px;box-shadow:0 3px 0 rgba(0,0,0,.08);}
+  .dirbtn.sel{background:var(--sel);border-color:var(--sel-line);transform:translateY(-2px);}
+  .dirbtn:active{transform:translateY(1px);}
   footer{margin-top:10px;text-align:center;color:var(--muted);font-weight:700;font-size:13px;padding-bottom:6px;}
   @media (max-width:640px){
     body{padding:8px 8px max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));}
@@ -132,7 +138,7 @@
     <div class="overlay" id="ovLevels">
       <div class="card">
         <h2>Level wählen</h2>
-        <p>12 Rettungen warten auf dich!</p>
+        <p id="lvlCountText">Rettungen warten auf dich!</p>
         <div class="lvlgrid" id="lvlGrid"></div>
         <div><button class="ghostbtn" id="btnCloseLevels">✕ Schließen</button></div>
       </div>
@@ -154,14 +160,20 @@
   </div>
 
   <div class="hintbar"><span class="bulb">💡</span><span id="hintText"></span></div>
+  <div class="dirbar" id="dirbar" aria-label="Brücken-Richtung wählen">
+    <span class="dlbl">🪜 Brücke:</span>
+    <button class="dirbtn" data-dir="up">↗ Hoch</button>
+    <button class="dirbtn" data-dir="flat">→ Gerade</button>
+    <button class="dirbtn" data-dir="down">↘ Runter</button>
+  </div>
   <div class="skills" id="skills"></div>
-  <footer>Fähigkeit wählen, dann einen Wurm antippen. Stopper wieder antippen = er läuft weiter.</footer>
+  <footer>Fähigkeit wählen, dann einen Wurm antippen – der nächste Wurm wird markiert. Brücke geht ↗ hoch, → gerade und ↘ runter. Stopper wieder antippen = er läuft weiter.</footer>
 </div>
 
 <script>
 "use strict";
 /* ================= Wurm-Rettung =================
-   Lemmings-artig: Würmer laufen von allein aus der Höhle zum Zelt.
+   Würmer laufen von allein aus der Höhle zum Zelt.
    Der Spieler gibt einzelnen Würmern Fähigkeiten.            */
 var W = 960, H = 540, CELL = 6, GW = W / CELL, GH = H / CELL;
 /* Zelltypen: 0 leer, 1 Erde, 2 Stein, 3 Holz, 4 Sand, 5 dunkler Fels */
@@ -179,78 +191,153 @@ var SKILL_NAME = { stop:"Stopper", dig:"Graben", build:"Brücke", umb:"Schirm", 
 
 /* Terrain-Rechtecke: [x, y, breite, höhe, typ]  ·  Gefahren: [x,y,b,h,art] */
 var LEVELS = [
- { name:"Erste Schritte", theme:"meadow", need:4, time:90, interval:1.6, speed:1,
+ { name:"Erste Schritte", theme:"meadow", need:5, time:75, interval:1.6, speed:1,
    hint:"Die Würmer laufen von allein zum Zelt. Schau einfach zu – oder übe mit Stopper und Schirm!",
    skills:{stop:2, umb:2},
    terrain:[[0,468,960,72,T_DIRT],[396,450,84,18,T_DIRT],[480,432,84,36,T_DIRT]],
    hazards:[], spawns:[{x:72,y:468,dir:1,count:6}], goal:{x:864,y:468} },
 
- { name:"Kleine Lücke", theme:"meadow", need:5, time:100, interval:1.7, speed:1,
+ { name:"Kleine Lücke", theme:"meadow", need:6, time:90, interval:1.7, speed:1,
    hint:"Eine Lücke! Gib dem ersten Wurm kurz vor der Kante eine 🪜 Brücke – er baut eine Treppe hinüber.",
-   skills:{build:4, stop:2, umb:2},
+   skills:{build:3, stop:2, umb:2},
    terrain:[[0,438,384,102,T_DIRT],[528,438,432,102,T_DIRT],[384,516,144,24,T_DIRT]],
    hazards:[], spawns:[{x:72,y:438,dir:1,count:8}], goal:{x:852,y:438} },
 
- { name:"Hohe Wand", theme:"meadow", need:5, time:110, interval:1.7, speed:1,
+ { name:"Hohe Wand", theme:"meadow", need:6, time:100, interval:1.7, speed:1,
    hint:"Eine dicke Erdwand versperrt den Weg. Ein Wurm mit ⛏️ Graben gräbt einen Tunnel hindurch!",
-   skills:{dig:3, stop:2, puff:1},
+   skills:{dig:2, stop:2, puff:1},
    terrain:[[0,468,960,72,T_DIRT],[498,300,72,168,T_DIRT]],
    hazards:[], spawns:[{x:72,y:468,dir:1,count:8}], goal:{x:864,y:468} },
 
- { name:"Großer Fall", theme:"sunset", need:5, time:100, interval:2.2, speed:1,
+ { name:"Großer Fall", theme:"sunset", need:6, time:90, interval:2.2, speed:1,
    hint:"Von hier oben geht es tief runter! Gib jedem Wurm einen ☂️ Schirm, bevor er springt – dann schwebt er sanft.",
    skills:{umb:7, stop:1},
    terrain:[[0,468,960,72,T_DIRT],[0,186,360,282,T_DIRT]],
    hazards:[], spawns:[{x:84,y:186,dir:1,count:7}], goal:{x:864,y:468} },
 
- { name:"Stopper am Abgrund", theme:"meadow", need:5, time:110, interval:1.8, speed:1,
+ { name:"Stopper am Abgrund", theme:"meadow", need:6, time:100, interval:1.8, speed:1,
    hint:"Der erste Wurm baut die 🪜 Brücke, der zweite wird 🛑 Stopper und hält alle anderen zurück. Ist die Brücke fertig, tippe den Stopper nochmal an!",
    skills:{build:3, stop:3, umb:2},
    terrain:[[0,360,564,180,T_DIRT],[708,360,252,180,T_DIRT]],
    hazards:[[564,492,144,48,"water"]], spawns:[{x:72,y:360,dir:1,count:8}], goal:{x:864,y:360} },
 
- { name:"Zwei Wege", theme:"beach", need:6, time:110, interval:1.8, speed:1,
+ { name:"Zwei Wege", theme:"beach", need:6, time:95, interval:1.8, speed:1,
    hint:"Rechts wartet das Wasser, links steht das Zelt! Stelle einen 🛑 Stopper auf, damit alle umkehren und die Treppe hinunterlaufen.",
    skills:{stop:2, umb:2},
    terrain:[[0,468,960,72,T_SAND],[264,300,492,168,T_SAND],[216,342,48,126,T_SAND],[168,384,48,84,T_SAND],[120,426,48,42,T_SAND]],
    hazards:[[780,438,180,30,"water"]], spawns:[{x:360,y:300,dir:1,count:8}], goal:{x:66,y:468} },
 
- { name:"Wasserbecken", theme:"beach", need:6, time:120, interval:1.7, speed:1,
+ { name:"Wasserbecken", theme:"beach", need:7, time:110, interval:1.7, speed:1,
    hint:"Ein breites Wasserbecken! Erster Wurm: 🪜 Brücke. Zweiter Wurm: 🛑 Stopper. Dann den Stopper wieder loslassen.",
-   skills:{build:4, stop:3, umb:1},
+   skills:{build:3, stop:3, umb:1},
    terrain:[[0,432,372,108,T_SAND],[564,432,396,108,T_SAND]],
    hazards:[[372,462,192,78,"water"]], spawns:[{x:72,y:432,dir:1,count:9}], goal:{x:864,y:432} },
 
- { name:"Kletterwand", theme:"meadow", need:5, time:120, interval:2.0, speed:1,
+ { name:"Kletterwand", theme:"meadow", need:6, time:110, interval:2.0, speed:1,
    hint:"Diese Steinwand kann man nicht durchgraben. Gib jedem Wurm 🧗 Klettern – oben geht es über die Treppe wieder runter.",
    skills:{climb:7, umb:2, stop:1},
    terrain:[[0,468,960,72,T_DIRT],[504,186,60,282,T_STONE],[564,246,60,222,T_STONE],[624,306,60,162,T_STONE],[684,366,60,102,T_STONE],[744,426,60,42,T_STONE]],
    hazards:[], spawns:[{x:72,y:468,dir:1,count:7}], goal:{x:888,y:468} },
 
- { name:"Zeitdruck!", theme:"sunset", need:8, time:70, interval:1.25, speed:1.15,
+ { name:"Zeitdruck!", theme:"sunset", need:9, time:65, interval:1.25, speed:1.15,
    hint:"Schnell, schnell! Brücke über das Wasser, dann durch die Erdwand graben. Die Uhr tickt! ⏰",
    skills:{build:3, dig:2, stop:2, puff:1},
    terrain:[[0,438,420,102,T_DIRT],[576,438,384,102,T_DIRT],[756,306,54,132,T_DIRT]],
    hazards:[[420,468,156,72,"water"]], spawns:[{x:60,y:438,dir:1,count:10}], goal:{x:888,y:438} },
 
- { name:"Getrennte Gruppen", theme:"meadow", need:6, time:120, interval:1.9, speed:1,
+ { name:"Getrennte Gruppen", theme:"meadow", need:7, time:110, interval:1.9, speed:1,
    hint:"Zwei Gruppen, ein Zelt in der Mitte! Links ⛏️ durch die Wand graben, rechts mit ☂️ Schirm vom Berg schweben.",
    skills:{dig:2, umb:4, stop:2, puff:1},
    terrain:[[0,468,960,72,T_DIRT],[288,330,54,138,T_DIRT],[696,258,264,210,T_DIRT]],
    hazards:[], spawns:[{x:72,y:468,dir:1,count:4},{x:888,y:258,dir:-1,count:4}], goal:{x:480,y:468} },
 
- { name:"Vulkan", theme:"volcano", need:6, time:140, interval:1.8, speed:1,
+ { name:"Vulkan", theme:"volcano", need:7, time:130, interval:1.8, speed:1,
    hint:"Heiße Lava! Brücke bauen, Felsbrocken in der Mitte mit ⛏️ Graben oder 💨 Puff wegräumen – und danach die zweite Brücke bauen!",
    skills:{build:4, stop:3, dig:2, puff:2, umb:2},
    terrain:[[0,438,300,102,T_ROCK],[468,438,186,102,T_ROCK],[798,438,162,102,T_ROCK],[540,354,48,84,T_DIRT]],
    hazards:[[300,468,168,72,"lava"],[654,468,144,72,"lava"]],
    spawns:[{x:60,y:438,dir:1,count:9}], goal:{x:888,y:438} },
 
- { name:"Die große Rettung", theme:"sunset", need:9, time:160, interval:1.8, speed:1,
+ { name:"Die große Rettung", theme:"sunset", need:10, time:150, interval:1.8, speed:1,
    hint:"Alles zusammen: Brücke bauen, Stopper setzen, mit Schirm vom Berg schweben und durch die Wand graben. Du schaffst das! 🏆",
    skills:{stop:2, build:3, dig:2, umb:10, climb:3, puff:2},
    terrain:[[0,258,324,282,T_DIRT],[468,258,186,282,T_DIRT],[654,468,306,72,T_DIRT],[798,342,54,126,T_DIRT]],
-   hazards:[[324,492,144,48,"water"]], spawns:[{x:60,y:258,dir:1,count:12}], goal:{x:900,y:468} }
+   hazards:[[324,492,144,48,"water"]], spawns:[{x:60,y:258,dir:1,count:12}], goal:{x:900,y:468} },
+
+ { name:"Runter geht's!", theme:"meadow", need:7, time:100, interval:1.8, speed:1,
+   hint:"Neu: Brücke ↘ RUNTER bauen! Erst unten 🪜 Brücke wählen, dann ↘ Runter tippen und den ersten Wurm an der Kante antippen. Der zweite wird 🛑 Stopper, bis die Treppe fertig ist.",
+   skills:{build:3, stop:2, umb:1},
+   terrain:[[0,300,360,240,T_DIRT],[0,468,960,72,T_DIRT]],
+   hazards:[], spawns:[{x:72,y:300,dir:1,count:9}], goal:{x:876,y:468} },
+
+ { name:"Niedrige Decke", theme:"sunset", need:7, time:110, interval:1.7, speed:1,
+   hint:"Die Felsdecke ist zu niedrig für eine Treppe nach oben! Baue die Brücke → GERADE über das Wasser. Zweiter Wurm: 🛑 Stopper.",
+   skills:{build:3, stop:2, umb:1},
+   terrain:[[0,396,360,144,T_DIRT],[570,396,390,144,T_DIRT],[0,276,600,30,T_STONE]],
+   hazards:[[360,444,210,96,"water"]], spawns:[{x:72,y:396,dir:1,count:9}], goal:{x:876,y:396} },
+
+ { name:"Zwei Gräben", theme:"beach", need:8, time:120, interval:1.5, speed:1.05,
+   hint:"Zwei Wassergräben hintereinander! Halte die Gruppe mit einem 🛑 Stopper zurück, bis BEIDE Brücken fertig sind – sonst plumpsen die Nachzügler ins Wasser.",
+   skills:{build:4, stop:3, umb:2},
+   terrain:[[0,432,300,108,T_SAND],[444,432,216,108,T_SAND],[804,432,156,108,T_SAND]],
+   hazards:[[300,468,144,72,"water"],[660,468,144,72,"water"]],
+   spawns:[{x:60,y:432,dir:1,count:10}], goal:{x:888,y:432} },
+
+ { name:"Runter und durch", theme:"meadow", need:7, time:120, interval:1.7, speed:1,
+   hint:"Erst ↘ runter von der Klippe, dann ⛏️ durch die Erdwand. Lass den 🛑 Stopper oben stehen, bis der Weg ganz frei ist!",
+   skills:{build:3, stop:2, dig:2, puff:1},
+   terrain:[[0,288,330,252,T_DIRT],[0,468,960,72,T_DIRT],[708,330,54,138,T_DIRT]],
+   hazards:[], spawns:[{x:72,y:288,dir:1,count:9}], goal:{x:888,y:468} },
+
+ { name:"Halt! Falsche Richtung", theme:"beach", need:8, time:95, interval:1.6, speed:1.05,
+   hint:"Schnell! Die Würmer laufen in die falsche Richtung, links wartet das Wasser. Mache den ERSTEN Wurm zum 🛑 Stopper, dann drehen alle um und laufen die Treppe zum Zelt.",
+   skills:{stop:2, umb:2},
+   terrain:[[0,468,960,72,T_SAND],[300,330,360,138,T_SAND],[660,384,54,84,T_SAND],[714,438,54,30,T_SAND]],
+   hazards:[[0,438,240,30,"water"]], spawns:[{x:480,y:330,dir:-1,count:10}], goal:{x:876,y:468} },
+
+ { name:"Tunnel und Teich", theme:"meadow", need:7, time:115, interval:1.7, speed:1,
+   hint:"⛏️ Tunnel durch die dicke Wand, danach eine Brücke über den Teich. Die Gruppe wartet am besten hinter einem 🛑 Stopper, bis alles fertig ist.",
+   skills:{dig:2, build:3, stop:2, puff:1},
+   terrain:[[0,468,600,72,T_DIRT],[780,468,180,72,T_DIRT],[420,300,120,168,T_DIRT]],
+   hazards:[[600,492,180,48,"water"]], spawns:[{x:66,y:468,dir:1,count:9}], goal:{x:876,y:468} },
+
+ { name:"Klettertour", theme:"sunset", need:8, time:140, interval:1.9, speed:1,
+   hint:"Jeder Wurm braucht 🧗 Klettern für die Steinwand – ja, jeden einzeln antippen! Unten dann eine Brücke über den Teich, Gruppe mit 🛑 Stopper zurückhalten.",
+   skills:{climb:10, build:3, stop:2, umb:1},
+   terrain:[[0,468,660,72,T_DIRT],[840,468,120,72,T_DIRT],[360,240,54,228,T_STONE],[414,300,54,168,T_STONE],[468,360,54,108,T_STONE],[522,420,54,48,T_STONE]],
+   hazards:[[660,492,180,48,"water"]], spawns:[{x:66,y:468,dir:1,count:10}], goal:{x:900,y:468} },
+
+ { name:"Eilig, eilig!", theme:"sunset", need:9, time:75, interval:1.15, speed:1.25,
+   hint:"Alles schneller: Die Würmer rennen! Brücke über das Wasser, ⛏️ durch die Wand – und der 🛑 Stopper muss sitzen, bevor die Meute ankommt. ⏰",
+   skills:{build:3, dig:2, stop:2, puff:1},
+   terrain:[[0,438,396,102,T_DIRT],[576,438,384,102,T_DIRT],[756,306,54,132,T_DIRT]],
+   hazards:[[396,468,180,72,"water"]], spawns:[{x:60,y:438,dir:1,count:11}], goal:{x:888,y:438} },
+
+ { name:"Zwei Höhlen", theme:"meadow", need:8, time:130, interval:2.0, speed:1,
+   hint:"Zwei Gruppen, ein Zelt in der Mitte! Links ↘ runter bauen (plus 🛑 Stopper), rechts ⛏️ durch die Wand graben. Behalte beide Gruppen im Auge!",
+   skills:{build:3, stop:2, dig:2, umb:2, puff:1},
+   terrain:[[0,468,960,72,T_DIRT],[0,300,300,240,T_DIRT],[660,330,54,138,T_DIRT]],
+   hazards:[], spawns:[{x:72,y:300,dir:1,count:5},{x:888,y:468,dir:-1,count:5}], goal:{x:480,y:468} },
+
+ { name:"Vulkan 2", theme:"volcano", need:8, time:130, interval:1.6, speed:1.05,
+   hint:"Zwei Lava-Seen und ein Felsbrocken in der Mitte! Brücke, ⛏️ oder 💨, Brücke – und die Gruppe hinter dem 🛑 Stopper warten lassen, bis der ganze Weg steht.",
+   skills:{build:4, stop:3, dig:2, puff:2, umb:1},
+   terrain:[[0,432,270,108,T_ROCK],[462,432,198,108,T_ROCK],[846,432,114,108,T_ROCK],[540,348,48,84,T_DIRT]],
+   hazards:[[270,468,192,72,"lava"],[660,468,186,72,"lava"]],
+   spawns:[{x:60,y:432,dir:1,count:10}], goal:{x:900,y:432} },
+
+ { name:"Der lange Abstieg", theme:"sunset", need:7, time:140, interval:1.9, speed:1,
+   hint:"Zweimal ↘ runter: erst auf den Felsvorsprung, dann ins Tal. Lass den 🛑 Stopper oben stehen, bis auch die zweite Treppe fertig ist – sonst wird es auf dem Vorsprung eng!",
+   skills:{build:4, stop:2, umb:2},
+   terrain:[[0,216,300,324,T_DIRT],[540,336,120,204,T_DIRT],[0,468,960,72,T_DIRT]],
+   hazards:[], spawns:[{x:72,y:216,dir:1,count:9}], goal:{x:900,y:468} },
+
+ { name:"Die große Rettung 2", theme:"sunset", need:9, time:170, interval:1.8, speed:1.05,
+   hint:"Das Finale: ↘ runter von der Klippe, ⛏️ durch die Wand, dann → GERADE über die Lava (Decke zu niedrig!). Gruppe mit 🛑 Stopper oben warten lassen, bis der ganze Weg fertig ist. 🏆",
+   skills:{build:5, stop:3, dig:2, puff:1, umb:2, climb:2},
+   terrain:[[0,252,270,288,T_DIRT],[480,420,240,120,T_DIRT],[648,306,48,114,T_DIRT],[864,420,96,120,T_DIRT],[696,300,168,30,T_STONE]],
+   hazards:[[270,492,210,48,"water"],[720,468,144,72,"lava"]],
+   spawns:[{x:66,y:252,dir:1,count:12}], goal:{x:912,y:420} }
 ];
 
 var canvas = document.getElementById("game");
@@ -267,6 +354,8 @@ var totalWorms = 0, spawned = 0, saved = 0, lost = 0;
 var spawnQueue = [], spawnTimer = 0, timeLeft = 0, elapsed = 0;
 var playing = false, paused = false, finished = false, speedMul = 1;
 var hoverWorm = null, toastUntil = 0, shake = 0;
+var buildDir = "up", pointerPos = null;
+var DIR_ARROW = { up:"↗", flat:"→", down:"↘" };
 var starsEarned = {}; /* nur für diese Sitzung */
 var soundOn = true, audioCtx = null;
 var reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -336,7 +425,7 @@ function loadLevel(idx, showBrief){
   var maxC=0; level.spawns.forEach(function(s){ maxC=Math.max(maxC,s.count); totalWorms+=s.count; });
   for(var k=0;k<maxC;k++)
     level.spawns.forEach(function(s){ if(k<s.count) spawnQueue.push(s); });
-  spawned=0; saved=0; lost=0; spawnTimer=0.7; elapsed=0;
+  spawned=0; saved=0; lost=0; spawnTimer=0.7; elapsed=0; buildDir="up";
   timeLeft=level.time; finished=false; paused=false; playing=false; hoverWorm=null;
   drawTerrain(); buildSkillBar(); updateHud();
   $("lvlName").textContent = "Level "+(idx+1)+" · "+level.name;
@@ -398,7 +487,10 @@ function buildSkillBar(){
     b.innerHTML='<span class="ico">'+s.ico+'</span><span class="lbl">'+s.lbl+'</span><span class="cnt">0</span>';
     b.addEventListener("click",function(){
       selected=s.id; refreshSkillBar(); beep(700,700,0.05,"sine",0.05);
-      setHint(s.ico+" "+s.lbl+" gewählt – jetzt einen Wurm antippen!");
+      if(s.id==="build")
+        setHint("🪜 Brücke "+DIR_ARROW[buildDir]+" – Richtung oben wählen (↗ hoch, → gerade, ↘ runter), dann einen Wurm kurz vor der Kante antippen!");
+      else
+        setHint(s.ico+" "+s.lbl+" gewählt – jetzt einen Wurm antippen!");
     });
     bar.appendChild(b);
   });
@@ -410,7 +502,15 @@ function refreshSkillBar(){
     b.classList.toggle("sel", selected===s.id);
     b.classList.toggle("empty", (skillsLeft[s.id]||0)<=0);
     b.querySelector(".cnt").textContent = skillsLeft[s.id]||0;
+    if(s.id==="build") b.querySelector(".lbl").textContent = "Brücke "+DIR_ARROW[buildDir];
   });
+  var bar=$("dirbar");
+  if(bar){
+    bar.classList.toggle("show", selected==="build");
+    var btns=bar.querySelectorAll(".dirbtn");
+    for(var i=0;i<btns.length;i++)
+      btns[i].classList.toggle("sel", btns[i].getAttribute("data-dir")===buildDir);
+  }
 }
 function setHint(txt){ $("hintText").textContent=txt; }
 function toast(txt){
@@ -535,7 +635,7 @@ function digStep(w){
   /* Tunnel fertig? Erst wenn weiter vorne keine Erde mehr im Weg ist.
      (Der gerade gegrabene Bereich ist immer frei – der zählt nicht.) */
   var moreDirt=false;
-  for(var qx=w.x+w.dir*26; w.dir>0 ? qx<=w.x+52 : qx>=w.x-52; qx+=4){
+  for(var qx=w.x+w.dir*26; w.dir>0 ? qx<=w.x+52 : qx>=w.x-52; qx+=w.dir*4){
     var qt1=cellAt(qx,w.y-8), qt2=cellAt(qx,w.y-22);
     if(qt1===T_DIRT||qt1===T_SAND||qt2===T_DIRT||qt2===T_SAND){ moreDirt=true; break; }
   }
@@ -545,7 +645,7 @@ function digStep(w){
   }
 }
 function placePlank(w){
-  var x0=w.x+w.dir*2, x1=w.x+w.dir*22, top=w.y-6;
+  var x0=w.x+w.dir*2, x1=w.x+w.dir*22, top=(w.buildDir==="down" ? w.y : w.y-6);
   for(var px=Math.min(x0,x1); px<=Math.max(x0,x1); px+=3)
     for(var py=top; py<top+12; py+=3)
       if(cellAt(px,py)===0) setCell(px,py,T_WOOD);
@@ -563,12 +663,28 @@ function updateWorm(w, dt){
     tryMove(w, dt, speed);
   }
   else if(w.state==="build"){
-    if(solid(w.x+w.dir*13, w.y-26)){
+    var slope = w.buildDir==="up" ? -1/3 : (w.buildDir==="down" ? 1/3 : 0);
+    var belowCell = cellAt(w.x+w.dir*28, w.y+10);
+    var groundAhead = belowCell>0 && belowCell!==T_WOOD;
+    if(w.buildDir==="down" && !w.buildStarted && groundAhead){
+      /* Noch Boden unter den Füßen: erst bis zur Kante laufen, dann absteigen */
+      if(solid(w.x+w.dir*13, w.y-20)){
+        w.state="walk"; w.dir*=-1;
+        floater(w.x,w.y-48,"🪜 Wand im Weg!","#7c4f2b");
+      } else {
+        w.x += w.dir*34*level.speed*dt;
+      }
+    } else if(w.buildDir==="down" && w.buildStarted && groundAhead && solid(w.x+w.dir*28, w.y+22)){
+      /* Unterer Boden erreicht: Treppe fertig, normal weiterlaufen */
+      w.state="walk";
+      floater(w.x,w.y-48,"🪜 Unten angekommen!","#7c4f2b");
+    } else if(w.buildDir!=="down" && solid(w.x+w.dir*13, w.y-26)){
       w.state="walk"; w.dir*=-1;
-      floater(w.x,w.y-48,"🪜 Wand im Weg!","#7c4f2b");
+      floater(w.x,w.y-48,"🪜 Decke/Wand im Weg!","#7c4f2b");
     } else {
-      var step=45*level.speed*dt;
-      w.x += w.dir*step; w.y -= step/3; w.buildAcc += step;
+      if(w.buildDir==="down" && !w.buildStarted){ w.buildStarted=true; placePlank(w); }
+      var step=34*level.speed*dt;
+      w.x += w.dir*step; w.y += slope*step; w.buildAcc += step;
       if(w.buildAcc>=18){
         w.buildAcc-=18; w.buildSteps--;
         burst(w.x, w.y, "#c98d52", 3, 35);
@@ -657,7 +773,11 @@ function applySkill(w){
     else { w.state="dig"; w.digTimer=0; w.digging=false; }
   } else if(id==="build"){
     if(!grounded){ ok=false; msg="🪜 Brücke bauen geht nur auf dem Boden."; }
-    else { w.state="build"; w.buildSteps=16; w.buildAcc=0; placePlank(w); }
+    else {
+      w.state="build"; w.buildSteps=16; w.buildAcc=0;
+      w.buildDir=buildDir; w.buildStarted=(buildDir!=="down");
+      if(buildDir!=="down") placePlank(w);
+    }
   } else if(id==="umb"){
     if(w.floater){ ok=false; msg="☂️ Dieser Wurm hat schon einen Schirm!"; }
     else { w.floater=true; /* Stopper bleibt stehen, auch mit Schirm */ }
@@ -695,7 +815,7 @@ function applySkill(w){
   refreshSkillBar(); sndAssign();
   burst(w.x, w.y-30, "#ffd93d", 8, 60);
   var ico=""; SKILLS.forEach(function(s){ if(s.id===id) ico=s.ico; });
-  floater(w.x, w.y-56, ico+" "+SKILL_NAME[id]+"!", "#17352b");
+  floater(w.x, w.y-56, ico+" "+SKILL_NAME[id]+(id==="build"?" "+DIR_ARROW[buildDir]:"")+"!", "#17352b");
 }
 
 /* ---------- Spiel-Logik ---------- */
@@ -719,7 +839,7 @@ function endLevel(win, reason){
   $("endSub").textContent = reason || (win ? "Alle sind sicher im Zelt. Tolle Rettung!" : "Versuch es gleich nochmal – du schaffst das!");
   $("btnNext").style.display = (win && levelIdx<LEVELS.length-1) ? "" : "none";
   if(win && levelIdx===LEVELS.length-1)
-    $("endSub").textContent="🏆 Du hast ALLE 12 Level geschafft! Du bist ein echter Wurm-Retter!";
+    $("endSub").textContent="🏆 Du hast ALLE "+LEVELS.length+" Level geschafft! Du bist ein echter Wurm-Retter!";
   setTimeout(function(){ $("ovEnd").classList.add("show"); }, win?650:350);
 }
 function checkEnd(){
@@ -957,12 +1077,28 @@ function drawWorm(w,t){
     }
   }
   ctx.restore();
-  /* Auswahl-Ring */
+  /* Auswahl-Ring + Blase mit gewählter Fähigkeit am nächsten Wurm */
   if(hoverWorm===w && playing && !paused){
     ctx.save();
     ctx.strokeStyle="#ff8a3d"; ctx.lineWidth=3.4;
     ctx.setLineDash([7,6]); ctx.lineDashOffset=-t*26;
     ctx.beginPath(); ctx.arc(w.x,w.y-15,27+Math.sin(t*6)*2,0,6.29); ctx.stroke();
+    ctx.setLineDash([]);
+    var ico=""; SKILLS.forEach(function(s){ if(s.id===selected) ico=s.ico; });
+    if(selected==="build") ico+=DIR_ARROW[buildDir];
+    ctx.font="20px Nunito, sans-serif";
+    var bw=Math.max(38, ctx.measureText(ico).width+18);
+    var bx=clamp(w.x-bw/2,4,W-bw-4), by=Math.max(4,w.y-92);
+    ctx.fillStyle="rgba(255,255,255,.95)";
+    ctx.strokeStyle="#ff8a3d"; ctx.lineWidth=2.6;
+    ctx.beginPath();
+    if(ctx.roundRect) ctx.roundRect(bx,by,bw,34,12); else ctx.rect(bx,by,bw,34);
+    ctx.fill(); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(w.x-7,by+33); ctx.lineTo(w.x+7,by+33); ctx.lineTo(w.x,by+43);
+    ctx.closePath(); ctx.fill();
+    ctx.textAlign="center"; ctx.textBaseline="middle";
+    ctx.fillText(ico, bx+bw/2, by+18);
     ctx.restore();
   }
 }
@@ -1017,6 +1153,7 @@ function loop(ts){
   floaters.forEach(function(f){ f.t+=dt; });
   floaters=floaters.filter(function(f){return f.t<1.5;});
   if(toastUntil && performance.now()>toastUntil){ toastUntil=0; setHint(level.hint); }
+  hoverWorm = (pointerPos && playing && !paused && !finished) ? nearestWorm(pointerPos,76) : null;
   draw(ts/1000);
 }
 
@@ -1036,9 +1173,9 @@ function nearestWorm(p, maxDist){
 }
 canvas.addEventListener("pointerdown",function(e){
   e.preventDefault();
+  var p=canvasPos(e); pointerPos=p;
   if(!playing || paused || finished) return;
-  var p=canvasPos(e);
-  var w=nearestWorm(p,44);
+  var w=nearestWorm(p,60);
   if(w){ applySkill(w); hoverWorm=w; }
   else{
     burst(p.x,p.y,"#ffffff",5,40);
@@ -1046,9 +1183,9 @@ canvas.addEventListener("pointerdown",function(e){
   }
 });
 canvas.addEventListener("pointermove",function(e){
-  if(e.pointerType==="touch") return;
-  hoverWorm = (playing&&!paused) ? nearestWorm(canvasPos(e),52) : null;
+  pointerPos=canvasPos(e);
 });
+canvas.addEventListener("pointerleave",function(){ pointerPos=null; });
 canvas.addEventListener("contextmenu",function(e){ e.preventDefault(); });
 
 /* ---------- Knöpfe ---------- */
@@ -1072,7 +1209,17 @@ $("btnRetry").addEventListener("click",function(){ loadLevel(levelIdx,false); st
 $("btnNext").addEventListener("click",function(){
   if(levelIdx<LEVELS.length-1) loadLevel(levelIdx+1,true);
 });
+var dirBtns=document.querySelectorAll("#dirbar .dirbtn");
+for(var dbi=0;dbi<dirBtns.length;dbi++){
+  dirBtns[dbi].addEventListener("click",function(){
+    buildDir=this.getAttribute("data-dir");
+    selected="build"; refreshSkillBar(); beep(700,700,0.05,"sine",0.05);
+    var nm = buildDir==="up" ? "↗ hoch" : (buildDir==="down" ? "↘ runter" : "→ gerade");
+    setHint("🪜 Brücke "+nm+" – jetzt einen Wurm kurz vor der Kante antippen!");
+  });
+}
 function openLevels(){
+  $("lvlCountText").textContent = LEVELS.length+" Rettungen warten auf dich!";
   if(playing&&!finished){ paused=true; $("btnPause").textContent="▶️"; }
   var gridEl=$("lvlGrid"); gridEl.innerHTML="";
   LEVELS.forEach(function(lv,i){
@@ -1108,6 +1255,11 @@ document.addEventListener("keydown",function(e){
   }
   else if(e.key==="r"||e.key==="R"){ loadLevel(levelIdx,false); startPlay(); }
   else if(e.key==="f"||e.key==="F"){ $("btnSpeed").click(); }
+  else if(e.key==="ArrowUp"||e.key==="ArrowRight"||e.key==="ArrowDown"){
+    e.preventDefault();
+    buildDir = e.key==="ArrowUp" ? "up" : (e.key==="ArrowDown" ? "down" : "flat");
+    selected="build"; refreshSkillBar();
+  }
 });
 document.addEventListener("visibilitychange",function(){
   if(document.hidden && playing && !finished){ paused=true; $("btnPause").textContent="▶️"; }
