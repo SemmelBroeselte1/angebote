@@ -31,6 +31,11 @@
   .bar{height:16px;background:#e2e8f0;border-radius:99px;overflow:hidden;border:2px solid #fff}
   .bar>div{height:100%;width:0;background:linear-gradient(90deg,#facc15,#f97316);border-radius:99px;transition:width .5s}
   #continueBtn{width:100%;margin-top:12px;background:linear-gradient(180deg,#4ade80,#16a34a);color:#fff;font-size:20px;font-weight:900;border-radius:16px;padding:12px;box-shadow:0 5px 0 #15803d}
+  .modeRow{display:flex;gap:8px;margin-top:12px}
+  .modeBtn{flex:1;border-radius:14px;padding:10px 6px;font-size:16px;font-weight:900;background:#e2e8f0;color:#475569;box-shadow:0 3px 0 #cbd5e1}
+  .modeBtn.on{background:linear-gradient(180deg,#38bdf8,#0284c7);color:#fff;box-shadow:0 3px 0 #075985}
+  .modeBtn.on.proOn{background:linear-gradient(180deg,#a855f7,#7e22ce);box-shadow:0 3px 0 #581c87}
+  .modeDesc{margin:8px 2px 0;font-size:13.5px;font-weight:700;color:#0369a1;text-align:center;line-height:1.3}
   details.how{background:rgba(255,255,255,.85);border:3px solid #fff;border-radius:20px;padding:10px 14px;margin-bottom:16px;box-shadow:0 8px 20px rgba(3,105,161,.15)}
   details.how summary{font-weight:900;font-size:17px;cursor:pointer;min-height:32px;display:flex;align-items:center}
   details.how li{margin:7px 0;font-weight:600;line-height:1.35}
@@ -57,7 +62,9 @@
   .scoreBox b{font-size:19px;display:block;line-height:1.05}
   .scoreBox span{font-size:11px;font-weight:800;color:#0284c7}
   .goalBar{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.88);border-radius:14px;padding:6px 12px;font-weight:900;font-size:15px;box-shadow:0 3px 0 rgba(3,105,161,.25)}
-  #goalText{flex:1;min-width:0}
+  #goalText{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #proBtn{flex:0 0 auto;border-radius:99px;padding:5px 11px;font-size:13.5px;font-weight:900;background:#e2e8f0;color:#475569;min-height:32px}
+  #proBtn.on{background:linear-gradient(180deg,#a855f7,#7e22ce);color:#fff}
   #timerText{font-variant-numeric:tabular-nums}
   #timerText.urgent{color:#dc2626;animation:pulse .6s infinite}
   .ceilDots{display:flex;gap:3px;align-items:center}
@@ -107,6 +114,11 @@
     <div class="progressTop"><span>⭐ Deine Sterne</span><span id="starTotal">0 / 150</span></div>
     <div class="bar"><div id="starBar"></div></div>
     <button id="continueBtn">▶ Weiter geht’s</button>
+    <div class="modeRow" role="group" aria-label="Spielmodus">
+      <button class="modeBtn" id="modeNormalBtn" aria-pressed="true">😊 Normal</button>
+      <button class="modeBtn" id="modeProBtn" aria-pressed="false">🏆 Pro</button>
+    </div>
+    <p class="modeDesc" id="modeDesc">Mit Ziel-Linie: Du siehst genau, wo die Blase landet.</p>
   </div>
   <details class="how">
     <summary>❓ So geht’s</summary>
@@ -117,6 +129,7 @@
       <li>⇄ Mit <b>Tauschen</b> wechselst du die nächste Blase nach vorne.</li>
       <li>💣 Die <b>Bombe</b> sprengt alles um sich herum. 🌈 Die <b>Regenbogen-Blase</b> passt zu jeder Farbe.</li>
       <li>🎯 Jedes Level hat ein Ziel: alle Blasen weg, Punkte sammeln oder gegen die Zeit.</li>
+      <li>🏆 Im <b>Pro-Modus</b> gibt es <b>keine Ziel-Linie</b> – du siehst nur die kurze Richtung an der Kanone und musst selbst einschätzen, wo die Blase landet. Die Kanone bewegt sich dafür extra ruhig und fein.</li>
     </ul>
   </details>
   <div id="worlds"></div>
@@ -136,6 +149,7 @@
     <span id="goalText">🎯 Alle Blasen weg!</span>
     <span id="timerText"></span>
     <span class="ceilDots" id="ceilDots" title="Schüsse, bis die Decke sinkt"></span>
+    <button id="proBtn" aria-pressed="false" title="Pro-Modus: ohne Ziel-Linie">😊 Normal</button>
   </div>
   <div id="stageWrap">
     <canvas id="game" width="440" height="660" aria-label="Spielfeld: Finger ziehen zum Zielen, loslassen zum Schießen"></canvas>
@@ -194,7 +208,7 @@ function levelConfig(n){
 
 /* ================= Fortschritt ================= */
 var SAVE_KEY="blasen-werfer-v1";
-var save={unlocked:1,stars:{},best:{},sound:true};
+var save={unlocked:1,stars:{},best:{},sound:true,pro:false};
 try{var raw=localStorage.getItem(SAVE_KEY);if(raw){var p=JSON.parse(raw);if(p&&typeof p==="object")save=Object.assign(save,p);}}catch(e){}
 function persist(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(save));}catch(e){}}
 
@@ -238,7 +252,7 @@ var canvas=document.getElementById("game"),ctx=canvas.getContext("2d");
 (function(){var dpr=Math.min(2,window.devicePixelRatio||1);canvas.width=W*dpr;canvas.height=H*dpr;ctx.scale(dpr,dpr);})();
 
 var cfg=null,grid=new Map(),ceilingY=CEIL_START,ceilingTarget=null;
-var current=null,next=null,projectile=null,angle=0,aiming=false;
+var current=null,next=null,projectile=null,angle=0,targetAngle=0,aiming=false;
 var score=0,shots=0,shotsSinceDrop=0,state="map"; /* playing|dropping|won|lost|paused */
 var timeLeft=0,lastTick=0,particles=[],falling=[],floaters=[],shake=0,filledAtStart=0,pointsTarget=0;
 var decor=[];
@@ -320,7 +334,7 @@ var $=function(id){return document.getElementById(id);};
 function startLevel(n){
   cfg=levelConfig(n);grid=buildGrid(cfg);
   ceilingY=CEIL_START;ceilingTarget=null;score=0;shots=0;shotsSinceDrop=0;
-  projectile=null;particles=[];falling=[];floaters=[];angle=0;shake=0;
+  projectile=null;particles=[];falling=[];floaters=[];angle=0;targetAngle=0;aiming=false;shake=0;
   filledAtStart=grid.size;
   pointsTarget=Math.round(filledAtStart*8/10)*10;
   timeLeft=cfg.timeLimit;state="playing";
@@ -363,6 +377,7 @@ function updateHint(){
   var h=$("hint");
   if(current&&current.sp==="bomb")h.innerHTML="💣 <b>Bombe!</b> Sprengt alles<br>um sich herum!";
   else if(current&&current.sp==="rainbow")h.innerHTML="🌈 <b>Regenbogen!</b><br>Passt zu jeder Farbe!";
+  else if(save.pro)h.innerHTML="🏆 <b>Pro-Modus</b><br>Ohne Ziel-Linie!";
   else h.innerHTML="👆 Ziehen = zielen<br>Loslassen = schießen!";
 }
 
@@ -708,8 +723,18 @@ function draw(t){
   if(shake>0){ctx.translate((Math.random()-0.5)*shake,(Math.random()-0.5)*shake);}
   drawBackground(t);
   drawDanger(t);
-  /* Ziel-Linie + Geister-Blase */
-  if(state==="playing"&&current&&!projectile){
+  /* Pro: nur kurze Richtung an der Kanone, kein Landeplatz.
+     Normal: Ziel-Linie + Geister-Blase wie bisher. */
+  if(state==="playing"&&current&&!projectile&&save.pro){
+    var m=muzzle(),dx=Math.sin(angle),dy=-Math.cos(angle);
+    ctx.save();ctx.lineCap="round";
+    for(var i=1;i<=3;i++){
+      var d=14+i*17;
+      ctx.globalAlpha=0.95-i*0.24;ctx.fillStyle="#fff";
+      ctx.beginPath();ctx.arc(m.x+dx*d,m.y+dy*d,5.2-i*0.9,0,6.29);ctx.fill();
+    }
+    ctx.restore();
+  }else if(state==="playing"&&current&&!projectile){
     var sim=simulate();
     ctx.save();
     ctx.strokeStyle="rgba(255,255,255,.95)";ctx.lineWidth=4;ctx.lineCap="round";
@@ -754,6 +779,17 @@ function frame(t){
   var dt=Math.min(0.05,lastTick?(t-lastTick)/1000:0.016);lastTick=t;
   if(!cfg||$("gameScreen").classList.contains("hidden"))return;
   if(shake>0)shake=Math.max(0,shake-dt*26);
+  /* Kanone gleitet ruhig zum Zielwinkel statt jedem Finger-Wackeln zu folgen.
+     Pro: langsamer + feiner. Geschossen wird immer in die sichtbare Richtung. */
+  if(state==="playing"){
+    var diff=targetAngle-angle;
+    if(Math.abs(diff)<0.0004)angle=targetAngle;
+    else{
+      var tau=save.pro?0.16:0.07,maxSpeed=save.pro?1.9:3.6;
+      var step=diff*(1-Math.exp(-dt/tau)),cap=maxSpeed*dt;
+      angle+=Math.max(-cap,Math.min(cap,step));
+    }
+  }
   /* Zeit-Ziel */
   if(state==="playing"&&cfg.goal==="time"){
     var before=Math.ceil(timeLeft);timeLeft-=dt;
@@ -794,7 +830,7 @@ function pointerPos(e){
 }
 function aimAt(p){
   var a=Math.atan2(p.x-CANNON.x,-(p.y-CANNON.y));
-  angle=Math.max(-1.25,Math.min(1.25,a));
+  targetAngle=Math.max(-1.25,Math.min(1.25,a));
 }
 canvas.addEventListener("pointerdown",function(e){
   e.preventDefault();audio();
@@ -806,7 +842,9 @@ canvas.addEventListener("pointermove",function(e){
   if(!aiming)return;e.preventDefault();aimAt(pointerPos(e));
 });
 canvas.addEventListener("pointerup",function(e){
-  if(!aiming)return;aiming=false;e.preventDefault();aimAt(pointerPos(e));shoot();
+  if(!aiming)return;aiming=false;e.preventDefault();
+  /* Kein letzter Sprung beim Loslassen: Schuss geht in die angezeigte Richtung. */
+  shoot();
 });
 canvas.addEventListener("pointercancel",function(){aiming=false;});
 canvas.addEventListener("contextmenu",function(e){e.preventDefault();});
@@ -814,7 +852,7 @@ canvas.addEventListener("contextmenu",function(e){e.preventDefault();});
 var aimTimer=null;
 function holdAim(dir){
   var step=function(){if(state==="playing"&&!projectile)
-    angle=Math.max(-1.25,Math.min(1.25,angle+dir*0.045));};
+    targetAngle=Math.max(-1.25,Math.min(1.25,targetAngle+dir*0.026));};
   step();clearInterval(aimTimer);aimTimer=setInterval(step,45);
 }
 [["aimLeft",-1],["aimRight",1]].forEach(function(pair){
@@ -826,8 +864,8 @@ function holdAim(dir){
 $("swapBtn").addEventListener("click",function(){audio();swap();});
 document.addEventListener("keydown",function(e){
   if($("gameScreen").classList.contains("hidden"))return;
-  if(e.key==="ArrowLeft"){angle=Math.max(-1.25,angle-0.05);e.preventDefault();}
-  else if(e.key==="ArrowRight"){angle=Math.min(1.25,angle+0.05);e.preventDefault();}
+  if(e.key==="ArrowLeft"){targetAngle=Math.max(-1.25,targetAngle-0.032);e.preventDefault();}
+  else if(e.key==="ArrowRight"){targetAngle=Math.min(1.25,targetAngle+0.032);e.preventDefault();}
   else if(e.key===" "||e.key==="Enter"){audio();shoot();e.preventDefault();}
   else if(e.key==="c"||e.key==="C"||e.key==="Shift"){swap();}
   else if(e.key==="Escape"){pauseGame();}
@@ -847,6 +885,30 @@ function updateSoundBtn(){$("soundBtn").textContent=save.sound?"🔊":"🔇";}
 $("soundBtn").addEventListener("click",function(){
   save.sound=!save.sound;persist();updateSoundBtn();if(save.sound)SFX.click();
 });
+
+/* ---------- Normal / Pro ---------- */
+function updateModeUI(){
+  var pro=!!save.pro;
+  $("modeNormalBtn").className="modeBtn"+(pro?"":" on");
+  $("modeNormalBtn").setAttribute("aria-pressed",String(!pro));
+  $("modeProBtn").className="modeBtn"+(pro?" on proOn":"");
+  $("modeProBtn").setAttribute("aria-pressed",String(pro));
+  $("modeDesc").textContent=pro
+    ?"🏆 Pro: Keine Ziel-Linie, kein Landeplatz – nur die kurze Richtung an der Kanone. Ruhig und fein zielen!"
+    :"Mit Ziel-Linie: Du siehst genau, wo die Blase landet.";
+  var pb=$("proBtn");
+  pb.textContent=pro?"🏆 Pro":"😊 Normal";
+  pb.className=pro?"on":"";
+  pb.setAttribute("aria-pressed",String(pro));
+  if(cfg)updateHint();
+}
+function setPro(pro){
+  if(!!save.pro===pro)return;
+  save.pro=pro;persist();updateModeUI();SFX.click();
+}
+$("modeNormalBtn").addEventListener("click",function(){audio();setPro(false);});
+$("modeProBtn").addEventListener("click",function(){audio();setPro(true);});
+$("proBtn").addEventListener("click",function(){audio();setPro(!save.pro);});
 
 /* ---------- Levelkarte ---------- */
 function showMap(){
@@ -887,11 +949,12 @@ var resetArmed=false;
 $("resetBtn").addEventListener("click",function(){
   if(!resetArmed){resetArmed=true;this.textContent="⚠️ Wirklich alles löschen? Nochmal tippen!";
     var self=this;setTimeout(function(){resetArmed=false;self.textContent="Fortschritt löschen";},3500);return;}
-  save={unlocked:1,stars:{},best:{},sound:save.sound};persist();resetArmed=false;
+  save={unlocked:1,stars:{},best:{},sound:save.sound,pro:save.pro};persist();resetArmed=false;
   this.textContent="Fortschritt löschen";renderMap();
 });
 
 updateSoundBtn();
+updateModeUI();
 renderMap();
 </script>
 </body>
