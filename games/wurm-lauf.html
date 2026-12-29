@@ -65,20 +65,34 @@
   .chip.weapon.pop{animation:chipPop .65s ease}
   @keyframes chipPop{0%{transform:scale(1)}35%{transform:scale(1.28) rotate(-2deg)}70%{transform:scale(1.12) rotate(1.5deg)}100%{transform:scale(1)}}
   /* ---------- Waffen-Upgrade-Banner ---------- */
-  #upgradeBanner{
-    position:absolute;left:50%;top:34%;z-index:8;pointer-events:none;text-align:center;
-    transform:translate(-50%,-50%) scale(.6) rotate(-3deg);opacity:0;
-    background:linear-gradient(180deg,#fffdf4,#e0f2fe);border:5px solid #38bdf8;border-radius:24px;
-    padding:14px 26px 16px;box-shadow:0 16px 40px rgba(0,0,0,.45);width:min(88%,400px);
-    transition:opacity .2s,transform .28s cubic-bezier(.2,1.6,.4,1);
+  /* Sammel-Popups (Power-up + Waffen-Upgrade): klein, durchsichtig, oben am
+     Rand unter der HUD – Weg und Tore bleiben frei sichtbar. Die genaue
+     Oberkante setzt das JS passend zur HUD-Hoehe. */
+  #powerPopup{
+    position:absolute;left:50%;top:118px;z-index:7;pointer-events:none;
+    transform:translate(-50%,-6px);opacity:0;
+    background:rgba(8,35,25,.55);color:#fff;border:1.5px solid rgba(255,255,255,.45);
+    border-radius:999px;padding:5px 14px;max-width:94%;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis;
+    font-family:"Fredoka",sans-serif;font-weight:700;font-size:15px;line-height:1.25;
+    text-shadow:0 1px 3px rgba(0,0,0,.6);backdrop-filter:blur(2px);
+    transition:opacity .18s,transform .18s;
   }
-  #upgradeBanner.show{opacity:1;transform:translate(-50%,-50%) scale(1) rotate(-1deg)}
-  #upgradeBanner .ubKicker{font-family:"Fredoka",sans-serif;font-weight:700;font-size:15px;letter-spacing:1.5px;color:#b45309}
-  #upgradeBanner .ubIcon{font-size:54px;line-height:1.1}
-  #upgradeBanner .ubName{font-family:"Fredoka",sans-serif;font-weight:700;font-size:clamp(24px,6.5vw,34px);color:#14532d;line-height:1.1}
-  #upgradeBanner .ubStars{font-size:26px;letter-spacing:4px;color:#f59e0b;text-shadow:0 2px 0 rgba(0,0,0,.15)}
-  #upgradeBanner .ubPower{font-weight:900;font-size:17px;color:#075985;margin-top:2px}
-  #upgradeBanner .ubEffect{font-weight:800;font-size:14px;color:#475569}
+  #powerPopup.show{opacity:1;transform:translate(-50%,0)}
+  #upgradeBanner{
+    position:absolute;left:50%;top:118px;z-index:8;pointer-events:none;text-align:center;
+    transform:translate(-50%,-6px) scale(.92);opacity:0;
+    background:rgba(255,253,244,.82);border:3px solid #38bdf8;border-radius:18px;
+    padding:7px 18px 9px;box-shadow:0 8px 22px rgba(0,0,0,.3);width:min(92%,380px);
+    backdrop-filter:blur(2px);
+    transition:opacity .18s,transform .22s cubic-bezier(.2,1.6,.4,1);
+  }
+  #upgradeBanner.show{opacity:1;transform:translate(-50%,0) scale(1)}
+  #upgradeBanner .ubKicker{font-family:"Fredoka",sans-serif;font-weight:700;font-size:12px;letter-spacing:1.5px;color:#b45309}
+  #upgradeBanner .ubName{font-family:"Fredoka",sans-serif;font-weight:700;font-size:21px;color:#14532d;line-height:1.15}
+  #upgradeBanner .ubStars{font-size:17px;letter-spacing:3px;color:#f59e0b}
+  #upgradeBanner .ubPower{font-weight:900;font-size:14.5px;color:#075985}
+  #upgradeBanner .ubEffect{font-weight:800;font-size:12.5px;color:#475569}
   @media(prefers-reduced-motion:reduce){
     .chip.weapon.pop{animation:none}
     #upgradeBanner{transition:opacity .2s}
@@ -211,6 +225,7 @@
   </div>
 
   <div id="toast" aria-live="polite"></div>
+  <div id="powerPopup" aria-live="polite"></div>
   <div id="upgradeBanner" aria-live="polite"></div>
   <button class="steer" id="btnLeft" aria-label="Nach links laufen">◀</button>
   <button class="steer" id="btnRight" aria-label="Nach rechts laufen">▶</button>
@@ -583,7 +598,7 @@ function sfx(name){
 
 /* ---------- HUD / Toast ---------- */
 var el={};
-["levelPill","countNum","weaponChip","strengthChip","recordChip","shieldChip","starChip","diffChip","effectChip","comboChip","progressBar","toast","hint","overlay","card","soundBtn","upgradeBanner","grenadeBtn","bucketBtn","grenadeCount","bucketCount"].forEach(function(id){el[id]=document.getElementById(id);});
+["hud","powerPopup","levelPill","countNum","weaponChip","strengthChip","recordChip","shieldChip","starChip","diffChip","effectChip","comboChip","progressBar","toast","hint","overlay","card","soundBtn","upgradeBanner","grenadeBtn","bucketBtn","grenadeCount","bucketCount"].forEach(function(id){el[id]=document.getElementById(id);});
 function updateHUD(){
   el.levelPill.textContent="Level "+level;
   el.countNum.textContent=fmt(Math.max(0,count));
@@ -619,22 +634,30 @@ function toast(msg,ms){
   clearTimeout(toastTimer);
   toastTimer=setTimeout(function(){el.toast.classList.remove("show");},ms||1400);
 }
+/* Kleines Sammel-Popup oben am Rand: kurz und durchsichtig, damit Weg/Tore frei bleiben */
+function popupTop(){return (el.hud.offsetHeight+6)+"px";}
+var powerTimer=0;
+function powerPopup(msg){
+  el.powerPopup.textContent=msg;
+  el.powerPopup.style.top=popupTop();
+  el.powerPopup.classList.add("show");
+  clearTimeout(powerTimer);
+  powerTimer=setTimeout(function(){el.powerPopup.classList.remove("show");},1150);
+}
 var upgradeTimer=0;
 function showUpgradeBanner(oldIdx,newIdx){
   var w=WEAPONS[newIdx];
   el.upgradeBanner.style.borderColor=w.color;
+  el.upgradeBanner.style.top=popupTop();
   el.upgradeBanner.innerHTML=
     '<div class="ubKicker">⬆️ WAFFEN-UPGRADE!</div>'+
-    '<div class="ubIcon">'+w.icon+'</div>'+
-    '<div class="ubName">'+w.name+'</div>'+
-    '<div class="ubStars">'+weaponStars(newIdx)+'</div>'+
+    '<div class="ubName">'+w.icon+' '+w.name+' <span class="ubStars">'+weaponStars(newIdx)+'</span></div>'+
     '<div class="ubPower">Stufe '+(oldIdx+1)+' → '+(newIdx+1)+'/'+WEAPONS.length+' · Kraft ×'+fmtX(WEAPONS[oldIdx].power)+' → ×'+fmtX(w.power)+'</div>'+
-    (w.effect?'<div class="ubEffect">'+w.effect+' · Pistole am Anführer ist jetzt größer!</div>'
-             :'<div class="ubEffect">Pistole am Anführer ist jetzt größer!</div>');
+    (w.effect?'<div class="ubEffect">'+w.effect+'</div>':'');
   el.upgradeBanner.classList.add("show");
   el.weaponChip.classList.remove("pop");void el.weaponChip.offsetWidth;el.weaponChip.classList.add("pop");
   clearTimeout(upgradeTimer);
-  upgradeTimer=setTimeout(function(){el.upgradeBanner.classList.remove("show");},2600);
+  upgradeTimer=setTimeout(function(){el.upgradeBanner.classList.remove("show");},1700);
 }
 function floatText(x,y,text,color){
   floats.push({x:x,y:y,text:text,color:color||"#fff",t:0});
@@ -1203,26 +1226,24 @@ function applyCard(o){
     sfx("power");
   }else{
     var v=o.value*(doubleStar?2:1);doubleStar=false;
-    count+=v;toast("🪱 +"+fmt(v)+" Kämpfer-Würmer!");
+    count+=v;powerPopup("🪱 +"+fmt(v)+" Kämpfer-Würmer");
     floatText(c.x,c.y-120,"+"+fmt(v)+" 🪱","#bbf7d0");sfx("good");
   }
   updateHUD();
 }
 function applyPower(e,viaMagnet){
-  var c=troopCenter(),pre=viaMagnet?"🧲 Magnet! ":"";
-  if(e.kind==="star"){doubleStar=true;toast(pre+"⭐ Nächstes Plus-Tor zählt doppelt!");}
-  else if(e.kind==="shield"){shield=true;toast(pre+"🛡️ Schild bereit – schützt vor Minus!");}
+  var pre=viaMagnet?"🧲 ":"";
+  if(e.kind==="star"){doubleStar=true;powerPopup(pre+"⭐ Nächstes Plus-Tor ×2");}
+  else if(e.kind==="shield"){shield=true;powerPopup(pre+"🛡️ Schild bereit");}
   else if(e.kind==="heal"){
     var heal=Math.max(12,Math.round(count*0.18));count+=heal;
-    toast(pre+"💚 Heilung! +"+fmt(heal)+" Würmer");
-    floatText(c.x,c.y-115,"💚 +"+fmt(heal),"#bbf7d0");
+    powerPopup(pre+"💚 Heilung +"+fmt(heal)+" Würmer");
   }
-  else if(e.kind==="magnet"){magnet+=2;toast(pre+"🧲 Magnet! Zieht die nächsten 2 Power-ups heran");}
-  else if(e.kind==="slow"){slowTimer=6;toast(pre+"⏳ Zeitlupe! 6 Sekunden langsam – Tore in Ruhe wählen");}
-  else if(e.kind==="grenade"){grenades=Math.min(5,grenades+1);toast(pre+"💣 +1 Wasser-Granate (jetzt ×"+grenades+")! Knopf rechts werfen: Flächenschaden −16 % Gegner-Leben",2200);}
-  else if(e.kind==="bucket"){buckets=Math.min(5,buckets+1);toast(pre+"🪣 +1 Eimer (jetzt ×"+buckets+")! Knopf rechts werfen: Flächenschaden −26 % + Gegner rutschen 3 s",2200);}
-  else if(e.kind==="double"){doubleShot=true;toast(pre+"🔫 Doppelschuss! Nächster Kampf mit doppeltem Schaden");}
-  if(e.kind!=="heal")floatText(c.x,c.y-115,POWER_INFO[e.kind].icon+" "+POWER_INFO[e.kind].label,"#fef08a");
+  else if(e.kind==="magnet"){magnet+=2;powerPopup(pre+"🧲 Magnet: nächste 2 Power-ups");}
+  else if(e.kind==="slow"){slowTimer=6;powerPopup(pre+"⏳ Zeitlupe 6 s");}
+  else if(e.kind==="grenade"){grenades=Math.min(5,grenades+1);powerPopup(pre+"💣 Granate +1 (×"+grenades+")");}
+  else if(e.kind==="bucket"){buckets=Math.min(5,buckets+1);powerPopup(pre+"🪣 Eimer +1 (×"+buckets+")");}
+  else if(e.kind==="double"){doubleShot=true;powerPopup(pre+"🔫 Doppelschuss");}
   sfx("power");updateHUD();
 }
 /* ---------- Einsetzbare Items: Wasser-Granate + Eimer (Flächenschaden) ---------- */
