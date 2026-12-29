@@ -1,0 +1,1245 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Glücks-Slots</title>
+<style>
+  :root{
+    color-scheme: light dark;
+    --page-bg:#f3e8f7;
+    --page-bg2:#e7d7f5;
+    --plum:#3b1054;
+    --plum2:#571b7a;
+    --plum3:#2a0a3e;
+    --gold:#ffc933;
+    --gold2:#ff9d00;
+    --gold-soft:#ffe9a8;
+    --cream:#fff8e7;
+    --ink:#2a0a3e;
+    --pink:#ff4d8d;
+    --red:#e63950;
+    --green:#22b573;
+    --teal:#12b5a5;
+    --panel:rgba(255,255,255,.10);
+    --panel-line:rgba(255,233,168,.35);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --page-bg:#1c0730; --page-bg2:#12041f; }
+  }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{ height:100%; }
+  body{
+    margin:0;
+    font-family:"Arial Rounded MT Bold","Helvetica Rounded",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    background:
+      radial-gradient(120% 70% at 50% -10%, var(--page-bg) 0%, var(--page-bg2) 70%);
+    color:var(--cream);
+    overflow:hidden;
+    /* Abstand zur Handy-Navigationsleiste unten */
+    padding:8px 8px calc(max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)) + 10px);
+  }
+  button{ font:inherit; cursor:pointer; border:none; min-height:44px; }
+  button:active{ transform:translateY(2px) scale(.98); }
+  button:disabled{ opacity:.45; cursor:default; }
+  button:disabled:active{ transform:none; }
+
+  .machine{
+    position:relative;
+    max-width:560px;
+    height:100%;
+    margin:0 auto;
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+    background:linear-gradient(180deg,var(--plum2) 0%,var(--plum) 45%,var(--plum3) 100%);
+    border:3px solid var(--gold);
+    border-radius:26px;
+    padding:8px 10px 10px;
+    box-shadow:0 18px 50px rgba(20,0,40,.45), inset 0 0 0 2px rgba(255,201,51,.25), inset 0 2px 0 rgba(255,255,255,.25);
+    overflow:hidden;
+  }
+  /* Lichterkette oben */
+  .bulbs{ display:flex; justify-content:space-between; padding:0 4px; flex:0 0 auto; }
+  .bulbs i{
+    width:11px;height:11px;border-radius:50%;
+    background:radial-gradient(circle at 35% 35%,#fffbe8,var(--gold) 60%,var(--gold2));
+    box-shadow:0 0 8px 2px rgba(255,201,51,.75);
+    animation:bulb 1s infinite alternate;
+  }
+  .bulbs i:nth-child(even){ animation-delay:.5s; background:radial-gradient(circle at 35% 35%,#fff0f6,var(--pink) 60%,#c9185a); box-shadow:0 0 8px 2px rgba(255,77,141,.7); }
+  @keyframes bulb{ from{ filter:brightness(.55);} to{ filter:brightness(1.25);} }
+
+  /* Kopfzeile: Level + Ton + Hilfe */
+  .topbar{ display:flex; align-items:center; gap:8px; flex:0 0 auto; }
+  .levelbox{ flex:1 1 auto; min-width:0; }
+  .levelrow{ display:flex; align-items:baseline; gap:8px; }
+  .levelbadge{
+    background:linear-gradient(180deg,#ffd95e,var(--gold2));
+    color:#5b3200; font-weight:900; font-size:17px;
+    padding:3px 12px; border-radius:999px; white-space:nowrap;
+    box-shadow:0 2px 0 #a85e00;
+  }
+  .xptext{ font-size:13px; color:var(--gold-soft); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .xpbar{ height:10px; margin-top:5px; background:rgba(0,0,0,.4); border-radius:999px; overflow:hidden; border:1px solid var(--panel-line); }
+  .xpfill{ height:100%; width:0%; background:linear-gradient(90deg,var(--teal),#7dffcb); border-radius:999px; transition:width .5s ease; }
+  .iconbtn{
+    flex:0 0 auto; width:48px; height:48px; border-radius:16px;
+    background:var(--panel); border:2px solid var(--panel-line);
+    color:var(--cream); font-size:24px; line-height:1;
+    display:flex; align-items:center; justify-content:center;
+  }
+
+  /* Jackpot */
+  .jackpot{
+    flex:0 0 auto; text-align:center;
+    display:flex; align-items:center; justify-content:center; gap:10px;
+    background:linear-gradient(180deg,#6d2196,#47116b);
+    border:2px solid var(--gold); border-radius:16px;
+    padding:5px 8px;
+    box-shadow:inset 0 0 18px rgba(255,201,51,.25);
+  }
+  .jackpot .jlabel{ font-size:16px; letter-spacing:.12em; font-weight:900; color:var(--gold-soft); white-space:nowrap; }
+  .jackpot .jamount{
+    font-size:clamp(30px,8.5vw,40px); font-weight:900; line-height:1.05; color:var(--gold);
+    text-shadow:0 2px 0 #a85e00, 0 0 18px rgba(255,201,51,.55);
+    font-variant-numeric:tabular-nums;
+  }
+
+  /* Walzen */
+  .reelframe{
+    position:relative; flex:1 1 220px; min-height:185px;
+    background:linear-gradient(180deg,#fffdf4,#ffefd0);
+    border:3px solid var(--gold2); border-radius:20px;
+    padding:8px;
+    box-shadow:inset 0 6px 18px rgba(120,60,0,.25), 0 4px 0 rgba(0,0,0,.3);
+  }
+  .reelframe.anticipation{ animation:anticipate .45s infinite alternate; }
+  @keyframes anticipate{ from{ box-shadow:inset 0 6px 18px rgba(120,60,0,.25),0 0 0 0 rgba(255,77,141,.0);} to{ box-shadow:inset 0 6px 18px rgba(120,60,0,.25),0 0 22px 4px rgba(255,77,141,.85);} }
+  .reels{
+    position:relative; height:100%;
+    display:grid; grid-template-columns:repeat(5,1fr); grid-template-rows:repeat(3,1fr);
+    gap:6px;
+  }
+  .cell{
+    display:flex; align-items:center; justify-content:center;
+    background:linear-gradient(180deg,#ffffff,#fff3da);
+    border-radius:14px;
+    border:2px solid #f0d9a8;
+    font-size:clamp(30px,min(11.5vw,8.2vh),58px);
+    line-height:1; user-select:none; overflow:hidden;
+    box-shadow:inset 0 -6px 10px rgba(180,120,20,.15);
+  }
+  .cell.spinning{ filter:blur(1.5px) saturate(1.2); }
+  .cell.stop{ animation:stopbounce .32s ease; }
+  @keyframes stopbounce{ 0%{ transform:translateY(-7px);} 55%{ transform:translateY(4px);} 100%{ transform:translateY(0);} }
+  .cell.win{
+    background:radial-gradient(circle,#fff7cc 0%,#ffd95e 75%);
+    border-color:var(--gold2);
+    animation:winpulse .5s infinite alternate;
+    z-index:2;
+  }
+  @keyframes winpulse{ from{ transform:scale(1); box-shadow:0 0 0 0 rgba(255,157,0,.0);} to{ transform:scale(1.07); box-shadow:0 0 16px 4px rgba(255,157,0,.8);} }
+  .cell .seven{
+    font-weight:900; color:var(--red);
+    font-size:1.05em;
+    text-shadow:0 2px 0 #ffd0d8;
+  }
+  #lineSvg{ position:absolute; inset:8px; width:calc(100% - 16px); height:calc(100% - 16px); pointer-events:none; z-index:3; overflow:visible; }
+  #lineSvg polyline{ fill:none; stroke:var(--pink); stroke-width:5; stroke-linecap:round; stroke-linejoin:round; opacity:.85; filter:drop-shadow(0 0 4px rgba(255,77,141,.9)); }
+
+  .freespin-banner{
+    display:none; flex:0 0 auto; text-align:center;
+    background:linear-gradient(90deg,var(--pink),#ff8a3d);
+    color:#fff; font-weight:900; font-size:19px;
+    border-radius:14px; padding:7px 8px;
+    box-shadow:0 3px 0 rgba(0,0,0,.3);
+  }
+  .freespin-banner.show{ display:block; animation:winpulse .6s infinite alternate; }
+
+  /* Meldung */
+  .message{
+    flex:0 0 auto; min-height:34px;
+    display:block; text-align:center;
+    font-size:clamp(18px,5.2vw,23px); font-weight:900; color:var(--cream);
+    line-height:1.2; padding:4px 6px 0;
+  }
+  .message .winamt{ color:var(--gold); text-shadow:0 0 12px rgba(255,201,51,.6); }
+
+  /* Münzen / Gewinn / Einsatz-Anzeige */
+  .stats{ display:grid; grid-template-columns:1.25fr 1fr 1fr; gap:8px; flex:0 0 auto; }
+  .stat{
+    background:rgba(0,0,0,.35); border:2px solid var(--panel-line); border-radius:16px;
+    padding:3px 6px 5px; text-align:center; min-width:0;
+  }
+  .stat .slabel{ font-size:14px; font-weight:900; letter-spacing:.06em; color:var(--gold-soft); }
+  .stat .svalue{
+    font-size:clamp(22px,6.4vw,28px); font-weight:900; line-height:1.1; color:#fff;
+    font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .stat.coins .svalue{ color:var(--gold); }
+  .stat.winstat .svalue{ color:#7dffcb; }
+
+  /* Bonus-Leiste: Tages-Bonus + Bonus-Rad */
+  .bonusrow{ display:grid; grid-template-columns:1fr 1fr; gap:8px; flex:0 0 auto; }
+  .bonusbtn{
+    border-radius:16px; padding:5px 6px; min-height:52px;
+    font-size:17px; font-weight:900; line-height:1.2; color:#fff;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px;
+  }
+  .bonusbtn small{ font-size:13px; font-weight:700; opacity:.92; }
+  #dailyBtn{ background:linear-gradient(180deg,#2fd08c,#159a5f); box-shadow:0 4px 0 #0b6b3f; }
+  #dailyBtn.done{ background:rgba(255,255,255,.12); box-shadow:none; color:var(--gold-soft); }
+  #wheelBtn{ background:linear-gradient(180deg,#8a4dff,#5e27c9); box-shadow:0 4px 0 #3c1585; }
+  #wheelBtn.ready{ background:linear-gradient(180deg,#ff8a3d,#f25c05); box-shadow:0 4px 0 #9c3a00; animation:winpulse .5s infinite alternate; }
+  .wheelbar{ width:86%; height:8px; background:rgba(0,0,0,.4); border-radius:999px; overflow:hidden; margin-top:3px; }
+  .wheelfill{ height:100%; width:0%; background:var(--gold); border-radius:999px; transition:width .4s ease; }
+
+  /* Steuerung */
+  .controls{ display:flex; align-items:stretch; gap:8px; flex:0 0 auto; }
+  .betbox{
+    flex:0 0 auto; display:flex; flex-direction:column; align-items:center; gap:4px;
+  }
+  .betlabel{ font-size:14px; font-weight:900; letter-spacing:.06em; color:var(--gold-soft); }
+  .betstepper{ display:flex; align-items:center; gap:5px; }
+  .stepbtn{
+    width:48px; height:58px; border-radius:16px; font-size:30px; font-weight:900;
+    background:linear-gradient(180deg,#7b2ea6,#571b7a); color:#fff;
+    border:2px solid var(--panel-line); box-shadow:0 4px 0 rgba(0,0,0,.35);
+    display:flex; align-items:center; justify-content:center;
+  }
+  #spinBtn{
+    flex:1 1 auto; min-width:0; overflow:hidden; border-radius:22px; min-height:78px;
+    background:linear-gradient(180deg,#ff6b9d,var(--red) 55%,#c9183a);
+    color:#fff; font-size:clamp(21px,6.1vw,36px); font-weight:900; letter-spacing:.02em; white-space:nowrap; padding:4px 6px;
+    box-shadow:0 7px 0 #7d0c26, 0 12px 24px rgba(230,57,80,.45), inset 0 2px 0 rgba(255,255,255,.5);
+    text-shadow:0 2px 0 rgba(0,0,0,.25);
+  }
+  #spinBtn:active{ box-shadow:0 3px 0 #7d0c26; }
+  #spinBtn.freespin{ background:linear-gradient(180deg,#ffb03d,#f25c05 60%,#c94a00); box-shadow:0 7px 0 #7d2e00,0 12px 24px rgba(242,92,5,.45),inset 0 2px 0 rgba(255,255,255,.5); }
+  #autoBtn{
+    flex:0 0 auto; width:78px; border-radius:20px;
+    background:linear-gradient(180deg,#19c8b9,#0b8f83); color:#fff;
+    font-size:19px; font-weight:900; line-height:1.15;
+    box-shadow:0 6px 0 #065e56, inset 0 2px 0 rgba(255,255,255,.45);
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+  }
+  #autoBtn.on{ background:linear-gradient(180deg,#ffd95e,var(--gold2)); color:#5b3200; box-shadow:0 6px 0 #a85e00; }
+  #autoBtn small{ font-size:14px; }
+
+  .hint{
+    flex:0 0 auto; text-align:center;
+    font-size:clamp(10.5px,3.05vw,13.5px); font-weight:700; color:var(--gold-soft); line-height:1.25; white-space:nowrap;
+  }
+
+  /* Großer Gewinn */
+  .bigwin{
+    position:absolute; inset:0; z-index:20; display:none;
+    align-items:center; justify-content:center; flex-direction:column; gap:6px;
+    background:radial-gradient(circle,rgba(87,27,122,.55),rgba(20,0,40,.82));
+    text-align:center; padding:20px; cursor:pointer;
+  }
+  .bigwin.show{ display:flex; }
+  .bigwin .bwtitle{
+    font-size:clamp(42px,13vw,68px); font-weight:900; color:var(--gold); line-height:1.05;
+    text-shadow:0 3px 0 #a85e00,0 0 30px rgba(255,201,51,.8);
+    animation:bwzoom .55s ease both;
+  }
+  .bigwin .bwamount{ font-size:clamp(34px,10vw,52px); font-weight:900; color:#fff; font-variant-numeric:tabular-nums; }
+  .bigwin .bwtap{ font-size:17px; color:var(--gold-soft); font-weight:700; }
+  @keyframes bwzoom{ from{ transform:scale(.4) rotate(-4deg);} to{ transform:scale(1) rotate(0);} }
+
+  /* Münzregen / Konfetti */
+  .particle{
+    position:absolute; z-index:25; pointer-events:none; line-height:1;
+    animation:fall linear forwards;
+  }
+  @keyframes fall{
+    0%{ transform:translateY(-40px) rotate(0deg); opacity:1; }
+    85%{ opacity:1; }
+    100%{ transform:translateY(105%) rotate(560deg); opacity:0; }
+  }
+  .coinfly{
+    position:absolute; z-index:26; pointer-events:none; font-size:30px; line-height:1;
+    transition:transform .8s cubic-bezier(.3,-0.2,.4,1), opacity .8s ease;
+  }
+
+  /* Fenster (Hilfe / Bonus-Rad / Nachschub) */
+  .overlay{
+    position:fixed; inset:0; z-index:40; display:none;
+    align-items:center; justify-content:center;
+    background:rgba(18,2,32,.78); padding:14px;
+    padding-bottom:calc(max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)) + 14px);
+  }
+  .overlay.show{ display:flex; }
+  .sheet{
+    width:100%; max-width:520px; max-height:100%; overflow-y:auto;
+    background:linear-gradient(180deg,#5e2190,#3b1054);
+    border:3px solid var(--gold); border-radius:24px;
+    padding:18px 18px 16px; color:var(--cream);
+    box-shadow:0 20px 60px rgba(0,0,0,.6);
+  }
+  .sheet h2{ margin:0 0 10px; font-size:28px; text-align:center; color:var(--gold); }
+  .sheet p{ font-size:16.5px; line-height:1.4; margin:7px 0; }
+  .paytable{ width:100%; border-collapse:collapse; font-size:17px; margin:8px 0; }
+  .paytable td{ padding:4px 4px; border-bottom:1px solid rgba(255,233,168,.25); white-space:nowrap; }
+  .paytable td.sym{ font-size:21px; white-space:nowrap; letter-spacing:1px; }
+  .paytable td.amt{ text-align:right; font-weight:900; color:var(--gold); white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .bigclose{
+    display:block; width:100%; margin-top:14px; min-height:62px; border-radius:18px;
+    position:sticky; bottom:0; z-index:2;
+    background:linear-gradient(180deg,#ff6b9d,var(--red)); color:#fff;
+    font-size:23px; font-weight:900; box-shadow:0 5px 0 #7d0c26;
+  }
+  .resetbtn{
+    display:block; width:100%; margin-top:10px; min-height:50px; border-radius:14px;
+    background:rgba(255,255,255,.12); color:var(--gold-soft);
+    font-size:16px; font-weight:700; border:2px solid var(--panel-line);
+  }
+
+  /* Bonus-Rad */
+  .wheelwrap{ position:relative; width:min(78vw,340px); aspect-ratio:1; margin:8px auto 4px; }
+  .wheelpointer{
+    position:absolute; top:-14px; left:50%; transform:translateX(-50%); z-index:3;
+    font-size:38px; line-height:1; filter:drop-shadow(0 3px 3px rgba(0,0,0,.5));
+  }
+  #wheelSvg{ width:100%; height:100%; display:block; transition:transform 4.2s cubic-bezier(.12,.8,.08,1); }
+  .wheelcenter{
+    position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); z-index:2;
+    width:74px; height:74px; border-radius:50%;
+    background:radial-gradient(circle at 35% 35%,#fff3c4,var(--gold) 65%,var(--gold2));
+    border:3px solid #a85e00; display:flex; align-items:center; justify-content:center;
+    font-size:34px; box-shadow:0 4px 12px rgba(0,0,0,.4);
+  }
+  #wheelResult{ text-align:center; font-size:24px; font-weight:900; min-height:34px; color:var(--gold); margin:6px 0 0; }
+
+  @media (max-width:600px){
+    .betlabel{ display:none; }
+    .betbox{ justify-content:center; }
+    .controls{ align-items:center; }
+    #autoBtn{ min-height:78px; }
+    .bulbs i{ width:9px; height:9px; }
+  }
+  @media (max-height:640px){
+    .jackpot .jamount{ font-size:28px; }
+    .message{ min-height:32px; font-size:18px; }
+    #spinBtn{ min-height:72px; }
+    .bonusbtn{ min-height:48px; font-size:15px; }
+    .iconbtn{ width:46px; height:46px; }
+    .hint{ font-size:13px; }
+  }
+  @media (prefers-reduced-motion: reduce){
+    .bulbs i,.cell.win,.freespin-banner.show,#wheelBtn.ready{ animation:none; }
+    .particle{ display:none; }
+  }
+</style>
+<style id="nav-safe2">:root{--bottom-padding:64px !important}</style></head>
+<body>
+<main class="machine" id="machine" aria-label="Glücks-Slots Spielautomat">
+  <div class="bulbs" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+
+  <div class="topbar">
+    <div class="levelbox">
+      <div class="levelrow">
+        <span class="levelbadge" id="levelBadge">⭐ Level 1</span>
+        <span class="xptext" id="xpText"></span>
+      </div>
+      <div class="xpbar" aria-hidden="true"><div class="xpfill" id="xpFill"></div></div>
+    </div>
+    <button class="iconbtn" id="soundBtn" aria-label="Ton an oder aus">🔊</button>
+    <button class="iconbtn" id="helpBtn" aria-label="Hilfe und Gewinnplan">❓</button>
+  </div>
+
+  <section class="jackpot" aria-label="Jackpot">
+    <div class="jlabel">💎 JACKPOT</div>
+    <div class="jamount" id="jackpotAmount">5.000</div>
+  </section>
+
+  <div class="freespin-banner" id="freespinBanner">⭐ FREISPIELE ⭐</div>
+
+  <section class="reelframe" id="reelFrame" aria-label="Walzen">
+    <div class="reels" id="reels"></div>
+    <svg id="lineSvg" preserveAspectRatio="none" aria-hidden="true"></svg>
+  </section>
+
+  <div class="message" id="message" aria-live="polite">Viel Glück! 🍀</div>
+
+  <section class="stats" aria-label="Münzen, Gewinn und Einsatz">
+    <div class="stat coins"><div class="slabel">🪙 MÜNZEN</div><div class="svalue" id="coinsValue">2.000</div></div>
+    <div class="stat winstat"><div class="slabel">🏆 GEWINN</div><div class="svalue" id="winValue">0</div></div>
+    <div class="stat"><div class="slabel">🎲 EINSATZ</div><div class="svalue" id="betValue">50</div></div>
+  </section>
+
+  <section class="bonusrow">
+    <button class="bonusbtn" id="dailyBtn">🎁 Tages-Bonus<small id="dailySub">+500 Münzen holen</small></button>
+    <button class="bonusbtn" id="wheelBtn">
+      <span id="wheelLabel">🎡 Bonus-Rad</span>
+      <span class="wheelbar" aria-hidden="true"><span class="wheelfill" id="wheelFill" style="display:block"></span></span>
+      <small id="wheelSub">noch 12 Drehs</small>
+    </button>
+  </section>
+
+  <section class="controls">
+    <div class="betbox">
+      <div class="betlabel">EINSATZ</div>
+      <div class="betstepper">
+        <button class="stepbtn" id="betMinus" aria-label="Einsatz kleiner">−</button>
+        <button class="stepbtn" id="betPlus" aria-label="Einsatz größer">+</button>
+      </div>
+    </div>
+    <button id="spinBtn">🎰 DREHEN</button>
+    <button id="autoBtn" aria-pressed="false">▶ AUTO<small id="autoState">aus</small></button>
+  </section>
+
+  <div class="hint">Nur Spielmünzen · kein echtes Geld · keine Werbung 🍀</div>
+
+  <div class="bigwin" id="bigwin" role="button" aria-label="Weiter">
+    <div class="bwtitle" id="bigwinTitle">GROSSER GEWINN!</div>
+    <div class="bwamount" id="bigwinAmount">0</div>
+    <div class="bwtap">Antippen zum Weiterspielen 👆</div>
+  </div>
+</main>
+
+<!-- Hilfe / Gewinnplan -->
+<div class="overlay" id="helpOverlay" role="dialog" aria-modal="true" aria-label="Hilfe und Gewinnplan">
+  <div class="sheet">
+    <h2>❓ So geht's</h2>
+    <p>Tippe auf <b>🎰 DREHEN</b>. Gleiche Symbole in einer Reihe von links geben Münzen. Es gibt <b>5 Gewinnlinien</b>: oben, Mitte, unten und zwei schräge.</p>
+    <p style="text-align:center"><b>Gewinnplan</b> – Zahl × (Einsatz ÷ 5):</p>
+    <table class="paytable" id="paytable"></table>
+    <p>🃏 <b>Joker</b> ersetzt jedes Symbol (außer 🎁).</p>
+    <p>🎁 <b>3 oder mehr Geschenke</b> irgendwo = <b>8 Freispiele</b> mit doppeltem Gewinn! ⭐</p>
+    <p>🎡 Nach je <b>12 Drehs</b> ist das <b>Bonus-Rad</b> bereit – einfach antippen und extra Münzen oder Freispiele gewinnen.</p>
+    <p>🎁 Jeden Tag gibt es einen <b>Tages-Bonus</b> von 500 Münzen.</p>
+    <p>💎 Fünfmal <b>7</b> in einer Reihe knackt den <b>Jackpot</b>!</p>
+    <p>🪙 Alles nur Spielmünzen – <b>kein echtes Geld</b> und keine Werbung. Wenn die Münzen leer sind, gibt es gratis Nachschub.</p>
+    <button class="bigclose" id="helpClose">Alles klar! 👍</button>
+    <button class="resetbtn" id="resetBtn">🔄 Von vorne anfangen (2.000 Münzen, Level 1)</button>
+  </div>
+</div>
+
+<!-- Bonus-Rad -->
+<div class="overlay" id="wheelOverlay" role="dialog" aria-modal="true" aria-label="Bonus-Rad">
+  <div class="sheet">
+    <h2>🎡 Bonus-Rad</h2>
+    <div class="wheelwrap">
+      <div class="wheelpointer">🔻</div>
+      <svg id="wheelSvg" viewBox="0 0 200 200" aria-hidden="true"></svg>
+      <div class="wheelcenter">🍀</div>
+    </div>
+    <p id="wheelResult">Tippe auf Drehen!</p>
+    <button class="bigclose" id="wheelSpinBtn">🎡 RAD DREHEN</button>
+    <button class="resetbtn" id="wheelClose" style="display:none">Weiterspielen 🎰</button>
+  </div>
+</div>
+
+<!-- Gratis-Nachschub -->
+<div class="overlay" id="refillOverlay" role="dialog" aria-modal="true" aria-label="Gratis-Münzen">
+  <div class="sheet" style="text-align:center">
+    <h2>🪙 Münzen leer?</h2>
+    <p style="font-size:64px;margin:4px 0">🎁</p>
+    <p>Kein Problem – hier ist gratis Nachschub.<br>Nur Spielmünzen, versprochen!</p>
+    <button class="bigclose" id="refillBtn">+1.000 Münzen holen 🪙</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------- Symbole & Gewinnplan ---------- */
+  // weight = Häufigkeit, pay = Gewinn x Linien-Einsatz (Einsatz / 5) für 3 / 4 / 5 in Reihe
+  var SYMBOLS = [
+    { id:"cherry",  icon:"🍒", weight:22, pay:[4,12,40] },
+    { id:"lemon",   icon:"🍋", weight:19, pay:[4,15,50] },
+    { id:"grape",   icon:"🍇", weight:16, pay:[6,20,70] },
+    { id:"bell",    icon:"🔔", weight:13, pay:[8,30,100] },
+    { id:"star",    icon:"⭐", weight:10, pay:[12,50,150] },
+    { id:"diamond", icon:"💎", weight:6,  pay:[20,80,300] },
+    { id:"seven",   icon:"7",  weight:3,  pay:[40,200,1000] },
+    { id:"joker",   icon:"🃏", weight:5,  pay:null },   // Wild
+    { id:"gift",    icon:"🎁", weight:6,  pay:null }    // Scatter -> Freispiele
+  ];
+  var BY_ID = {};
+  SYMBOLS.forEach(function(s){ BY_ID[s.id] = s; });
+  var TOTAL_WEIGHT = SYMBOLS.reduce(function(a,s){ return a + s.weight; }, 0);
+
+  // 5 Gewinnlinien: Reihe (0=oben,1=Mitte,2=unten) pro Walze
+  var LINES = [
+    [1,1,1,1,1],
+    [0,0,0,0,0],
+    [2,2,2,2,2],
+    [0,1,2,1,0],
+    [2,1,0,1,2]
+  ];
+  var BETS = [10,20,50,100,200,500];
+  var WHEEL_EVERY = 12;
+  var DAILY_AMOUNT = 500;
+  var REFILL_AMOUNT = 1000;
+
+  /* ---------- Zustand (localStorage, mit Fallback) ---------- */
+  var store = {
+    get: function(k){ try { return window.localStorage.getItem(k); } catch(e){ return null; } },
+    set: function(k,v){ try { window.localStorage.setItem(k,v); } catch(e){} }
+  };
+  function loadState(){
+    try {
+      var raw = store.get("glucks-slots-v1");
+      if (raw) return JSON.parse(raw);
+    } catch(e){}
+    return null;
+  }
+  var saved = loadState() || {};
+  var state = {
+    coins:      typeof saved.coins === "number" ? saved.coins : 2000,
+    betIndex:   typeof saved.betIndex === "number" ? Math.min(Math.max(saved.betIndex,0),BETS.length-1) : 2,
+    level:      typeof saved.level === "number" ? saved.level : 1,
+    xp:         typeof saved.xp === "number" ? saved.xp : 0,
+    jackpot:    typeof saved.jackpot === "number" ? saved.jackpot : 5000,
+    lastDaily:  saved.lastDaily || "",
+    sound:      saved.sound !== false,
+    wheelCount: typeof saved.wheelCount === "number" ? saved.wheelCount : 0,
+    freispiele: typeof saved.freispiele === "number" ? saved.freispiele : 0
+  };
+  function save(){
+    store.set("glucks-slots-v1", JSON.stringify(state));
+  }
+  function bet(){ return BETS[state.betIndex]; }
+  function xpNeeded(){ return 100 * state.level; }
+  function todayStr(){
+    var d = new Date();
+    return d.getFullYear() + "-" + (d.getMonth()+1) + "-" + d.getDate();
+  }
+  function fmt(n){ return Math.round(n).toLocaleString("de-DE"); }
+
+  /* ---------- DOM ---------- */
+  function $(id){ return document.getElementById(id); }
+  var machine = $("machine"), reelsEl = $("reels"), reelFrame = $("reelFrame"),
+      messageEl = $("message"), coinsEl = $("coinsValue"), winEl = $("winValue"),
+      betEl = $("betValue"), jackpotEl = $("jackpotAmount"),
+      levelBadge = $("levelBadge"), xpText = $("xpText"), xpFill = $("xpFill"),
+      spinBtn = $("spinBtn"), autoBtn = $("autoBtn"), autoState = $("autoState"),
+      dailyBtn = $("dailyBtn"), dailySub = $("dailySub"),
+      wheelBtn = $("wheelBtn"), wheelLabel = $("wheelLabel"),
+      wheelSub = $("wheelSub"), wheelFill = $("wheelFill"),
+      freespinBanner = $("freespinBanner"),
+      bigwinEl = $("bigwin"), bigwinTitle = $("bigwinTitle"), bigwinAmount = $("bigwinAmount");
+
+  // 5x3 Zellen, grid[row][col]
+  var grid = [[],[],[]];
+  var cells = [];
+  for (var r = 0; r < 3; r++){
+    for (var c = 0; c < 5; c++){
+      var cell = document.createElement("div");
+      cell.className = "cell";
+      reelsEl.appendChild(cell);
+      grid[r][c] = cell;
+      cells.push(cell);
+    }
+  }
+  function setCell(row, col, symId){
+    var cell = grid[row][col];
+    if (symId === "seven"){
+      cell.innerHTML = '<span class="seven">7</span>';
+    } else {
+      cell.textContent = BY_ID[symId].icon;
+    }
+    cell.dataset.sym = symId;
+  }
+  var START_GRID = [
+    ["cherry","lemon","bell","star","grape"],
+    ["bell","star","diamond","seven","bell"],
+    ["lemon","grape","cherry","lemon","star"]
+  ];
+  function showStartGrid(){
+    for (var r = 0; r < 3; r++)
+      for (var c = 0; c < 5; c++)
+        setCell(r, c, START_GRID[r][c]);
+  }
+
+  /* ---------- Ton (Web Audio) ---------- */
+  var audioCtx = null;
+  function ensureAudio(){
+    if (!state.sound) return null;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      return audioCtx;
+    } catch(e){ return null; }
+  }
+  function tone(freq, dur, delay, type, vol){
+    var ctx = ensureAudio();
+    if (!ctx) return;
+    var t = ctx.currentTime + (delay || 0);
+    var osc = ctx.createOscillator(), gain = ctx.createGain();
+    osc.type = type || "sine";
+    osc.frequency.setValueAtTime(freq, t);
+    gain.gain.setValueAtTime(vol || 0.14, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(t); osc.stop(t + dur + 0.02);
+  }
+  function sndClick(){ tone(620, .07, 0, "triangle", .10); }
+  function sndSpin(){ tone(330,.12,0,"triangle",.10); tone(440,.12,.08,"triangle",.10); tone(550,.14,.16,"triangle",.10); }
+  function sndStop(){ tone(180,.10,0,"square",.07); tone(720,.06,.01,"triangle",.06); }
+  function sndCoin(i){ tone(990 + (i%5)*140, .12, i*0.07, "triangle", .11); }
+  function sndWin(big){
+    var notes = big ? [523,659,784,1047,784,1047,1319] : [523,659,784,1047];
+    notes.forEach(function(f,i){ tone(f,.22,i*.11,"triangle",.15); });
+  }
+  function sndFanfare(){
+    [392,523,659,784,1047,784,1047,1319,1568].forEach(function(f,i){ tone(f,.3,i*.13,"triangle",.16); });
+  }
+  function sndScatter(){ tone(880,.15,0,"sine",.13); tone(1175,.2,.1,"sine",.13); }
+
+  /* ---------- Anzeige ---------- */
+  var displayedCoins = state.coins;
+  var coinAnim = null;
+  function renderCoins(animate){
+    if (!animate){
+      displayedCoins = state.coins;
+      coinsEl.textContent = fmt(displayedCoins);
+      return;
+    }
+    if (coinAnim) cancelAnimationFrame(coinAnim);
+    var from = displayedCoins, to = state.coins, start = null, dur = 700;
+    function step(ts){
+      if (!start) start = ts;
+      var p = Math.min(1, (ts - start) / dur);
+      displayedCoins = Math.round(from + (to - from) * p);
+      coinsEl.textContent = fmt(displayedCoins);
+      if (p < 1) coinAnim = requestAnimationFrame(step);
+    }
+    coinAnim = requestAnimationFrame(step);
+  }
+  function renderAll(animateCoins){
+    renderCoins(animateCoins);
+    betEl.textContent = fmt(bet());
+    jackpotEl.textContent = fmt(state.jackpot);
+    levelBadge.textContent = "⭐ Level " + state.level;
+    xpText.textContent = fmt(state.xp) + " / " + fmt(xpNeeded()) + " Punkte";
+    xpFill.style.width = Math.min(100, state.xp / xpNeeded() * 100) + "%";
+    $("soundBtn").textContent = state.sound ? "🔊" : "🔇";
+
+    var dailyReady = state.lastDaily !== todayStr();
+    dailyBtn.classList.toggle("done", !dailyReady);
+    dailyBtn.disabled = !dailyReady;
+    dailySub.textContent = dailyReady ? "+" + fmt(DAILY_AMOUNT) + " Münzen holen" : "morgen wieder 🎁";
+
+    var wheelReady = state.wheelCount >= WHEEL_EVERY;
+    wheelBtn.classList.toggle("ready", wheelReady);
+    wheelFill.style.width = Math.min(100, state.wheelCount / WHEEL_EVERY * 100) + "%";
+    wheelLabel.textContent = wheelReady ? "🎡 Bonus-Rad bereit!" : "🎡 Bonus-Rad";
+    var left = WHEEL_EVERY - state.wheelCount;
+    wheelSub.textContent = wheelReady ? "Antippen & gewinnen!" :
+      "noch " + left + (left === 1 ? " Dreh" : " Drehs");
+
+    if (state.freispiele > 0){
+      freespinBanner.textContent = "⭐ FREISPIELE: noch " + state.freispiele + " · Gewinn ×2 ⭐";
+      freespinBanner.classList.add("show");
+      spinBtn.classList.add("freespin");
+      spinBtn.textContent = "⭐ FREISPIEL";
+    } else {
+      freespinBanner.classList.remove("show");
+      spinBtn.classList.remove("freespin");
+      spinBtn.textContent = "🎰 DREHEN";
+    }
+    save();
+  }
+  function setMessage(html){ messageEl.innerHTML = html; }
+
+  /* ---------- Effekte ---------- */
+  var reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function coinRain(count){
+    if (reducedMotion) return;
+    var icons = ["🪙","🪙","⭐","🎉","🪙"];
+    for (var i = 0; i < count; i++){
+      var p = document.createElement("div");
+      p.className = "particle";
+      p.textContent = icons[i % icons.length];
+      p.style.left = (Math.random() * 94) + "%";
+      p.style.top = "-30px";
+      p.style.fontSize = (20 + Math.random() * 22) + "px";
+      p.style.animationDuration = (1.4 + Math.random() * 1.4) + "s";
+      p.style.animationDelay = (Math.random() * 0.7) + "s";
+      machine.appendChild(p);
+      (function(el){ setTimeout(function(){ el.remove(); }, 3800); })(p);
+    }
+  }
+  function flyCoins(count){
+    if (reducedMotion) return;
+    var frameRect = reelFrame.getBoundingClientRect();
+    var coinRect = coinsEl.getBoundingClientRect();
+    var mRect = machine.getBoundingClientRect();
+    for (var i = 0; i < count; i++){
+      (function(i){
+        setTimeout(function(){
+          var el = document.createElement("div");
+          el.className = "coinfly";
+          el.textContent = "🪙";
+          var sx = frameRect.left - mRect.left + frameRect.width * (0.2 + Math.random() * 0.6);
+          var sy = frameRect.top - mRect.top + frameRect.height * 0.5;
+          el.style.left = sx + "px";
+          el.style.top = sy + "px";
+          machine.appendChild(el);
+          var dx = (coinRect.left - mRect.left + coinRect.width / 2) - sx;
+          var dy = (coinRect.top - mRect.top) - sy;
+          requestAnimationFrame(function(){
+            el.style.transform = "translate(" + dx + "px," + dy + "px) scale(.45)";
+            el.style.opacity = "0.2";
+          });
+          setTimeout(function(){ el.remove(); }, 900);
+          sndCoin(i);
+        }, i * 90);
+      })(i);
+    }
+  }
+
+  /* ---------- Gewinnprüfung ---------- */
+  function randomSymbol(){
+    var x = Math.random() * TOTAL_WEIGHT;
+    for (var i = 0; i < SYMBOLS.length; i++){
+      x -= SYMBOLS[i].weight;
+      if (x < 0) return SYMBOLS[i].id;
+    }
+    return "cherry";
+  }
+  function evaluate(result, betAmount, multiplier){
+    // result[row][col]
+    var lineBet = betAmount / LINES.length;
+    var totalWin = 0, winningCells = {}, winningLines = [], jackpotHit = false;
+
+    LINES.forEach(function(line, li){
+      var seq = line.map(function(row, col){ return result[row][col]; });
+      // Zielsymbol: erstes Symbol, das kein Joker ist
+      var target = null;
+      for (var i = 0; i < seq.length; i++){
+        if (seq[i] !== "joker" && seq[i] !== "gift"){ target = seq[i]; break; }
+        if (seq[i] === "gift") break;
+      }
+      if (!target){
+        // nur Joker (und evtl. Geschenk): Joker zählen wie Diamanten
+        var jokers = 0;
+        while (jokers < seq.length && seq[jokers] === "joker") jokers++;
+        if (jokers >= 3){
+          totalWin += BY_ID.diamond.pay[jokers - 3] * lineBet;
+          winningLines.push(li);
+          for (var j = 0; j < jokers; j++) winningCells[line[j] + "," + j] = true;
+        }
+        return;
+      }
+      var count = 0;
+      while (count < seq.length && (seq[count] === target || seq[count] === "joker")) count++;
+      var win = 0;
+      if (count >= 3) win = BY_ID[target].pay[count - 3] * lineBet;
+      else if (count === 2 && target === "cherry") win = 1 * lineBet; // Kirschen-Paar
+      if (win > 0){
+        totalWin += win;
+        winningLines.push(li);
+        for (var k = 0; k < count; k++) winningCells[line[k] + "," + k] = true;
+        if (target === "seven" && count === 5) jackpotHit = true;
+      }
+    });
+
+    // Geschenke (Scatter) überall
+    var gifts = 0, giftCells = [];
+    for (var r = 0; r < 3; r++)
+      for (var c = 0; c < 5; c++)
+        if (result[r][c] === "gift"){ gifts++; giftCells.push(r + "," + c); }
+    var freispieleWon = 0;
+    if (gifts >= 3){
+      freispieleWon = gifts === 3 ? 8 : (gifts === 4 ? 12 : 20);
+      totalWin += betAmount * (gifts === 3 ? 2 : (gifts === 4 ? 5 : 20));
+      giftCells.forEach(function(k){ winningCells[k] = true; });
+    }
+
+    totalWin = Math.round(totalWin * multiplier);
+    return {
+      totalWin: totalWin,
+      winningCells: winningCells,
+      winningLines: winningLines,
+      gifts: gifts,
+      freispieleWon: freispieleWon,
+      jackpotHit: jackpotHit
+    };
+  }
+  function drawWinLines(winningLines){
+    var svg = $("lineSvg");
+    svg.innerHTML = "";
+    if (!winningLines.length) return;
+    var w = reelFrame.clientWidth - 16, h = reelFrame.clientHeight - 16;
+    svg.setAttribute("viewBox", "0 0 " + w + " " + h);
+    winningLines.forEach(function(li){
+      var pts = LINES[li].map(function(row, col){
+        var x = (col + 0.5) * (w / 5);
+        var y = (row + 0.5) * (h / 3);
+        return x.toFixed(1) + "," + y.toFixed(1);
+      }).join(" ");
+      var pl = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+      pl.setAttribute("points", pts);
+      svg.appendChild(pl);
+    });
+  }
+  function clearWins(){
+    cells.forEach(function(cell){ cell.classList.remove("win"); });
+    $("lineSvg").innerHTML = "";
+  }
+
+  /* ---------- Drehen ---------- */
+  var spinning = false;
+  var autoOn = false;
+  var autoTimer = null;
+
+  function addXp(amount){
+    state.xp += amount;
+    var leveled = false;
+    while (state.xp >= xpNeeded()){
+      state.xp -= xpNeeded();
+      state.level++;
+      leveled = true;
+      var bonus = 200 * state.level;
+      state.coins += bonus;
+      setTimeout(function(){
+        setMessage("🎉 Level " + state.level + " erreicht! <span class='winamt'>+" + fmt(bonus) + " Münzen</span> Bonus!");
+        coinRain(26); sndFanfare(); renderAll(true);
+      }, 900);
+    }
+    return leveled;
+  }
+
+  function spin(){
+    if (spinning) return;
+    if (bigwinEl.classList.contains("show")) return;
+    var isFree = state.freispiele > 0;
+    var betAmount = bet();
+
+    if (!isFree && state.coins < betAmount){
+      stopAuto();
+      if (state.coins < BETS[0]){
+        $("refillOverlay").classList.add("show");
+        setMessage("🪙 Münzen leer – gratis Nachschub holen!");
+      } else {
+        // Einsatz automatisch auf das senken, was noch geht
+        while (state.betIndex > 0 && BETS[state.betIndex] > state.coins) state.betIndex--;
+        renderAll(false);
+        setMessage("Einsatz auf " + fmt(bet()) + " gesenkt – weiter geht's! 🍀");
+      }
+      return;
+    }
+
+    spinning = true;
+    clearWins();
+    winEl.textContent = "0";
+    spinBtn.disabled = true;
+    $("betMinus").disabled = true;
+    $("betPlus").disabled = true;
+
+    if (isFree){
+      state.freispiele--;
+      setMessage("⭐ Freispiel! Gewinn zählt doppelt …");
+    } else {
+      state.coins -= betAmount;
+      state.jackpot += Math.max(1, Math.round(betAmount * 0.04));
+      state.wheelCount = Math.min(WHEEL_EVERY, state.wheelCount + 1);
+      setMessage("🎰 Die Walzen drehen sich …");
+    }
+    addXp(Math.max(2, Math.round(betAmount / 5)));
+    renderAll(false);
+    sndSpin();
+
+    // Ergebnis festlegen: result[row][col]
+    var result = [[],[],[]];
+    for (var c = 0; c < 5; c++)
+      for (var r = 0; r < 3; r++)
+        result[r][c] = randomSymbol();
+
+    // Spannung: 2+ Geschenke in den ersten Walzen -> letzte Walzen langsamer
+    var earlyGifts = 0;
+    for (var c2 = 0; c2 < 3; c2++)
+      for (var r2 = 0; r2 < 3; r2++)
+        if (result[r2][c2] === "gift") earlyGifts++;
+    var anticipation = earlyGifts >= 2;
+
+    var stopped = 0;
+    for (var col = 0; col < 5; col++){
+      (function(col){
+        var tick = setInterval(function(){
+          for (var row = 0; row < 3; row++){
+            grid[row][col].classList.add("spinning");
+            setCell(row, col, randomSymbol());
+          }
+        }, 70);
+        var stopDelay = 650 + col * 320 + (anticipation && col >= 3 ? 900 : 0);
+        setTimeout(function(){
+          clearInterval(tick);
+          for (var row = 0; row < 3; row++){
+            grid[row][col].classList.remove("spinning");
+            grid[row][col].classList.remove("stop");
+            void grid[row][col].offsetWidth;
+            grid[row][col].classList.add("stop");
+            setCell(row, col, result[row][col]);
+          }
+          sndStop();
+          // Geschenk in dieser Walze?
+          for (var row2 = 0; row2 < 3; row2++)
+            if (result[row2][col] === "gift") sndScatter();
+          if (anticipation && col === 2) reelFrame.classList.add("anticipation");
+          stopped++;
+          if (stopped === 5){
+            reelFrame.classList.remove("anticipation");
+            setTimeout(function(){ finishSpin(result, betAmount, isFree); }, 180);
+          }
+        }, stopDelay);
+      })(col);
+    }
+  }
+
+  function finishSpin(result, betAmount, wasFree){
+    var outcome = evaluate(result, betAmount, wasFree ? 2 : 1);
+    var win = outcome.totalWin;
+
+    if (outcome.jackpotHit){
+      win += state.jackpot;
+      var jp = state.jackpot;
+      state.jackpot = 5000;
+      setTimeout(function(){
+        showBigWin("💎 JACKPOT! 💎", jp);
+        sndFanfare(); coinRain(60);
+      }, 500);
+    }
+
+    if (win > 0){
+      state.coins += win;
+      Object.keys(outcome.winningCells).forEach(function(k){
+        var parts = k.split(",");
+        grid[+parts[0]][+parts[1]].classList.add("win");
+      });
+      drawWinLines(outcome.winningLines);
+      // Gewinn hochzählen
+      var start = null, dur = Math.min(1400, 400 + win);
+      (function countUp(ts){
+        if (!start) start = ts;
+        var p = Math.min(1, (ts - start) / dur);
+        winEl.textContent = fmt(win * p);
+        if (p < 1) requestAnimationFrame(countUp);
+      })(performance.now());
+      flyCoins(Math.min(10, 4 + Math.floor(win / Math.max(1, betAmount))));
+    } else {
+      winEl.textContent = "0";
+    }
+
+    if (outcome.freispieleWon > 0){
+      state.freispiele += outcome.freispieleWon;
+      setMessage("🎁🎁🎁 <b>" + outcome.freispieleWon + " FREISPIELE!</b> Gewinn ×2 ⭐");
+      sndFanfare(); coinRain(34);
+    } else if (win >= betAmount * 25 && !outcome.jackpotHit){
+      setMessage("🤩 MEGA-GEWINN: <span class='winamt'>" + fmt(win) + " Münzen!</span>");
+      showBigWin("🤩 MEGA-GEWINN!", win);
+      sndWin(true); coinRain(48);
+    } else if (win >= betAmount * 10 && !outcome.jackpotHit){
+      setMessage("🎉 GROSSER GEWINN: <span class='winamt'>" + fmt(win) + " Münzen!</span>");
+      showBigWin("🎉 GROSSER GEWINN!", win);
+      sndWin(true); coinRain(36);
+    } else if (win > 0){
+      setMessage("🏆 Gewonnen: <span class='winamt'>" + fmt(win) + " Münzen!</span>");
+      sndWin(false);
+    } else if (wasFree){
+      setMessage(state.freispiele > 0 ? "⭐ Weiter mit dem nächsten Freispiel!" : "⭐ Freispiele vorbei – viel Glück!");
+    } else {
+      var encouragement = [
+        "Knapp daneben! 🍀 Nochmal?",
+        "Das Glück kommt gleich … ✨",
+        "Fast! Die nächste Runde wird's! 🎰",
+        "Nicht aufgeben – viel Glück! 🍀"
+      ];
+      setMessage(encouragement[Math.floor(Math.random() * encouragement.length)]);
+    }
+
+    spinning = false;
+    spinBtn.disabled = false;
+    $("betMinus").disabled = false;
+    $("betPlus").disabled = false;
+    renderAll(true);
+
+    // Bonus-Rad bereit? Auto pausieren und Bescheid geben
+    if (state.wheelCount >= WHEEL_EVERY && state.freispiele === 0){
+      stopAuto();
+      setTimeout(function(){
+        if (!spinning) setMessage("🎡 Das <b>Bonus-Rad</b> ist bereit – antippen!");
+      }, 1200);
+      return;
+    }
+
+    if (autoOn || state.freispiele > 0){
+      var delay = bigwinEl.classList.contains("show") ? 2600 : (win > 0 ? 1700 : 800);
+      autoTimer = setTimeout(function(){
+        if (autoOn || state.freispiele > 0) spin();
+      }, delay);
+    } else if (state.coins < BETS[0]){
+      setTimeout(function(){ $("refillOverlay").classList.add("show"); }, 900);
+    }
+  }
+
+  function showBigWin(title, amount){
+    bigwinTitle.textContent = title;
+    bigwinAmount.textContent = fmt(amount) + " 🪙";
+    bigwinEl.classList.add("show");
+    setTimeout(function(){ bigwinEl.classList.remove("show"); }, 3400);
+  }
+  bigwinEl.addEventListener("click", function(){
+    bigwinEl.classList.remove("show");
+    sndClick();
+  });
+
+  /* ---------- Auto ---------- */
+  function stopAuto(){
+    autoOn = false;
+    if (autoTimer) clearTimeout(autoTimer);
+    autoBtn.classList.remove("on");
+    autoBtn.setAttribute("aria-pressed", "false");
+    autoState.textContent = "aus";
+  }
+  autoBtn.addEventListener("click", function(){
+    ensureAudio();
+    if (autoOn){
+      stopAuto();
+      setMessage("⏸ Auto-Spiel gestoppt.");
+      sndClick();
+    } else {
+      autoOn = true;
+      autoBtn.classList.add("on");
+      autoBtn.setAttribute("aria-pressed", "true");
+      autoState.textContent = "AN";
+      setMessage("▶ Auto-Spiel läuft …");
+      sndClick();
+      spin();
+    }
+  });
+
+  /* ---------- Knöpfe ---------- */
+  spinBtn.addEventListener("click", function(){ ensureAudio(); spin(); });
+  document.addEventListener("keydown", function(e){
+    if (e.code === "Space" || e.code === "Enter"){
+      if (document.querySelector(".overlay.show")) return;
+      e.preventDefault();
+      ensureAudio();
+      spin();
+    }
+  });
+  $("betMinus").addEventListener("click", function(){
+    if (spinning) return;
+    if (state.betIndex > 0) state.betIndex--;
+    renderAll(false); sndClick();
+    setMessage("🎲 Einsatz: <b>" + fmt(bet()) + " Münzen</b>");
+  });
+  $("betPlus").addEventListener("click", function(){
+    if (spinning) return;
+    if (state.betIndex < BETS.length - 1) state.betIndex++;
+    renderAll(false); sndClick();
+    setMessage("🎲 Einsatz: <b>" + fmt(bet()) + " Münzen</b>");
+  });
+  $("soundBtn").addEventListener("click", function(){
+    state.sound = !state.sound;
+    renderAll(false);
+    if (state.sound) sndClick();
+    setMessage(state.sound ? "🔊 Ton ist an." : "🔇 Ton ist aus.");
+  });
+
+  /* ---------- Tages-Bonus ---------- */
+  dailyBtn.addEventListener("click", function(){
+    if (state.lastDaily === todayStr()) return;
+    ensureAudio();
+    state.lastDaily = todayStr();
+    state.coins += DAILY_AMOUNT;
+    renderAll(true);
+    coinRain(30); sndFanfare();
+    setMessage("🎁 Tages-Bonus: <span class='winamt'>+" + fmt(DAILY_AMOUNT) + " Münzen!</span>");
+  });
+
+  /* ---------- Gratis-Nachschub ---------- */
+  $("refillBtn").addEventListener("click", function(){
+    ensureAudio();
+    state.coins += REFILL_AMOUNT;
+    $("refillOverlay").classList.remove("show");
+    renderAll(true);
+    coinRain(30); sndFanfare();
+    setMessage("🪙 <span class='winamt'>+" + fmt(REFILL_AMOUNT) + " Gratis-Münzen!</span> Viel Glück! 🍀");
+  });
+
+  /* ---------- Bonus-Rad ---------- */
+  var WHEEL_SEGMENTS = [
+    { label:"×2",        color:"#ff4d8d", type:"coins", mult:2 },
+    { label:"250",       color:"#12b5a5", type:"coins", fixed:250 },
+    { label:"×5",        color:"#ffc933", type:"coins", mult:5 },
+    { label:"5 ⭐ frei", color:"#8a4dff", type:"free",  amount:5 },
+    { label:"500",       color:"#ff8a3d", type:"coins", fixed:500 },
+    { label:"×10",       color:"#22b573", type:"coins", mult:10 },
+    { label:"100",       color:"#4da3ff", type:"coins", fixed:100 },
+    { label:"×20",       color:"#e63950", type:"coins", mult:20 }
+  ];
+  var wheelRotation = 0;
+  var wheelSpinning = false;
+  function buildWheel(){
+    var svg = $("wheelSvg");
+    svg.innerHTML = "";
+    var cx = 100, cy = 100, rad = 96, n = WHEEL_SEGMENTS.length, step = 360 / n;
+    WHEEL_SEGMENTS.forEach(function(seg, i){
+      var a0 = (i * step - 90 - step / 2) * Math.PI / 180;
+      var a1 = ((i + 1) * step - 90 - step / 2) * Math.PI / 180;
+      var x0 = cx + rad * Math.cos(a0), y0 = cy + rad * Math.sin(a0);
+      var x1 = cx + rad * Math.cos(a1), y1 = cy + rad * Math.sin(a1);
+      var path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("d", "M" + cx + "," + cy + " L" + x0.toFixed(1) + "," + y0.toFixed(1) +
+        " A" + rad + "," + rad + " 0 0 1 " + x1.toFixed(1) + "," + y1.toFixed(1) + " Z");
+      path.setAttribute("fill", seg.color);
+      path.setAttribute("stroke", "#fff8e7");
+      path.setAttribute("stroke-width", "2.5");
+      svg.appendChild(path);
+      var mid = (i * step - 90) * Math.PI / 180;
+      var tx = cx + rad * 0.68 * Math.cos(mid), ty = cy + rad * 0.68 * Math.sin(mid);
+      var text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      text.setAttribute("x", tx.toFixed(1));
+      text.setAttribute("y", ty.toFixed(1));
+      text.setAttribute("text-anchor", "middle");
+      text.setAttribute("dominant-baseline", "middle");
+      text.setAttribute("fill", "#ffffff");
+      text.setAttribute("font-size", "15");
+      text.setAttribute("font-weight", "900");
+      text.setAttribute("transform", "rotate(" + (i * step) + " " + tx.toFixed(1) + " " + ty.toFixed(1) + ")");
+      text.textContent = seg.label;
+      svg.appendChild(text);
+    });
+    var ring = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    ring.setAttribute("cx", cx); ring.setAttribute("cy", cy); ring.setAttribute("r", rad);
+    ring.setAttribute("fill", "none");
+    ring.setAttribute("stroke", "#ffc933");
+    ring.setAttribute("stroke-width", "5");
+    svg.appendChild(ring);
+  }
+  wheelBtn.addEventListener("click", function(){
+    ensureAudio();
+    if (state.wheelCount < WHEEL_EVERY){
+      var left = WHEEL_EVERY - state.wheelCount;
+      setMessage("🎡 Bonus-Rad in <b>" + left + (left === 1 ? " Dreh" : " Drehs") + "</b> bereit!");
+      sndClick();
+      return;
+    }
+    if (spinning) return;
+    stopAuto();
+    buildWheel();
+    $("wheelResult").textContent = "Tippe auf Drehen! 🍀";
+    $("wheelSpinBtn").style.display = "block";
+    $("wheelSpinBtn").disabled = false;
+    $("wheelClose").style.display = "none";
+    $("wheelOverlay").classList.add("show");
+  });
+  $("wheelSpinBtn").addEventListener("click", function(){
+    if (wheelSpinning) return;
+    wheelSpinning = true;
+    $("wheelSpinBtn").disabled = true;
+    ensureAudio(); sndSpin();
+    // Gewinnsegment würfeln (×20 und ×10 seltener)
+    var weights = [22, 18, 14, 12, 12, 8, 10, 4];
+    var total = weights.reduce(function(a,b){ return a + b; }, 0);
+    var x = Math.random() * total, idx = 0;
+    for (var i = 0; i < weights.length; i++){ x -= weights[i]; if (x < 0){ idx = i; break; } }
+    var seg = WHEEL_SEGMENTS[idx];
+    var step = 360 / WHEEL_SEGMENTS.length;
+    var jitter = (Math.random() - 0.5) * (step - 14);
+    var target = 360 * 6 - idx * step + jitter;
+    wheelRotation = Math.ceil(wheelRotation / 360) * 360 + target;
+    $("wheelSvg").style.transform = "rotate(" + wheelRotation + "deg)";
+    var tickCount = 0;
+    var tickTimer = setInterval(function(){ tone(700 + (tickCount++ % 4) * 90, .05, 0, "triangle", .06); }, 180);
+
+    setTimeout(function(){
+      clearInterval(tickTimer);
+      wheelSpinning = false;
+      state.wheelCount = 0;
+      if (seg.type === "free"){
+        state.freispiele += seg.amount;
+        $("wheelResult").textContent = "⭐ " + seg.amount + " Freispiele gewonnen!";
+        setMessage("🎡 Bonus-Rad: <b>" + seg.amount + " Freispiele!</b> ⭐");
+      } else {
+        var amount = seg.fixed ? seg.fixed : bet() * seg.mult;
+        state.coins += amount;
+        $("wheelResult").textContent = "🪙 +" + fmt(amount) + " Münzen!";
+        setMessage("🎡 Bonus-Rad: <span class='winamt'>+" + fmt(amount) + " Münzen!</span>");
+      }
+      renderAll(true);
+      coinRain(36); sndFanfare();
+      $("wheelSpinBtn").style.display = "none";
+      $("wheelClose").style.display = "block";
+    }, 4400);
+  });
+  $("wheelClose").addEventListener("click", function(){
+    $("wheelOverlay").classList.remove("show");
+    sndClick();
+    if (state.freispiele > 0) setTimeout(spin, 500);
+  });
+
+  /* ---------- Hilfe ---------- */
+  (function buildPaytable(){
+    var rows = "";
+    SYMBOLS.forEach(function(s){
+      if (!s.pay) return;
+      var icon = s.id === "seven" ? '<span style="color:#ff8fa3;font-weight:900">7</span>' : s.icon;
+      rows += "<tr><td class='sym'>" + icon + icon + icon + "</td>" +
+              "<td class='amt'>3× = " + s.pay[0] + " · 4× = " + s.pay[1] + " · 5× = " + s.pay[2] + "</td></tr>";
+    });
+    rows += "<tr><td class='sym'>🍒🍒</td><td class='amt'>2 Kirschen = 1</td></tr>";
+    $("paytable").innerHTML = rows;
+  })();
+  $("helpBtn").addEventListener("click", function(){
+    ensureAudio(); sndClick();
+    $("helpOverlay").classList.add("show");
+  });
+  $("helpClose").addEventListener("click", function(){
+    $("helpOverlay").classList.remove("show");
+    sndClick();
+  });
+  $("resetBtn").addEventListener("click", function(){
+    stopAuto();
+    state = { coins:2000, betIndex:2, level:1, xp:0, jackpot:5000,
+              lastDaily:"", sound:state.sound, wheelCount:0, freispiele:0 };
+    clearWins(); showStartGrid();
+    winEl.textContent = "0";
+    $("helpOverlay").classList.remove("show");
+    renderAll(false);
+    setMessage("🔄 Frisch gestartet – viel Glück! 🍀");
+    sndClick();
+  });
+  // Fenster durch Tippen auf den dunklen Hintergrund schließen (nur Hilfe)
+  $("helpOverlay").addEventListener("click", function(e){
+    if (e.target === this) this.classList.remove("show");
+  });
+
+  /* ---------- Jackpot wächst langsam mit ---------- */
+  setInterval(function(){
+    if (!spinning){
+      state.jackpot += 1 + Math.floor(Math.random() * 3);
+      jackpotEl.textContent = fmt(state.jackpot);
+      save();
+    }
+  }, 4000);
+
+  window.addEventListener("resize", function(){ drawWinLines([]); });
+
+  /* ---------- Start ---------- */
+  showStartGrid();
+  renderAll(false);
+  if (state.lastDaily !== todayStr()){
+    setMessage("🎁 <b>Tages-Bonus</b> wartet unten!");
+  } else if (state.wheelCount >= WHEEL_EVERY){
+    setMessage("🎡 Das <b>Bonus-Rad</b> ist bereit – antippen!");
+  } else if (state.freispiele > 0){
+    setMessage("⭐ Du hast noch <b>" + state.freispiele + " Freispiele</b>!");
+  } else {
+    setMessage("Viel Glück! 🍀 Tippe auf 🎰 DREHEN");
+  }
+})();
+</script>
+</body>
+</html>
