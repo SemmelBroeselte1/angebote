@@ -61,6 +61,28 @@
     color:#14532d;box-shadow:0 2px 6px rgba(0,0,0,.22);white-space:nowrap;
   }
   .chip.blue{color:#075985}.chip.gold{color:#92400e}.chip.red{color:#991b1b}.chip.purple{color:#6b21a8}
+  .chip.weapon{font-size:14.5px;border:3px solid #38bdf8;padding:5px 13px}
+  .chip.weapon.pop{animation:chipPop .65s ease}
+  @keyframes chipPop{0%{transform:scale(1)}35%{transform:scale(1.28) rotate(-2deg)}70%{transform:scale(1.12) rotate(1.5deg)}100%{transform:scale(1)}}
+  /* ---------- Waffen-Upgrade-Banner ---------- */
+  #upgradeBanner{
+    position:absolute;left:50%;top:34%;z-index:8;pointer-events:none;text-align:center;
+    transform:translate(-50%,-50%) scale(.6) rotate(-3deg);opacity:0;
+    background:linear-gradient(180deg,#fffdf4,#e0f2fe);border:5px solid #38bdf8;border-radius:24px;
+    padding:14px 26px 16px;box-shadow:0 16px 40px rgba(0,0,0,.45);width:min(88%,400px);
+    transition:opacity .2s,transform .28s cubic-bezier(.2,1.6,.4,1);
+  }
+  #upgradeBanner.show{opacity:1;transform:translate(-50%,-50%) scale(1) rotate(-1deg)}
+  #upgradeBanner .ubKicker{font-family:"Fredoka",sans-serif;font-weight:700;font-size:15px;letter-spacing:1.5px;color:#b45309}
+  #upgradeBanner .ubIcon{font-size:54px;line-height:1.1}
+  #upgradeBanner .ubName{font-family:"Fredoka",sans-serif;font-weight:700;font-size:clamp(24px,6.5vw,34px);color:#14532d;line-height:1.1}
+  #upgradeBanner .ubStars{font-size:26px;letter-spacing:4px;color:#f59e0b;text-shadow:0 2px 0 rgba(0,0,0,.15)}
+  #upgradeBanner .ubPower{font-weight:900;font-size:17px;color:#075985;margin-top:2px}
+  #upgradeBanner .ubEffect{font-weight:800;font-size:14px;color:#475569}
+  @media(prefers-reduced-motion:reduce){
+    .chip.weapon.pop{animation:none}
+    #upgradeBanner{transition:opacity .2s}
+  }
   .diffGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:12px 0 6px}
   .diffBtn{padding:10px 2px;border-radius:14px;background:#eef6ea;color:#14532d;font-size:15px;font-weight:700;border:3px solid #b7e4a3;min-height:52px;line-height:1.15}
   .diffBtn small{display:block;font-size:10.5px;font-family:"Nunito",sans-serif;font-weight:900;opacity:.8}
@@ -87,6 +109,24 @@
   }
   .steer:active{background:rgba(47,158,31,.75);transform:scale(.94)}
   #btnLeft{left:14px}#btnRight{right:14px}
+  /* Einsetzbare Items: Wasser-Granate + Eimer, rechts über dem ▶-Knopf */
+  .itemBtn{
+    position:absolute;right:12px;z-index:6;width:66px;height:66px;border-radius:50%;
+    background:linear-gradient(180deg,#0ea5e9,#0369a1);color:#fff;
+    border:3px solid rgba(255,255,255,.85);box-shadow:0 5px 0 #082f49,0 10px 18px rgba(0,0,0,.35);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0;line-height:1;
+  }
+  .itemBtn:active{transform:translateY(3px) scale(.95);box-shadow:0 2px 0 #082f49}
+  .itemBtn .itemIcon{font-size:26px;line-height:1.05}
+  .itemBtn .itemName{font-size:10.5px;font-weight:700;letter-spacing:.2px}
+  .itemBtn .itemCount{
+    position:absolute;top:-7px;right:-5px;min-width:27px;height:27px;padding:0 6px;
+    background:#f59e0b;color:#451a03;border:2.5px solid #fff;border-radius:999px;
+    font-size:16px;font-weight:700;display:grid;place-items:center;box-shadow:0 3px 8px rgba(0,0,0,.35);
+  }
+  .itemBtn.empty{filter:grayscale(1);opacity:.45}
+  #grenadeBtn{bottom:104px}
+  #bucketBtn{bottom:182px;background:linear-gradient(180deg,#38bdf8,#0284c7)}
   #hint{
     position:absolute;bottom:24px;left:50%;transform:translateX(-50%);z-index:4;pointer-events:none;
     background:rgba(8,35,25,.72);color:#fff;font-weight:900;font-size:14px;border-radius:999px;
@@ -132,10 +172,15 @@
     #countPill small{font-size:9px}
     .iconBtn{width:40px;height:40px;min-height:40px;font-size:18px}
     .chip{font-size:11.5px;padding:3px 8px}
+    .chip.weapon{font-size:11.8px;padding:4px 9px;max-width:100%}
     #card{padding:16px 16px 14px}
     #card p{font-size:15px}
     .howto div{font-size:14px}
     .steer{width:66px;height:66px}
+    .itemBtn{width:60px;height:60px;right:9px}
+    .itemBtn .itemIcon{font-size:23px}
+    #grenadeBtn{bottom:96px}
+    #bucketBtn{bottom:166px}
     #hint{font-size:12.5px;bottom:20px;padding:6px 12px}
   }
 </style>
@@ -154,7 +199,7 @@
     </div>
     <div id="progressWrap" aria-hidden="true"><span>🪱</span><div id="progressTrack"><div id="progressBar"></div></div><span>👑</span></div>
     <div id="chips">
-      <span class="chip blue" id="weaponChip">💧 Wasserpistole · Kraft ×1</span>
+      <span class="chip blue weapon" id="weaponChip">💧 Wasserpistole · Stufe 1/5 ★☆☆☆☆ · Kraft ×1</span>
       <span class="chip" id="strengthChip">💪 Stärke 12</span>
       <span class="chip purple" id="diffChip">🪱 Mittel · Tempo ×1,0</span>
       <span class="chip gold" id="effectChip" hidden></span>
@@ -166,8 +211,11 @@
   </div>
 
   <div id="toast" aria-live="polite"></div>
+  <div id="upgradeBanner" aria-live="polite"></div>
   <button class="steer" id="btnLeft" aria-label="Nach links laufen">◀</button>
   <button class="steer" id="btnRight" aria-label="Nach rechts laufen">▶</button>
+  <button class="itemBtn" id="bucketBtn" aria-label="Eimer Wasser werfen, Flächenschaden"><span class="itemIcon">🪣</span><span class="itemName">Eimer</span><span class="itemCount" id="bucketCount">1</span></button>
+  <button class="itemBtn" id="grenadeBtn" aria-label="Wasser-Granate werfen, Flächenschaden"><span class="itemIcon">💣</span><span class="itemName">Granate</span><span class="itemCount" id="grenadeCount">1</span></button>
   <div id="hint">👆 Unten wischen = laufen · oben halten = 🎯 zielen</div>
 
   <div id="overlay">
@@ -193,13 +241,15 @@ function resize(){
 window.addEventListener("resize",resize);
 
 /* ---------- Konstanten ---------- */
+/* Stufe 1–5: Pistole am Anführer wird je Stufe größer, Strahl dicker + eigene Farbe */
 var WEAPONS=[
-  {name:"Wasserpistole",    icon:"💧",power:1,   color:"#38bdf8",effect:""},
-  {name:"Doppel-Spritzer",  icon:"💦",power:1.6, color:"#22d3ee",effect:"zwei Strahlen"},
-  {name:"Mega-Spritzkanone",icon:"🌊",power:2.4, color:"#818cf8",effect:"breiter Strahl"},
-  {name:"Eis-Düse",         icon:"❄️",power:3.2, color:"#7dd3fc",effect:"friert Gegner ein: 30 % weniger Schaden"},
-  {name:"Blitz-Düse",       icon:"⚡",power:4.2, color:"#facc15",effect:"Kettenblitz: +22 % Schaden"}
+  {name:"Wasserpistole",    icon:"💧",power:1,   color:"#38bdf8",beam:["rgba(56,189,248,.85)","rgba(186,230,253,.95)"], beamW:1,   effect:""},
+  {name:"Doppel-Spritzer",  icon:"💦",power:1.6, color:"#06b6d4",beam:["rgba(6,182,212,.9)","rgba(165,243,252,.98)"],  beamW:1.3, effect:"zwei Strahlen"},
+  {name:"Mega-Spritzkanone",icon:"🌊",power:2.4, color:"#6366f1",beam:["rgba(99,102,241,.9)","rgba(165,180,252,.98)"], beamW:1.65,effect:"breiter Strahl"},
+  {name:"Eis-Düse",         icon:"❄️",power:3.2, color:"#0ea5e9",beam:["rgba(240,249,255,.98)","rgba(125,211,252,.95)"],beamW:1.95,effect:"friert Gegner ein: 30 % weniger Schaden"},
+  {name:"Blitz-Düse",       icon:"⚡",power:4.2, color:"#eab308",beam:["rgba(253,224,71,.98)","rgba(249,115,22,.92)"],  beamW:2.3, effect:"Kettenblitz: +22 % Schaden"}
 ];
+function weaponStars(idx){return "★".repeat(idx+1)+"☆".repeat(WEAPONS.length-1-idx);}
 /* Schwierigkeit: Tempo, Gegner-Leben, Tor-Ausbeute, Minus-Härte,
    Gegner-Schaden und wie viele Power-ups auf der Strecke liegen. */
 var DIFFS=[
@@ -217,7 +267,9 @@ var state="menu";           // menu | run | battle | win | lose
 var level=1, weaponIdx=0, diffIdx=1;
 var count=12, playerX=0, playerZ=0, targetX=0;
 var shield=false, doubleStar=false;
-var magnet=0, bombs=0, doubleShot=false, slowTimer=0, blitzTimer=0, lightningT=0;
+var magnet=0, doubleShot=false, slowTimer=0, blitzTimer=0, lightningT=0;
+var grenades=1, buckets=1;              /* einsetzbare Items, bleiben über Level erhalten */
+var flyingItems=[], enemyStun=0;        /* geworfene Items + Eimer: Gegner rutschen */
 var events=[], particles=[], floats=[], fallen=[];
 var battle=null, bossStartCount=1, hordeSeen=false;
 var time=0, shake=0, toastTimer=0, hintTimer=0, splashTimer=0;
@@ -409,7 +461,8 @@ function buildLevel(){
   var close=0.22+Math.min(0.5,(level-1)*0.04+diffIdx*0.09); // schlechtes Tor rückt ans gute heran
   count=12+(level-1)*2;
   playerX=0;targetX=0;playerZ=0;shield=false;doubleStar=false;
-  magnet=0;bombs=0;doubleShot=false;slowTimer=0;blitzTimer=0;lightningT=0;
+  magnet=0;doubleShot=false;slowTimer=0;blitzTimer=0;lightningT=0;
+  flyingItems=[];enemyStun=0;           /* Granaten/Eimer-Inventar bleibt erhalten */
   combo=0;comboMax=0;comboIdle=0;comboMilestone=0;projectiles=[];aim.active=false;aimId=null;lastTarget=null;
   battle=null;hordeSeen=false;particles=[];floats=[];fallen=[];
   events=[];
@@ -456,7 +509,7 @@ function buildLevel(){
 
   /* Power-ups: auf Schwer/Extrem liegen weniger auf der Strecke */
   var slots=[140,315,565,665,770,900].sort(function(){return Math.random()-0.5;}).slice(0,d.powerups).sort(function(a,b){return a-b;});
-  var kinds=["star","shield","heal","magnet","slow","bomb","double"].sort(function(){return Math.random()-0.5;});
+  var kinds=["star","shield","heal","magnet","slow","grenade","bucket","double"].sort(function(){return Math.random()-0.5;});
   slots.forEach(function(z,i){
     events.push({type:"power",z:z,x:[-0.5,0,0.5][Math.floor(Math.random()*3)],kind:kinds[i%kinds.length],done:false});
   });
@@ -530,16 +583,18 @@ function sfx(name){
 
 /* ---------- HUD / Toast ---------- */
 var el={};
-["levelPill","countNum","weaponChip","strengthChip","recordChip","shieldChip","starChip","diffChip","effectChip","comboChip","progressBar","toast","hint","overlay","card","soundBtn"].forEach(function(id){el[id]=document.getElementById(id);});
+["levelPill","countNum","weaponChip","strengthChip","recordChip","shieldChip","starChip","diffChip","effectChip","comboChip","progressBar","toast","hint","overlay","card","soundBtn","upgradeBanner","grenadeBtn","bucketBtn","grenadeCount","bucketCount"].forEach(function(id){el[id]=document.getElementById(id);});
 function updateHUD(){
   el.levelPill.textContent="Level "+level;
   el.countNum.textContent=fmt(Math.max(0,count));
-  el.weaponChip.textContent=WEAPONS[weaponIdx].icon+" "+WEAPONS[weaponIdx].name+" · Kraft ×"+fmtX(power());
+  el.weaponChip.textContent=WEAPONS[weaponIdx].icon+" "+WEAPONS[weaponIdx].name+" · Stufe "+(weaponIdx+1)+"/"+WEAPONS.length+" "+weaponStars(weaponIdx)+" · Kraft ×"+fmtX(power());
+  el.weaponChip.style.borderColor=WEAPONS[weaponIdx].color;
+  el.weaponChip.style.boxShadow="0 2px 6px rgba(0,0,0,.22),0 0 "+(weaponIdx*5)+"px "+WEAPONS[weaponIdx].color;
   el.strengthChip.textContent="💪 Stärke "+fmt(strength());
   el.diffChip.textContent=diff().icon+" "+diff().name+" · Tempo ×"+fmtX(runSpeed()/19);
   var fx=[];
   if(magnet>0)fx.push("🧲 Magnet ×"+magnet);
-  if(bombs>0)fx.push("💣 Bombe ×"+bombs);
+
   if(doubleShot)fx.push("🔫 Doppelschuss");
   if(slowTimer>0)fx.push("⏳ Zeitlupe "+Math.ceil(slowTimer)+"s");
   el.effectChip.hidden=fx.length===0;
@@ -547,6 +602,12 @@ function updateHUD(){
   el.recordChip.textContent="🏆 Rekord: Level "+record.level+" · "+fmt(record.worms)+" Würmer";
   el.comboChip.hidden=combo<3;
   el.comboChip.textContent="🔥 Combo ×"+Math.floor(combo)+" · +"+Math.round(comboBonus()*100)+"% Schaden";
+  el.grenadeCount.textContent=grenades;
+  el.bucketCount.textContent=buckets;
+  el.grenadeBtn.classList.toggle("empty",grenades<=0);
+  el.bucketBtn.classList.toggle("empty",buckets<=0);
+  el.grenadeBtn.setAttribute("aria-label","Wasser-Granate werfen, Flächenschaden, noch "+grenades);
+  el.bucketBtn.setAttribute("aria-label","Eimer Wasser werfen, Flächenschaden, noch "+buckets);
   el.shieldChip.hidden=!shield;
   el.starChip.hidden=!doubleStar;
   el.progressBar.style.width=Math.min(100,Math.max(0,playerZ/TRACK_END*100))+"%";
@@ -557,6 +618,23 @@ function toast(msg,ms){
   el.toast.textContent=msg;el.toast.classList.add("show");
   clearTimeout(toastTimer);
   toastTimer=setTimeout(function(){el.toast.classList.remove("show");},ms||1400);
+}
+var upgradeTimer=0;
+function showUpgradeBanner(oldIdx,newIdx){
+  var w=WEAPONS[newIdx];
+  el.upgradeBanner.style.borderColor=w.color;
+  el.upgradeBanner.innerHTML=
+    '<div class="ubKicker">⬆️ WAFFEN-UPGRADE!</div>'+
+    '<div class="ubIcon">'+w.icon+'</div>'+
+    '<div class="ubName">'+w.name+'</div>'+
+    '<div class="ubStars">'+weaponStars(newIdx)+'</div>'+
+    '<div class="ubPower">Stufe '+(oldIdx+1)+' → '+(newIdx+1)+'/'+WEAPONS.length+' · Kraft ×'+fmtX(WEAPONS[oldIdx].power)+' → ×'+fmtX(w.power)+'</div>'+
+    (w.effect?'<div class="ubEffect">'+w.effect+' · Pistole am Anführer ist jetzt größer!</div>'
+             :'<div class="ubEffect">Pistole am Anführer ist jetzt größer!</div>');
+  el.upgradeBanner.classList.add("show");
+  el.weaponChip.classList.remove("pop");void el.weaponChip.offsetWidth;el.weaponChip.classList.add("pop");
+  clearTimeout(upgradeTimer);
+  upgradeTimer=setTimeout(function(){el.upgradeBanner.classList.remove("show");},2600);
 }
 function floatText(x,y,text,color){
   floats.push({x:x,y:y,text:text,color:color||"#fff",t:0});
@@ -658,16 +736,61 @@ function drawWorm(x,y,size,color,opts){
     ctx.closePath();ctx.fill();ctx.stroke();
     ctx.fillStyle="#ef4444";ctx.beginPath();ctx.arc(0,cy-ch*0.28,w*0.07,0,Math.PI*2);ctx.fill();
   }
-  if(opts.pistol){ /* Wasserpistole, zeigt nach vorne/oben */
-    ctx.save();ctx.translate(w*0.42,-h*0.05);ctx.rotate(-0.9);
+  if(opts.pistol){ /* Waffe: je Stufe (0–4) deutlich größer + eigene Form/Farbe */
+    var tier=opts.weaponTier||0;
+    var gs=(0.82+tier*0.24)*(opts.smallWeapon?0.68:1);   // Stufe 1 klein … Stufe 5 riesig
+    ctx.save();ctx.translate(w*0.40,-h*0.02);ctx.rotate(-0.92);ctx.scale(gs,gs);
+    if(tier>=2&&!opts.smallWeapon){ /* Leuchten ab Mega-Spritzkanone */
+      ctx.save();ctx.shadowColor=opts.pistol;ctx.shadowBlur=w*0.35;
+      ctx.fillStyle=opts.pistol;roundRect(0,-w*0.11,w*0.64,w*0.22,w*0.09);ctx.fill();ctx.restore();
+    }
+    /* Griff */
+    ctx.fillStyle="#0369a1";ctx.strokeStyle="rgba(0,0,0,.35)";ctx.lineWidth=Math.max(1,w*0.03);
+    roundRect(w*0.07,w*0.07,w*0.17,w*0.34,w*0.06);ctx.fill();ctx.stroke();
+    /* Körper in Waffenfarbe */
     ctx.fillStyle=opts.pistol;
-    roundRect(0,-w*0.10,w*0.62,w*0.20,w*0.08);ctx.fill();
-    ctx.fillStyle="rgba(255,255,255,.65)";
-    roundRect(w*0.06,-w*0.16,w*0.34,w*0.12,w*0.06);ctx.fill();       // Wassertank
-    ctx.fillStyle="#f59e0b";
-    roundRect(w*0.58,-w*0.07,w*0.14,w*0.14,w*0.04);ctx.fill();       // Düse
-    ctx.fillStyle="#0ea5e9";
-    roundRect(w*0.08,w*0.08,w*0.16,w*0.30,w*0.06);ctx.fill();        // Griff
+    roundRect(-w*0.04,-w*0.11,w*0.68,w*0.22,w*0.09);ctx.fill();ctx.stroke();
+    /* Wassertank oben drauf, wächst mit */
+    ctx.fillStyle="rgba(255,255,255,.75)";
+    roundRect(w*0.04,-w*(0.20+tier*0.018),w*(0.34+tier*0.045),w*(0.13+tier*0.02),w*0.06);ctx.fill();ctx.stroke();
+    ctx.fillStyle=opts.pistol;
+    roundRect(w*0.07,-w*(0.17+tier*0.018),w*(0.28+tier*0.045),w*0.07,w*0.04);ctx.fill();
+    if(tier===1){ /* Doppel-Spritzer: zweiter Lauf */
+      ctx.fillStyle=opts.pistol;
+      roundRect(w*0.10,w*0.10,w*0.52,w*0.13,w*0.06);ctx.fill();ctx.stroke();
+      ctx.fillStyle="#f59e0b";
+      roundRect(w*0.60,w*0.11,w*0.13,w*0.11,w*0.04);ctx.fill();ctx.stroke();
+    }
+    if(tier===2){ /* Mega-Spritzkanone: breite Trichter-Düse */
+      ctx.fillStyle="#312e81";ctx.beginPath();
+      ctx.moveTo(w*0.62,-w*0.10);ctx.lineTo(w*0.86,-w*0.24);ctx.lineTo(w*0.86,w*0.24);ctx.lineTo(w*0.62,w*0.10);
+      ctx.closePath();ctx.fill();ctx.stroke();
+      ctx.fillStyle="#a5b4fc";ctx.beginPath();ctx.ellipse(w*0.86,0,w*0.05,w*0.24,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+    }else{
+      ctx.fillStyle=tier===4?"#f97316":"#f59e0b";              // Düse
+      roundRect(w*0.62,-w*0.075,w*0.16,w*0.15,w*0.04);ctx.fill();ctx.stroke();
+    }
+    if(tier===3){ /* Eis-Düse: Eiskristall auf dem Tank */
+      ctx.fillStyle="#e0f2fe";ctx.strokeStyle="#0284c7";
+      ctx.beginPath();
+      ctx.moveTo(w*0.24,-w*0.52);ctx.lineTo(w*0.36,-w*0.30);ctx.lineTo(w*0.24,-w*0.20);ctx.lineTo(w*0.12,-w*0.30);
+      ctx.closePath();ctx.fill();ctx.stroke();
+      ctx.beginPath();ctx.moveTo(w*0.24,-w*0.52);ctx.lineTo(w*0.24,-w*0.20);ctx.stroke();
+    }
+    if(tier===4){ /* Blitz-Düse: gelber Blitz + Spule */
+      ctx.fillStyle="#fef08a";ctx.strokeStyle="#a16207";
+      ctx.beginPath();
+      ctx.moveTo(w*0.30,-w*0.34);ctx.lineTo(w*0.16,-w*0.08);ctx.lineTo(w*0.26,-w*0.08);
+      ctx.lineTo(w*0.18,w*0.16);ctx.lineTo(w*0.40,-w*0.14);ctx.lineTo(w*0.29,-w*0.14);
+      ctx.closePath();ctx.fill();ctx.stroke();
+      ctx.strokeStyle="#f97316";ctx.lineWidth=Math.max(1.6,w*0.045);
+      for(var ci=0;ci<3;ci++){ctx.beginPath();ctx.arc(w*(0.46+ci*0.09),0,w*0.085,0,Math.PI*2);ctx.stroke();}
+    }
+    /* Stufen-Punkte auf dem Körper: 1 Punkt = Stufe 1 … 5 Punkte = Stufe 5 */
+    ctx.fillStyle="#fff";ctx.strokeStyle="rgba(0,0,0,.3)";ctx.lineWidth=1;
+    for(var di=0;di<=tier;di++){
+      ctx.beginPath();ctx.arc(w*(0.02+di*0.11),w*0.045,w*0.038,0,Math.PI*2);ctx.fill();ctx.stroke();
+    }
     ctx.restore();
   }
   ctx.restore();
@@ -682,6 +805,7 @@ function badge(x,y,text,bg,fg,size){
   ctx.save();
   ctx.font="700 "+size+"px Fredoka, Nunito, sans-serif";
   var w=ctx.measureText(text).width+size*1.1;
+  x=Math.max(w/2+4,Math.min(W-w/2-4,x));
   ctx.fillStyle=bg;ctx.strokeStyle="rgba(255,255,255,.9)";ctx.lineWidth=2.5;
   roundRect(x-w/2,y-size*0.78,w,size*1.55,size*0.75);ctx.fill();ctx.stroke();
   ctx.fillStyle=fg;ctx.textAlign="center";ctx.textBaseline="middle";
@@ -819,7 +943,7 @@ function drawGatePair(e,zRel){
 function cardLabel(o){
   if(o.kind==="weapon"){
     var next=Math.min(WEAPONS.length-1,weaponIdx+1);
-    return weaponIdx>=WEAPONS.length-1?{title:"+50",sub:"Kämpfer-Würmer"}:{title:WEAPONS[next].icon+" "+WEAPONS[next].name,sub:"Kraft ×"+fmtX(WEAPONS[next].power)+(WEAPONS[next].effect?" · "+WEAPONS[next].effect:"")};
+    return weaponIdx>=WEAPONS.length-1?{title:"+50",sub:"Kämpfer-Würmer"}:{title:WEAPONS[next].icon+" "+WEAPONS[next].name,sub:"Stufe "+(next+1)+"/"+WEAPONS.length+" "+weaponStars(next)+" · Kraft ×"+fmtX(WEAPONS[next].power)+(WEAPONS[next].effect?" · "+WEAPONS[next].effect:"")};
   }
   return{title:"+"+o.value,sub:"Kämpfer-Würmer"};
 }
@@ -834,7 +958,8 @@ function drawCardPair(e,zRel){
     roundRect(cx-cw/2,cy-ch/2,cw,ch,Math.max(5,18*p.s));ctx.fill();ctx.stroke();
     ctx.shadowColor="transparent";
     if(o.kind==="weapon"){
-      drawWorm(cx,cy-ch*0.10,Math.max(16,86*p.s),"#4ade80",{pistol:WEAPONS[Math.min(WEAPONS.length-1,weaponIdx+1)].color,lookUp:true});
+      var nextW=Math.min(WEAPONS.length-1,weaponIdx+1);
+      drawWorm(cx,cy-ch*0.10,Math.max(16,86*p.s),"#4ade80",{pistol:WEAPONS[nextW].color,weaponTier:nextW,lookUp:true});
     }else{
       drawWorm(cx-cw*0.16,cy-ch*0.06,Math.max(13,64*p.s),"#22c55e",{pistol:"#38bdf8"});
       drawWorm(cx+cw*0.18,cy-ch*0.14,Math.max(13,64*p.s),"#86efac",{pistol:"#38bdf8"});
@@ -854,7 +979,8 @@ var POWER_INFO={
   heal:{icon:"💚",label:"Heilung +18 %",color:"#16a34a"},
   magnet:{icon:"🧲",label:"Magnet",color:"#dc2626"},
   slow:{icon:"⏳",label:"Zeitlupe",color:"#7c3aed"},
-  bomb:{icon:"💣",label:"Bombe für den Kampf",color:"#334155"},
+  grenade:{icon:"💣",label:"Wasser-Granate +1",color:"#0369a1"},
+  bucket:{icon:"🪣",label:"Eimer +1",color:"#0284c7"},
   double:{icon:"🔫",label:"Doppelschuss",color:"#ea580c"}
 };
 function drawPower(e,zRel){
@@ -975,12 +1101,14 @@ function drawTroop(){
   }
   pos.sort(function(a,b){return a.y-b.y;}).forEach(function(q){
     var run=state==="run"?Math.abs(Math.sin(time*11+q.i*1.7))*4:Math.sin(time*3+q.i)*1.5;
-    drawWorm(q.x,q.y,base*0.82,GREENS[q.i%GREENS.length],{bob:-run,pistol:q.i%3===0?WEAPONS[weaponIdx].color:null,lookUp:true});
+    drawWorm(q.x,q.y,base*0.82,GREENS[q.i%GREENS.length],{bob:-run,pistol:q.i%3===0?WEAPONS[weaponIdx].color:null,weaponTier:weaponIdx,smallWeapon:true,lookUp:true});
   });
   if(n>0){
     var runL=state==="run"?Math.abs(Math.sin(time*11))*5:Math.sin(time*3)*2;
-    drawWorm(c.x,c.y,base*1.28,"#22c55e",{bob:-runL,pistol:WEAPONS[weaponIdx].color,lookUp:true,antenna:"#fde68a"});
-    badge(c.x,c.y-base*1.85,"🪱 "+fmt(n),"rgba(22,101,52,.95)","#fff",Math.max(17,base*0.62));
+    drawWorm(c.x,c.y,base*1.28,"#22c55e",{bob:-runL,pistol:WEAPONS[weaponIdx].color,weaponTier:weaponIdx,lookUp:true,antenna:"#fde68a"});
+    /* Anzahl + Waffen-Stufe direkt über dem Anführer */
+    badge(c.x,c.y-base*1.85,"🪱 "+fmt(n)+" · "+WEAPONS[weaponIdx].icon+" Stufe "+(weaponIdx+1)+" "+weaponStars(weaponIdx),
+      "rgba(22,101,52,.95)","#fff",Math.max(15,base*0.54));
     if(shield){
       ctx.save();ctx.strokeStyle="rgba(56,189,248,.85)";ctx.lineWidth=4;
       ctx.setLineDash([10,8]);ctx.lineDashOffset=-time*30;
@@ -994,35 +1122,38 @@ function drawTroop(){
 /* ---------- Wasserstrahlen + Partikel ---------- */
 function sprayWater(fromX,fromY,toX,toY,intensity){
   ctx.save();
-  var jets=Math.max(3,Math.round(6*intensity*(doubleShot?1.8:1)));
+  var wpn=WEAPONS[weaponIdx];
+  /* Je Stufe: mehr Strahlen, dicker, eigene Farbe (Blau→Türkis→Lila→Eisweiß→Blitzgelb) */
+  var jets=Math.max(3,Math.round((5+weaponIdx*1.6)*intensity*(doubleShot?1.8:1)));
   for(var j=0;j<jets;j++){
     var fx=fromX+(pseudo(j*7+Math.floor(time*9))-0.5)*90;
     var fy=fromY+(pseudo(j*13)-0.5)*26;
-    var tx=toX+(pseudo(j*17+Math.floor(time*7))-0.5)*120;
+    var tx=toX+(pseudo(j*17+Math.floor(time*7))-0.5)*(90+weaponIdx*26);
     var ty=toY+(pseudo(j*19)-0.5)*40;
     var mx=(fx+tx)/2,my=Math.min(fy,ty)-46-Math.random()*22;
-    ctx.strokeStyle=weaponIdx===4?(j%2?"rgba(253,224,71,.95)":"rgba(56,189,248,.85)")
-      :weaponIdx===3?(j%2?"rgba(240,249,255,.98)":"rgba(125,211,252,.9)")
-      :(j%3===0?"rgba(186,230,253,.95)":"rgba(56,189,248,.8)");
-    ctx.lineWidth=2.6+Math.random()*2.2;ctx.lineCap="round";
+    ctx.strokeStyle=wpn.beam[j%2];
+    ctx.lineWidth=(2.4+Math.random()*2.0)*wpn.beamW*(doubleShot?1.25:1);ctx.lineCap="round";
+    if(weaponIdx>=3){ctx.shadowColor=wpn.color;ctx.shadowBlur=8;}
     ctx.setLineDash([9,13]);ctx.lineDashOffset=-time*260-j*17;
     ctx.beginPath();ctx.moveTo(fx,fy);ctx.quadraticCurveTo(mx,my,tx,ty);ctx.stroke();
   }
   ctx.setLineDash([]);
-  /* Spritzer am Ziel */
-  for(var k=0;k<10;k++){
-    var a=Math.random()*Math.PI*2,r=Math.random()*36;
-    ctx.fillStyle="rgba(125,211,252,.9)";
-    ctx.beginPath();ctx.arc(toX+Math.cos(a)*r,toY+Math.sin(a)*r*0.55,2+Math.random()*3.4,0,Math.PI*2);ctx.fill();
+  /* Spritzer am Ziel: mehr + größer + Waffenfarbe je Stufe */
+  ctx.shadowBlur=0;
+  for(var k=0;k<8+weaponIdx*4;k++){
+    var a=Math.random()*Math.PI*2,r=Math.random()*(30+weaponIdx*9);
+    ctx.fillStyle=wpn.beam[k%2];
+    ctx.beginPath();ctx.arc(toX+Math.cos(a)*r,toY+Math.sin(a)*r*0.55,(2+Math.random()*3.4)*wpn.beamW*0.8,0,Math.PI*2);ctx.fill();
   }
   ctx.restore();
-  if(Math.random()<0.75)spawnDroplets(toX,toY,3);
+  if(Math.random()<0.75)spawnDroplets(toX,toY,3+weaponIdx);
 }
-function spawnDroplets(x,y,n){
+function spawnDroplets(x,y,n,color){
   for(var i=0;i<n;i++)particles.push({
     x:x+(Math.random()-0.5)*70,y:y+(Math.random()-0.5)*24,
     vx:(Math.random()-0.5)*130,vy:-60-Math.random()*110,
-    r:2+Math.random()*3.6,t:0,life:0.55+Math.random()*0.35,color:"#38bdf8"
+    r:(2+Math.random()*3.6)*(color?1:WEAPONS[weaponIdx].beamW*0.8),t:0,life:0.55+Math.random()*0.35,
+    color:color||WEAPONS[weaponIdx].color
   });
 }
 function spawnConfetti(){
@@ -1061,9 +1192,11 @@ function applyCard(o){
   var c=troopCenter();
   if(o.kind==="weapon"){
     if(weaponIdx<WEAPONS.length-1){
-      weaponIdx++;
-      toast(WEAPONS[weaponIdx].icon+" "+WEAPONS[weaponIdx].name+"! Kraft ×"+fmtX(power())+(WEAPONS[weaponIdx].effect?" · "+WEAPONS[weaponIdx].effect:""),2100);
-      floatText(c.x,c.y-120,WEAPONS[weaponIdx].icon+" Spritz-Kraft ×"+fmtX(power()),"#bae6fd");
+      var oldIdx=weaponIdx;weaponIdx++;
+      showUpgradeBanner(oldIdx,weaponIdx);
+      floatText(c.x,c.y-120,WEAPONS[weaponIdx].icon+" Stufe "+(weaponIdx+1)+" · Kraft ×"+fmtX(power()),"#bae6fd");
+      spawnDroplets(c.x,c.y-40,26,WEAPONS[weaponIdx].color);
+      tone(660,0.14,"triangle",0.14,990);
     }else{
       count+=50;floatText(c.x,c.y-120,"+50 🪱","#bbf7d0");
     }
@@ -1086,10 +1219,100 @@ function applyPower(e,viaMagnet){
   }
   else if(e.kind==="magnet"){magnet+=2;toast(pre+"🧲 Magnet! Zieht die nächsten 2 Power-ups heran");}
   else if(e.kind==="slow"){slowTimer=6;toast(pre+"⏳ Zeitlupe! 6 Sekunden langsam – Tore in Ruhe wählen");}
-  else if(e.kind==="bomb"){bombs=Math.min(2,bombs+1);toast(pre+"💣 Bombe geladen! Explodiert im nächsten Kampf (−28 % Gegner-Leben)");}
+  else if(e.kind==="grenade"){grenades=Math.min(5,grenades+1);toast(pre+"💣 +1 Wasser-Granate (jetzt ×"+grenades+")! Knopf rechts werfen: Flächenschaden −16 % Gegner-Leben",2200);}
+  else if(e.kind==="bucket"){buckets=Math.min(5,buckets+1);toast(pre+"🪣 +1 Eimer (jetzt ×"+buckets+")! Knopf rechts werfen: Flächenschaden −26 % + Gegner rutschen 3 s",2200);}
   else if(e.kind==="double"){doubleShot=true;toast(pre+"🔫 Doppelschuss! Nächster Kampf mit doppeltem Schaden");}
   if(e.kind!=="heal")floatText(c.x,c.y-115,POWER_INFO[e.kind].icon+" "+POWER_INFO[e.kind].label,"#fef08a");
   sfx("power");updateHUD();
+}
+/* ---------- Einsetzbare Items: Wasser-Granate + Eimer (Flächenschaden) ---------- */
+function currentEnemy(){
+  if(state==="battle"&&battle&&totalHP(battle.target)>0)return battle.target;
+  if(state!=="run")return null;
+  var best=null,bestZ=1e9;
+  events.forEach(function(e){
+    if(e.type==="scouts"&&!e.done&&totalHP(e)>0){
+      var z=e.z-playerZ;
+      if(z>2&&z<55&&z<bestZ){best=e;bestZ=z;}
+    }
+  });
+  return best;
+}
+function useItem(kind){
+  ensureAudio();
+  var have=kind==="grenade"?grenades:buckets;
+  var name=kind==="grenade"?"💣 Wasser-Granate":"🪣 Eimer";
+  if(state!=="run"&&state!=="battle"){toast(name+": erst im Lauf/Kampf werfen!");return;}
+  if(have<=0){toast(name+" leer! Sammle "+(kind==="grenade"?"💣":"🪣")+"-Power-ups auf der Strecke.",1800);sfx("bad");return;}
+  var target=currentEnemy();
+  if(!target){toast("🎯 Kein Gegner in Reichweite – "+name+" im Kampf werfen!",1600);return;}
+  if(kind==="grenade")grenades--;else buckets--;
+  var c=troopCenter();
+  var to=lastTarget||project(Math.max(0,target.z-playerZ),enemyLane(target));
+  flyingItems.push({kind:kind,t:0,dur:0.48,fromX:c.x,fromY:c.y-46,toX:to.x,toY:to.y,enemy:target});
+  tone(500,0.3,"triangle",0.1,1100);
+  updateHUD();
+}
+function explodeItem(it){
+  var e=it.enemy,x=it.toX,y=it.toY;
+  /* Große Wasser-Fontäne über die ganze Gegner-Fläche */
+  for(var i=0;i<46;i++)particles.push({
+    x:x+(Math.random()-0.5)*Math.min(W*0.62,340),y:y+(Math.random()-0.5)*70,
+    vx:(Math.random()-0.5)*300,vy:-120-Math.random()*260,
+    r:2.5+Math.random()*5,t:0,life:0.7+Math.random()*0.5,
+    color:i%3===0?"#e0f2fe":i%3===1?"#38bdf8":"#0284c7"
+  });
+  splash(0.14);shake=Math.max(shake,0.5);
+  if(!e||e.done||totalHP(e)<=0)return;
+  var pct=it.kind==="grenade"?0.16:0.26;
+  var dmg=Math.max(6,Math.round(e.max*pct));
+  var before=wormsAlive(e);
+  damageEnemy(e,dmg);
+  addCombo(5);
+  for(var k=0;k<Math.min(6,Math.max(1,before-wormsAlive(e)));k++)
+    addFallen(x+(Math.random()-0.5)*Math.min(W*0.55,300),y+Math.random()*44,e.type==="boss"?34:30,REDS[k%REDS.length]);
+  if(it.kind==="grenade"){
+    floatText(x,y-86,"💣 PLATSCH! −"+fmt(dmg)+" ❤️ Fläche!","#bae6fd");
+    tone(110,0.35,"sawtooth",0.14,45);
+  }else{
+    enemyStun=3;
+    if(battle)battle.shotT=Math.max(battle.shotT,3);
+    if(e.type==="scouts")e.shotT=Math.max(e.shotT,3);
+    floatText(x,y-86,"🪣 EIMER! −"+fmt(dmg)+" ❤️ · Gegner rutschen 3 s!","#bae6fd");
+    tone(300,0.3,"triangle",0.13,90);
+  }
+  if(totalHP(e)<=0){
+    if(state==="battle"&&battle&&battle.target===e){count=Math.max(1,count);endBattle(true);}
+    else if(e.type==="scouts"&&!e.done){
+      e.done=true;count+=3;
+      toast("🎯 Späher mit "+(it.kind==="grenade"?"💣 Granate":"🪣 Eimer")+" umgespritzt! +3 Würmer",1500);sfx("good");
+    }
+  }
+  updateHUD();
+}
+function updateFlyingItems(dt){
+  for(var i=flyingItems.length-1;i>=0;i--){
+    var it=flyingItems[i];it.t+=dt;
+    if(it.t>=it.dur){flyingItems.splice(i,1);explodeItem(it);}
+  }
+}
+function drawFlyingItems(){
+  flyingItems.forEach(function(it){
+    var k=it.t/it.dur;
+    var x=it.fromX+(it.toX-it.fromX)*k;
+    var y=it.fromY+(it.toY-it.fromY)*k-Math.sin(k*Math.PI)*150;
+    ctx.save();ctx.translate(x,y);ctx.rotate(k*Math.PI*3*(it.kind==="grenade"?1:-1));
+    ctx.font="42px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.shadowColor="rgba(0,0,0,.4)";ctx.shadowBlur=8;ctx.shadowOffsetY=4;
+    ctx.fillText(it.kind==="grenade"?"💣":"🪣",0,0);
+    ctx.restore();
+    /* Ziel-Ring: hier platscht es über die ganze Fläche */
+    ctx.save();
+    ctx.strokeStyle="rgba(56,189,248,.9)";ctx.lineWidth=4;
+    ctx.setLineDash([11,8]);ctx.lineDashOffset=-time*46;
+    ctx.beginPath();ctx.ellipse(it.toX,it.toY+16,Math.min(W*0.34,190)*(0.55+0.45*k),34*(0.55+0.45*k),0,0,Math.PI*2);ctx.stroke();
+    ctx.restore();
+  });
 }
 function startBattle(e){
   state="battle";battle={target:e,isBoss:e.type==="boss",phase:1,shotT:1.15};
@@ -1097,15 +1320,7 @@ function startBattle(e){
   var msg=e.type==="boss"?"👑 BOSS! ❤️ "+fmt(Math.ceil(totalHP(e)))+" – 🎯 Kopf zielen, ⚠️ ausweichen!"
     :kindIcon(e)+" Horde! ❤️ "+fmt(Math.ceil(totalHP(e)))+" – 🎯 Mitte zielen, ⚠️ ausweichen!";
   if(e.type==="boss")bossStartCount=Math.max(1,count);
-  if(bombs>0){
-    bombs--;
-    var dmg=Math.round(totalHP(e)*0.28);
-    damageEnemy(e,dmg);shake=0.55;
-    var p=project(e.z-playerZ,e.type==="boss"?0:(e.x||0));
-    for(var i=0;i<26;i++)particles.push({x:p.x,y:p.y-40,vx:(Math.random()-0.5)*340,vy:-60-Math.random()*240,r:3+Math.random()*5,t:0,life:0.8+Math.random()*0.4,color:i%2?"#f97316":"#facc15",confetti:true});
-    msg="💣 BOMBE! −"+fmt(dmg)+" ❤️ · "+msg;
-    tone(90,0.4,"sawtooth",0.16,40);
-  }
+  if(grenades>0||buckets>0)msg+=" · 💣×"+grenades+" 🪣×"+buckets+" rechts werfen!";
   if(doubleShot)msg="🔫 Doppelschuss! "+msg;
   toast(msg,2600);
   sfx("bad");updateHUD();
@@ -1195,7 +1410,7 @@ function updateBattle(dt){
   /* Gegner spritzen zurück (Dauerregen) – Eis-Düse bremst sie, Boss-Phasen heizen ein */
   if(totalHP(e)>0){
     var phaseMul=battle.isBoss?[1,1.18,1.42][battle.phase-1]:1;
-    var atk=(battle.isBoss?0.062:0.05)*diff().loss*(1+Math.min(0.45,(level-1)*0.04))*(weaponIdx===3?0.7:1)*phaseMul;
+    var atk=(battle.isBoss?0.062:0.05)*diff().loss*(1+Math.min(0.45,(level-1)*0.04))*(weaponIdx===3?0.7:1)*phaseMul*(enemyStun>0?0.3:1);
     var lossRate=wormsAlive(e)*atk;
     var beforeC=Math.ceil(count);
     count-=lossRate*dt;
@@ -1203,8 +1418,8 @@ function updateBattle(dt){
       var c=troopCenter();
       addFallen(c.x+(Math.random()-0.5)*130,c.y+26+Math.random()*40,28,GREENS[Math.floor(Math.random()*GREENS.length)]);
     }
-    /* 2: Gezielte Gegenschüsse auf deine Spur – Spur wechseln! */
-    battle.shotT-=dt;
+    /* 2: Gezielte Gegenschüsse auf deine Spur – Spur wechseln! (Eimer: rutschig = Pause) */
+    if(enemyStun<=0)battle.shotT-=dt;
     if(battle.shotT<=0){
       if(battle.isBoss&&battle.phase>=3){
         spawnEnemyShot(e,true,-0.48);spawnEnemyShot(e,true,0);spawnEnemyShot(e,true,0.48);
@@ -1232,7 +1447,7 @@ function updateRun(dt){
       var aimMul=aim.active?q.mult:(0.3+0.7*align);
       if(aim.active&&(q.kind==="sweet"||q.kind==="hit"))addCombo(dt*(q.kind==="sweet"?6:3));
       var rate=Math.min(22,count*power()*0.085*aimMul*(1+comboBonus())*(doubleShot?1.5:1));
-      e.shotT-=dt;
+      if(enemyStun<=0)e.shotT-=dt;
       if(e.shotT<=0&&zRel<48){spawnEnemyShot(e,false,0);e.shotT=enemyShotInterval(false);}
       var b=wormsAlive(e);
       damageEnemy(e,rate*dt);
@@ -1343,6 +1558,9 @@ function draw(){
     sprayWater(c.x,c.y-30,aim.active?aim.x:scoutTarget.x,aim.active?aim.y:scoutTarget.y,aim.active?0.95:0.6);
   }
   drawCrosshair();
+  drawFlyingItems();
+  if(enemyStun>0&&lastTarget)
+    badge(lastTarget.x,lastTarget.y-lastTarget.r*0.55,"🪣 nass & rutschig! "+Math.ceil(enemyStun)+" s","rgba(3,105,161,.94)","#fff",16);
 
   /* Partikel */
   particles.forEach(function(pt){
@@ -1355,10 +1573,14 @@ function draw(){
   /* Schwebende Texte */
   floats.forEach(function(f){
     ctx.save();ctx.globalAlpha=Math.max(0,1-f.t/1.25);
-    ctx.font="700 30px Fredoka, Nunito, sans-serif";ctx.textAlign="center";
+    var fs=30;ctx.font="700 "+fs+"px Fredoka, Nunito, sans-serif";
+    while(ctx.measureText(f.text).width>W-18&&fs>15){fs-=2;ctx.font="700 "+fs+"px Fredoka, Nunito, sans-serif";}
+    var fw=ctx.measureText(f.text).width;
+    var fx=Math.max(fw/2+6,Math.min(W-fw/2-6,f.x));
+    ctx.textAlign="center";
     ctx.lineWidth=5;ctx.strokeStyle="rgba(8,35,25,.75)";
-    ctx.strokeText(f.text,f.x,f.y-f.t*52);
-    ctx.fillStyle=f.color;ctx.fillText(f.text,f.x,f.y-f.t*52);
+    ctx.strokeText(f.text,fx,f.y-f.t*52);
+    ctx.fillStyle=f.color;ctx.fillText(f.text,fx,f.y-f.t*52);
     ctx.restore();
   });
   ctx.restore();
@@ -1380,7 +1602,8 @@ function loop(ts){
   }
   if(!paused&&state==="run")updateRun(dt);
   else if(!paused&&state==="battle")updateBattle(dt);
-  if(!paused&&(state==="run"||state==="battle"))updateProjectiles(dt);
+  if(!paused&&(state==="run"||state==="battle")){updateProjectiles(dt);updateFlyingItems(dt);}
+  if(enemyStun>0&&(state==="run"||state==="battle"))enemyStun=Math.max(0,enemyStun-dt);
   if(combo>0&&(state==="run"||state==="battle")){
     comboIdle+=dt;
     if(comboIdle>5){combo=Math.max(0,combo-dt*4);comboMilestone=Math.floor(combo/15);updateHUD();}
@@ -1409,9 +1632,10 @@ function menuHTML(){
   '<div><span class="ic">👆</span><span><b>Unten wischen</b> oder ◀ ▶: das <b>bessere Tor</b> wählen und <b>ausweichen</b>. Die Tore liegen immer näher beieinander, Minus-Tore werden größer!</span></div>'+
   '<div><span class="ic">🎯</span><span><b>Zielen:</b> Finger <b>oben halten</b> und den Strahl auf die Gegner ziehen. <b>Mitte/Kopf = VOLLTREFFER ×2 Schaden</b>, daneben fast nichts. Ohne Zielen spritzt die Truppe nur schwach!</span></div>'+
   '<div><span class="ic">⚠️</span><span><b>Gegner schießen zurück!</b> Die rote ⚠️-Markierung zeigt die Spur, wo es einschlägt – schnell die <b>Spur wechseln</b>. Treffer ohne Schaden bauen die <b>🔥 Combo</b> auf: bis +60 % Schaden und Bonus-Würmer. Ein Gegentreffer löscht sie!</span></div>'+
-  '<div><span class="ic">⚡</span><span><b>Waffen-Karten:</b> 💧 Wasserpistole → 💦 Doppel-Spritzer → 🌊 Mega-Spritzkanone → ❄️ Eis-Düse (friert Gegner ein) → ⚡ Blitz-Düse (Kettenblitz). Oder mehr Kämpfer-Würmer. <b>Stärke = Würmer × Spritz-Kraft</b>.</span></div>'+
+  '<div><span class="ic">⚡</span><span><b>Waffen-Karten (Stufe 1–5 ★):</b> 💧 Wasserpistole → 💦 Doppel-Spritzer → 🌊 Mega-Spritzkanone → ❄️ Eis-Düse → ⚡ Blitz-Düse. <b>So siehst du sie:</b> Die Pistole am <b>Anführer-Wurm wird je Stufe größer</b> (Punkte auf dem Körper = Stufe), der <b>Strahl wird dicker und wechselt die Farbe</b> (Blau→Türkis→Lila→Eisweiß→Blitzgelb), oben steht Name + Stufe + Sterne. Oder mehr Kämpfer-Würmer. <b>Stärke = Würmer × Spritz-Kraft</b>.</span></div>'+
+  '<div><span class="ic">🪣</span><span><b>Items werfen (Knöpfe rechts, Zahl = Vorrat):</b> 💣 <b>Wasser-Granate</b> = Flächenschaden −16 % Gegner-Leben. 🪣 <b>Eimer</b> = −26 % und Gegner <b>rutschen 3 s</b> (schießen nicht). Du startest mit je 1, Nachschub gibt es als Power-up. Tasten: 1 = Granate, 2 = Eimer.</span></div>'+
   '<div><span class="ic">🪖</span><span><b>Gegner werden stärker:</b> 🪖 Helm = mehr ❤️, 🛡️ Schild-Blase, 🦾 Panzer = zäh. Der <b>Boss hat 3 Phasen</b>: Er springt, schießt schneller und in Phase 3 dreifach. Auf <b>☠️ Extrem springen alle Gegner</b> hin und her!</span></div>'+
-  '<div><span class="ic">🧲</span><span><b>Power-ups:</b> 🧲 Magnet zieht Power-ups heran · ⏳ Zeitlupe · 💣 Bombe (−28 % Gegner-Leben) · 💚 Heilung · 🔫 Doppelschuss · ⭐ Plus-Tor doppelt · 🛡️ Schild gegen Minus.</span></div>'+
+  '<div><span class="ic">🧲</span><span><b>Power-ups:</b> 🧲 Magnet zieht Power-ups heran · ⏳ Zeitlupe · 💣 Granate +1 · 🪣 Eimer +1 · 💚 Heilung · 🔫 Doppelschuss · ⭐ Plus-Tor doppelt · 🛡️ Schild gegen Minus.</span></div>'+
   "</div>"+
   '<p class="recordLine">🏆 Rekord: Level '+record.level+" · "+fmt(record.worms)+" Würmer · "+record.bosses+" Bosse besiegt</p>"+
   '<button class="bigBtn" id="startBtn">▶ Level '+level+" starten ("+diff().icon+" "+diff().name+")</button>";
@@ -1475,9 +1699,13 @@ function bindSteer(id,dir){
   });
 }
 bindSteer("btnLeft","left");bindSteer("btnRight","right");
+el.grenadeBtn.addEventListener("click",function(){useItem("grenade");});
+el.bucketBtn.addEventListener("click",function(){useItem("bucket");});
 window.addEventListener("keydown",function(ev){
   if(ev.key==="ArrowLeft"||ev.key==="a"||ev.key==="A")keys.left=true;
   if(ev.key==="ArrowRight"||ev.key==="d"||ev.key==="D")keys.right=true;
+  if(ev.key==="1"||ev.key==="g"||ev.key==="G")useItem("grenade");
+  if(ev.key==="2"||ev.key==="e"||ev.key==="E")useItem("bucket");
   if((ev.key===" "||ev.key==="Enter")&&state==="menu"){ensureAudio();startLevel();}
 });
 window.addEventListener("keyup",function(ev){
@@ -1499,9 +1727,10 @@ document.getElementById("helpBtn").addEventListener("click",function(){
     '<div><span class="ic">🚪</span><span>Laufe durch das <b>bessere Tor</b> – die Werte liegen immer näher beieinander und Minus-Tore wachsen. ×2 lohnt sich bei vielen Würmern, 🛡️ Schild schützt vor Minus und Gegenschüssen.</span></div>'+
     '<div><span class="ic">🎯</span><span><b>Zielen:</b> Finger oben halten, Strahl auf die Gegner ziehen. Mitte/Kopf = <b>VOLLTREFFER ×2</b>, Treffer ×1,25, daneben fast nichts. Ohne Finger spritzt die Truppe nur schwach von allein.</span></div>'+
     '<div><span class="ic">⚠️</span><span><b>Ausweichen:</b> Gegner schießen Matsch-Kugeln auf deine Spur (rote ⚠️-Markierung). Mit ◀ ▶ oder unten wischen die Spur wechseln! Treffer ohne Schaden = <b>🔥 Combo</b> bis +60 % Schaden; ein Gegentreffer, Zusammenstoß oder Minus-Tor löscht sie.</span></div>'+
-    '<div><span class="ic">⚡</span><span><b>Waffen:</b> 💧 Wasserpistole, 💦 Doppel, 🌊 Mega, ❄️ Eis (Gegner machen 30 % weniger Schaden), ⚡ Blitz (Kettenblitz +22 %). <b>Stärke = Würmer × Kraft</b>.</span></div>'+
+    '<div><span class="ic">⚡</span><span><b>Waffen Stufe 1–5 ★:</b> 💧 Wasserpistole, 💦 Doppel, 🌊 Mega, ❄️ Eis (Gegner machen 30 % weniger Schaden), ⚡ Blitz (Kettenblitz +22 %). Erkennen: <b>Pistole am Anführer wird je Stufe größer</b> (Punkte = Stufe), <b>Strahl dicker + neue Farbe</b> (Blau→Türkis→Lila→Eisweiß→Blitzgelb), oben Name + Stufe + Sterne, beim Upgrade gibt es ein Banner. <b>Stärke = Würmer × Kraft</b>.</span></div>'+
+    '<div><span class="ic">🪣</span><span><b>Items (Knöpfe rechts mit Anzahl):</b> 💣 Wasser-Granate wirft Flächenschaden (−16 % Gegner-Leben), 🪣 Eimer −26 % und Gegner rutschen 3 s ohne zu schießen. Nur im Kampf/gegen Späher werfbar, Nachschub als Power-up. Tasten 1/2.</span></div>'+
     '<div><span class="ic">🪖</span><span><b>Gegner:</b> 🪖 Helm = mehr ❤️, 🛡️ Schild-Blase muss erst weg, 🦾 Panzer = sehr zäh. <b>Boss-Phase 2/3</b> bei 66 %/33 % Leben: springt, schießt schneller, Phase 3 dreifach + neue Blase. Auf ☠️ Extrem springen alle Gegner und es gibt nur 2 Power-ups.</span></div>'+
-    '<div><span class="ic">🧲</span><span><b>Power-ups:</b> 🧲 Magnet (zieht 2 Power-ups heran), ⏳ Zeitlupe 6 s, 💣 Bombe (−28 % Gegner-Leben im nächsten Kampf), 💚 Heilung +18 %, 🔫 Doppelschuss, ⭐ Plus-Tor doppelt.</span></div>'+
+    '<div><span class="ic">🧲</span><span><b>Power-ups:</b> 🧲 Magnet (zieht 2 Power-ups heran), ⏳ Zeitlupe 6 s, 💣 Granate +1, 🪣 Eimer +1, 💚 Heilung +18 %, 🔫 Doppelschuss, ⭐ Plus-Tor doppelt.</span></div>'+
     '<div><span class="ic">🔥</span><span><b>Schwierigkeit</b> 🐢 Leicht · 🪱 Mittel · 🔥 Schwer · ☠️ Extrem: Tempo, Tor-Ausbeute, Gegner-Leben und Power-up-Anzahl ändern sich. Jedes Level wird zusätzlich schneller und härter – ändern geht im Menü nach Sieg/Niederlage.</span></div>'+
     "</div>"+
     '<button class="bigBtn" id="closeHelp">▶ Weiter spielen</button>');
