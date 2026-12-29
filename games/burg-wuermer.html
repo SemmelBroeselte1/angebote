@@ -11,11 +11,11 @@
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
   ::selection{background:transparent}
   html,body{height:100%;overscroll-behavior:none}
-  body{margin:0;font-family:"Baloo 2","Comic Sans MS","Chalkboard SE",system-ui,sans-serif;background:#7ec8e3;color:#173a4d;overflow:hidden;padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+  body{margin:0;font-family:"Baloo 2","Comic Sans MS","Chalkboard SE",system-ui,sans-serif;background:#eec987;color:#173a4d;overflow:hidden}
   button{font-family:inherit;cursor:pointer;touch-action:manipulation;-webkit-user-drag:none}
   #controls,#hud,#overlay{touch-action:manipulation}
   #fireBtn,.bigBtn,#cv,#minimap{touch-action:none}
-  #app{display:flex;flex-direction:column;height:calc(100dvh - 64px)}
+  #app{display:flex;flex-direction:column;height:100dvh}
   /* ---------- HUD ---------- */
   #hud{display:flex;align-items:center;gap:8px;padding:6px 10px;background:linear-gradient(#fff8e6,#ffeec4);border-bottom:3px solid #e8c87a;z-index:5;flex-wrap:wrap}
   .side{display:flex;align-items:center;gap:6px;min-width:0}
@@ -242,11 +242,17 @@
      als kleine Overlays am Rand, Winkel/Druck/Power-ups als schmale
      Leiste unten. Hintergrund bis ganz unten Sandfarbe: Der Abstand zur
      Handy-Navigationsleiste bleibt unsichtbar, kein blauer Streifen. */
+  /* Knöpfe halten nur Abstand zur Handy-Navigationsleiste; das Spielfeld
+     (Sand) läuft dahinter bis zur Unterkante durch – kein leerer Streifen,
+     kein blauer Strich. Ohne Navigationsleiste sitzt die Steuerung unten. */
   :root{--safeB:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
   html{background:#eec987}
   body{background:#eec987}
   body.night{background:#7d5c33}
-  #app{height:100%}
+  #app{height:100dvh}
+  /* Spielfeld läuft bis zur Unterkante durch (Sand bis ganz unten);
+     nur die Knöpfe halten Abstand zur Handy-Navigationsleiste. */
+  #stage{background:linear-gradient(#8fd3f2 0%,#c9ecfa 55%,#f7e3ae 78%,#e8bd72 100%)}
   /* Kopfzeile: eine Zeile */
   #hud{position:relative;display:flex;flex-wrap:nowrap;align-items:center;gap:5px;padding:4px 7px;min-height:42px;z-index:7}
   .side{gap:3px;padding:2px 5px;flex:none}
@@ -264,9 +270,14 @@
   #tools .iconBtn{width:40px;height:40px}
   body.night #menuPanel{background:rgba(20,28,77,.97);border-color:#4a57b8;color:#eef2ff}
   body.night #tools .toolItem{color:#ffe9a8}
-  /* Hinweis: klein, nach wenigen Sekunden einzeilig eingeklappt, Antippen klappt um */
-  #toast{top:5px;border-width:2.5px;border-radius:14px;padding:3px 11px;font-size:clamp(12px,3.4vw,15px);line-height:1.3;max-width:min(94%,560px);pointer-events:auto;cursor:pointer}
-  #toast.mini{max-width:min(76%,430px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.9;font-size:12px;padding:2px 10px}
+  /* Hinweis: immer nur eine kurze Zeile, kein Erklärtext, kein Umbruch */
+  #toast{top:5px;border-width:2.5px;border-radius:999px;padding:3px 12px;font-size:clamp(12px,3.4vw,15px);line-height:1.3;max-width:min(94%,560px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+  /* Sichtbare Version + Neu-laden-Knopf (gegen alte Cache-Versionen) */
+  #verBtn{position:absolute;top:5px;left:6px;z-index:5;border:2px solid #e8c87a;background:rgba(255,251,238,.92);color:#8a6a1f;border-radius:999px;padding:3px 9px;font-weight:900;font-size:12px;line-height:1.25;box-shadow:0 2px 8px rgba(90,60,0,.22)}
+  #verBtn:active{transform:scale(.94)}
+  body.night #verBtn{background:rgba(20,28,77,.92);border-color:#4a57b8;color:#ffe9a8}
+  .reloadBtn{border:2.5px solid #0b6e8c;background:#1288ad;color:#fff;border-radius:999px;padding:5px 14px;font-weight:900;font-size:14px;min-height:40px}
+  .reloadBtn:active{transform:scale(.96)}
   /* Mini-Karte, Gegner-Pfeil, Kamera-Knöpfe: klein oben am Rand */
   #minimap{top:38px;left:6px;width:150px;height:34px;border-width:2px;border-radius:10px}
   .mmDot{font-size:12px}
@@ -300,6 +311,7 @@
   .puBtn{min-height:34px;font-size:11.5px;padding:2px 2px;border-radius:10px;border-width:2px;white-space:nowrap;overflow:hidden}
   .puBtn .cnt{padding:0 4px;margin-left:2px}
   @media (max-width:700px){
+    #toast{left:calc(50% + 30px);max-width:calc(100% - 84px);font-size:12.5px;padding:3px 10px}
     .labText{display:none}
     .puName{display:none}
     #recordPill,#roundPill{display:none}
@@ -368,6 +380,9 @@
           <option value="3">🤯 Extrem</option>
         </select>
       </label>
+      <div class="menuRow"><span>Version <span id="verText">v12</span></span>
+        <button class="reloadBtn" id="reloadBtn" aria-label="Neu laden, Cache umgehen">🔄 Neu laden</button>
+      </div>
       <div id="tools">
         <span class="toolItem"><button class="iconBtn" id="nightBtn" aria-label="Silvester-Nacht an oder aus" aria-pressed="false" title="Silvester-Nacht">🌙</button>Nacht</span>
         <span class="toolItem"><button class="iconBtn" id="soundBtn" aria-label="Ton an oder aus">🔊</button>Ton</span>
@@ -378,7 +393,8 @@
 
   <main id="stage">
     <canvas id="cv"></canvas>
-    <div id="toast" title="Antippen: Hinweis ein-/ausklappen">Willkommen am Strand! 🏖️</div>
+    <button id="verBtn" aria-label="Version v12 – neu laden, Cache umgehen" title="Neu laden (Cache umgehen)">v12 ↻</button>
+    <div id="toast">Düne · Wind ruhig · Schild bereit</div>
     <div id="turnBanner" aria-live="polite"></div>
     <div id="minimap" aria-label="Mini-Karte: antippen, um die Ansicht zu verschieben">
       <div id="mmView"></div>
@@ -482,6 +498,14 @@ document.addEventListener('pointerdown',function(e){
   if(t.closest('#stage,#controls,#hud,#overlay,button,canvas'))e.preventDefault();
 },{passive:false});
 var toastEl=document.getElementById('toast');
+var APP_VERSION='v12';
+function reloadFresh(){
+  try{
+    var u=new URL(window.location.href);
+    u.searchParams.set('v',APP_VERSION+'-'+Date.now());
+    window.location.replace(u.toString());
+  }catch(e){window.location.reload();}
+}
 var W=960, H=600, GROUND=472, GRAV=520;
 var view={w:0,h:0,scale:1,ox:0,oy:0,vx0:0,vx1:960,vy0:0,vy1:600};
 /* Extrem: Welt ist 2,4× so breit – Burgen weit auseinander, Gegner anfangs
@@ -542,6 +566,9 @@ function resize(){
   var driveEl=document.getElementById('drivePanel');
   var anchorEl=(r.width<=700&&r.height>460&&driveEl)?driveEl:aimEl;
   var reserve = anchorEl ? (r.height-anchorEl.offsetTop)+6 : 92;
+  /* Hochformat: Burgen/Düne bleiben oben, der Sand-Vordergrund füllt den
+     Platz bis zur Steuerung am unteren Rand (weniger leerer Himmel). */
+  if(r.width<=700&&r.height>460)reserve=Math.max(reserve,Math.min(224,r.height*0.34));
   view.oy=r.height-reserve-(GROUND+22)*view.scale;
   var maxOy=(r.height-H*view.scale)/2+40;
   if(view.oy>maxOy)view.oy=maxOy;
@@ -746,16 +773,7 @@ function newGame(){
   camX=camTarget=extremWorld?castleX(player)+viewBaseW*0.23:W/2;
   applyCamera(); updateMinimap(true);
   hideTurnBanner();
-  var intro=(dune.mode==='zwei'
-    ?'Zwei Dünen! Drüber, Tunnel waschen oder durchs Tor! ⛰️⛰️💦'
-    :dune.mode==='extrem'
-    ?'Mega-Düne! Hoch drüber oder Tunnel spritzen! ⛰️💦'
-    :dune.mode==='riesig'
-    ?'Riesen-Düne! Drüber oder Tunnel spritzen! ⛰️💦'
-    :duneLabel()+'! Drüber oder Tunnel waschen 💦')
-    +(extremWorld?' Gegner weit weg → Mini-Karte 🗺️':'')
-    +(isDuo()?' 🔵 Spieler 1 fängt an!':'');
-  startHumanTurn(true,intro);
+  startHumanTurn(true);
 }
 function velScale(){return extremWorld?1.4:1;}   /* Fern-Distanz braucht mehr Druck */
 function defaultPower(){
@@ -781,18 +799,22 @@ function newWind(){
   }
   prevWind=wind; windStopped=false; updateHUD();
 }
-var toastTimer=null;
-function say(t){
-  toastEl.textContent=t;
-  toastEl.classList.remove('mini');
-  if(toastTimer)clearTimeout(toastTimer);
-  toastTimer=setTimeout(function(){toastEl.classList.add('mini');},3400);
+/* Hinweis oben: immer nur eine kurze Zeile, z. B.
+   „Zwei Dünen · Wind →×7 · Schild bereit“ – kein Erklärtext. */
+function say(t){toastEl.textContent=t;}
+function duneShort(){
+  return dune.mode==='zwei'?'Zwei Dünen':dune.mode==='extrem'?'Mega-Düne'
+    :dune.mode==='riesig'?'Riesen-Düne':dune.mode==='hoch'?'Hohe Düne':'Düne';
 }
-toastEl.addEventListener('click',function(){
-  var mini=toastEl.classList.toggle('mini');
-  if(toastTimer)clearTimeout(toastTimer);
-  if(!mini)toastTimer=setTimeout(function(){toastEl.classList.add('mini');},5000);
-});
+function windShort(){
+  var w=windStopped?0:wind;
+  return w===0?'ruhig':(w>0?'→':'←')+'×'+Math.abs(w);
+}
+function shieldShort(c){
+  c=c||activeCastle();
+  return c.shield?'Schild aktiv':(c.shieldCharge>=100?'Schild bereit':'Schild '+Math.floor(c.shieldCharge)+' %');
+}
+function statusLine(){return duneShort()+' · Wind '+windShort()+' · '+shieldShort();}
 /* ⚙️-Menü: Modus/Stufe/Nacht/Ton/Neu, Kopfzeile bleibt eine Zeile */
 var gearBtn=document.getElementById('gearBtn'), menuPanel=document.getElementById('menuPanel');
 function setMenu(open){
@@ -804,6 +826,11 @@ document.addEventListener('pointerdown',function(e){
   if(menuPanel.hidden)return;
   if(e.target.closest&&!e.target.closest('#menuPanel,#gearBtn'))setMenu(false);
 });
+document.getElementById('verBtn').textContent=APP_VERSION+' ↻';
+document.getElementById('verBtn').setAttribute('aria-label','Version '+APP_VERSION+' – neu laden, Cache umgehen');
+document.getElementById('verText').textContent=APP_VERSION;
+document.getElementById('verBtn').addEventListener('click',reloadFresh);
+document.getElementById('reloadBtn').addEventListener('click',reloadFresh);
 ['modeSel','diffSel'].forEach(function(id){
   document.getElementById(id).addEventListener('change',function(){setMenu(false);});
 });
@@ -973,11 +1000,8 @@ function multiplyThroughGate(p,gate){
   sfx.pling(n===20?5:(n===5?3:2));
   if(nightMode)launchFirework(gate.x,gateY(gate)-gate.r*0.55,n);   /* Leucht-Tor zündet Feuerwerk */
   var fwText=nightMode?' 🎆 Feuerwerk!':'';
-  say(isDuo()
-    ?sideName(p.byPlayer?0:1)+' fliegt durchs ×'+n+'-Tor! Aus einem Tropfen werden '+n+'! 💦'+fwText
-    :(p.byPlayer
-      ?'Durchs ×'+n+'-Tor! Aus einem Tropfen werden '+n+'! 💦'+fwText
-      :'Computer fliegt durchs ×'+n+'-Tor – jetzt wird es nass! 💦'+fwText));
+  say((isDuo()?sideName(p.byPlayer?0:1)+': ':(!p.byPlayer?'Computer: ':''))
+    +'×'+n+'-Tor · '+n+' Tropfen 💦'+fwText);
 }
 function resolveHit(p,hit,target){
   noteImpact(p.x,target);   /* Kamera bleibt auf dieser Burg */
@@ -1017,13 +1041,13 @@ function resolveHit(p,hit,target){
     if(hit.mult>=5){sfx.pling(hit.mult>=20?5:3);if(!volleyGranted){volleyGranted=true;grantRandomPU(shooterSide);}}
     else if(hit.mult===2)sfx.pling(2);
     var who=isDuo()?sideName(shooterSide)+': ':'';
-    if(hit.zone==='window')say(who+target.names[hit.idx]+' wird nass und lacht! 😂 ×2');
-    else if(hit.zone==='shell')say(who+'GOLDMUSCHEL getroffen! 🐚 ×20 Punkte!');
-    else if(hit.zone==='flag')say(who+'Fahne getroffen! 🚩 ×5 Punkte!');
-    else say(who+'Treffer! Sand wird weggespült 💦');
+    if(hit.zone==='window')say(who+target.names[hit.idx]+' wird nass 😂 ×2');
+    else if(hit.zone==='shell')say(who+'Goldmuschel! 🐚 ×20');
+    else if(hit.zone==='flag')say(who+'Fahne! 🚩 ×5');
+    else say(who+'Treffer! 💦');
   }else{
     addFloater(p.x,p.y-34,'💦','#c73e1d',24);
-    say(hit.zone==='window'?target.names[hit.idx]+' wird nass und lacht! 😂':'Platsch! Deine Burg bröckelt ein bisschen 🏰');
+    say(hit.zone==='window'?target.names[hit.idx]+' wird nass 😂':'Platsch! Burg bröckelt 🏰');
   }
   updateHUD();
 }
@@ -1042,8 +1066,8 @@ function resolveSplashNear(p,target){
     if(relX2<-22)target.dmgL+=splashDmg; else if(relX2>22)target.dmgR+=splashDmg; else target.dmgC+=splashDmg;
     target.tilt=Math.max(-0.07,Math.min(0.07,(target.dmgR-target.dmgL)*0.0009));
     var splashSide=p.byPlayer?0:1;
-    if(isDuo()||p.byPlayer){var sp=Math.max(2,Math.round(5*(p.powerScale||1)));addScore(splashSide,sp);addFloater(p.x,p.y-28,'Spritzer +'+sp,splashSide===1?'#c73e1d':'#0b6e8c',20);say((isDuo()?sideName(splashSide)+': ':'')+'Knapp daneben – aber Spritzer waschen auch Sand weg! 💧');}
-    else say('Knapp daneben! Nur ein paar Spritzer 💧');
+    if(isDuo()||p.byPlayer){var sp=Math.max(2,Math.round(5*(p.powerScale||1)));addScore(splashSide,sp);addFloater(p.x,p.y-28,'Spritzer +'+sp,splashSide===1?'#c73e1d':'#0b6e8c',20);say((isDuo()?sideName(splashSide)+': ':'')+'Knapp daneben · Spritzer +'+sp+' 💧');}
+    else say('Knapp daneben 💧');
   }else markShieldHit(p,target);
   updateHUD();
 }
@@ -1058,13 +1082,13 @@ function collectCrate(byPlayer){
   var side=byPlayer?0:1;
   if(isDuo()||byPlayer){
     inventories[side][k]++; addScore(side,30);
-    say((isDuo()?sideName(side)+' erwischt':'Kiste erwischt!')+' 🎁 '+PU[k].icon+' '+PU[k].name+' +30 Punkte');
+    say((isDuo()?sideName(side)+': ':'')+'🎁 Kiste: '+PU[k].name+' +30');
     addFloater(extremWorld?camX:W/2,170,'🎁 '+PU[k].name+'!','#e07b00',28);
     updatePowerRow();
   }else{
-    if(k==='bucket'){enemy.hp=Math.min(100,enemy.hp+24);enemy.holes.splice(0,10);enemy.dmgL*=0.4;enemy.dmgR*=0.4;enemy.dmgC*=0.4;say('Computer schnappt sich die Kiste und repariert mit Sand 🪣');}
-    else if(k==='umbrella'){enemy.shieldCharge=100;say('Computer schnappt sich die Kiste: Sein Schild ist wieder geladen, aber noch nicht aktiv 🛡️');}
-    else{aiMod=k;say('Computer schnappt sich die Kiste: '+PU[k].name+'! 🎁');}
+    if(k==='bucket'){enemy.hp=Math.min(100,enemy.hp+24);enemy.holes.splice(0,10);enemy.dmgL*=0.4;enemy.dmgR*=0.4;enemy.dmgC*=0.4;say('Computer: Kiste · Burg repariert 🪣');}
+    else if(k==='umbrella'){enemy.shieldCharge=100;say('Computer: Kiste · Schild geladen 🛡️');}
+    else{aiMod=k;say('Computer: Kiste · '+PU[k].name+' 🎁');}
   }
   updateHUD();
 }
@@ -1084,7 +1108,7 @@ function activateShield(castle,side,quiet){
   castle.shield=true; castle.shieldHitVolley=0; castle.shieldActivatedRound=round;
   splashParticles(castleX(castle),castleGeom(castle).topY+40,26,'#7fd4f7',170);
   addFloater(castleX(castle),castleGeom(castle).topY-58,'🛡️ Schild aktiv!',side===1?'#c73e1d':'#0b6e8c',28);
-  if(!quiet)say(actorName(side)+': Schutzschild aufgespannt! 🛡️ Hält einen gegnerischen Schuss ab, lädt danach ca. 40 Sekunden neu.');
+  if(!quiet)say(actorName(side)+': Schild aktiv 🛡️');
   sfx.pling(3); updateHUD();
   return true;
 }
@@ -1101,7 +1125,7 @@ function markShieldHit(p,target){
   splashParticles(p.x,p.y,22,'#7fd4f7',190);
   if(first){
     addFloater(p.x,p.y-34,'🛡️ Schild hält!','#0b6e8c',27);
-    say('Schutzschild hält den ganzen Schuss ab! 🛡️ Danach geht er aus und lädt ca. 40 Sekunden neu auf.');
+    say('Schild hält den Schuss ab 🛡️');
     sfx.pling(2);
   }
 }
@@ -1249,9 +1273,9 @@ function aiTurn(id){
   var aiShieldChance=enemy.hp<=35?1:(enemy.hp<=55?0.8:(enemy.hp<=75?0.5:(enemy.hp<=90?0.3:0.15)));
   if(shieldReady(enemy)&&round>=2&&round-enemy.shieldActivatedRound>=2
      &&Math.random()<aiShieldChance&&activateShield(enemy,1,true)){
-    aiShield=' + Schutzschild 🛡️ (hält einen Schuss, lädt danach ca. 40 s)';
+    aiShield=' + Schild 🛡️';
   }
-  say('Computer fährt seine Burg … 🚗'+aiShield);
+  say('Computer fährt 🚗'+aiShield);
   updateHUD();
   var shift=(Math.random()*2-1)*(diff>=3?0.02:(diff===2?0.03:0.045));  /* fährt weniger weit */
   var minFrac=Math.max(0.70,dune.cxFrac+dune.halfFrac+0.015);
@@ -1261,7 +1285,7 @@ function aiTurn(id){
   setTimeout(function(){
     if(id!==gameId||phase!=='ai')return;
     aiPlan.shot=aiChooseShot(); aiPlan.stage='aim';
-    say('Computer zielt mit der Wasserpistole … 👀');
+    say('Computer zielt 👀');
     setTimeout(function(){
       if(id!==gameId||phase!=='ai')return;
       phase='flying'; lastShooterSide=1;
@@ -1283,7 +1307,7 @@ function hideTurnBanner(){
 /* Zug eines Menschen beginnen: eigene Power-ups, eigenes Zielen, voller Sprit.
    Im 2-Spieler-Modus mit Übergabe-Banner, damit klar ist, wer dran ist.
    Wind und Tore bleiben eine ganze Runde gleich (fair für beide). */
-function startHumanTurn(first,intro){
+function startHumanTurn(first){
   fuel=maxFuel(); armed=null; inventory=inventories[turnSide];
   angleEl.value=aims[turnSide].angle; powerEl.value=aims[turnSide].power; syncAimUI();
   if(!isDuo()||turnSide===0)newWind();
@@ -1292,7 +1316,6 @@ function startHumanTurn(first,intro){
   document.body.classList.toggle('duo',isDuo());
   document.body.classList.toggle('turn2',isDuo()&&turnSide===1);
   if(extremWorld){camManual=false;var ac=activeCastle();camTarget=castleX(ac)+ac.dir*viewBaseW*0.23;}
-  var windInfo='', shieldInfo='';   /* Wind + Schild stehen in Kopfzeile/Knopf */
   if(isDuo()){
     phase='handover'; lockControls(true); showTurnBanner(first);
     var id=gameId;
@@ -1300,12 +1323,10 @@ function startHumanTurn(first,intro){
       if(id!==gameId||phase!=='handover')return;
       phase='aim'; hideTurnBanner(); lockControls(false); updateHUD();
     },first?950:1200);
-    say(intro||((turnSide===0?'🔵 ':'🔴 ')+sideName(turnSide)+' ist dran! 💦'+windInfo+shieldInfo
-      +(dune.holes.length?' Tunnel bleibt offen ⛰️':' Durchs Tor = mehr Tropfen ⭕')));
+    say(statusLine());
   }else{
     phase='aim'; lockControls(false);
-    say(intro?intro+windInfo+shieldInfo:('Runde '+round+': Du bist dran! 💦'+windInfo+shieldInfo
-      +(dune.holes.length?' Tunnel bleibt offen ⛰️':' Durchs Tor = mehr Tropfen ⭕')));
+    say(statusLine());
   }
   updateHUD(); updatePowerRow();
 }
@@ -1408,8 +1429,8 @@ function hitGull(p,g){
   var side=p.byPlayer?0:1;
   if(isDuo()||p.byPlayer){
     addScore(side,50);
-    say('Möwe nass gespritzt! Sie lacht und flattert davon 😂 +50 für '+(isDuo()?sideName(side):'dich')+' 🕊️');
-  }else say('Computer spritzt eine Möwe nass – sie lacht und flattert davon! 😂🕊️');
+    say((isDuo()?sideName(side)+': ':'')+'Möwe nass 😂 +50 🕊️');
+  }else say('Computer: Möwe nass 😂');
   updateHUD();
 }
 function drawGulls(){
@@ -1587,8 +1608,8 @@ function setNight(on,announce){
   if(announce!==false){
     if(nightMode){
       launchFirework(view.vx0+(view.vx1-view.vx0)*0.5,view.vy0+118,5);
-      say('🎆 Silvester-Nacht! Durchs Leucht-Tor spritzen zündet Feuerwerk ✨');
-    }else say('☀️ Tag am Strand! 🏖️');
+      say('🎆 Silvester-Nacht');
+    }else say('☀️ Tag');
   }
 }
 
@@ -1638,9 +1659,9 @@ function tryShield(){
   audio();
   var c=activeCastle();
   if(phase==='aim'&&activateShield(c,turnSide))return;  /* geht jedes Mal bei 100 % */
-  if(c.shield)say('Schutzschild ist schon aktiv! 🛡️ Er hält den nächsten gegnerischen Schuss ab.');
-  else if(c.shieldCharge<100)say('Schild lädt noch '+shieldSecondsLeft(c)+' s ('+Math.floor(c.shieldCharge)+' %) 🛡️ Bei 100 % kannst du ihn wieder aktivieren.');
-  else say('Schild ist bereit! 🛡️ Aktivieren geht in deinem Zug, vor dem Spritzen.');
+  if(c.shield)say('Schild schon aktiv 🛡️');
+  else if(c.shieldCharge<100)say('Schild lädt · noch '+shieldSecondsLeft(c)+' s 🛡️');
+  else say('Schild bereit 🛡️');
   updateShieldBtn();
 }
 shieldBtnEl.addEventListener('pointerdown',function(e){
@@ -1776,20 +1797,20 @@ function usePU(k){
     ac.dmgL*=0.4;ac.dmgR*=0.4;ac.dmgC*=0.4;
     ac.tilt=Math.max(-0.07,Math.min(0.07,(ac.dmgR-ac.dmgL)*0.0009));
     sandParticles(castleX(ac),castleGeom(ac).topY+60,26);
-    say(isDuo()?'Neuer Sand! Burg von '+sideName(turnSide)+' ist repariert 🪣':'Neuer Sand! Deine Burg ist repariert 🪣'); sfx.pling(3);
+    say((isDuo()?sideName(turnSide)+': ':'')+'Burg repariert 🪣'); sfx.pling(3);
   }else if(k==='umbrella'){
-    if(ac.shield){say('Schutzschild ist schon aktiv! 🛡️');return;}
-    if(ac.shieldCharge>=100){say('Schild ist schon voll geladen – einfach den Schild-Knopf drücken! 🛡️');return;}
+    if(ac.shield){say('Schild schon aktiv 🛡️');return;}
+    if(ac.shieldCharge>=100){say('Schild schon voll geladen 🛡️');return;}
     inventory[k]--; ac.shieldCharge=100;
     addFloater(castleX(ac),castleGeom(ac).topY-54,'🛡️ Schild voll geladen!','#0b6e8c',25);
-    say('Sonnenschirm füllt die Schild-Ladung auf 100 % ⛱️ Jetzt den Schild-Knopf drücken!');
+    say('Schild voll geladen ⛱️');
     sfx.pling(3); updateShieldBtn();
   }else if(k==='windstop'){
     inventory[k]--; windStopped=true;
-    say('Windstopp! Jetzt weht gar nichts 🍃'); sfx.pop(); updateHUD();
+    say(duneShort()+' · Wind ruhig · '+shieldShort()); sfx.pop(); updateHUD();
   }else{
     armed=(armed===k?null:k);
-    say((isDuo()?sideName(turnSide)+': ':'')+(armed?PU[k].icon+' '+PU[k].name+' bereit! Jetzt spritzen 💦':'Normale Wasserpistole bereit 💦'));
+    say((isDuo()?sideName(turnSide)+': ':'')+(armed?PU[k].name+' bereit 💦':'Wasserpistole bereit 💦'));
     sfx.pop();
   }
   updateHUD(); updatePowerRow();
@@ -1852,11 +1873,8 @@ var DIFF_INFO=[
 var diffSel=document.getElementById('diffSel');
 diffSel.addEventListener('change',function(){
   diff=+diffSel.value;syncDiffBtns();updateHUD();
-  if(phase!=='start')say(diff>=3
-    ?'🤯 Extrem ab nächstem Spiel (↻): Burgen weit auseinander, Kamera + Mini-Karte 🗺️'
-    :diff===2
-    ?'🔥 Starker Wind, kurze Vorschau & knapper Sprit ab nächster Runde – neue Hügel beim nächsten Spiel ⛰️'
-    :'Neue Schwierigkeit ab nächster Runde, neue Hügel beim nächsten Spiel ⛰️');
+  if(phase!=='start')say(diff>=3?'🤯 Extrem ab nächstem Spiel'
+    :diff===2?'😎 Schwer ab nächster Runde':'Stufe ab nächster Runde');
 });
 function syncDiffBtns(){
   document.querySelectorAll('.diffBtn').forEach(function(b){b.classList.toggle('sel',+b.dataset.diff===diff);});
@@ -1879,7 +1897,6 @@ modeSel.addEventListener('change',function(){
   mode=modeSel.value;syncModeBtns();audio();
   document.getElementById('overlay').hidden=true;
   newGame();
-  say(isDuo()?'👥 2 Spieler: 🔵 Spieler 1 links, 🔴 Spieler 2 rechts – abwechselnd!':'🤖 Solo gegen den Computer!');
 });
 document.querySelectorAll('.diffBtn').forEach(function(b){
   b.addEventListener('click',function(){diff=+b.dataset.diff;syncDiffBtns();audio();sfx.pop();});
@@ -1911,9 +1928,8 @@ function startBurrow(p){
   sandParticles(p.x,p.y,p.type==='giant'?34:22);
   splashParticles(p.x,p.y,16,'#4db8e8',170);
   shake=Math.max(shake,3.5);
-  tunnelSay(isDuo()
-    ?sideName(p.byPlayer?0:1)+' wäscht einen Tunnel! 💦⛰️'
-    :(p.byPlayer?'Tunnel wird länger! 💦⛰️':'Computer wäscht einen Tunnel! 💦⛰️'));
+  tunnelSay((isDuo()?sideName(p.byPlayer?0:1)+': ':(!p.byPlayer?'Computer: ':''))
+    +'Tunnel wird länger 💦⛰️');
 }
 /* Ein Schritt im Sand: weiter graben, durchbrechen oder stecken bleiben.
    Gibt true zurück, wenn der Tropfen verbraucht ist. */
@@ -1940,9 +1956,8 @@ function burrowStep(p,sdt){
       sfx.pling(3);
       addFloater(p.x,p.y-36,'Durchbruch! 🎉','#0b6e8c',30);
       if(isDuo()||p.byPlayer){addScore(p.byPlayer?0:1,10);updateHUD();}
-      tunnelSay(isDuo()
-        ?sideName(p.byPlayer?0:1)+': Durchbruch durch den Tunnel! 🎉💦'
-        :(p.byPlayer?'Durchbruch! Durch den Tunnel zur Burg! 🎉💦':'Computer kommt durch den Tunnel! 💦'));
+      tunnelSay((isDuo()?sideName(p.byPlayer?0:1)+': ':(!p.byPlayer?'Computer: ':''))
+        +'Durchbruch! 🎉💦');
     }
     return false;
   }
@@ -1952,9 +1967,8 @@ function burrowStep(p,sdt){
     sfx.splash(false);
     sandParticles(p.x,p.y,20);
     splashParticles(p.x,p.y,14,'#8a5a24',120);
-    tunnelSay(isDuo()
-      ?sideName(p.byPlayer?0:1)+': Tunnel ist tiefer geworden 💦'
-      :(p.byPlayer?'Tunnel tiefer! Weiter geht es durch 💦':'Computer-Tunnel ist tiefer geworden 💦'));
+    tunnelSay((isDuo()?sideName(p.byPlayer?0:1)+': ':(!p.byPlayer?'Computer: ':''))
+      +'Tunnel tiefer 💦');
     return true;
   }
   return false;
@@ -2170,13 +2184,12 @@ function update(dt){
           sfx.splash(false); splashParticles(p.x,p.y,20,'#4db8e8',190); sandParticles(p.x,p.y,8);
           if(onDune(p.x)){
             addTunnelHole(p.x,p.y,tunnelRadius(p)*0.85);
-            say(isDuo()
-              ?sideName(p.byPlayer?0:1)+' spritzt in die Düne! Stärker gräbt einen Tunnel ⛰️💦'
-              :(p.byPlayer?'In die Düne! Stärker spritzen gräbt einen Tunnel ⛰️💦':'Computer spritzt in die Düne! ⛰️'));
+            say((isDuo()?sideName(p.byPlayer?0:1)+': ':(!p.byPlayer?'Computer: ':''))
+              +'In die Düne ⛰️💦');
           }
-          else if(isDuo())say(sideName(p.byPlayer?0:1)+': Platsch in den Sand! Winkel oder Druck ändern 🏖️');
-          else if(p.byPlayer)say('Platsch in den Sand! Winkel oder Druck ändern 🏖️');
-          else say('Daneben! Platsch in den Sand 🏖️');
+          else if(isDuo())say(sideName(p.byPlayer?0:1)+': Platsch in den Sand 🏖️');
+          else if(p.byPlayer)say('Platsch in den Sand 🏖️');
+          else say('Computer: daneben 🏖️');
         }
         dead=true;break;
       }
