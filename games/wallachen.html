@@ -1,0 +1,669 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>Wallachen</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{
+  --gold:#f2c14e;--gold2:#c9962e;--cream:#fff8e7;--ink:#241a10;
+  --cw:clamp(66px,21vw,94px);
+  --tw:clamp(78px,25vw,112px);
+}
+html,body{margin:0;padding:0}
+body{
+  font-family:Georgia,'Times New Roman',serif;color:var(--cream);
+  background:
+    radial-gradient(120% 90% at 50% 0%,#2e6b3e 0%,#1d4d2a 45%,#12331c 100%);
+  min-height:100dvh;
+  padding:10px 10px calc(14px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+}
+.wrap{max-width:880px;margin:0 auto;display:flex;flex-direction:column;gap:8px}
+button{font-family:inherit;cursor:pointer;min-height:44px}
+.topbar{display:flex;align-items:center;gap:6px}
+.topbar h1{font-size:clamp(18px,5vw,30px);margin:0;letter-spacing:.5px;color:var(--gold);text-shadow:0 2px 0 rgba(0,0,0,.45);flex:1;min-width:0;white-space:nowrap;overflow:hidden}
+.topbar h1 small{display:block;font-size:10px;letter-spacing:2px;color:#cfe6cf;font-weight:normal}
+.iconbtn{background:rgba(0,0,0,.35);color:var(--cream);border:1.5px solid rgba(242,193,78,.55);border-radius:12px;padding:6px 9px;font-size:14px;font-weight:bold;white-space:nowrap;flex-shrink:0}
+.iconbtn:active{transform:translateY(1px)}
+.status{
+  background:linear-gradient(180deg,#3a2413,#2a180b);border:2px solid var(--gold2);border-radius:14px;
+  padding:9px 12px;text-align:center;font-size:clamp(16px,4.6vw,21px);font-weight:bold;color:#ffe9b0;
+  box-shadow:0 4px 14px rgba(0,0,0,.4);min-height:48px;display:flex;align-items:center;justify-content:center;
+}
+.status.warn{background:linear-gradient(180deg,#8c2b12,#6d1f0b);color:#fff}
+.chips{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.chip{background:rgba(0,0,0,.42);border:1.5px solid rgba(255,255,255,.22);border-radius:999px;padding:5px 12px;font-size:14px;font-weight:bold;display:flex;align-items:center;gap:6px}
+.chip.trump{border-color:var(--gold);color:#ffe9b0}
+.chip svg{width:18px;height:18px}
+.opponents{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.opp{background:rgba(0,0,0,.38);border:2px solid rgba(255,255,255,.16);border-radius:16px;padding:8px;min-width:0;display:flex;align-items:center;gap:7px;transition:border-color .25s,box-shadow .25s}
+.opp.turn{border-color:var(--gold);box-shadow:0 0 0 2px rgba(242,193,78,.35),0 0 18px rgba(242,193,78,.35)}
+.opp .avatar{font-size:24px;line-height:1;flex-shrink:0}
+.opp .who{flex:1;min-width:0}
+.opp .name{font-weight:bold;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.opp .sub{font-size:12px;color:#cfe6cf;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.opp .tricks{text-align:center}
+.opp .tricks b{display:block;font-size:26px;color:var(--gold);line-height:1}
+.opp .tricks span{font-size:10.5px;letter-spacing:1px;color:#cfe6cf}
+.backs{display:flex;margin-top:3px}
+.backs i{width:11px;height:16px;border-radius:2.5px;background:repeating-linear-gradient(45deg,#7a1f1f 0 3px,#5c1414 3px 6px);border:1px solid #e8d9b0;margin-left:-4px;display:block}
+.backs i:first-child{margin-left:0}
+.table{
+  position:relative;border-radius:22px;padding:12px 8px 10px;
+  background:radial-gradient(90% 100% at 50% 40%,rgba(255,255,255,.10),rgba(0,0,0,.22) 75%);
+  border:2px solid rgba(242,193,78,.35);box-shadow:inset 0 0 40px rgba(0,0,0,.35);
+}
+.trick{display:flex;justify-content:center;align-items:flex-end;gap:clamp(8px,4vw,26px);min-height:calc(var(--tw)*1.45 + 26px)}
+.slot{text-align:center;width:var(--tw)}
+.slot .who{font-size:13px;font-weight:bold;letter-spacing:.5px;color:#eaf5ea;margin-bottom:4px;text-shadow:0 1px 2px #000}
+.slot .who.leader{color:var(--gold)}
+.slot.empty .ghost{width:var(--tw);height:calc(var(--tw)*1.45);border:2px dashed rgba(255,255,255,.28);border-radius:12px;margin:0 auto}
+.slot.winner .card{box-shadow:0 0 0 3px var(--gold),0 0 26px rgba(242,193,78,.85)}
+.card{
+  position:relative;background:linear-gradient(160deg,#fffdf4,#f3e8cf);color:var(--ink);
+  border-radius:11px;border:2px solid #b98a2e;box-shadow:0 5px 12px rgba(0,0,0,.45);
+  display:flex;flex-direction:column;justify-content:space-between;padding:5px 6px;user-select:none;
+}
+.slot .card{width:var(--tw);height:calc(var(--tw)*1.45);margin:0 auto;animation:play .28s ease}
+@keyframes play{from{transform:translateY(16px) scale(.92);opacity:0}to{transform:none;opacity:1}}
+.corner{font-weight:900;line-height:1;display:flex;align-items:center;gap:2px;font-size:clamp(15px,4.4vw,20px)}
+.corner svg{width:1em;height:1em}
+.corner.bottom{align-self:flex-end;transform:rotate(180deg)}
+.center{text-align:center}
+.center svg{width:52%;height:auto;max-height:52px}
+.center .rankname{font-weight:900;font-size:clamp(13px,3.8vw,17px);line-height:1.05}
+.badge{position:absolute;top:-9px;right:-7px;background:#b3271e;color:#fff;font-size:10.5px;font-weight:900;letter-spacing:.6px;padding:2.5px 7px;border-radius:999px;border:1.5px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.4);z-index:3}
+.badge.trumpbadge{background:var(--gold2);color:#2a180b;top:-9px;left:-5px;right:auto;font-size:9px}
+.s-Eichel{color:#5d4037}.s-Gras{color:#2e7d32}.s-Herz{color:#c62828}.s-Schellen{color:#e65100}
+.actions{min-height:58px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center}
+.bigbtn{
+  border:2px solid #fff3cf;border-radius:14px;padding:10px 18px;font-size:17px;font-weight:900;color:#2a180b;
+  background:linear-gradient(180deg,#ffd873,#e8a91c);box-shadow:0 4px 0 #8a5d08,0 8px 16px rgba(0,0,0,.35);flex:1;min-width:130px;max-width:260px;
+}
+.bigbtn:active{transform:translateY(3px);box-shadow:0 1px 0 #8a5d08}
+.bigbtn.pass{background:linear-gradient(180deg,#e8e2d2,#bdb49c);box-shadow:0 4px 0 #6f6752,0 8px 16px rgba(0,0,0,.35)}
+.bigbtn small{display:block;font-size:12px;font-weight:bold;opacity:.75}
+.suitbtn{display:flex;align-items:center;justify-content:center;gap:8px}
+.suitbtn svg{width:24px;height:24px}
+.handbar{display:flex;align-items:center;gap:8px;font-weight:bold;font-size:15px}
+.handbar .me{flex:1}
+.handbar .me.turn{color:var(--gold)}
+.handbar .mytricks{background:rgba(0,0,0,.42);border:1.5px solid var(--gold2);border-radius:999px;padding:4px 13px;color:#ffe9b0}
+.hand{position:relative;height:calc(var(--cw)*1.45 + 26px);margin:0 2px}
+.hand .card{
+  position:absolute;bottom:4px;width:var(--cw);height:calc(var(--cw)*1.45);
+  transition:transform .18s ease,filter .18s ease,box-shadow .18s ease;padding:5px 6px;
+}
+.hand .card.playable{cursor:pointer;transform:translateY(-16px);box-shadow:0 0 0 2.5px #7be382,0 0 18px rgba(80,255,140,.55),0 10px 18px rgba(0,0,0,.5)}
+.hand .card.playable:active{transform:translateY(-22px) scale(1.04)}
+.hand .card.dim{filter:brightness(.62) saturate(.6)}
+.hand .card.selected{transform:translateY(-20px);box-shadow:0 0 0 3px #ff8a5c,0 12px 20px rgba(0,0,0,.55)}
+.log{background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.16);border-radius:12px;padding:7px 12px;font-size:13.5px;line-height:1.5;color:#dcefe0;min-height:44px}
+.log div:last-child{color:#ffe9b0;font-weight:bold}
+.rounds{text-align:center;font-size:13px;color:#cfe6cf}
+.rounds b{color:var(--gold)}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.72);display:none;align-items:center;justify-content:center;padding:14px;z-index:50}
+.overlay.open{display:flex}
+.sheet{background:linear-gradient(180deg,#fdf6e0,#f1e3bd);color:#2a1d0e;border:3px solid var(--gold2);border-radius:20px;max-width:560px;width:100%;max-height:88dvh;overflow-y:auto;padding:18px 20px calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+.sheet h2{margin:0 0 8px;font-size:23px}
+.sheet h3{margin:14px 0 4px;font-size:16px;color:#7a4a08}
+.sheet p,.sheet li{font-size:15px;line-height:1.5}
+.sheet ul{margin:4px 0;padding-left:20px}
+.sheet .close{width:100%;margin-top:14px;position:sticky;bottom:0;max-width:none}
+@media (min-width:700px){:root{--cw:96px;--tw:118px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<style id="nav-safe2">:root{--bottom-padding:64px !important}</style></head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <h1>🃏 Wallachen<small>WIRTSHAUS</small></h1>
+    <button class="iconbtn" id="soundBtn" aria-label="Ton an oder aus">🔊 Ton</button>
+    <button class="iconbtn" id="helpBtn">❓ Regeln</button>
+    <button class="iconbtn" id="restartBtn">↻ Neu</button>
+  </div>
+
+  <div class="status" id="status">Bereit? 10 Karten für jeden, 2 liegen im Wallach.</div>
+  <div class="chips" id="chips"></div>
+
+  <div class="opponents">
+    <div class="opp" id="opp-ki1">
+      <div class="avatar">🧔</div>
+      <div class="who"><div class="name">Links</div><div class="sub" id="sub-ki1">wartet …</div><div class="backs" id="backs-ki1"></div></div>
+      <div class="tricks"><b id="tricks-ki1">0</b><span>STICHE</span></div>
+    </div>
+    <div class="opp" id="opp-ki2">
+      <div class="avatar">👴</div>
+      <div class="who"><div class="name">Rechts</div><div class="sub" id="sub-ki2">wartet …</div><div class="backs" id="backs-ki2"></div></div>
+      <div class="tricks"><b id="tricks-ki2">0</b><span>STICHE</span></div>
+    </div>
+  </div>
+
+  <div class="table"><div class="trick" id="trick"></div></div>
+
+  <div class="actions" id="actions"></div>
+
+  <div class="handbar">
+    <div class="me" id="meLabel">🙂 Du</div>
+    <div class="mytricks">Stiche: <span id="tricks-human">0</span></div>
+  </div>
+  <div class="hand" id="hand"></div>
+
+  <div class="log" id="log"></div>
+  <div class="rounds" id="rounds"></div>
+</div>
+
+<div class="overlay" id="helpOverlay" role="dialog" aria-label="Spielregeln">
+  <div class="sheet">
+    <h2>🃏 Wallachen – Regeln</h2>
+    <p>32 bayerische Karten (7, 8, 9, 10, Unter, Ober, König, Sau). Jeder bekommt <b>10 Karten</b>, <b>2 Karten</b> liegen verdeckt im Wallach.</p>
+    <h3>Reizen</h3>
+    <ul>
+      <li>Du beginnst. Eröffnen geht mit <b>5 Stichen</b>, danach wird reihum um 1 erhöht oder gepasst.</li>
+      <li>Wer das höchste Gebot hält, spielt allein gegen die beiden anderen, nimmt die 2 Wallach-Karten und drückt 2 Karten weg.</li>
+      <li>Passen alle drei: <b>Ramsch</b> – Trumpf ist Gras, wer die <b>wenigsten</b> Stiche macht, gewinnt. Du spielst aus.</li>
+    </ul>
+    <h3>Spielwahl des Solospielers</h3>
+    <ul>
+      <li><b>Normales Spiel:</b> mindestens so viele Stiche wie geboten. Trumpffarbe frei wählbar.</li>
+      <li><b>Bettel:</b> exakt <b>0 Stiche</b>, kein Trumpf. Es gilt Stichzwang – wer die ausgespielte Farbe überstechen kann, muss es tun!</li>
+      <li><b>Mord:</b> alle <b>10 Stiche</b>. Sobald ein Gegner einen Stich macht, ist es vorbei.</li>
+    </ul>
+    <h3>Die Kritischen (immer Trumpf, außer im Bettel)</h3>
+    <ul>
+      <li><b>Herz-Kini = MAX</b> – die höchste Karte überhaupt.</li>
+      <li><b>Schellen-7 = BELLE</b> – zweithöchste.</li>
+      <li><b>Eichel-7 = SPITZ</b> – dritthöchste.</li>
+      <li>Darunter kommen die Trumpfkarten (Sau bis 7), dann die Farben. Die Kritischen zählen <b>nicht</b> zu ihrer Ursprungsfarbe.</li>
+    </ul>
+    <h3>Stichregeln</h3>
+    <ul>
+      <li>Trumpf ausgespielt → Trumpf oder Kritischen bedienen, wenn vorhanden.</li>
+      <li>Farbe ausgespielt → diese Farbe bedienen, wenn vorhanden. Sonst darf man trumpfen oder abwerfen.</li>
+      <li>Der Stichgewinner spielt zum nächsten Stich aus.</li>
+    </ul>
+    <p style="font-size:13px;opacity:.75">Leuchtende Karten darfst du gerade legen. Regeln wie in deiner Originalversion.</p>
+    <button class="bigbtn close" id="helpClose">Verstanden, weiter geht's!</button>
+  </div>
+</div>
+
+<script>
+var FARBEN=['Eichel','Gras','Herz','Schellen'];
+var WERTE=['7','8','9','10','Unter','Ober','König','Ass'];
+var RANG={'7':1,'8':2,'9':3,'10':4,'Unter':5,'Ober':6,'König':7,'Ass':8};
+var NAMEN={human:'Du',ki1:'Gegner Links',ki2:'Gegner Rechts'};
+var KURZ={human:'Du',ki1:'Links',ki2:'Rechts'};
+
+function suitSVG(f){
+  if(f==='Eichel')return '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 18 C66 18 76 34 76 56 C76 76 63 88 50 88 C37 88 24 76 24 56 C24 34 34 18 50 18Z" fill="#5d4037"/><path d="M32 24 C40 12 60 12 68 24 C60 32 40 32 32 24Z" fill="#3e2723"/><rect x="47" y="4" width="6" height="12" rx="3" fill="#3e2723"/></svg>';
+  if(f==='Gras')return '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 84 C50 54 26 44 18 22 C36 24 47 44 50 68 C53 44 64 24 82 22 C74 44 50 54 50 84Z" fill="#2e7d32"/><path d="M50 92 L50 60" stroke="#1b5e20" stroke-width="6" stroke-linecap="round"/></svg>';
+  if(f==='Herz')return '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 88 C50 88 14 60 14 34 C14 14 44 10 50 30 C56 10 86 14 86 34 C86 60 50 88 50 88Z" fill="#c62828"/></svg>';
+  return '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="48" r="34" fill="#f57c00" stroke="#e65100" stroke-width="4"/><circle cx="50" cy="48" r="26" fill="none" stroke="#e65100" stroke-width="2" stroke-dasharray="5 5"/><path d="M20 56 L80 56 M50 56 L50 84" stroke="#5d4037" stroke-width="4"/><circle cx="50" cy="74" r="6" fill="#5d4037"/></svg>';
+}
+function eck(w){return w==='Ass'?'S':w==='König'?'K':w==='Ober'?'O':w==='Unter'?'U':w;}
+function mitte(w){return w==='Ass'?'Sau':w==='König'?'Kini':w;}
+function kartenName(k){return k.f+'-'+mitte(k.w);}
+function badge(k){
+  if(k.w==='König'&&k.f==='Herz')return 'MAX';
+  if(k.w==='7'&&k.f==='Schellen')return 'BELLE';
+  if(k.w==='7'&&k.f==='Eichel')return 'SPITZ';
+  return '';
+}
+
+/* ---------- Zustand ---------- */
+var S=null, gen=0, soundOn=true, rounds={human:0,ki1:0,ki2:0}, logLines=[];
+function neuerZustand(){
+  return {phase:'start',hands:{human:[],ki1:[],ki2:[]},wallach:[],trick:[],turn:'human',
+    bid:4,solo:null,bidder:'human',passed:[],game:'weiter',trump:null,
+    tricks:{human:0,ki1:0,ki2:0},pressed:[],lastWinner:null,over:false};
+}
+S=neuerZustand();
+
+/* ---------- Sound ---------- */
+var AC=null;
+function ton(freq,dur,type,vol,delay){
+  if(!soundOn)return;
+  try{
+    AC=AC||new (window.AudioContext||window.webkitAudioContext)();
+    if(AC.state==='suspended')AC.resume();
+    var t=AC.currentTime+(delay||0),o=AC.createOscillator(),g=AC.createGain();
+    o.type=type||'sine';o.frequency.value=freq;
+    g.gain.setValueAtTime(vol||.12,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);
+    o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+dur);
+  }catch(e){}
+}
+function sndCard(){ton(620,.07,'triangle',.10);ton(930,.05,'triangle',.06,.03);}
+function sndBid(){ton(520,.09,'sine',.12);ton(780,.12,'sine',.12,.09);}
+function sndWin(){[523,659,784].forEach(function(f,i){ton(f,.16,'triangle',.13,i*.1);});}
+function sndLose(){[392,330,262].forEach(function(f,i){ton(f,.18,'triangle',.11,i*.11);});}
+function sndErr(){ton(160,.16,'sawtooth',.07);}
+
+/* ---------- Regeln (wie Original) ---------- */
+function istKritisch(k){return (k.w==='König'&&k.f==='Herz')||(k.w==='7'&&k.f==='Schellen')||(k.w==='7'&&k.f==='Eichel');}
+function istTrumpf(k){
+  if(S.game==='bettel')return false;
+  if(istKritisch(k))return true;
+  return !!(S.trump&&k.f===S.trump);
+}
+function istEchteFarbe(k,f){
+  if(k.f!==f)return false;
+  if(S.game!=='bettel'&&istKritisch(k))return false;
+  return true;
+}
+function staerke(k){
+  if(S.game==='bettel')return RANG[k.w];
+  if(k.w==='König'&&k.f==='Herz')return 500;
+  if(k.w==='7'&&k.f==='Schellen')return 400;
+  if(k.w==='7'&&k.f==='Eichel')return 300;
+  var s=RANG[k.w];
+  if(S.trump&&k.f===S.trump)s+=100;
+  return s;
+}
+function legalIndices(hand){
+  var all=hand.map(function(_,i){return i;});
+  if(!S.trick.length)return all;
+  var first=S.trick[0].card;
+  if(istTrumpf(first)){
+    var t=all.filter(function(i){return istTrumpf(hand[i]);});
+    return t.length?t:all;
+  }
+  var f=all.filter(function(i){return istEchteFarbe(hand[i],first.f);});
+  if(!f.length)return all;
+  if(S.game==='bettel'){
+    var maxS=0;
+    S.trick.forEach(function(s){if(s.card.f===first.f)maxS=Math.max(maxS,staerke(s.card));});
+    var over=f.filter(function(i){return staerke(hand[i])>maxS;});
+    if(over.length)return over;
+  }
+  return f;
+}
+function trickWinnerIdx(trick){
+  var first=trick[0].card,win=0,best=staerke(first);
+  for(var i=1;i<trick.length;i++){
+    var k=trick[i].card,st=staerke(k),sticht=false;
+    if(S.game==='bettel'){
+      if(k.f===first.f&&st>best)sticht=true;
+    }else if(istTrumpf(k)){
+      if(!istTrumpf(trick[win].card)||st>best)sticht=true;
+    }else if(!istTrumpf(trick[win].card)&&istEchteFarbe(k,first.f)&&st>best)sticht=true;
+    if(sticht){best=st;win=i;}
+  }
+  return win;
+}
+function sortHand(hand){
+  var fo={Eichel:0,Gras:1,Herz:2,Schellen:3};
+  hand.sort(function(a,b){return fo[a.f]!==fo[b.f]?fo[a.f]-fo[b.f]:RANG[b.w]-RANG[a.w];});
+}
+
+/* ---------- Anzeige ---------- */
+var el=function(id){return document.getElementById(id);};
+function setStatus(txt,warn){
+  var s=el('status');s.textContent=txt;s.className='status'+(warn?' warn':'');
+}
+function log(txt){
+  logLines.push(txt);if(logLines.length>3)logLines.shift();
+  el('log').innerHTML=logLines.map(function(l){return '<div>'+l+'</div>';}).join('');
+}
+function cardHTML(k,showTrump){
+  var b=badge(k);
+  return (b?'<span class="badge">'+b+'</span>':'')
+    +(showTrump&&istTrumpf(k)&&!b?'<span class="badge trumpbadge">TRUMPF</span>':'')
+    +'<div class="corner s-'+k.f+'">'+eck(k.w)+suitSVG(k.f)+'</div>'
+    +'<div class="center"><div>'+suitSVG(k.f)+'</div><div class="rankname s-'+k.f+'">'+mitte(k.w)+'</div></div>'
+    +'<div class="corner bottom s-'+k.f+'">'+eck(k.w)+suitSVG(k.f)+'</div>';
+}
+function zielText(){
+  if(S.game==='weiter')return 'Ramsch · wenigste Stiche gewinnen';
+  if(S.game==='bettel')return 'Bettel von '+KURZ[S.solo]+' · exakt 0 Stiche';
+  if(S.game==='mord')return 'Mord von '+KURZ[S.solo]+' · alle 10 Stiche';
+  return 'Solo von '+KURZ[S.solo]+' · mind. '+S.bid+' Stiche';
+}
+function render(){
+  /* Chips */
+  var chips='';
+  if(S.phase==='spielen'||S.phase==='ende'){
+    chips+='<span class="chip">🎯 '+zielText()+'</span>';
+    if(S.game==='bettel')chips+='<span class="chip trump">Kein Trumpf</span>';
+    else if(S.trump)chips+='<span class="chip trump">Trumpf: '+suitSVG(S.trump)+' '+S.trump+'</span>';
+    var gespielt=S.tricks.human+S.tricks.ki1+S.tricks.ki2;
+    chips+='<span class="chip">Stich '+(Math.min(gespielt+1,10))+' / 10</span>';
+  }else if(S.phase==='reizen'){
+    chips+='<span class="chip">🤝 Reizen</span><span class="chip">Gebot: <b>'+(S.solo?S.bid+' von '+KURZ[S.solo]:'noch keins')+'</b></span>';
+  }else if(S.phase==='druecken'||S.phase==='wahl'||S.phase==='trumpfwahl'){
+    chips+='<span class="chip">👑 Du hast das Spiel mit '+S.bid+' Stichen</span>';
+  }
+  el('chips').innerHTML=chips;
+
+  /* Gegner */
+  ['ki1','ki2'].forEach(function(p){
+    el('tricks-'+p).textContent=S.tricks[p];
+    el('opp-'+p).className='opp'+((S.phase==='spielen'&&S.turn===p)||(S.phase==='reizen'&&S.bidder===p)?' turn':'');
+    var sub=S.hands[p].length+' Karten';
+    if(S.solo===p)sub='👑 Solo · '+S.bid+' Stiche';
+    else if(S.phase==='reizen'&&S.passed.indexOf(p)>=0)sub=S.hands[p].length+' K. · gepasst';
+    el('sub-'+p).textContent=sub;
+    var backs='';for(var i=0;i<S.hands[p].length;i++)backs+='<i></i>';
+    el('backs-'+p).innerHTML=backs;
+  });
+  el('tricks-human').textContent=S.tricks.human;
+  var myTurn=(S.phase==='spielen'&&S.turn==='human')||S.phase==='druecken';
+  el('meLabel').textContent='🙂 Du'+(S.solo==='human'?' · 👑 Solo ('+S.bid+')':'')+(myTurn?' — du bist dran!':'');
+  el('meLabel').className='me'+(myTurn?' turn':'');
+
+  /* Stich Mitte: Links – Mitte(Du) – Rechts, Ausspieler markiert */
+  var order=['ki1','human','ki2'];
+  el('trick').innerHTML=order.map(function(p){
+    var played=null;
+    S.trick.forEach(function(s){if(s.player===p)played=s;});
+    var leader=S.trick.length&&S.trick[0].player===p;
+    var winner=S.lastWinner===p&&S.trick.length===3;
+    if(!played)return '<div class="slot empty"><div class="who">'+KURZ[p]+'</div><div class="ghost"></div></div>';
+    return '<div class="slot'+(winner?' winner':'')+'"><div class="who'+(leader?' leader':'')+'">'+KURZ[p]+(leader?' ▸ aus':'')+(winner?' ✓':'')+'</div>'
+      +'<div class="card">'+cardHTML(played.card,false)+'</div></div>';
+  }).join('');
+
+  /* Hand */
+  var hand=S.hands.human,legal=[];
+  if(S.phase==='spielen'&&S.turn==='human'&&S.trick.length<3)legal=legalIndices(hand);
+  var handEl=el('hand');handEl.innerHTML='';
+  hand.forEach(function(k,i){
+    var d=document.createElement('div');
+    var cls='card';
+    if(S.phase==='druecken')cls+=S.pressed.indexOf(i)>=0?' selected':' playable';
+    else if(legal.length)cls+=legal.indexOf(i)>=0?' playable':' dim';
+    d.className=cls;
+    d.style.zIndex=i+1;
+    d.style.left=hand.length>1?'calc((100% - var(--cw)) * '+(i/(hand.length-1))+')':'calc(50% - var(--cw)/2)';
+    d.innerHTML=cardHTML(k,S.phase==='spielen');
+    d.setAttribute('role','button');
+    d.setAttribute('aria-label',kartenName(k));
+    d.onclick=function(){cardClicked(i);};
+    handEl.appendChild(d);
+  });
+  el('rounds').innerHTML='Runden gewonnen — Du <b>'+rounds.human+'</b> · Links <b>'+rounds.ki1+'</b> · Rechts <b>'+rounds.ki2+'</b>';
+}
+function setActions(html){el('actions').innerHTML=html||'';}
+
+/* ---------- Ablauf ---------- */
+function later(fn,ms){var g=gen;setTimeout(function(){if(g===gen)fn();},ms);}
+
+function startGame(){
+  gen++;S=neuerZustand();logLines=[];
+  var deck=[];
+  FARBEN.forEach(function(f){WERTE.forEach(function(w){deck.push({w:w,f:f});});});
+  for(var i=deck.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=deck[i];deck[i]=deck[j];deck[j]=t;}
+  S.hands.human=deck.slice(0,10);S.hands.ki1=deck.slice(10,20);S.hands.ki2=deck.slice(20,30);S.wallach=deck.slice(30,32);
+  sortHand(S.hands.human);
+  S.phase='reizen';S.bidder='human';
+  log('Neue Runde: 10 Karten für jeden, 2 im Wallach.');
+  render();biddingStep();
+}
+
+function biddingStep(){
+  if(S.passed.length===3||(S.passed.length===2&&S.solo)){finishBidding();return;}
+  if(S.passed.indexOf(S.bidder)>=0){nextBidder();return;}
+  render();
+  if(S.bidder==='human'){
+    if(!S.solo){
+      setStatus('Mit 5 Stichen eröffnen – oder passen?');
+      setActions('<button class="bigbtn" onclick="humanBid(\'open\')">Ich spiele!<small>5 Stiche ansagen</small></button>'
+        +'<button class="bigbtn pass" onclick="humanBid(\'pass\')">Passen</button>');
+    }else{
+      setStatus('Gebot steht bei '+S.bid+' ('+KURZ[S.solo]+'). Erhöhen?');
+      setActions((S.bid<10?'<button class="bigbtn" onclick="humanBid(\'raise\')">Biete '+(S.bid+1)+'<small>Stiche</small></button>':'')
+        +'<button class="bigbtn pass" onclick="humanBid(\'pass\')">Passen</button>');
+    }
+  }else{
+    setActions('');
+    setStatus(NAMEN[S.bidder]+' überlegt …');
+    later(function(){
+      var hand=S.hands[S.bidder];
+      var krit=hand.filter(istKritisch).length;
+      var asse=hand.filter(function(k){return k.w==='Ass';}).length;
+      var max=4;
+      if(krit>=2||(krit===1&&asse>=2))max=7;
+      else if(krit===1||asse>=3)max=6;
+      else if(asse>=1)max=5;
+      var next=S.solo?S.bid+1:5;
+      if(next<=max&&S.bid<8){
+        S.bid=next;S.solo=S.bidder;sndBid();
+        log(NAMEN[S.bidder]+' bietet '+S.bid+' Stiche.');
+      }else{
+        S.passed.push(S.bidder);
+        log(NAMEN[S.bidder]+' passt.');
+      }
+      nextBidder();
+    },850);
+  }
+}
+function nextBidder(){
+  S.bidder=S.bidder==='human'?'ki1':(S.bidder==='ki1'?'ki2':'human');
+  biddingStep();
+}
+function humanBid(act){
+  if(act==='open'){S.bid=5;S.solo='human';sndBid();log('Du eröffnest mit 5 Stichen.');}
+  else if(act==='raise'){S.bid++;S.solo='human';sndBid();log('Du erhöhst auf '+S.bid+' Stiche.');}
+  else{S.passed.push('human');log('Du passt.');}
+  setActions('');nextBidder();
+}
+
+function finishBidding(){
+  setActions('');
+  if(!S.solo){
+    S.game='weiter';S.trump='Gras';S.phase='spielen';S.turn='human';
+    setStatus('Alle passen – Ramsch! Trumpf Gras, wenigste Stiche gewinnen. Du spielst aus.');
+    log('Alle passen: Ramsch, Trumpf Gras. Du spielst aus.');
+    render();return;
+  }
+  log('Reizen beendet: '+NAMEN[S.solo]+' spielt mit '+S.bid+' Stichen.');
+  if(S.solo==='human'){
+    S.hands.human=S.hands.human.concat(S.wallach);S.wallach=[];
+    sortHand(S.hands.human);
+    S.phase='druecken';S.pressed=[];
+    setStatus('Du hast das Spiel! Wallach aufgenommen – drücke 2 Karten weg.');
+    log('Du nimmst den Wallach und drückst 2 Karten.');
+    render();pressActions();
+  }else{
+    var hand=S.hands[S.solo].concat(S.wallach);
+    /* KI drückt die 2 schwächsten Nicht-Trumpf-Karten (Trumpf wird Eichel, wie im Original) */
+    S.game='spiel';S.trump='Eichel';
+    hand.sort(function(a,b){return staerke(a)-staerke(b);});
+    S.wallach=hand.splice(0,2);S.hands[S.solo]=hand;
+    S.phase='spielen';S.turn=S.solo;
+    setStatus(NAMEN[S.solo]+' spielt Solo ('+S.bid+' Stiche), Trumpf Eichel.');
+    log(NAMEN[S.solo]+' drückt 2 Karten, Trumpf Eichel, spielt aus.');
+    render();later(kiTurn,1000);
+  }
+}
+function pressActions(){
+  if(S.pressed.length===2){
+    setActions('<button class="bigbtn" onclick="confirmPress()">Diese 2 drücken ✓</button>'
+      +'<button class="bigbtn pass" onclick="S.pressed=[];render();pressActions()">Auswahl ändern</button>');
+  }else{
+    setActions('<span class="chip">Noch '+(2-S.pressed.length)+' Karte'+(S.pressed.length===1?'':'n')+' antippen zum Drücken</span>');
+  }
+}
+function confirmPress(){
+  var idx=S.pressed.slice().sort(function(a,b){return b-a;});
+  idx.forEach(function(i){S.wallach.push(S.hands.human.splice(i,1)[0]);});
+  S.pressed=[];S.phase='wahl';sndCard();
+  setStatus('Wähle dein Spiel:');
+  setActions('<button class="bigbtn" onclick="chooseGame(\'spiel\')">Normales Spiel<small>mind. '+S.bid+' Stiche, Trumpf wählen</small></button>'
+    +'<button class="bigbtn" onclick="chooseGame(\'bettel\')">Bettel<small>exakt 0 Stiche, kein Trumpf</small></button>'
+    +'<button class="bigbtn" onclick="chooseGame(\'mord\')">Mord<small>alle 10 Stiche</small></button>');
+  render();
+}
+function chooseGame(g){
+  S.game=g;sndBid();
+  if(g==='bettel'){
+    S.trump=null;S.phase='spielen';S.turn=S.solo;
+    setStatus('Bettel! Kein Trumpf, Stichzwang. Du spielst aus – mach keinen Stich!');
+    log('Du spielst Bettel: 0 Stiche, kein Trumpf, Stichzwang.');
+    setActions('');render();return;
+  }
+  S.phase='trumpfwahl';
+  setStatus((g==='mord'?'Mord! ':'')+'Wähle deine Trumpffarbe:');
+  setActions(FARBEN.map(function(f){
+    return '<button class="bigbtn suitbtn" onclick="chooseTrump(\''+f+'\')">'+suitSVG(f)+f+'</button>';
+  }).join(''));
+  render();
+}
+function chooseTrump(f){
+  S.trump=f;S.phase='spielen';S.turn=S.solo;sndBid();
+  setStatus((S.game==='mord'?'Mord':'Solo')+' mit Trumpf '+f+' – du spielst aus!');
+  log('Trumpf: '+f+'. Du spielst aus.');
+  setActions('');render();
+}
+
+/* ---------- Karten spielen ---------- */
+function cardClicked(i){
+  if(S.phase==='druecken'){
+    var p=S.pressed.indexOf(i);
+    if(p>=0)S.pressed.splice(p,1);
+    else if(S.pressed.length<2)S.pressed.push(i);
+    else{setStatus('Nur 2 Karten drücken – tippe eine ausgewählte zum Abwählen.',true);sndErr();return;}
+    sndCard();render();pressActions();return;
+  }
+  if(S.phase!=='spielen'||S.turn!=='human'||S.trick.length>=3)return;
+  var legal=legalIndices(S.hands.human);
+  if(legal.indexOf(i)<0){
+    var first=S.trick[0].card;
+    var msg;
+    if(istTrumpf(first))msg='Trumpfpflicht! Du musst Trumpf oder einen Kritischen legen.';
+    else if(S.game==='bettel')msg='Stichzwang! Im Bettel musst du '+first.f+' überstechen.';
+    else msg='Farbe bedienen! Du musst '+first.f+' legen.';
+    setStatus('⚠️ '+msg,true);sndErr();
+    later(function(){if(S.phase==='spielen')setStatus(turnText());},2200);
+    return;
+  }
+  playCard('human',i);
+}
+function turnText(){
+  if(S.turn==='human')return S.trick.length?'Du bist dran – leuchtende Karten darfst du legen.':'Du spielst aus – wähle eine Karte.';
+  return NAMEN[S.turn]+' ist dran …';
+}
+function playCard(player,idx){
+  var k=S.hands[player].splice(idx,1)[0];
+  S.trick.push({player:player,card:k});
+  S.lastWinner=null;sndCard();
+  render();
+  if(S.trick.length===3){later(evaluateTrick,1150);return;}
+  S.turn=player==='human'?'ki1':(player==='ki1'?'ki2':'human');
+  setStatus(turnText());render();
+  if(S.turn!=='human')later(kiTurn,650);
+}
+function kiChoose(hand){
+  var legal=legalIndices(hand);
+  var cards=legal.map(function(i){return {i:i,k:hand[i],s:staerke(hand[i])};});
+  var me=S.turn;
+  var wantLose=S.game==='weiter'||(S.game==='bettel'&&S.solo===me);
+  function cheapestWin(){
+    var winNow=trickWinnerIdx(S.trick);
+    var best=S.trick[winNow];
+    var wins=cards.filter(function(c){
+      return trickWinnerIdx(S.trick.concat([{player:me,card:c.k}]))===S.trick.length;
+    }).sort(function(a,b){return a.s-b.s;});
+    return wins.length?wins[0].i:null;
+  }
+  function lowest(list){return list.slice().sort(function(a,b){return a.s-b.s;})[0].i;}
+  function highest(list){return list.slice().sort(function(a,b){return b.s-a.s;})[0].i;}
+  if(!S.trick.length){
+    if(wantLose)return lowest(cards);
+    if(S.game==='bettel')return lowest(cards); /* Gegner im Bettel: niedrig ausspielen */
+    var nonTrump=cards.filter(function(c){return !istTrumpf(c.k);});
+    var asse=nonTrump.filter(function(c){return c.k.w==='Ass';});
+    if(asse.length)return asse[0].i;
+    if(S.solo===me)return highest(cards);
+    return nonTrump.length?highest(nonTrump):lowest(cards);
+  }
+  if(wantLose){
+    var losers=cards.filter(function(c){
+      return trickWinnerIdx(S.trick.concat([{player:me,card:c.k}]))!==S.trick.length;
+    });
+    return lowest(losers.length?losers:cards);
+  }
+  var winIdx=trickWinnerIdx(S.trick);
+  var currentWinner=S.trick[winIdx].player;
+  var soloWinning=S.solo&&currentWinner===S.solo;
+  if(S.solo===me||soloWinning||S.game==='bettel'){
+    var w=cheapestWin();
+    if(w!==null)return w;
+  }
+  return lowest(cards);
+}
+function kiTurn(){
+  if(S.phase!=='spielen'||S.turn==='human'||S.trick.length>=3)return;
+  var hand=S.hands[S.turn];
+  if(!hand.length)return;
+  playCard(S.turn,kiChoose(hand));
+}
+function evaluateTrick(){
+  var win=S.trick[trickWinnerIdx(S.trick)];
+  S.tricks[win.player]++;S.lastWinner=win.player;S.turn=win.player;
+  var desc=S.trick.map(function(s){return KURZ[s.player]+': '+kartenName(s.card);}).join(' · ');
+  log(desc+' → Stich für '+KURZ[win.player]+'.');
+  render();
+  var early=false;
+  if(S.game==='bettel'&&S.tricks[S.solo]>0)early=true;
+  if(S.game==='mord'&&['human','ki1','ki2'].some(function(p){return p!==S.solo&&S.tricks[p]>0;}))early=true;
+  if(S.hands.human.length===0||early){later(endRound,900);return;}
+  later(function(){
+    S.trick=[];S.lastWinner=null;
+    setStatus((win.player==='human'?'Stich für dich! ':'Stich für '+KURZ[win.player]+'. ')+turnText());
+    if(win.player==='human')sndWin();
+    render();
+    if(S.turn!=='human')later(kiTurn,700);
+  },650);
+}
+function endRound(){
+  S.phase='ende';S.trick=[];S.lastWinner=null;
+  var humanWon,reason;
+  if(S.game==='weiter'){
+    var min=Math.min(S.tricks.human,S.tricks.ki1,S.tricks.ki2);
+    humanWon=S.tricks.human===min;
+    reason='Ramsch: wenigste Stiche gewinnen.';
+    if(humanWon)rounds.human++;
+    else rounds[S.tricks.ki1<=S.tricks.ki2?'ki1':'ki2']++;
+  }else if(S.game==='bettel'){
+    humanWon=S.solo==='human'?S.tricks.human===0:S.tricks[S.solo]>0;
+    reason=S.solo==='human'?(humanWon?'Bettel geschafft – 0 Stiche!':'Bettel verloren – du hast einen Stich gemacht.')
+      :(humanWon?'Bettel gescheitert – '+KURZ[S.solo]+' hat einen Stich gemacht!':'Bettel geschafft – '+KURZ[S.solo]+' blieb ohne Stich.');
+    rounds[humanWon?'human':S.solo]++;
+  }else if(S.game==='mord'){
+    humanWon=S.solo==='human'?S.tricks.human===10:S.tricks[S.solo]<10;
+    reason=S.solo==='human'?(humanWon?'MORD! Alle 10 Stiche!':'Mord verloren – ein Gegner hat gestochen.')
+      :(humanWon?'Mord vereitelt!':'MORD von '+KURZ[S.solo]+' – alle 10 Stiche!');
+    rounds[humanWon?'human':S.solo]++;
+  }else{
+    humanWon=S.solo==='human'?S.tricks.human>=S.bid:S.tricks[S.solo]<S.bid;
+    reason=S.solo==='human'?(humanWon?'Solo gewonnen: '+S.tricks.human+' von '+S.bid+' Stichen.':'Solo verloren: nur '+S.tricks.human+' von '+S.bid+' Stichen.')
+      :(humanWon?KURZ[S.solo]+' scheitert: nur '+S.tricks[S.solo]+' von '+S.bid+' Stichen.':KURZ[S.solo]+' gewinnt das Solo mit '+S.tricks[S.solo]+' Stichen.');
+    rounds[humanWon?'human':S.solo]++;
+  }
+  setStatus((humanWon?'🏆 GEWONNEN! ':'😖 Verloren. ')+reason+' (Du '+S.tricks.human+' · Links '+S.tricks.ki1+' · Rechts '+S.tricks.ki2+')');
+  log('Runde vorbei: Du '+S.tricks.human+' · Links '+S.tricks.ki1+' · Rechts '+S.tricks.ki2+'.');
+  if(humanWon)sndWin();else sndLose();
+  setActions('<button class="bigbtn" onclick="startGame()">▶ Nächste Runde</button>');
+  render();
+}
+
+/* ---------- Buttons ---------- */
+el('restartBtn').onclick=function(){startGame();};
+el('soundBtn').onclick=function(){
+  soundOn=!soundOn;
+  el('soundBtn').textContent=soundOn?'🔊 Ton':'🔇 Ton';
+  if(soundOn)sndBid();
+};
+el('helpBtn').onclick=function(){el('helpOverlay').classList.add('open');};
+el('helpClose').onclick=function(){el('helpOverlay').classList.remove('open');};
+el('helpOverlay').onclick=function(e){if(e.target===this)this.classList.remove('open');};
+
+setActions('<button class="bigbtn" onclick="startGame()">▶ Spiel starten</button>');
+log('Bereit. Regeln über ❓ oben rechts.');
+render();
+</script>
+</body>
+</html>
