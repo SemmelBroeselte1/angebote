@@ -1,0 +1,1114 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="data:,">
+<title>Wurm-Lauf</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    margin:0;display:flex;justify-content:center;
+    background:linear-gradient(180deg,#173d2e,#0d2a20 70%,#082017);
+    font-family:"Nunito",system-ui,sans-serif;color:#123;
+    /* Navi-Abstand: Systemleiste unten (mind. 64px) bleibt frei */
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px),64px);
+    overscroll-behavior:none;
+  }
+  #wrap{
+    position:relative;flex:1;width:min(100%,820px);overflow:hidden;
+    background:#bfe3d8;user-select:none;-webkit-user-select:none;
+    -webkit-touch-callout:none;touch-action:none;
+  }
+  @media(min-width:700px){#wrap{border-left:6px solid #0a241a;border-right:6px solid #0a241a}}
+  canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+  button{font-family:"Fredoka","Nunito",sans-serif;cursor:pointer;border:none}
+  button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+
+  /* ---------- HUD ---------- */
+  #hud{position:absolute;top:0;left:0;right:0;padding:10px 10px 0;pointer-events:none;z-index:5}
+  #hudRow{display:flex;align-items:flex-start;gap:8px}
+  .pill{
+    background:rgba(10,45,32,.82);color:#fff;border:2px solid rgba(255,255,255,.35);
+    border-radius:999px;padding:6px 12px;font-weight:900;font-size:15px;line-height:1.15;
+    box-shadow:0 3px 10px rgba(0,0,0,.25);white-space:nowrap;
+  }
+  #levelPill{font-family:"Fredoka",sans-serif;font-size:17px}
+  #countPill{
+    margin:0 auto;background:linear-gradient(180deg,#57c93e,#2f9e1f);border-color:#eaffdf;
+    font-family:"Fredoka",sans-serif;font-size:24px;padding:5px 18px 7px;
+    box-shadow:0 4px 0 #1e6e12,0 8px 16px rgba(0,0,0,.3);text-align:center;
+  }
+  #countPill small{display:block;font-size:11px;font-family:"Nunito",sans-serif;font-weight:900;letter-spacing:.4px;opacity:.95}
+  .iconBtn{
+    pointer-events:auto;width:46px;height:46px;min-height:46px;border-radius:50%;flex:0 0 auto;
+    background:rgba(10,45,32,.85);color:#fff;font-size:21px;border:2px solid rgba(255,255,255,.4);
+    box-shadow:0 3px 10px rgba(0,0,0,.3);display:grid;place-items:center;padding:0;
+  }
+  .iconBtn:active{transform:scale(.93)}
+  #progressWrap{margin-top:8px;display:flex;align-items:center;gap:7px}
+  #progressTrack{flex:1;height:14px;background:rgba(8,35,25,.65);border:2px solid rgba(255,255,255,.5);border-radius:999px;overflow:hidden}
+  #progressBar{height:100%;width:0%;background:linear-gradient(90deg,#ffd23e,#ff9d2e);border-radius:999px;transition:width .2s linear}
+  #progressWrap span{font-size:17px;filter:drop-shadow(0 2px 2px rgba(0,0,0,.4))}
+  #chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+  .chip{
+    background:rgba(255,255,255,.92);border-radius:999px;padding:4px 11px;font-size:13px;font-weight:900;
+    color:#14532d;box-shadow:0 2px 6px rgba(0,0,0,.22);white-space:nowrap;
+  }
+  .chip.blue{color:#075985}.chip.gold{color:#92400e}.chip.red{color:#991b1b}
+  .chip[hidden]{display:none}
+
+  #toast{
+    position:absolute;left:50%;top:24%;transform:translate(-50%,-50%) scale(.8);z-index:6;
+    font-family:"Fredoka",sans-serif;font-weight:700;font-size:clamp(26px,7vw,44px);color:#fff;
+    text-shadow:0 3px 0 rgba(0,0,0,.35),0 6px 18px rgba(0,0,0,.4);opacity:0;pointer-events:none;
+    text-align:center;width:92%;transition:opacity .18s,transform .18s;
+  }
+  #toast.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+
+  /* ---------- Steuerung ---------- */
+  .steer{
+    position:absolute;bottom:16px;z-index:5;width:74px;height:74px;border-radius:50%;
+    background:rgba(10,45,32,.55);color:#fff;font-size:34px;border:3px solid rgba(255,255,255,.55);
+    display:grid;place-items:center;padding:0;backdrop-filter:blur(2px);
+  }
+  .steer:active{background:rgba(47,158,31,.75);transform:scale(.94)}
+  #btnLeft{left:14px}#btnRight{right:14px}
+  #hint{
+    position:absolute;bottom:24px;left:50%;transform:translateX(-50%);z-index:4;pointer-events:none;
+    background:rgba(8,35,25,.72);color:#fff;font-weight:900;font-size:14px;border-radius:999px;
+    padding:7px 16px;white-space:nowrap;transition:opacity .4s;
+  }
+
+  /* ---------- Overlay ---------- */
+  #overlay{
+    position:absolute;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;
+    padding:16px;background:rgba(7,32,22,.45);
+  }
+  #overlay[hidden]{display:none}
+  #card{
+    width:min(100%,460px);max-height:100%;overflow-y:auto;background:#fffdf4;border-radius:26px;
+    border:4px solid #2f9e1f;box-shadow:0 18px 44px rgba(0,0,0,.45);padding:22px 22px 20px;text-align:center;
+  }
+  #card h1{font-family:"Fredoka",sans-serif;font-size:clamp(30px,8vw,42px);margin:2px 0 4px;color:#1e6e12;line-height:1.05}
+  #card h2{font-family:"Fredoka",sans-serif;font-size:26px;margin:0 0 8px;color:#1e6e12}
+  #card p{margin:8px 0;font-weight:800;color:#334155;font-size:16px;line-height:1.45}
+  .howto{text-align:left;margin:14px auto 6px;max-width:380px;display:grid;gap:9px}
+  .howto div{display:flex;gap:10px;align-items:flex-start;font-weight:800;color:#334155;font-size:15px;line-height:1.35}
+  .howto b{color:#14532d}
+  .howto .ic{flex:0 0 34px;height:34px;border-radius:10px;display:grid;place-items:center;font-size:19px;background:#e7f7df;border:2px solid #b7e4a3}
+  .bigBtn{
+    display:block;width:100%;margin-top:16px;padding:15px 18px;border-radius:18px;min-height:58px;
+    background:linear-gradient(180deg,#5fd344,#2f9e1f);color:#fff;font-size:23px;font-weight:700;
+    box-shadow:0 6px 0 #1e6e12,0 12px 22px rgba(0,0,0,.25);
+  }
+  .bigBtn:active{transform:translateY(4px);box-shadow:0 2px 0 #1e6e12}
+  .ghostBtn{
+    display:block;width:100%;margin-top:10px;padding:12px 18px;border-radius:16px;min-height:50px;
+    background:#eef6ea;color:#1e6e12;font-size:18px;font-weight:700;border:2px solid #b7e4a3;
+  }
+  #stars{font-size:52px;letter-spacing:6px;line-height:1.1;text-shadow:0 4px 10px rgba(0,0,0,.2)}
+  .recordLine{font-weight:900;color:#92400e}
+  @media(max-width:560px){
+    #hud{padding:8px 7px 0}
+    #hudRow{gap:5px}
+    .pill{padding:5px 9px;font-size:13px}
+    #levelPill{font-size:14px}
+    #countPill{font-size:20px;padding:4px 13px 6px}
+    #countPill small{font-size:9px}
+    .iconBtn{width:40px;height:40px;min-height:40px;font-size:18px}
+    .chip{font-size:11.5px;padding:3px 8px}
+    #card{padding:16px 16px 14px}
+    #card p{font-size:15px}
+    .howto div{font-size:14px}
+    .steer{width:66px;height:66px}
+    #hint{font-size:12.5px;bottom:20px;padding:6px 12px}
+  }
+</style>
+<style id="nav-safe2">:root{--bottom-padding:64px !important}</style></head>
+<body>
+<main id="wrap" aria-label="Wurm-Lauf Spiel">
+  <canvas id="game"></canvas>
+
+  <div id="hud">
+    <div id="hudRow">
+      <div class="pill" id="levelPill">Level 1</div>
+      <div class="pill" id="countPill"><span id="countNum">12</span><small>🪱 DEINE WÜRMER</small></div>
+      <button class="iconBtn" id="soundBtn" aria-label="Ton an oder aus">🔊</button>
+      <button class="iconBtn" id="helpBtn" aria-label="Hilfe und Regeln">❓</button>
+      <button class="iconBtn" id="restartBtn" aria-label="Level neu starten">↻</button>
+    </div>
+    <div id="progressWrap" aria-hidden="true"><span>🪱</span><div id="progressTrack"><div id="progressBar"></div></div><span>👑</span></div>
+    <div id="chips">
+      <span class="chip blue" id="weaponChip">💧 Wasserpistole · Kraft ×1</span>
+      <span class="chip" id="strengthChip">💪 Stärke 12</span>
+      <span class="chip gold" id="recordChip">🏆 Rekord: Level 1</span>
+      <span class="chip blue" id="shieldChip" hidden>🛡️ Schild bereit</span>
+      <span class="chip gold" id="starChip" hidden>⭐ Nächstes Plus-Tor ×2</span>
+    </div>
+  </div>
+
+  <div id="toast" aria-live="polite"></div>
+  <button class="steer" id="btnLeft" aria-label="Nach links laufen">◀</button>
+  <button class="steer" id="btnRight" aria-label="Nach rechts laufen">▶</button>
+  <div id="hint">👆 Wischen oder ◀ ▶</div>
+
+  <div id="overlay">
+    <div id="card"></div>
+  </div>
+</main>
+
+<script>
+"use strict";
+/* ================= Wurm-Lauf =================
+   Truppe läuft über eine Brücke, Tore links/rechts wählen,
+   rote Gegner mit Wasserstrahlen umspritzen, Boss am Ende. */
+
+var wrap=document.getElementById("wrap"), canvas=document.getElementById("game"), ctx=canvas.getContext("2d");
+var W=0,H=0,DPR=1;
+function resize(){
+  var r=wrap.getBoundingClientRect();
+  DPR=Math.min(window.devicePixelRatio||1,2);
+  W=Math.max(280,r.width); H=Math.max(380,r.height);
+  canvas.width=Math.round(W*DPR); canvas.height=Math.round(H*DPR);
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+}
+window.addEventListener("resize",resize);
+
+/* ---------- Konstanten ---------- */
+var WEAPONS=[
+  {name:"Wasserpistole",   power:1,   color:"#38bdf8"},
+  {name:"Doppel-Spritzer", power:1.5, color:"#22d3ee"},
+  {name:"Wasserwerfer",    power:2.1, color:"#818cf8"},
+  {name:"Regenbogen-Düse", power:2.8, color:"#f472b6"},
+  {name:"Mega-Spritzkanone",power:3.6,color:"#fbbf24"}
+];
+var SPEED=19, TRACK_END=920;
+var GREENS=["#4ade80","#22c55e","#86efac","#16a34a","#65d66e"];
+var REDS=["#f87171","#ef4444","#fca5a5","#dc2626","#fb7185"];
+
+/* ---------- Zustand ---------- */
+var state="menu";           // menu | run | battle | win | lose
+var level=1, weaponIdx=0;
+var count=12, playerX=0, playerZ=0, targetX=0;
+var shield=false, doubleStar=false;
+var events=[], particles=[], floats=[], fallen=[];
+var battle=null, bossStartCount=1, hordeSeen=false;
+var time=0, shake=0, toastTimer=0, hintTimer=0, splashTimer=0;
+var record={level:1,worms:12,bosses:0};
+var soundOn=true, audioCtx=null;
+var keys={};
+var paused=false;
+
+function power(){return WEAPONS[weaponIdx].power;}
+function strength(){return Math.max(0,Math.round(count*power()));}
+function fmt(n){return Math.round(n).toLocaleString("de-DE");}
+
+/* ---------- Level bauen ---------- */
+function nice(n){return Math.max(1,Math.round(n/1)*1);}
+function buildLevel(){
+  var f=1+(level-1)*0.38;                       // Skalierung pro Level
+  count=12+(level-1)*2;
+  playerX=0;targetX=0;playerZ=0;shield=false;doubleStar=false;
+  battle=null;hordeSeen=false;particles=[];floats=[];fallen=[];
+  events=[];
+  function gate(z,left,right){events.push({type:"gate",z:z,left:left,right:right,done:false});}
+  function plus(v){return {kind:"plus",value:nice(v*f),label:"+"+nice(v*f)};}
+  function minus(v){return {kind:"minus",value:nice(v*f),label:"−"+nice(v*f)};}
+  function times(){return {kind:"times",value:2,label:"×2"};}
+  function swap(a,b){return Math.random()<0.5?[a,b]:[b,a];}
+  var p;
+
+  p=swap(plus(5),plus(15));            gate(75, p[0],p[1]);            // Einstieg: klar besseres Tor
+  events.push({type:"power",z:140,x:-0.45,kind:"star",done:false});
+  p=swap(times(),plus(12));            gate(205,p[0],p[1]);            // ×2 oder +12?
+  events.push({type:"scouts",z:285,x:Math.random()<0.5?-0.45:0.45,count:nice(9*f),countF:nice(9*f),done:false,shot:false});
+  p=swap(minus(10),plus(20));          gate(360,p[0],p[1]);
+  events.push({type:"card",z:435,done:false,
+    left:{kind:"weapon"},right:{kind:"fighters",value:nice(25*f)}});
+  if(Math.random()<0.5){var c=events[events.length-1];var t=c.left;c.left=c.right;c.right=t;}
+
+  var horde={type:"horde",z:520,count:50,countF:50,done:false};
+  events.push(horde);
+
+  p=swap(plus(33),plus(1));            gate(600,p[0],p[1]);            // wie auf dem Foto: +33 gegen +1
+  events.push({type:"power",z:665,x:0.45,kind:"shield",done:false});
+  p=swap(plus(18),minus(8));           gate(730,p[0],p[1]);
+  events.push({type:"scouts",z:800,x:Math.random()<0.5?-0.45:0.45,count:nice(13*f),countF:nice(13*f),done:false,shot:false});
+  p=swap(times(),plus(30));            gate(865,p[0],p[1]);
+  events.push({type:"card",z:930,done:false,
+    left:{kind:"weapon"},right:{kind:"fighters",value:nice(40*f)}});
+  if(Math.random()<0.5){var c2=events[events.length-1];var t2=c2.left;c2.left=c2.right;c2.right=t2;}
+
+  var boss={type:"boss",z:1030,count:200,countF:200,max:200,done:false};
+  events.push(boss);
+  TRACK_END=boss.z;
+
+  /* Gegnerzahlen an die Stärke bei guter Tor-Wahl koppeln:
+     Gute Wahl gewinnt sicher, schlechte Wahl wird eng. */
+  var sim={count:count,weapon:weaponIdx};
+  function simGate(g){
+    function res(o){return o.kind==="plus"?sim.count+o.value:o.kind==="minus"?Math.max(1,sim.count-o.value):sim.count*2;}
+    sim.count=Math.max(res(g.left),res(g.right));
+  }
+  function simCard(c){
+    function res(o){
+      if(o.kind==="weapon"){var w=Math.min(WEAPONS.length-1,sim.weapon+1);return sim.count*WEAPONS[w].power;}
+      return (sim.count+o.value)*WEAPONS[sim.weapon].power;
+    }
+    if(res(c.left)>=res(c.right)){if(c.left.kind==="weapon")sim.weapon=Math.min(WEAPONS.length-1,sim.weapon+1);else sim.count+=c.left.value;}
+    else{if(c.right.kind==="weapon")sim.weapon=Math.min(WEAPONS.length-1,sim.weapon+1);else sim.count+=c.right.value;}
+  }
+  for(var i=0;i<events.length;i++){
+    var e=events[i];
+    if(e.type==="gate")simGate(e);
+    else if(e.type==="card")simCard(e);
+    else if(e.type==="horde"){
+      var s=sim.count*WEAPONS[sim.weapon].power;
+      e.count=e.countF=Math.max(18,Math.round(s*0.55));
+      sim.count=Math.max(5,sim.count-Math.round(s*0.07));   // erwartete Verluste
+    }
+    else if(e.type==="boss"){
+      var s2=sim.count*WEAPONS[sim.weapon].power;
+      e.count=e.countF=e.max=Math.max(60,Math.round(s2*0.62));
+    }
+  }
+  updateHUD();
+}
+
+/* ---------- Ton (WebAudio, erst nach Antippen) ---------- */
+function ensureAudio(){
+  if(!audioCtx){try{audioCtx=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}}
+  if(audioCtx&&audioCtx.state==="suspended")audioCtx.resume();
+}
+function tone(freq,dur,type,vol,slideTo){
+  if(!soundOn||!audioCtx)return;
+  var t=audioCtx.currentTime,o=audioCtx.createOscillator(),g=audioCtx.createGain();
+  o.type=type||"sine";o.frequency.setValueAtTime(freq,t);
+  if(slideTo)o.frequency.exponentialRampToValueAtTime(slideTo,t+dur);
+  g.gain.setValueAtTime(vol||0.12,t);g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+  o.connect(g);g.connect(audioCtx.destination);o.start(t);o.stop(t+dur);
+}
+function splash(vol){
+  if(!soundOn||!audioCtx)return;
+  var dur=0.14,buf=audioCtx.createBuffer(1,audioCtx.sampleRate*dur,audioCtx.sampleRate);
+  var d=buf.getChannelData(0);for(var i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length);
+  var src=audioCtx.createBufferSource();src.buffer=buf;
+  var flt=audioCtx.createBiquadFilter();flt.type="bandpass";flt.frequency.value=1400+Math.random()*900;
+  var g=audioCtx.createGain();g.gain.value=vol||0.07;
+  src.connect(flt);flt.connect(g);g.connect(audioCtx.destination);src.start();
+}
+function sfx(name){
+  if(!soundOn)return;ensureAudio();
+  if(name==="good"){tone(660,.12,"triangle",.14);setTimeout(function(){tone(880,.16,"triangle",.14);},90);}
+  else if(name==="bad"){tone(300,.25,"sawtooth",.07,150);}
+  else if(name==="pop"){tone(500+Math.random()*300,.07,"square",.05,900);}
+  else if(name==="power"){tone(523,.1,"triangle",.13);setTimeout(function(){tone(784,.1,"triangle",.13);},80);setTimeout(function(){tone(1046,.18,"triangle",.13);},160);}
+  else if(name==="win"){[523,659,784,1046].forEach(function(fr,i){setTimeout(function(){tone(fr,.22,"triangle",.15);},i*130);});}
+  else if(name==="lose"){tone(392,.3,"triangle",.13,262);setTimeout(function(){tone(262,.4,"triangle",.13,196);},220);}
+}
+
+/* ---------- HUD / Toast ---------- */
+var el={};
+["levelPill","countNum","weaponChip","strengthChip","recordChip","shieldChip","starChip","progressBar","toast","hint","overlay","card","soundBtn"].forEach(function(id){el[id]=document.getElementById(id);});
+function updateHUD(){
+  el.levelPill.textContent="Level "+level;
+  el.countNum.textContent=fmt(Math.max(0,count));
+  el.weaponChip.textContent="💧 "+WEAPONS[weaponIdx].name+" · Kraft ×"+String(power()).replace(".",",");
+  el.strengthChip.textContent="💪 Stärke "+fmt(strength());
+  el.recordChip.textContent="🏆 Rekord: Level "+record.level+" · "+fmt(record.worms)+" Würmer";
+  el.shieldChip.hidden=!shield;
+  el.starChip.hidden=!doubleStar;
+  el.progressBar.style.width=Math.min(100,Math.max(0,playerZ/TRACK_END*100))+"%";
+  if(count>record.worms)record.worms=Math.round(count);
+  if(level>record.level)record.level=level;
+}
+function toast(msg,ms){
+  el.toast.textContent=msg;el.toast.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(function(){el.toast.classList.remove("show");},ms||1400);
+}
+function floatText(x,y,text,color){
+  floats.push({x:x,y:y,text:text,color:color||"#fff",t:0});
+}
+
+/* ---------- Projektion (Brücke in die Ferne) ---------- */
+function horizonY(){return H*0.30;}
+function playerScreenY(){return H*0.80;}
+function project(zRel,laneX){
+  var s=16/(16+Math.max(0,zRel));                 // 1 = bei der Truppe, klein = fern
+  var y=horizonY()+(playerScreenY()-horizonY())*Math.pow(s,0.92);
+  var half=W*0.47*Math.pow(s,0.72);
+  return {x:W/2+(laneX||0)*half,y:y,s:s,half:half};
+}
+function roadHalfAtY(y){
+  var t=(y-horizonY())/(playerScreenY()-horizonY());
+  return W*0.47*Math.pow(Math.max(0,Math.min(1.15,t)),0.78);
+}
+
+/* ---------- Wurm zeichnen (eigene Grafik) ---------- */
+function drawWorm(x,y,size,color,opts){
+  opts=opts||{};
+  var bob=opts.bob||0, tilt=opts.tilt||0, alpha=opts.alpha==null?1:opts.alpha;
+  ctx.save();ctx.translate(x,y+bob);ctx.rotate(tilt);ctx.globalAlpha=alpha;
+  var w=size,h=size*1.18;
+  /* Schatten */
+  ctx.fillStyle="rgba(0,0,0,.22)";
+  ctx.beginPath();ctx.ellipse(0,h*0.52,w*0.52,w*0.16,0,0,Math.PI*2);ctx.fill();
+  /* Körper: gestapelte Segmente */
+  var seg=4;
+  for(var i=seg-1;i>=0;i--){
+    var sy=h*0.38-i*h*0.21, sw=w*(1-i*0.09);
+    ctx.fillStyle=color;
+    ctx.strokeStyle="rgba(0,0,0,.18)";ctx.lineWidth=Math.max(1,size*0.045);
+    ctx.beginPath();ctx.ellipse(0,sy,sw/2,h*0.17,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+    ctx.fillStyle="rgba(255,255,255,.28)";
+    ctx.beginPath();ctx.ellipse(-sw*0.18,sy-h*0.05,sw*0.16,h*0.05,-0.4,0,Math.PI*2);ctx.fill();
+  }
+  var hy=-h*0.42;                                   // Kopf
+  ctx.fillStyle=color;ctx.strokeStyle="rgba(0,0,0,.18)";
+  ctx.beginPath();ctx.arc(0,hy,w*0.40,0,Math.PI*2);ctx.fill();ctx.stroke();
+  /* Fühler */
+  ctx.strokeStyle=color;ctx.lineWidth=Math.max(1.6,size*0.07);ctx.lineCap="round";
+  [-1,1].forEach(function(d){
+    ctx.beginPath();ctx.moveTo(d*w*0.16,hy-w*0.34);
+    ctx.quadraticCurveTo(d*w*0.30,hy-w*0.62,d*w*0.38,hy-w*0.66);ctx.stroke();
+    ctx.fillStyle=opts.antenna||"#fde68a";
+    ctx.beginPath();ctx.arc(d*w*0.38,hy-w*0.66,w*0.09,0,Math.PI*2);ctx.fill();
+  });
+  /* Augen */
+  var dizzy=opts.dizzy;
+  [-1,1].forEach(function(d){
+    var ex=d*w*0.16,ey=hy-w*0.06;
+    ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(ex,ey,w*0.13,0,Math.PI*2);ctx.fill();
+    if(dizzy){
+      ctx.strokeStyle="#334155";ctx.lineWidth=Math.max(1.4,size*0.05);
+      ctx.beginPath();
+      ctx.moveTo(ex-w*0.07,ey-w*0.07);ctx.lineTo(ex+w*0.07,ey+w*0.07);
+      ctx.moveTo(ex+w*0.07,ey-w*0.07);ctx.lineTo(ex-w*0.07,ey+w*0.07);ctx.stroke();
+    }else{
+      ctx.fillStyle="#1e293b";ctx.beginPath();ctx.arc(ex,ey+(opts.lookUp?-w*0.03:0),w*0.065,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(ex+w*0.025,ey-w*0.025,w*0.025,0,Math.PI*2);ctx.fill();
+    }
+  });
+  /* Wangen + Mund */
+  ctx.fillStyle="rgba(244,114,182,.55)";
+  [-1,1].forEach(function(d){ctx.beginPath();ctx.arc(d*w*0.27,hy+w*0.10,w*0.085,0,Math.PI*2);ctx.fill();});
+  ctx.strokeStyle="#334155";ctx.lineWidth=Math.max(1.4,size*0.05);
+  ctx.beginPath();
+  if(opts.angry){ctx.arc(0,hy+w*0.30,w*0.13,Math.PI*1.15,Math.PI*1.85);}
+  else if(dizzy){ctx.arc(0,hy+w*0.18,w*0.07,0,Math.PI*2);}
+  else{ctx.arc(0,hy+w*0.08,w*0.14,Math.PI*0.15,Math.PI*0.85);}
+  ctx.stroke();
+  if(opts.angry){ /* grimmige Brauen */
+    ctx.lineWidth=Math.max(2,size*0.07);
+    ctx.beginPath();
+    ctx.moveTo(-w*0.28,hy-w*0.26);ctx.lineTo(-w*0.05,hy-w*0.16);
+    ctx.moveTo(w*0.28,hy-w*0.26);ctx.lineTo(w*0.05,hy-w*0.16);ctx.stroke();
+  }
+  if(opts.crown){
+    ctx.fillStyle="#fbbf24";ctx.strokeStyle="#b45309";ctx.lineWidth=Math.max(1.4,size*0.04);
+    var cw=w*0.62,ch=w*0.34,cy=hy-w*0.52;
+    ctx.beginPath();
+    ctx.moveTo(-cw/2,cy);ctx.lineTo(-cw/2,cy-ch);ctx.lineTo(-cw/6,cy-ch*0.45);
+    ctx.lineTo(0,cy-ch*1.15);ctx.lineTo(cw/6,cy-ch*0.45);ctx.lineTo(cw/2,cy-ch);ctx.lineTo(cw/2,cy);
+    ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.fillStyle="#ef4444";ctx.beginPath();ctx.arc(0,cy-ch*0.28,w*0.07,0,Math.PI*2);ctx.fill();
+  }
+  if(opts.pistol){ /* Wasserpistole, zeigt nach vorne/oben */
+    ctx.save();ctx.translate(w*0.42,-h*0.05);ctx.rotate(-0.9);
+    ctx.fillStyle=opts.pistol;
+    roundRect(0,-w*0.10,w*0.62,w*0.20,w*0.08);ctx.fill();
+    ctx.fillStyle="rgba(255,255,255,.65)";
+    roundRect(w*0.06,-w*0.16,w*0.34,w*0.12,w*0.06);ctx.fill();       // Wassertank
+    ctx.fillStyle="#f59e0b";
+    roundRect(w*0.58,-w*0.07,w*0.14,w*0.14,w*0.04);ctx.fill();       // Düse
+    ctx.fillStyle="#0ea5e9";
+    roundRect(w*0.08,w*0.08,w*0.16,w*0.30,w*0.06);ctx.fill();        // Griff
+    ctx.restore();
+  }
+  ctx.restore();
+}
+function roundRect(x,y,w,h,r){
+  r=Math.min(r,w/2,h/2);
+  ctx.beginPath();
+  ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();
+}
+function badge(x,y,text,bg,fg,size){
+  ctx.save();
+  ctx.font="700 "+size+"px Fredoka, Nunito, sans-serif";
+  var w=ctx.measureText(text).width+size*1.1;
+  ctx.fillStyle=bg;ctx.strokeStyle="rgba(255,255,255,.9)";ctx.lineWidth=2.5;
+  roundRect(x-w/2,y-size*0.78,w,size*1.55,size*0.75);ctx.fill();ctx.stroke();
+  ctx.fillStyle=fg;ctx.textAlign="center";ctx.textBaseline="middle";
+  ctx.fillText(text,x,y+1);
+  ctx.restore();
+  return w;
+}
+
+/* ---------- Landschaft ---------- */
+function pseudo(n){var x=Math.sin(n*127.1)*43758.5453;return x-Math.floor(x);}
+function drawBackground(){
+  var sky=ctx.createLinearGradient(0,0,0,horizonY()*1.5);
+  sky.addColorStop(0,"#a8d8c8");sky.addColorStop(0.6,"#cfe9dc");sky.addColorStop(1,"#e8f3e4");
+  ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+  /* ferne Berge + Wald */
+  ctx.fillStyle="rgba(74,124,104,.55)";
+  ctx.beginPath();ctx.moveTo(0,horizonY());
+  for(var x=0;x<=W;x+=W/8)ctx.lineTo(x,horizonY()-H*0.10-Math.sin(x*0.01+2)*H*0.035);
+  ctx.lineTo(W,horizonY());ctx.closePath();ctx.fill();
+  ctx.fillStyle="rgba(46,94,72,.75)";
+  ctx.beginPath();ctx.moveTo(0,horizonY()+4);
+  for(var x2=0;x2<=W;x2+=W/14)ctx.lineTo(x2,horizonY()-H*0.045-Math.abs(Math.sin(x2*0.02))*H*0.04);
+  ctx.lineTo(W,horizonY()+4);ctx.closePath();ctx.fill();
+  /* Schlucht links/rechts */
+  var cliff=ctx.createLinearGradient(0,horizonY(),0,H);
+  cliff.addColorStop(0,"#5d7a68");cliff.addColorStop(0.5,"#3c5a4a");cliff.addColorStop(1,"#24402f");
+  ctx.fillStyle=cliff;
+  ctx.beginPath();
+  ctx.moveTo(0,horizonY());ctx.lineTo(W/2-roadHalfAtY(horizonY()),horizonY());
+  ctx.lineTo(W/2-roadHalfAtY(H),H);ctx.lineTo(0,H);ctx.closePath();ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(W,horizonY());ctx.lineTo(W/2+roadHalfAtY(horizonY()),horizonY());
+  ctx.lineTo(W/2+roadHalfAtY(H),H);ctx.lineTo(W,H);ctx.closePath();ctx.fill();
+  /* Nebelschwaden */
+  ctx.fillStyle="rgba(255,255,255,.11)";
+  for(var i=0;i<6;i++){
+    var ny=horizonY()+((i*97+time*14)%(H*0.55));
+    var nx=((i*233+time*(6+i*2))%(W+240))-120;
+    ctx.beginPath();ctx.ellipse(nx,ny,120+i*22,15+i*3,0,0,Math.PI*2);ctx.fill();
+  }
+}
+function drawRoad(){
+  var top=project(110,0),bot=project(-14,0);
+  /* Brückenbelag */
+  var g=ctx.createLinearGradient(0,horizonY(),0,H);
+  g.addColorStop(0,"#8a8f7a");g.addColorStop(0.4,"#7c7f6e");g.addColorStop(1,"#5f6252");
+  ctx.fillStyle=g;
+  ctx.beginPath();
+  ctx.moveTo(W/2-top.half,horizonY());ctx.lineTo(W/2+top.half,horizonY());
+  ctx.lineTo(W/2+bot.half,H);ctx.lineTo(W/2-bot.half,H);ctx.closePath();ctx.fill();
+  /* Pflasterstein-Reihen, laufen auf den Spieler zu */
+  var off=playerZ%9;
+  for(var z=108;z>-10;z-=9){
+    var p=project(z-off,0);
+    if(p.y<horizonY()-2||p.y>H+20)continue;
+    var pn=project(z-off-9,0);
+    ctx.fillStyle=(Math.round((z+playerZ)/9)%2===0)?"rgba(255,255,255,.055)":"rgba(0,0,0,.06)";
+    ctx.beginPath();
+    ctx.moveTo(W/2-p.half,p.y);ctx.lineTo(W/2+p.half,p.y);
+    ctx.lineTo(W/2+pn.half,pn.y);ctx.lineTo(W/2-pn.half,pn.y);
+    ctx.closePath();ctx.fill();
+    ctx.strokeStyle="rgba(35,38,28,.5)";ctx.lineWidth=Math.max(1,4.2*p.s);
+    ctx.beginPath();ctx.moveTo(W/2-p.half,p.y);ctx.lineTo(W/2+p.half,p.y);ctx.stroke();
+    /* Steinfugen versetzt */
+    ctx.strokeStyle="rgba(35,38,28,.34)";ctx.lineWidth=Math.max(1,2.6*p.s);
+    var stones=6,shift=(Math.round((z+playerZ)/9)%2)*0.5;
+    for(var i=0;i<=stones;i++){
+      var lx=-1+(i+shift)/stones*2;if(lx>1)continue;
+      var sx=W/2+lx*p.half;
+      ctx.beginPath();ctx.moveTo(sx,p.y);ctx.lineTo(sx,p.y+Math.max(3,26*p.s));ctx.stroke();
+    }
+  }
+  /* Mittellinie */
+  ctx.strokeStyle="rgba(255,255,255,.5)";ctx.lineWidth=3;ctx.setLineDash([16,20]);
+  ctx.lineDashOffset=playerZ*4;
+  ctx.beginPath();ctx.moveTo(W/2,horizonY());ctx.lineTo(W/2,H);ctx.stroke();ctx.setLineDash([]);
+  /* Geländer */
+  [-1,1].forEach(function(side){
+    ctx.strokeStyle="#4a3a28";ctx.lineWidth=5;ctx.lineCap="round";
+    ctx.beginPath();
+    ctx.moveTo(W/2+side*project(110,0).half,horizonY()-6);
+    ctx.lineTo(W/2+side*project(-14,0).half,H-30);ctx.stroke();
+    ctx.strokeStyle="#6b543a";ctx.lineWidth=3;
+    for(var z2=104;z2>-8;z2-=13){
+      var pp=project(z2-(playerZ%13),side);
+      var ph=Math.max(4,54*pp.s);
+      ctx.beginPath();ctx.moveTo(pp.x,pp.y);ctx.lineTo(pp.x,pp.y-ph);ctx.stroke();
+    }
+  });
+  /* Bäume am Wegesrand */
+  for(var k=0;k<14;k++){
+    var wz=Math.floor(playerZ/26)*26+k*26;
+    var zr=wz-playerZ;if(zr<2||zr>112)continue;
+    [-1,1].forEach(function(side){
+      var lane=side*(1.22+pseudo(wz*side)*0.45);
+      var tp=project(zr,lane),ts=Math.max(6,175*tp.s)*(0.8+pseudo(wz+side)*0.5);
+      ctx.fillStyle="#4a3520";
+      ctx.fillRect(tp.x-ts*0.05,tp.y-ts*0.35,ts*0.1,ts*0.35);
+      ctx.fillStyle=side<0?"#2e6b46":"#357a4e";
+      [0.42,0.30,0.18].forEach(function(r,i){
+        ctx.beginPath();ctx.arc(tp.x,tp.y-ts*(0.42+i*0.24),ts*r,0,Math.PI*2);ctx.fill();
+      });
+      ctx.fillStyle="rgba(255,255,255,.16)";
+      ctx.beginPath();ctx.arc(tp.x-ts*0.14,tp.y-ts*0.78,ts*0.13,0,Math.PI*2);ctx.fill();
+    });
+  }
+}
+
+/* ---------- Ereignisse zeichnen ---------- */
+function gateColors(o){
+  if(o.kind==="plus")return o.value>=25?{bg:"rgba(250,204,21,.88)",edge:"#eab308",fg:"#713f12"}:{bg:"rgba(56,189,248,.85)",edge:"#0284c7",fg:"#ffffff"};
+  if(o.kind==="times")return{bg:"rgba(192,132,252,.9)",edge:"#9333ea",fg:"#ffffff"};
+  return{bg:"rgba(248,113,113,.88)",edge:"#dc2626",fg:"#ffffff"};
+}
+function drawGatePair(e,zRel){
+  var p=project(zRel,0),gh=Math.max(18,190*p.s);
+  [["left",-0.5],["right",0.5]].forEach(function(pair){
+    var o=e[pair[0]],c=gateColors(o);
+    var cx=W/2+pair[1]*p.half, gw=p.half*0.96;
+    ctx.save();
+    ctx.fillStyle=c.bg;ctx.strokeStyle=c.edge;ctx.lineWidth=Math.max(2,7*p.s);
+    roundRect(cx-gw/2,p.y-gh,gw,gh,Math.max(4,16*p.s));ctx.fill();ctx.stroke();
+    /* Streifen wie bei den Toren auf dem Foto */
+    ctx.fillStyle="rgba(255,255,255,.22)";
+    for(var i=1;i<4;i++)ctx.fillRect(cx-gw/2+4,p.y-gh*i/4,gw-8,Math.max(1.5,4*p.s));
+    ctx.fillStyle=c.fg;ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.font="700 "+Math.max(13,64*p.s)+"px Fredoka, Nunito, sans-serif";
+    ctx.shadowColor="rgba(0,0,0,.35)";ctx.shadowBlur=4;ctx.shadowOffsetY=2;
+    ctx.fillText(o.label,cx,p.y-gh*0.55);
+    ctx.font="900 "+Math.max(8,22*p.s)+"px Nunito, sans-serif";
+    ctx.fillText(o.kind==="minus"?"Würmer weg!":o.kind==="times"?"doppelt so viele!":"Würmer dazu",cx,p.y-gh*0.24);
+    ctx.restore();
+  });
+}
+function cardLabel(o){
+  if(o.kind==="weapon"){
+    var next=Math.min(WEAPONS.length-1,weaponIdx+1);
+    return weaponIdx>=WEAPONS.length-1?{title:"+50",sub:"Kämpfer-Würmer"}:{title:WEAPONS[next].name,sub:"Spritz-Kraft ×"+String(WEAPONS[next].power).replace(".",",")};
+  }
+  return{title:"+"+o.value,sub:"Kämpfer-Würmer"};
+}
+function drawCardPair(e,zRel){
+  var p=project(zRel,0),ch=Math.max(26,230*p.s),cw=Math.max(20,p.half*0.78);
+  [["left",-0.5],["right",0.5]].forEach(function(pair){
+    var o=e[pair[0]],cx=W/2+pair[1]*p.half,cy=p.y-ch*0.62+Math.sin(time*3+pair[1]*4)*4*p.s;
+    ctx.save();
+    ctx.fillStyle="#fffdf4";ctx.strokeStyle=o.kind==="weapon"?"#0284c7":"#16a34a";
+    ctx.lineWidth=Math.max(2,7*p.s);
+    ctx.shadowColor="rgba(0,0,0,.35)";ctx.shadowBlur=10*p.s;ctx.shadowOffsetY=5*p.s;
+    roundRect(cx-cw/2,cy-ch/2,cw,ch,Math.max(5,18*p.s));ctx.fill();ctx.stroke();
+    ctx.shadowColor="transparent";
+    if(o.kind==="weapon"){
+      drawWorm(cx,cy-ch*0.10,Math.max(16,86*p.s),"#4ade80",{pistol:WEAPONS[Math.min(WEAPONS.length-1,weaponIdx+1)].color,lookUp:true});
+    }else{
+      drawWorm(cx-cw*0.16,cy-ch*0.06,Math.max(13,64*p.s),"#22c55e",{pistol:"#38bdf8"});
+      drawWorm(cx+cw*0.18,cy-ch*0.14,Math.max(13,64*p.s),"#86efac",{pistol:"#38bdf8"});
+    }
+    var lab=cardLabel(o);
+    ctx.fillStyle="#14532d";ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.font="700 "+Math.max(11,(lab.title.length>9?34:52)*p.s)+"px Fredoka, Nunito, sans-serif";
+    ctx.fillText(lab.title,cx,cy+ch*0.30);
+    ctx.font="900 "+Math.max(8,21*p.s)+"px Nunito, sans-serif";ctx.fillStyle="#475569";
+    ctx.fillText(lab.sub,cx,cy+ch*0.43);
+    ctx.restore();
+  });
+}
+function drawPower(e,zRel){
+  var p=project(zRel,e.x),r=Math.max(10,44*p.s);
+  var cy=p.y-r*1.5+Math.sin(time*4)*5*p.s;
+  var icons={star:"⭐",shield:"🛡️",heart:"💚"};
+  var labels={star:"Plus-Tor ×2",shield:"Schild",heart:"+10 Würmer"};
+  ctx.save();
+  ctx.fillStyle="rgba(255,255,255,.92)";ctx.strokeStyle="#f59e0b";ctx.lineWidth=Math.max(2,5*p.s);
+  ctx.shadowColor="rgba(245,158,11,.8)";ctx.shadowBlur=16*p.s;
+  ctx.beginPath();ctx.arc(p.x,cy,r,0,Math.PI*2);ctx.fill();ctx.stroke();
+  ctx.shadowBlur=0;
+  ctx.font=Math.max(14,r*1.15)+"px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";
+  ctx.fillText(icons[e.kind],p.x,cy+1);
+  if(zRel<55)badge(p.x,cy-r-16*p.s,labels[e.kind],"rgba(146,64,14,.92)","#fff",Math.max(11,24*p.s));
+  ctx.restore();
+}
+function crowdPositions(n,cx,cy,size,spread){
+  var pos=[],cols=Math.max(3,Math.round(Math.sqrt(n)*1.5));
+  for(var i=0;i<n;i++){
+    var row=Math.floor(i/cols),col=i%cols;
+    var inRow=Math.min(cols,n-row*cols);
+    pos.push({
+      x:cx+(col-(inRow-1)/2)*size*spread+(pseudo(i*3.7)-0.5)*size*0.3,
+      y:cy-row*size*0.62+(pseudo(i*9.1)-0.5)*size*0.2,
+      i:i
+    });
+  }
+  return pos;
+}
+function drawEnemyCrowd(e,zRel,isBoss){
+  var p=project(zRel,isBoss?0:(e.x||0));
+  var n=Math.max(0,Math.ceil(e.countF));
+  if(isBoss){
+    var bs=Math.max(40,190*p.s),shakeX=battle&&battle.target===e?(Math.random()-0.5)*6:0;
+    /* Gefolge */
+    var minions=Math.min(14,Math.max(0,Math.round(n/14)));
+    crowdPositions(minions,p.x,p.y,bs*0.30,1.15).forEach(function(pos){
+      drawWorm(pos.x,pos.y,bs*0.30,REDS[pos.i%REDS.length],{angry:true,bob:Math.sin(time*7+pos.i)*2*p.s});
+    });
+    drawWorm(p.x+shakeX,p.y-bs*0.55,bs,"#dc2626",{angry:true,crown:true,antenna:"#fbbf24",bob:Math.sin(time*5)*3*p.s});
+    /* Boss-Balken + Zahl */
+    var bw=Math.min(W*0.72,430),bx=W/2-bw/2,by=Math.max(118,H*0.185);
+    ctx.save();
+    ctx.fillStyle="rgba(69,10,10,.85)";roundRect(bx-6,by-30,bw+12,58,16);ctx.fill();
+    ctx.fillStyle="#fff";ctx.font="700 19px Fredoka, Nunito, sans-serif";
+    ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.fillText("👑 BOSS-WURM · noch "+fmt(n),W/2,by-13);
+    ctx.fillStyle="rgba(255,255,255,.25)";roundRect(bx,by+4,bw,15,8);ctx.fill();
+    ctx.fillStyle="#ef4444";roundRect(bx,by+4,bw*Math.max(0,e.countF/e.max),15,8);ctx.fill();
+    ctx.restore();
+    return {x:p.x,y:p.y-bs*0.75,s:p.s};
+  }
+  var drawn=Math.min(n,44);
+  var size=Math.max(9,(e.type==="scouts"?74:88)*p.s);
+  var pos=crowdPositions(drawn,p.x,p.y,size,e.type==="scouts"?0.95:1.02);
+  pos.slice().reverse().forEach(function(q){
+    drawWorm(q.x,q.y,size,REDS[q.i%REDS.length],{angry:true,bob:Math.abs(Math.sin(time*8+q.i*1.3))*3*p.s});
+  });
+  if(n>0){
+    var topY=p.y-Math.ceil(drawn/Math.max(3,Math.round(Math.sqrt(drawn)*1.5)))*size*0.62-size*1.15;
+    badge(p.x,topY,"🔴 "+fmt(n),"rgba(153,27,27,.94)","#fff",Math.max(14,34*p.s));
+  }
+  return {x:p.x,y:p.y-size*0.8,s:p.s};
+}
+
+/* ---------- Truppe ---------- */
+function troopCenter(){
+  var p=project(0,playerX);
+  return {x:p.x,y:playerScreenY()};
+}
+function drawTroop(){
+  var c=troopCenter();
+  var n=Math.max(0,Math.round(count));
+  var drawn=Math.min(n,52);
+  var base=Math.max(24,Math.min(40,W*0.085));
+  var cols=Math.max(3,Math.round(Math.sqrt(drawn)*1.7));
+  var pos=[];
+  for(var i=1;i<drawn;i++){
+    var row=Math.floor((i-1)/cols),col=(i-1)%cols;
+    var inRow=Math.min(cols,drawn-1-row*cols);
+    pos.push({
+      x:c.x+(col-(inRow-1)/2)*base*0.78+(pseudo(i*5.3)-0.5)*6,
+      y:c.y+base*0.55+row*base*0.52,
+      i:i
+    });
+  }
+  pos.sort(function(a,b){return a.y-b.y;}).forEach(function(q){
+    var run=state==="run"?Math.abs(Math.sin(time*11+q.i*1.7))*4:Math.sin(time*3+q.i)*1.5;
+    drawWorm(q.x,q.y,base*0.82,GREENS[q.i%GREENS.length],{bob:-run,pistol:q.i%3===0?WEAPONS[weaponIdx].color:null,lookUp:true});
+  });
+  if(n>0){
+    var runL=state==="run"?Math.abs(Math.sin(time*11))*5:Math.sin(time*3)*2;
+    drawWorm(c.x,c.y,base*1.28,"#22c55e",{bob:-runL,pistol:WEAPONS[weaponIdx].color,lookUp:true,antenna:"#fde68a"});
+    badge(c.x,c.y-base*1.85,"🪱 "+fmt(n),"rgba(22,101,52,.95)","#fff",Math.max(17,base*0.62));
+    if(shield){
+      ctx.save();ctx.strokeStyle="rgba(56,189,248,.85)";ctx.lineWidth=4;
+      ctx.setLineDash([10,8]);ctx.lineDashOffset=-time*30;
+      ctx.beginPath();ctx.ellipse(c.x,c.y+base*0.4,base*2.1,base*1.5,0,0,Math.PI*2);ctx.stroke();
+      ctx.restore();
+    }
+  }
+  return c;
+}
+
+/* ---------- Wasserstrahlen + Partikel ---------- */
+function sprayWater(fromX,fromY,toX,toY,intensity){
+  ctx.save();
+  var jets=Math.max(3,Math.round(6*intensity));
+  for(var j=0;j<jets;j++){
+    var fx=fromX+(pseudo(j*7+Math.floor(time*9))-0.5)*90;
+    var fy=fromY+(pseudo(j*13)-0.5)*26;
+    var tx=toX+(pseudo(j*17+Math.floor(time*7))-0.5)*120;
+    var ty=toY+(pseudo(j*19)-0.5)*40;
+    var mx=(fx+tx)/2,my=Math.min(fy,ty)-46-Math.random()*22;
+    ctx.strokeStyle=j%3===0?"rgba(186,230,253,.95)":"rgba(56,189,248,.8)";
+    ctx.lineWidth=2.6+Math.random()*2.2;ctx.lineCap="round";
+    ctx.setLineDash([9,13]);ctx.lineDashOffset=-time*260-j*17;
+    ctx.beginPath();ctx.moveTo(fx,fy);ctx.quadraticCurveTo(mx,my,tx,ty);ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  /* Spritzer am Ziel */
+  for(var k=0;k<10;k++){
+    var a=Math.random()*Math.PI*2,r=Math.random()*36;
+    ctx.fillStyle="rgba(125,211,252,.9)";
+    ctx.beginPath();ctx.arc(toX+Math.cos(a)*r,toY+Math.sin(a)*r*0.55,2+Math.random()*3.4,0,Math.PI*2);ctx.fill();
+  }
+  ctx.restore();
+  if(Math.random()<0.75)spawnDroplets(toX,toY,3);
+}
+function spawnDroplets(x,y,n){
+  for(var i=0;i<n;i++)particles.push({
+    x:x+(Math.random()-0.5)*70,y:y+(Math.random()-0.5)*24,
+    vx:(Math.random()-0.5)*130,vy:-60-Math.random()*110,
+    r:2+Math.random()*3.6,t:0,life:0.55+Math.random()*0.35,color:"#38bdf8"
+  });
+}
+function spawnConfetti(){
+  var colors=["#f59e0b","#22c55e","#38bdf8","#f472b6","#facc15"];
+  for(var i=0;i<90;i++)particles.push({
+    x:W/2+(Math.random()-0.5)*W*0.7,y:H*0.3,vx:(Math.random()-0.5)*260,vy:-120-Math.random()*220,
+    r:3+Math.random()*4,t:0,life:1.4+Math.random(),color:colors[i%colors.length],confetti:true
+  });
+}
+function addFallen(x,y,size,color){
+  fallen.push({x:x,y:y,size:size,color:color,t:0,dir:Math.random()<0.5?-1:1});
+}
+
+/* ---------- Spiel-Logik ---------- */
+function applyGate(o){
+  var c=troopCenter();
+  if(o.kind==="plus"){
+    var v=o.value*(doubleStar?2:1);
+    if(doubleStar){toast("⭐ Doppel-Tor! +"+fmt(v));doubleStar=false;}
+    count+=v;floatText(c.x,c.y-110,"+"+fmt(v)+" 🪱","#bbf7d0");sfx("good");
+  }else if(o.kind==="times"){
+    var before=Math.round(count);count*=2;
+    floatText(c.x,c.y-110,"×2! "+fmt(before)+" → "+fmt(count),"#e9d5ff");sfx("power");
+  }else{
+    if(shield){
+      shield=false;toast("🛡️ Schild hat dich geschützt!");sfx("power");
+      floatText(c.x,c.y-110,"🛡️ kein Verlust!","#bae6fd");
+    }else{
+      count=Math.max(1,count-o.value);
+      floatText(c.x,c.y-110,"−"+fmt(o.value)+" 🪱","#fecaca");sfx("bad");shake=0.35;
+    }
+  }
+  updateHUD();
+}
+function applyCard(o){
+  var c=troopCenter();
+  if(o.kind==="weapon"){
+    if(weaponIdx<WEAPONS.length-1){
+      weaponIdx++;
+      toast("💧 "+WEAPONS[weaponIdx].name+"! Kraft ×"+String(power()).replace(".",","));
+      floatText(c.x,c.y-120,"💧 Spritz-Kraft ×"+String(power()).replace(".",","),"#bae6fd");
+    }else{
+      count+=50;floatText(c.x,c.y-120,"+50 🪱","#bbf7d0");
+    }
+    sfx("power");
+  }else{
+    var v=o.value*(doubleStar?2:1);doubleStar=false;
+    count+=v;toast("🪱 +"+fmt(v)+" Kämpfer-Würmer!");
+    floatText(c.x,c.y-120,"+"+fmt(v)+" 🪱","#bbf7d0");sfx("good");
+  }
+  updateHUD();
+}
+function applyPower(e){
+  var c=troopCenter();
+  if(e.kind==="star"){doubleStar=true;toast("⭐ Nächstes Plus-Tor zählt doppelt!");}
+  else if(e.kind==="shield"){shield=true;toast("🛡️ Schild bereit – schützt vor Minus!");}
+  else{count+=10;toast("💚 +10 Würmer!");}
+  floatText(c.x,c.y-115,e.kind==="star"?"⭐":e.kind==="shield"?"🛡️":"💚 +10","#fef08a");
+  sfx("power");updateHUD();
+}
+function startBattle(e){
+  state="battle";battle={target:e,isBoss:e.type==="boss"};
+  if(e.type==="boss"){bossStartCount=Math.max(1,count);toast("👑 BOSS-KAMPF! Spritz ihn um!",1800);}
+  else toast("🔴 Rote Horde! Wasser marsch!",1600);
+  sfx("bad");
+}
+function endBattle(won){
+  var e=battle.target,isBoss=battle.isBoss;
+  battle=null;
+  if(!won){lose(isBoss?"Der Boss-Wurm war zu stark. Sammle vorher mehr Würmer und eine stärkere Wasserpistole!":"Die rote Horde war zu stark. Wähle die besseren Tore!");return;}
+  e.done=true;
+  if(isBoss){
+    record.bosses++;
+    spawnConfetti();sfx("win");
+    var ratio=count/bossStartCount;
+    var stars=ratio>0.72?3:ratio>0.45?2:1;
+    state="win";
+    showCard(
+      '<div id="stars">'+"⭐".repeat(stars)+"☆".repeat(3-stars)+'</div>'+
+      "<h1>Boss besiegt! 🎉</h1>"+
+      "<p>Level "+level+" geschafft – noch <b>"+fmt(count)+" Würmer</b> übrig.<br>"+
+      "Deine Truppe hat den Boss-Wurm nass gespritzt, bis er umgefallen ist.</p>"+
+      '<p class="recordLine">🏆 Rekord: Level '+record.level+" · "+fmt(record.worms)+" Würmer · "+record.bosses+" Boss"+(record.bosses===1?"":"e")+" besiegt</p>"+
+      '<button class="bigBtn" id="nextBtn">▶ Level '+(level+1)+" spielen</button>"+
+      '<button class="ghostBtn" id="againBtn">↻ Level '+level+" noch einmal</button>"
+    );
+    document.getElementById("nextBtn").addEventListener("click",function(){level++;startLevel();});
+    document.getElementById("againBtn").addEventListener("click",function(){startLevel();});
+  }else{
+    toast("🎉 Horde besiegt! Weiter geht's!",1500);sfx("good");
+    state="run";
+  }
+  updateHUD();
+}
+function lose(msg){
+  count=Math.max(0,count);state="lose";sfx("lose");shake=0.5;updateHUD();
+  showCard(
+    "<h1>💦 Oh nein!</h1><p>"+msg+"</p>"+
+    "<p><b>Tipp:</b> Das größere Plus-Tor, ×2 bei vielen Würmern und die stärkere Wasserpistole machen deine Stärke (Würmer × Spritz-Kraft) am größten.</p>"+
+    '<p class="recordLine">🏆 Rekord: Level '+record.level+" · "+fmt(record.worms)+" Würmer</p>"+
+    '<button class="bigBtn" id="retryBtn">↻ Level '+level+" noch einmal</button>"
+  );
+  document.getElementById("retryBtn").addEventListener("click",function(){startLevel();});
+}
+function updateBattle(dt){
+  var e=battle.target;
+  /* Deine Truppe spritzt: Gegner fallen um und verschwinden, Zahl sinkt */
+  var killRate=count*power()*0.20;
+  var before=Math.ceil(e.countF);
+  e.countF=Math.max(0,e.countF-killRate*dt);
+  var after=Math.ceil(e.countF);
+  if(after<before){
+    var p=project(e.z-playerZ,e.type==="boss"?0:(e.x||0));
+    for(var i=0;i<Math.min(3,before-after);i++)
+      addFallen(p.x+(Math.random()-0.5)*Math.min(W*0.5,260),p.y-Math.random()*36,e.type==="boss"?34:30,REDS[i%REDS.length]);
+    if(Math.random()<0.5)sfx("pop");
+  }
+  /* Gegner spritzen zurück: eigene Würmer werden nass und fallen um */
+  if(e.countF>0){
+    var lossRate=e.countF*(battle.isBoss?0.06:0.055);
+    var beforeC=Math.ceil(count);
+    count-=lossRate*dt;
+    if(Math.ceil(count)<beforeC&&Math.random()<0.7){
+      var c=troopCenter();
+      addFallen(c.x+(Math.random()-0.5)*130,c.y+26+Math.random()*40,28,GREENS[Math.floor(Math.random()*GREENS.length)]);
+    }
+  }
+  splashTimer-=dt;
+  if(splashTimer<=0){splash(0.055);splashTimer=0.17;}
+  shake=Math.max(shake,0.06);
+  updateHUD();
+  if(e.countF<=0){count=Math.max(1,count);endBattle(true);}
+  else if(count<=0){count=0;endBattle(false);}
+}
+function updateRun(dt){
+  playerZ+=SPEED*dt;
+  for(var i=0;i<events.length;i++){
+    var e=events[i];if(e.done)continue;
+    var zRel=e.z-playerZ;
+    if(e.type==="scouts"&&zRel<40&&zRel>2&&e.countF>0){
+      /* Schon im Lauf schießen: ausgerichtet = schneller Treffer */
+      var align=Math.max(0,1-Math.abs(playerX-e.x)/0.85);
+      var rate=Math.min(10,count*power()*0.10*(0.25+0.75*align));
+      var b=Math.ceil(e.countF);
+      e.countF=Math.max(0,e.countF-rate*dt);
+      e.shot=true;
+      splashTimer-=dt;
+      if(splashTimer<=0){splash(0.04);splashTimer=0.2;}
+      if(Math.ceil(e.countF)<b){
+        var p=project(zRel,e.x);
+        addFallen(p.x+(Math.random()-0.5)*90,p.y-8,26,REDS[Math.floor(Math.random()*REDS.length)]);
+        sfx("pop");
+      }
+      if(e.countF<=0){
+        e.done=true;count+=3;
+        toast("🎯 Späher umgespritzt! +3 Würmer",1300);sfx("good");updateHUD();
+      }
+    }
+    if(zRel<=0){
+      if(e.type==="gate"){e.done=true;applyGate(playerX<0?e.left:e.right);}
+      else if(e.type==="card"){e.done=true;applyCard(playerX<0?e.left:e.right);}
+      else if(e.type==="power"){
+        e.done=true;
+        if(Math.abs(playerX-e.x)<0.42)applyPower(e);
+        else floatText(troopCenter().x,troopCenter().y-110,"vorbei!","#e2e8f0");
+      }
+      else if(e.type==="scouts"){
+        e.done=true;
+        if(e.countF>0&&Math.abs(playerX-e.x)<0.45){
+          var hit=Math.ceil(e.countF*0.7);
+          if(shield){shield=false;toast("🛡️ Schild schützt vor dem Zusammenstoß!");sfx("power");}
+          else{
+            count=Math.max(1,count-hit);shake=0.4;sfx("bad");
+            toast("💥 Zusammenstoß! −"+hit+" Würmer",1400);
+          }
+          updateHUD();
+        }else if(e.countF>0){
+          toast("💨 Geschickt ausgewichen!",1100);
+        }
+      }
+      else if(e.type==="horde"||e.type==="boss"){
+        e.z=playerZ+17;                 // Kampfdistanz
+        startBattle(e);
+        return;
+      }
+    }
+  }
+  updateHUD();
+}
+
+/* ---------- Zeichnen ---------- */
+function draw(){
+  ctx.save();
+  if(shake>0){ctx.translate((Math.random()-0.5)*shake*16,(Math.random()-0.5)*shake*12);}
+  drawBackground();
+  drawRoad();
+
+  /* Ereignisse von fern nach nah */
+  var visible=events.filter(function(e){return !e.done&&(e.z-playerZ)>-6&&(e.z-playerZ)<112;})
+                    .sort(function(a,b){return b.z-a.z;});
+  var enemyTarget=null,scoutTarget=null;
+  visible.forEach(function(e){
+    var zRel=Math.max(0,e.z-playerZ);
+    if(e.type==="gate")drawGatePair(e,zRel);
+    else if(e.type==="card")drawCardPair(e,zRel);
+    else if(e.type==="power")drawPower(e,zRel);
+    else if(e.type==="scouts"){
+      var t=drawEnemyCrowd(e,zRel,false);
+      if(state==="run"&&zRel<40&&zRel>2&&e.countF>0)scoutTarget=t;
+    }
+    else if(e.type==="horde")enemyTarget=drawEnemyCrowd(e,zRel,false);
+    else if(e.type==="boss")enemyTarget=drawEnemyCrowd(e,zRel,true);
+  });
+
+  /* Umgefallene Würmer (fallen um, verschwinden) */
+  fallen.forEach(function(f){
+    var fall=Math.min(1,f.t*3.2);
+    var tilt=f.dir*fall*Math.PI/2*0.92;
+    var alpha=f.t<0.75?1:Math.max(0,1-(f.t-0.75)/0.55);
+    drawWorm(f.x,f.y,f.size,f.color,{tilt:tilt,alpha:alpha,dizzy:true});
+    if(f.t<0.8){
+      ctx.save();ctx.globalAlpha=alpha;ctx.font="15px sans-serif";ctx.textAlign="center";
+      ctx.fillText("💫",f.x+f.dir*f.size*0.7,f.y-f.size*0.5-f.t*16);ctx.restore();
+    }
+  });
+
+  var c=drawTroop();
+
+  /* Wasserstrahlen: im Kampf und gegen Späher im Lauf */
+  if(state==="battle"&&enemyTarget){
+    sprayWater(c.x,c.y-30,enemyTarget.x,enemyTarget.y,1);
+    sprayWater(c.x-40,c.y+6,enemyTarget.x-30,enemyTarget.y+16,0.6);
+  }else if(scoutTarget){
+    sprayWater(c.x,c.y-30,scoutTarget.x,scoutTarget.y,0.7);
+  }
+
+  /* Partikel */
+  particles.forEach(function(pt){
+    ctx.save();ctx.globalAlpha=Math.max(0,1-pt.t/pt.life);
+    ctx.fillStyle=pt.color;
+    if(pt.confetti){ctx.translate(pt.x,pt.y);ctx.rotate(pt.t*7+pt.x);ctx.fillRect(-pt.r,-pt.r*0.5,pt.r*2,pt.r);}
+    else{ctx.beginPath();ctx.arc(pt.x,pt.y,pt.r,0,Math.PI*2);ctx.fill();}
+    ctx.restore();
+  });
+  /* Schwebende Texte */
+  floats.forEach(function(f){
+    ctx.save();ctx.globalAlpha=Math.max(0,1-f.t/1.25);
+    ctx.font="700 30px Fredoka, Nunito, sans-serif";ctx.textAlign="center";
+    ctx.lineWidth=5;ctx.strokeStyle="rgba(8,35,25,.75)";
+    ctx.strokeText(f.text,f.x,f.y-f.t*52);
+    ctx.fillStyle=f.color;ctx.fillText(f.text,f.x,f.y-f.t*52);
+    ctx.restore();
+  });
+  ctx.restore();
+}
+
+/* ---------- Hauptschleife ---------- */
+var lastTs=0;
+function loop(ts){
+  requestAnimationFrame(loop);
+  var dt=Math.min(0.05,(ts-lastTs)/1000||0.016);lastTs=ts;
+  time+=dt;
+  shake=Math.max(0,shake-dt*1.4);
+  /* Steuern: Tasten halten */
+  if(state==="run"||state==="battle"){
+    if(keys.left)targetX-=dt*1.9;
+    if(keys.right)targetX+=dt*1.9;
+    targetX=Math.max(-0.78,Math.min(0.78,targetX));
+    playerX+=(targetX-playerX)*Math.min(1,dt*9);
+  }
+  if(!paused&&state==="run")updateRun(dt);
+  else if(!paused&&state==="battle")updateBattle(dt);
+  particles=particles.filter(function(p){p.t+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=(p.confetti?330:520)*dt;return p.t<p.life;});
+  floats=floats.filter(function(f){f.t+=dt;return f.t<1.3;});
+  fallen=fallen.filter(function(f){f.t+=dt;return f.t<1.35;});
+  if(hintTimer>0){hintTimer-=dt;if(hintTimer<=0)el.hint.style.opacity="0";}
+  draw();
+}
+
+/* ---------- Overlay / Start ---------- */
+function showCard(html){el.card.innerHTML=html;el.overlay.hidden=false;}
+function hideCard(){el.overlay.hidden=true;}
+function menuHTML(){
+  return "<h1>🪱 Wurm-Lauf</h1>"+
+  "<p>Deine Wurm-Truppe läuft über die Brücke. Sammle Würmer, spritze die rote Horde um und besiege den <b>Boss-Wurm</b> am Ende!</p>"+
+  '<div class="howto">'+
+  '<div><span class="ic">👆</span><span><b>Wischen</b> oder ◀ ▶: links/rechts laufen und das <b>bessere Tor</b> wählen (+33 ist besser als +1, ×2 verdoppelt!).</span></div>'+
+  '<div><span class="ic">💧</span><span><b>Karten wählen:</b> stärkere Wasserpistole oder mehr Kämpfer-Würmer. Deine <b>Stärke = Würmer × Spritz-Kraft</b>.</span></div>'+
+  '<div><span class="ic">🔴</span><span><b>Kampf:</b> Deine Truppe schießt Wasserstrahlen – rote Gegner fallen um, verschwinden und ihre Zahl sinkt. Ist ihre Zahl größer als deine Stärke, wird es gefährlich!</span></div>'+
+  '<div><span class="ic">⭐</span><span><b>Power-ups</b> einsammeln: ⭐ Plus-Tor doppelt, 🛡️ Schild gegen Minus-Tore, 💚 Extra-Würmer.</span></div>'+
+  "</div>"+
+  '<p class="recordLine">🏆 Rekord: Level '+record.level+" · "+fmt(record.worms)+" Würmer · "+record.bosses+" Bosse besiegt</p>"+
+  '<button class="bigBtn" id="startBtn">▶ Level '+level+" starten</button>";
+}
+function showMenu(){
+  state="menu";showCard(menuHTML());
+  document.getElementById("startBtn").addEventListener("click",function(){ensureAudio();startLevel();});
+}
+function startLevel(){
+  buildLevel();hideCard();state="run";
+  el.hint.style.opacity="1";hintTimer=6;
+  toast("🏃 Level "+level+" – wähle die besseren Tore!",1700);
+  updateHUD();
+}
+
+/* ---------- Eingabe: Wischen / Ziehen / Tasten / Knöpfe ---------- */
+var dragId=null,dragStartX=0,dragStartTarget=0;
+wrap.addEventListener("pointerdown",function(ev){
+  if(ev.target.closest("button")||ev.target.closest("#overlay"))return;
+  dragId=ev.pointerId;dragStartX=ev.clientX;dragStartTarget=targetX;
+  wrap.setPointerCapture&&wrap.setPointerCapture(ev.pointerId);
+});
+wrap.addEventListener("pointermove",function(ev){
+  if(ev.pointerId!==dragId)return;
+  targetX=Math.max(-0.78,Math.min(0.78,dragStartTarget+(ev.clientX-dragStartX)/Math.max(180,W*0.55)*1.4));
+});
+["pointerup","pointercancel"].forEach(function(t){
+  wrap.addEventListener(t,function(ev){if(ev.pointerId===dragId)dragId=null;});
+});
+wrap.addEventListener("contextmenu",function(ev){ev.preventDefault();});
+function bindSteer(id,dir){
+  var b=document.getElementById(id);
+  b.addEventListener("pointerdown",function(ev){ev.preventDefault();keys[dir]=true;});
+  ["pointerup","pointerleave","pointercancel"].forEach(function(t){
+    b.addEventListener(t,function(){keys[dir]=false;});
+  });
+}
+bindSteer("btnLeft","left");bindSteer("btnRight","right");
+window.addEventListener("keydown",function(ev){
+  if(ev.key==="ArrowLeft"||ev.key==="a"||ev.key==="A")keys.left=true;
+  if(ev.key==="ArrowRight"||ev.key==="d"||ev.key==="D")keys.right=true;
+  if((ev.key===" "||ev.key==="Enter")&&state==="menu"){ensureAudio();startLevel();}
+});
+window.addEventListener("keyup",function(ev){
+  if(ev.key==="ArrowLeft"||ev.key==="a"||ev.key==="A")keys.left=false;
+  if(ev.key==="ArrowRight"||ev.key==="d"||ev.key==="D")keys.right=false;
+});
+el.soundBtn.addEventListener("click",function(){
+  soundOn=!soundOn;
+  el.soundBtn.textContent=soundOn?"🔊":"🔇";
+  el.soundBtn.setAttribute("aria-label",soundOn?"Ton aus":"Ton an");
+  if(soundOn){ensureAudio();sfx("good");}
+  toast(soundOn?"🔊 Ton an":"🔇 Ton aus",900);
+});
+document.getElementById("restartBtn").addEventListener("click",function(){ensureAudio();startLevel();});
+document.getElementById("helpBtn").addEventListener("click",function(){
+  var prev=state;paused=true;
+  showCard("<h2>❓ So gewinnst du</h2>"+
+    '<div class="howto">'+
+    '<div><span class="ic">🚪</span><span>Laufe durch das <b>bessere Tor</b>: +33 statt +1, ×2 wenn du schon viele Würmer hast, Minus-Tore meiden (oder 🛡️ Schild holen).</span></div>'+
+    '<div><span class="ic">💧</span><span>Bei <b>Karten</b> zählt deine <b>Stärke = Würmer × Spritz-Kraft</b>. Starke Wasserpistole hilft bei jedem Kampf.</span></div>'+
+    '<div><span class="ic">🎯</span><span><b>Späher</b> (kleine rote Gruppen): stelle dich vor sie, dann spritzt deine Truppe sie schneller um. Oder weiche aus!</span></div>'+
+    '<div><span class="ic">👑</span><span>Am Ende wartet der <b>Boss-Wurm</b>. Seine Zahl muss auf 0 sinken, bevor deine Würmer alle nass umgefallen sind.</span></div>'+
+    "</div>"+
+    '<button class="bigBtn" id="closeHelp">▶ Weiter spielen</button>');
+  document.getElementById("closeHelp").addEventListener("click",function(){
+    hideCard();paused=false;if(prev==="menu")showMenu();
+  });
+});
+
+/* ---------- Los ---------- */
+resize();
+buildLevel();
+showMenu();
+updateHUD();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
