@@ -118,7 +118,7 @@
 
   /* Walzen */
   .reelframe{
-    position:relative; flex:1 1 220px; min-height:185px;
+    position:relative; flex:1 1 220px; min-height:155px;
     background:linear-gradient(180deg,#fffdf4,#ffefd0);
     border:3px solid var(--gold2); border-radius:20px;
     padding:8px;
@@ -155,6 +155,35 @@
   @keyframes winpulse{ from{ transform:scale(1); box-shadow:0 0 0 0 rgba(255,157,0,.0);} to{ transform:scale(1.07); box-shadow:0 0 16px 4px rgba(255,157,0,.8);} }
   #lineSvg{ position:absolute; inset:8px; width:calc(100% - 16px); height:calc(100% - 16px); pointer-events:none; z-index:3; overflow:visible; }
   #lineSvg polyline{ fill:none; stroke:var(--pink); stroke-width:5; stroke-linecap:round; stroke-linejoin:round; opacity:.85; filter:drop-shadow(0 0 4px rgba(255,77,141,.9)); }
+
+  /* Moduswahl: Klassisch (nur Mitte) / Modern (5 Linien) */
+  .moderow{
+    flex:0 0 auto; display:grid; grid-template-columns:1fr 1fr; gap:6px;
+    background:rgba(0,0,0,.35); border:2px solid var(--panel-line);
+    border-radius:16px; padding:4px;
+  }
+  .modebtn{
+    min-height:46px; border-radius:12px; padding:3px 4px;
+    background:transparent; color:var(--gold-soft);
+    font-size:16.5px; font-weight:900; line-height:1.15;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0;
+  }
+  .modebtn small{ font-size:12px; font-weight:700; opacity:.9; }
+  .modebtn.active{
+    background:linear-gradient(180deg,#ffd95e,var(--gold2)); color:#5b3200;
+    box-shadow:0 3px 0 #a85e00;
+  }
+  /* Klassisch: mittlere Reihe ist die einzige Gewinnlinie – sichtbar markiert */
+  .payline-marker{
+    display:none; position:absolute; top:50%; z-index:4;
+    transform:translateY(-50%); font-size:20px; line-height:1; color:var(--red);
+    text-shadow:0 0 6px #fff, 0 0 6px #fff; pointer-events:none;
+  }
+  .payline-marker.left{ left:-3px; }
+  .payline-marker.right{ right:-3px; }
+  .reelframe.classic .payline-marker{ display:block; }
+  .reelframe.classic .cell.mid{ border-color:var(--gold2); border-width:3px; }
+  .reelframe.classic .cell:not(.mid):not(.dim):not(.win){ opacity:.68; }
 
   .freespin-banner{
     display:none; flex:0 0 auto; text-align:center;
@@ -243,10 +272,21 @@
   #autoBtn.on{ background:linear-gradient(180deg,#ffd95e,var(--gold2)); color:#5b3200; box-shadow:0 6px 0 #a85e00; }
   #autoBtn small{ font-size:14px; }
 
+  .footerrow{
+    flex:0 0 auto; display:flex; align-items:center; justify-content:center;
+    gap:8px; flex-wrap:nowrap;
+  }
   .hint{
-    flex:0 0 auto; text-align:center;
+    flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis;
+    text-align:center;
     font-size:clamp(10.5px,3.05vw,13.5px); font-weight:700; color:var(--gold-soft); line-height:1.25; white-space:nowrap;
   }
+  #reloadBtn{
+    flex:0 0 auto; min-height:40px; border-radius:999px; padding:5px 14px;
+    background:var(--panel); border:2px solid var(--panel-line);
+    color:var(--cream); font-size:14.5px; font-weight:900; white-space:nowrap;
+  }
+  #reloadBtn:active{ background:rgba(255,201,51,.30); }
 
   /* Großer Gewinn */
   .bigwin{
@@ -357,9 +397,10 @@
     /* Edge-to-Edge: Automat füllt den Bildschirm, Farbverlauf läuft bis unten durch */
     body{ padding:0; background:var(--plum3); }
     .machine{
-      max-width:none; border:none; border-radius:0; box-shadow:none;
+      max-width:none; border:none; border-radius:0; box-shadow:none; gap:5px;
       padding:10px 10px calc(max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)) + 24px);
     }
+    .modebtn{ min-height:42px; }
     .betlabel{ display:none; }
     .betbox{ justify-content:center; }
     .controls{ align-items:center; }
@@ -368,6 +409,10 @@
   }
   @media (max-height:640px){
     .jackpot .jamount{ font-size:28px; }
+    .modebtn{ min-height:40px; font-size:15px; }
+    .modebtn small{ font-size:11px; }
+    .reelframe{ min-height:150px; }
+    #reloadBtn{ min-height:36px; font-size:13.5px; }
     .message{ min-height:30px; font-size:18px; }
     .breakdown{ min-height:18px; font-size:12.5px; }
     #spinBtn{ min-height:72px; }
@@ -411,10 +456,17 @@
     <div class="jamount" id="jackpotAmount">5.000</div>
   </section>
 
+  <div class="moderow" role="group" aria-label="Spielmodus wählen">
+    <button class="modebtn" id="modeClassic" aria-pressed="false">🎰 Klassisch<small>nur Mitte · Gewinne ×5</small></button>
+    <button class="modebtn active" id="modeModern" aria-pressed="true">✨ Modern<small>5 Gewinnlinien</small></button>
+  </div>
+
   <div class="freespin-banner" id="freespinBanner">⭐ FREISPIELE ⭐</div>
 
   <section class="reelframe" id="reelFrame" aria-label="Walzen">
     <div class="reels" id="reels"></div>
+    <span class="payline-marker left" aria-hidden="true">▶</span>
+    <span class="payline-marker right" aria-hidden="true">◀</span>
     <svg id="lineSvg" preserveAspectRatio="none" aria-hidden="true"></svg>
   </section>
 
@@ -448,7 +500,10 @@
     <button id="autoBtn" aria-pressed="false">▶ AUTO<small id="autoState">aus</small></button>
   </section>
 
-  <div class="hint">Nur Spielmünzen · kein echtes Geld · keine Werbung 🍀</div>
+  <div class="footerrow">
+    <div class="hint">Spielmünzen · keine Werbung 🍀</div>
+    <button id="reloadBtn" aria-label="Neue Version laden">🔄 Neu laden</button>
+  </div>
 
   <div class="bigwin" id="bigwin" role="button" aria-label="Weiter">
     <div class="bwtitle" id="bigwinTitle">GROSSER GEWINN!</div>
@@ -462,8 +517,9 @@
 <div class="overlay" id="helpOverlay" role="dialog" aria-modal="true" aria-label="Hilfe und Gewinnplan">
   <div class="sheet">
     <h2>❓ So geht's</h2>
-    <p>Tippe auf <b>DREHEN</b>. Es gibt nur <b>5 Gewinnlinien</b>: 3 gerade Reihen und 2 Diagonalen. Eine Reihe <b>beginnt immer ganz links</b> – gleiche Symbole nebeneinander geben Münzen:</p>
-    <div class="lineexamples" id="lineExamples" aria-label="Die fünf Gewinnlinien als Bild"></div>
+    <p id="helpIntro"></p>
+    <div class="lineexamples" id="lineExamples" aria-label="Die Gewinnlinien als Bild"></div>
+    <p id="modeRule"></p>
     <p id="lineExampleText"></p>
     <p>Beim Gewinn leuchtet <b>immer nur eine Linie</b> und alle anderen Symbole werden dunkel. Darunter steht in Worten, was gewonnen hat. Gibt es mehrere Gewinne, werden sie nacheinander gezeigt.</p>
     <p style="text-align:center" id="paytableHead"><b>Gewinnplan</b></p>
@@ -474,6 +530,7 @@
     <p id="wheelRule"></p>
     <p id="dailyRule"></p>
     <p>🪙 Alles nur Spielmünzen – <b>kein echtes Geld</b> und keine Werbung. Wenn die Münzen leer sind, gibt es gratis Nachschub.</p>
+    <p id="versionText" style="text-align:center;opacity:.85"></p>
     <button class="bigclose" id="helpClose">Alles klar! 👍</button>
     <div class="resetwrap">
       <button class="resetbtn" id="resetBtn">Von vorne anfangen</button>
@@ -516,6 +573,8 @@
 <script>
 (function(){
   "use strict";
+
+  var APP_VERSION = "v3";
 
   /* ---------- Single Source of Truth: Symbole, Regeln, Beträge ----------
      Genau diese sieben Symbole liegen auf den Walzen – und nur diese
@@ -584,8 +643,14 @@
     lastDaily:  saved.lastDaily || "",
     sound:      saved.sound !== false,
     wheelCount: typeof saved.wheelCount === "number" ? saved.wheelCount : 0,
-    freispiele: typeof saved.freispiele === "number" ? saved.freispiele : 0
+    freispiele: typeof saved.freispiele === "number" ? saved.freispiele : 0,
+    mode:       saved.mode === "classic" ? "classic" : "modern"
   };
+  // Klassisch = nur mittlere Reihe (Index 1), ganzer Einsatz auf dieser Linie.
+  // Modern = alle 5 Linien, Einsatz wird auf 5 Linien aufgeteilt.
+  function isClassic(){ return state.mode === "classic"; }
+  function activeLineIndices(){ return isClassic() ? [1] : [0,1,2,3,4]; }
+  function lineBetFor(betAmount){ return betAmount / activeLineIndices().length; }
   function save(){
     store.set("glucks-slots-v1", JSON.stringify(state));
   }
@@ -617,7 +682,7 @@
   for (var r = 0; r < 3; r++){
     for (var c = 0; c < 5; c++){
       var cell = document.createElement("div");
-      cell.className = "cell";
+      cell.className = "cell" + (r === 1 ? " mid" : "");
       reelsEl.appendChild(cell);
       grid[r][c] = cell;
       cells.push(cell);
@@ -725,6 +790,14 @@
     wheelSub.textContent = wheelReady ? "Antippen & gewinnen!" :
       (WHEEL_EVERY - remaining) + "/" + WHEEL_EVERY + " Drehs · noch " + remaining;
 
+    var classic = isClassic();
+    $("modeClassic").classList.toggle("active", classic);
+    $("modeClassic").setAttribute("aria-pressed", classic ? "true" : "false");
+    $("modeModern").classList.toggle("active", !classic);
+    $("modeModern").setAttribute("aria-pressed", classic ? "false" : "true");
+    reelFrame.classList.toggle("classic", classic);
+    $("reloadBtn").textContent = "🔄 Neu laden · " + APP_VERSION;
+
     if (state.freispiele > 0){
       freespinBanner.textContent = "⭐ FREISPIELE: noch " + state.freispiele + " · Gewinn ×2 ⭐";
       freespinBanner.classList.add("show");
@@ -809,11 +882,12 @@
   }
   function evaluate(result, betAmount, multiplier){
     // result[row][col]; details erklärt jeden Teilbetrag, Summe = totalWin
-    var lineBet = betAmount / LINES.length;
+    var lineBet = lineBetFor(betAmount);
     var totalWin = 0, winningCells = {}, winningLines = [], jackpotHit = false, jackpotLine = -1, details = [], groups = [];
     var multNote = multiplier > 1 ? " × " + multiplier : "";
 
-    LINES.forEach(function(line, li){
+    activeLineIndices().forEach(function(li){
+      var line = LINES[li];
       var seq = line.map(function(row, col){ return result[row][col]; });
       // Zielsymbol: erstes Symbol, das kein Joker ist
       var target = null;
@@ -1208,6 +1282,80 @@
     setMessage(state.sound ? "Ton ist an." : "Ton ist aus (durchgestrichener Lautsprecher).");
   });
 
+  /* ---------- Moduswahl Klassisch / Modern ---------- */
+  function setMode(mode){
+    if (state.mode === mode) return;
+    if (spinning || state.freispiele > 0){
+      setMessage(state.freispiele > 0 ?
+        "⭐ Moduswechsel geht nach den Freispielen." :
+        "Einen Moment – die Walzen drehen sich …");
+      return;
+    }
+    stopAuto();
+    state.mode = mode;
+    clearWins(); setBreakdown([]);
+    winEl.textContent = "0";
+    renderAll(false);
+    buildPaytable();
+    sndClick();
+    setMessage(isClassic() ?
+      "🎰 <b>Klassisch:</b> Nur die <b>mittlere Reihe</b> zählt, Gewinne ×5!" :
+      "✨ <b>Modern:</b> 5 Gewinnlinien zählen.");
+  }
+  $("modeClassic").addEventListener("click", function(){ ensureAudio(); setMode("classic"); });
+  $("modeModern").addEventListener("click", function(){ ensureAudio(); setMode("modern"); });
+
+  /* ---------- Neu laden (neue Version holen, Cache umgehen) ---------- */
+  $("reloadBtn").addEventListener("click", function(){
+    var btn = this;
+    if (btn.disabled) return;
+    btn.disabled = true;
+    btn.textContent = "🔄 Lädt neu …";
+    save();
+    var done = false;
+    function go(){
+      if (done) return;
+      done = true;
+      try {
+        var url = new URL(window.location.href);
+        url.searchParams.set("_neu", String(Date.now()));
+        window.location.replace(url.toString());
+      } catch(e){
+        window.location.reload();
+      }
+    }
+    // Service Worker nach Update fragen und Caches leeren, dann mit
+    // Cache-Buster-Parameter neu laden – so kommt sicher die neue Version.
+    var jobs = [];
+    try {
+      if ("serviceWorker" in navigator && navigator.serviceWorker.getRegistrations){
+        jobs.push(navigator.serviceWorker.getRegistrations().then(function(regs){
+          return Promise.all(regs.map(function(reg){
+            return reg.update ? reg.update().catch(function(){}) : null;
+          }));
+        }).catch(function(){}));
+      }
+    } catch(e){}
+    try {
+      if ("caches" in window && window.caches.keys){
+        jobs.push(window.caches.keys().then(function(keys){
+          return Promise.all(keys.map(function(k){
+            return window.caches.delete(k).catch(function(){});
+          }));
+        }).catch(function(){}));
+      }
+    } catch(e){}
+    if (jobs.length && window.Promise){
+      Promise.race([
+        Promise.all(jobs),
+        new Promise(function(resolve){ setTimeout(resolve, 1200); })
+      ]).then(go, go);
+    } else {
+      go();
+    }
+    setTimeout(go, 2000);
+  });
+
   /* ---------- Tages-Bonus ---------- */
   dailyBtn.addEventListener("click", function(){
     if (state.lastDaily === todayStr()) return;
@@ -1350,10 +1498,19 @@
   function buildPaytable(){
     // Alle Angaben werden aus SYMBOLS / SCATTER_AWARDS / Konstanten erzeugt
     // und zeigen echte Münzbeträge zum aktuellen Einsatz.
-    var lineBet = bet() / LINES.length;
-    // Beispielbild: die 5 Linien als Mini-Spielfelder, aus LINES erzeugt
+    var classic = isClassic();
+    var lineBet = lineBetFor(bet());
+    $("helpIntro").innerHTML = classic ?
+      "Tippe auf <b>DREHEN</b>. <b>🎰 Klassisch:</b> Nur die <b>mittlere Reihe</b> zählt – wie bei alten Automaten (rote Pfeile ▶ ◀). " +
+      "Dafür geht der <b>ganze Einsatz</b> auf diese eine Linie: Jeder Gewinn ist <b>5× so hoch</b> wie pro Linie in Modern, " +
+      "dafür gewinnt man seltener. Eine Reihe <b>beginnt immer ganz links</b> – gleiche Symbole nebeneinander geben Münzen:" :
+      "Tippe auf <b>DREHEN</b>. <b>✨ Modern:</b> Es gibt <b>5 Gewinnlinien</b>: 3 gerade Reihen und 2 Diagonalen, " +
+      "der Einsatz wird auf alle 5 aufgeteilt – man gewinnt öfter, aber kleinere Beträge. " +
+      "Eine Reihe <b>beginnt immer ganz links</b> – gleiche Symbole nebeneinander geben Münzen:";
+    // Beispielbild: nur die aktiven Linien als Mini-Spielfelder, aus LINES erzeugt
     var ex = "";
-    LINES.forEach(function(line, li){
+    activeLineIndices().forEach(function(li){
+      var line = LINES[li];
       ex += "<div class='lineexample'><span class='lname'>" + LINE_NAMES[li] + "</span><span class='minigrid'>";
       for (var r = 0; r < 3; r++)
         for (var c = 0; c < 5; c++)
@@ -1361,12 +1518,18 @@
       ex += "</span></div>";
     });
     $("lineExamples").innerHTML = ex;
-    $("lineExampleText").innerHTML = "<b>Beispiel:</b> " + LINE_NAMES[0] + " " +
+    $("modeRule").innerHTML = "🎰✨ Oben über den Walzen kannst du jederzeit zwischen <b>Klassisch</b> (nur Mitte, Gewinne ×5) " +
+      "und <b>Modern</b> (5 Linien) wechseln – die Wahl wird gespeichert. " +
+      BY_ID[SCATTER_ID].icon + " Sterne für Freispiele zählen in beiden Modi überall.";
+    var exampleLine = classic ? 1 : 0;
+    $("lineExampleText").innerHTML = "<b>Beispiel:</b> " + LINE_NAMES[exampleLine] + " " +
       BY_ID.cherry.icon + BY_ID.cherry.icon + BY_ID.cherry.icon + BY_ID.grape.icon + BY_ID.cherry.icon +
       " → nur die ersten 3 Kirschen zählen (die Traube stoppt die Reihe) = <b>" +
       fmt(BY_ID.cherry.pay[0] * lineBet) + " 🪙</b> bei Einsatz " + fmt(bet()) + ".";
-    $("paytableHead").innerHTML = "<b>Gewinnplan</b> bei Einsatz " + fmt(bet()) +
-      " 🪙 (Linien-Einsatz " + fmt(lineBet) + " 🪙)";
+    $("paytableHead").innerHTML = "<b>Gewinnplan</b> " + (classic ? "Klassisch" : "Modern") +
+      " bei Einsatz " + fmt(bet()) + " 🪙 (" +
+      (classic ? "ganzer Einsatz auf der mittleren Reihe" :
+                 "Linien-Einsatz " + fmt(lineBet) + " 🪙") + ")";
     var rows = "";
     SYMBOLS.forEach(function(sym){
       if (!sym.pay) return;
@@ -1375,13 +1538,14 @@
               fmt(sym.pay[1] * lineBet) + " · 5× = " + fmt(sym.pay[2] * lineBet) + " 🪙</td></tr>";
     });
     rows += "<tr><td class='sym'>🍒🍒</td><td class='amt'>2 Kirschen = " +
-      fmt(CHERRY_PAIR_PAY * lineBet) + " 🪙 (" + CHERRY_PAIR_PAY + " × Linien-Einsatz)</td></tr>";
+      fmt(CHERRY_PAIR_PAY * lineBet) + " 🪙 (" +
+      (classic ? "ganzer Einsatz zurück" : CHERRY_PAIR_PAY + " × Linien-Einsatz") + ")</td></tr>";
     rows += "<tr><td class='sym'>" + BY_ID[SCATTER_ID].icon + BY_ID[SCATTER_ID].icon + BY_ID[SCATTER_ID].icon +
       "</td><td class='amt'>überall: " + SCATTER_AWARDS[3].free + " Freispiele + " +
       fmt(SCATTER_AWARDS[3].mult * bet()) + " 🪙</td></tr>";
     rows += "<tr><td class='sym'>" + BY_ID[JACKPOT_ID].icon + "×" + JACKPOT_COUNT +
-      "</td><td class='amt'>auf einer Linie: " + fmt(BY_ID[JACKPOT_ID].pay[2] * lineBet) +
-      " 🪙 + Jackpot</td></tr>";
+      "</td><td class='amt'>" + (classic ? "in der Mitte" : "auf einer Linie") + ": " +
+      fmt(BY_ID[JACKPOT_ID].pay[2] * lineBet) + " 🪙 + Jackpot</td></tr>";
     $("paytable").innerHTML = rows;
 
     $("jokerRule").innerHTML = BY_ID.joker.icon + " <b>Joker</b> ersetzt jedes Symbol auf einer Gewinnlinie. " +
@@ -1393,8 +1557,12 @@
       "5 oder mehr Sterne = " + SCATTER_AWARDS[5].free + " Freispiele + " + SCATTER_AWARDS[5].mult + " × Einsatz. " +
       "In Freispielen zählt jeder Gewinn ×" + FREESPIN_MULT + ".";
     $("jackpotRule").innerHTML = BY_ID[JACKPOT_ID].icon + " <b>Jackpot:</b> " + JACKPOT_COUNT + "× " +
-      BY_ID[JACKPOT_ID].icon + " Diamanten auf einer Gewinnlinie knacken den Jackpot (Joker zählt mit) – " +
+      BY_ID[JACKPOT_ID].icon + " Diamanten " +
+      (classic ? "in der mittleren Reihe" : "auf einer Gewinnlinie") +
+      " knacken den Jackpot (Joker zählt mit) – " +
       "zusätzlich zum Liniengewinn. Danach startet er wieder bei " + fmt(JACKPOT_SEED) + " 🪙.";
+    $("versionText").textContent = "Version " + APP_VERSION +
+      " · 🔄 Neu laden (unten) holt die neueste Version.";
     $("wheelRule").innerHTML = "🎡 Nach je <b>" + WHEEL_EVERY + " Drehs</b> ist das <b>Bonus-Rad</b> bereit " +
       "(Freispiele zählen nicht mit) – einfach antippen und extra Münzen oder Freispiele gewinnen.";
     $("dailyRule").innerHTML = "🪙 Jeden Tag gibt es einen <b>Tages-Bonus</b> von " + fmt(DAILY_AMOUNT) + " Münzen.";
@@ -1425,7 +1593,7 @@
   $("resetConfirm").addEventListener("click", function(){
     stopAuto();
     state = { coins:START_COINS, betIndex:2, level:1, xp:0, jackpot:JACKPOT_SEED,
-              lastDaily:"", sound:state.sound, wheelCount:0, freispiele:0 };
+              lastDaily:"", sound:state.sound, wheelCount:0, freispiele:0, mode:state.mode };
     clearWins(); showStartGrid(); setBreakdown([]);
     winEl.textContent = "0";
     $("resetConfirmBox").classList.remove("show");
