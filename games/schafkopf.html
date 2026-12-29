@@ -1,0 +1,983 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>Schafkopf – Spielen & Trainer</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--felt:#14532d;--felt2:#0b3d20;--gold:#f5c542;--cream:#fff8e7;--ink:#1c1917;--blue:#2563eb;--red:#dc2626;--panel:rgba(0,0,0,.28)}
+html,body{margin:0;padding:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:radial-gradient(120% 90% at 50% 0%,#1d6b3c 0%,var(--felt) 45%,var(--felt2) 100%);color:var(--cream);min-height:100dvh;padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+button{font:inherit;cursor:pointer;border:none;border-radius:12px;min-height:44px;padding:10px 14px;font-weight:700}
+button:disabled{opacity:.45;cursor:default}
+.wrap{max-width:780px;margin:0 auto;padding:8px 10px 14px}
+.topbar{display:flex;gap:6px;align-items:center}
+.seg{display:flex;background:rgba(0,0,0,.35);border-radius:14px;padding:4px;flex:1}
+.seg button{flex:1;background:transparent;color:#d6e9d8;min-height:40px;padding:8px 4px;font-size:15px}
+.seg button.on{background:var(--gold);color:var(--ink)}
+.iconbtn{background:rgba(0,0,0,.35);color:var(--cream);min-width:44px;padding:8px 10px}
+.status{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;font-size:13.5px}
+.chip{background:var(--panel);border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:5px 11px}
+.chip b{color:var(--gold)}
+.table.compact{height:176px;min-height:176px}.table.compact .opp-left,.table.compact .opp-right{top:64%}.table{position:relative;background:radial-gradient(90% 90% at 50% 45%,rgba(255,255,255,.10),rgba(0,0,0,.12) 70%);border:2px solid rgba(245,197,66,.35);border-radius:26px;min-height:252px;height:min(36dvh,400px)}
+.opp{position:absolute;display:flex;flex-direction:column;align-items:center;gap:2px;z-index:3}
+.opp .who{background:rgba(0,0,0,.45);border-radius:999px;padding:3px 10px;font-size:13px;font-weight:700;white-space:nowrap}
+.opp .who.dran{outline:2px solid var(--gold);color:var(--gold)}
+.opp .meta{font-size:11.5px;background:rgba(0,0,0,.35);border-radius:999px;padding:2px 8px;white-space:nowrap}
+.opp-top{top:8px;left:50%;transform:translateX(-50%)}
+.opp-left{left:6px;top:44%;transform:translateY(-50%)}
+.opp-right{right:6px;top:44%;transform:translateY(-50%)}
+.backs{display:flex}
+.back{width:16px;height:24px;border-radius:3px;background:repeating-linear-gradient(45deg,#1d4ed8 0 4px,#fff 4px 6px,#1d4ed8 6px 10px);border:1px solid #fff;margin-left:-7px;box-shadow:0 1px 3px rgba(0,0,0,.4)}
+.back:first-child{margin-left:0}
+.trick{position:absolute;inset:0}
+.slot{position:absolute;width:64px;height:92px;transform:translate(-50%,-50%)}
+.slot.s0{left:50%;top:72%}.slot.s1{left:26%;top:50%}.slot.s2{left:50%;top:30%}.slot.s3{left:74%;top:50%}
+.slot .lbl{position:absolute;bottom:-17px;left:50%;transform:translateX(-50%);font-size:11px;background:rgba(0,0,0,.4);padding:1px 7px;border-radius:999px;white-space:nowrap}
+.centerinfo{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;font-size:12.5px;color:#e7f3e4;background:rgba(0,0,0,.25);border-radius:12px;padding:5px 10px;max-width:46%;z-index:2}
+.msg{margin:8px 0 0;background:rgba(0,0,0,.38);border:1px solid rgba(255,255,255,.15);border-radius:14px;padding:9px 12px;font-size:15px;line-height:1.35;min-height:46px}
+.msg b{color:var(--gold)}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.actions .primary{grid-column:span 2}.actions:empty{display:none}
+.actions .primary{background:var(--gold);color:var(--ink);flex:1;font-size:16px}
+.actions .opt{background:#fff;color:var(--ink);flex:1}
+.actions .opt small{display:block;font-weight:500;font-size:12px;color:#57534e}
+.actions .ghost{background:rgba(255,255,255,.14);color:var(--cream)}
+.actions .ghost small{display:block;font-weight:500;font-size:12px;color:#cfe5cf}
+.hand{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-width:440px;margin:0 auto;padding:14px 2px 2px}
+.card{display:block;position:relative;width:100%;aspect-ratio:.74;background:linear-gradient(160deg,#fffdf5,#f3ead2);border-radius:10px;border:2px solid #d6c9a3;color:var(--ink);padding:5px 6px;text-align:left;box-shadow:0 3px 8px rgba(0,0,0,.45);transition:transform .15s,box-shadow .15s;overflow:hidden}
+.card.static{width:58px}
+.card .rank{font-size:13.5px;font-weight:800;line-height:1.1;display:block;white-space:nowrap;position:absolute;top:6px;left:7px;z-index:2}
+.card .suitbig{position:absolute;inset:40% 20% 34%;display:flex;align-items:center;justify-content:center}
+.card .suitbig svg{width:82%;height:82%}
+.card .pts{position:absolute;bottom:4px;left:0;right:0;text-align:center;font-size:10.5px;color:#57534e;font-weight:700;line-height:1.2}
+.card .trumpdot{position:absolute;top:25px;left:6px;background:var(--gold);color:var(--ink);font-size:9px;font-weight:800;border-radius:999px;padding:1px 6px;letter-spacing:.04em}
+button.card{min-height:0}
+.card.playable{box-shadow:0 0 0 3px var(--gold),0 6px 14px rgba(0,0,0,.5)}
+.card.dim{filter:grayscale(.7) brightness(.72)}
+.card.sel{transform:translateY(-8px);box-shadow:0 0 0 3px #38bdf8,0 10px 18px rgba(0,0,0,.55);z-index:5}
+.card.hint{box-shadow:0 0 0 3px #4ade80,0 0 18px rgba(74,222,128,.8)}
+.card.static{cursor:default}
+.card.mini{width:58px}
+.slot .card{width:64px;margin:0}
+.winflash{animation:pop .5s}
+@keyframes pop{40%{transform:translate(-50%,-50%) scale(1.12)}}
+.toolbar{display:flex;gap:8px;margin-top:6px;align-items:center;flex-wrap:wrap}
+.toolbar button{background:rgba(255,255,255,.14);color:var(--cream);flex:1}
+.toolbar button.on{background:#166534;outline:2px solid #4ade80}
+.log{font-size:12.5px;color:#cfe5cf;margin-top:7px;line-height:1.45}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px;padding-bottom:max(16px,env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+.modal .box{background:#fffdf5;color:var(--ink);border-radius:20px;max-width:480px;width:100%;padding:20px;max-height:88dvh;overflow:auto}
+.modal h2{margin:0 0 8px;font-size:23px}
+.modal table{width:100%;border-collapse:collapse;font-size:15px;margin:10px 0}
+.modal td,.modal th{padding:6px 4px;border-bottom:1px solid #e7e0c8;text-align:left}
+.modal td:last-child,.modal th:last-child{text-align:right;font-weight:800}
+.modal .primary{background:var(--gold);color:var(--ink);width:100%;font-size:17px;margin-top:8px}
+.hidden{display:none!important}
+/* Trainer + Regeln */
+.panel{background:rgba(0,0,0,.30);border:1px solid rgba(255,255,255,.16);border-radius:18px;padding:16px;margin-top:10px;line-height:1.5;font-size:15.5px}
+.panel h2{margin:0 0 6px;font-size:21px}
+.panel h3{margin:16px 0 6px;font-size:17px;color:var(--gold)}
+.panel p{margin:6px 0}
+.progress{height:10px;background:rgba(255,255,255,.18);border-radius:999px;overflow:hidden;margin:8px 0}
+.progress i{display:block;height:100%;background:var(--gold);transition:width .3s}
+.opts{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.opts button{background:#fff;color:var(--ink);text-align:left;font-size:16px;padding:13px 15px}
+.opts button.right{background:#bbf7d0;outline:3px solid #22c55e}
+.opts button.wrong{background:#fecaca;outline:3px solid #ef4444}
+.feedback{margin-top:12px;border-radius:14px;padding:12px 14px;background:rgba(255,255,255,.12);line-height:1.45}
+.feedback.good{background:rgba(34,197,94,.25)}
+.feedback.bad{background:rgba(239,68,68,.25)}
+.cardrow{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:flex-end}
+.cardrow .cap{font-size:12px;text-align:center;color:#d6e9d8;margin-top:3px}
+details{background:rgba(255,255,255,.08);border-radius:14px;padding:4px 14px;margin-top:8px}
+summary{font-weight:800;font-size:16px;padding:11px 0;cursor:pointer;min-height:44px}
+details p,details li{font-size:15px;line-height:1.5}
+table.pts{width:100%;border-collapse:collapse;font-size:15px}
+table.pts td,table.pts th{padding:6px 4px;border-bottom:1px solid rgba(255,255,255,.15);text-align:left}
+table.pts td:last-child{text-align:right;font-weight:800;color:var(--gold)}
+.gloss dt{font-weight:800;color:var(--gold);margin-top:9px}
+.gloss dd{margin:2px 0 0}
+@media (min-width:700px){.table{min-height:360px}.slot{width:78px;height:112px}.slot .card{width:78px}.hand{grid-template-columns:repeat(8,1fr);max-width:730px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<style id="nav-safe2">:root{--bottom-padding:64px !important}</style></head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <nav class="seg" aria-label="Bereich">
+      <button id="tab-game" class="on">🃏 Spielen</button>
+      <button id="tab-trainer">🎓 Trainer</button>
+      <button id="tab-rules">📖 Regeln</button>
+    </nav>
+    <button class="iconbtn" id="soundBtn" aria-label="Ton an oder aus">🔇</button>
+    <button class="iconbtn" id="reloadBtn" aria-label="Neu laden">↻</button>
+  </div>
+
+  <!-- SPIEL -->
+  <section id="view-game">
+    <div class="status" id="status"></div>
+    <div class="table" id="table">
+      <div class="opp opp-left" id="opp1"></div>
+      <div class="opp opp-top" id="opp2"></div>
+      <div class="opp opp-right" id="opp3"></div>
+      <div class="trick" id="trick"></div>
+      <div class="centerinfo" id="centerinfo"></div>
+    </div>
+    <div class="msg" id="msg" aria-live="polite"></div>
+    <div class="actions" id="actions"></div>
+    <div class="hand" id="hand" aria-label="Deine Karten"></div>
+    <div class="toolbar">
+      <button id="tipBtn">💡 Tipp: Welche Karte?</button>
+      <button id="trainerToggle" class="on">🎓 Trainer: an</button>
+      <button id="newBtn">🔄 Neues Spiel</button>
+    </div>
+    <div class="log" id="log"></div>
+  </section>
+
+  <!-- TRAINER -->
+  <section id="view-trainer" class="hidden">
+    <div class="panel" id="trainerPanel"></div>
+  </section>
+
+  <!-- REGELN -->
+  <section id="view-rules" class="hidden">
+    <div class="panel">
+      <h2>Schafkopf – die Regeln kurz &amp; korrekt</h2>
+      <p>Bayerisches Blatt, <b>32 Karten</b>, 4 Spieler, jeder 8 Karten, <b>8 Stiche</b>. Ziel: möglichst viele <b>Augen</b> (Punkte) in den eigenen Stichen sammeln.</p>
+
+      <details open><summary>1. Karten &amp; Augen</summary>
+        <p>Farben: <b>Eichel, Gras, Herz, Schellen</b>. In jeder Farbe: Sau (Ass), Zehn, König, Ober, Unter, 9, 8, 7.</p>
+        <table class="pts">
+          <tr><td>Sau (Ass)</td><td>11 Augen</td></tr>
+          <tr><td>Zehn</td><td>10 Augen</td></tr>
+          <tr><td>König</td><td>4 Augen</td></tr>
+          <tr><td>Ober</td><td>3 Augen</td></tr>
+          <tr><td>Unter</td><td>2 Augen</td></tr>
+          <tr><td>9 · 8 · 7</td><td>0 Augen</td></tr>
+        </table>
+        <p>Zusammen sind das <b>120 Augen</b>. Die <b>Spielerpartei braucht 61</b>, die Gegner gewinnen schon mit <b>60</b>.</p>
+      </details>
+
+      <details><summary>2. Trumpf – das Wichtigste!</summary>
+        <p>Im <b>Sauspiel</b> ist <b>Herz Trumpf</b> – und zusätzlich sind <b>alle Ober und alle Unter Trumpf</b>, egal welche Farbe draufsteht! Ein Eichel-Ober ist also kein „Eichel“, sondern Trumpf.</p>
+        <p><b>Trumpf-Reihenfolge (stark → schwach):</b></p>
+        <div class="cardrow" id="trumpRow"></div>
+        <p>Merksatz: <b>Ober vor Unter, Eichel vor Gras vor Herz vor Schellen</b> – danach kommt die Trumpffarbe: Sau, Zehn, König, 9, 8, 7.</p>
+        <p>In einer normalen Farbe (nicht Trumpf) gilt: <b>Sau &gt; Zehn &gt; König &gt; 9 &gt; 8 &gt; 7</b>. Ober und Unter fehlen dort, weil sie Trumpf sind.</p>
+      </details>
+
+      <details><summary>3. Ansagen: Sauspiel, Wenz, Solo</summary>
+        <p>Reihum ab Vorhand (links vom Geber) sagt jeder „Weiter“ oder ein Spiel an. Höheres Spiel gewinnt die Ansage: <b>Sauspiel &lt; Wenz &lt; Farbsolo</b>. Die Vorhand spielt den ersten Stich an – nicht der Spieler!</p>
+        <p><b>🐷 Sauspiel (Rufspiel):</b> Herz ist Trumpf. Der Spieler „ruft“ eine <b>Sau einer anderen Farbe</b> (Eichel, Gras oder Schellen), die er selbst <b>nicht</b> hat – er muss aber mindestens eine Karte dieser Farbe haben. Wer die gerufene Sau hat, ist heimlich sein <b>Partner</b> (2 gegen 2), bis die Sau fällt.</p>
+        <p><b>👑 Farbsolo:</b> Allein gegen 3. Der Spieler wählt die Trumpffarbe. Alle Ober + Unter + diese Farbe sind Trumpf.</p>
+        <p><b>🎩 Wenz:</b> Allein gegen 3, aber <b>nur die 4 Unter sind Trumpf</b>. Ober sind dann ganz normale Farbkarten (Sau &gt; Zehn &gt; König &gt; Ober &gt; 9 &gt; 8 &gt; 7).</p>
+        <p><b>🍂 Ramsch:</b> Will keiner spielen, spielt jeder für sich mit Herz-Trumpf – wer die <b>wenigsten</b> Augen hat, gewinnt. Wer alle 8 Stiche macht (Durchmarsch), gewinnt doppelt.</p>
+      </details>
+
+      <details><summary>4. Stiche: Farbzwang &amp; Trumpfzwang</summary>
+        <p>Wer den Stich gewinnt, spielt den nächsten an. Es gilt <b>Bedienpflicht</b>:</p>
+        <ul>
+          <li>Wird eine <b>Farbe</b> angespielt, musst du diese Farbe zugeben, wenn du sie hast (Ober/Unter zählen nicht als Farbe – sie sind Trumpf!).</li>
+          <li>Wird <b>Trumpf</b> angespielt, musst du Trumpf zugeben, wenn du hast.</li>
+          <li>Hast du nichts zum Bedienen, darfst du <b>stechen</b> (Trumpf legen) oder eine wertlose Karte <b>abwerfen</b>.</li>
+          <li>Es gibt <b>keinen Stichzwang</b>: Du musst einen Stich nie gewinnen, auch wenn du könntest.</li>
+        </ul>
+        <p>Der Stich geht an den höchsten Trumpf – oder, wenn kein Trumpf liegt, an die höchste Karte der angespielten Farbe.</p>
+        <p><b>Gerufene Sau:</b> Wird die gerufene Farbe angespielt („gesucht“), muss der Partner die Sau zugeben. Ausnahme <b>Davonlaufen</b>: Hat er mindestens 4 Karten dieser Farbe, darf er beim ersten Suchen eine andere Karte der Farbe legen. Die gerufene Sau darf nicht einfach in einen fremden Stich „geschmiert“ werden.</p>
+      </details>
+
+      <details><summary>5. Wertung: Schneider, Schwarz, Laufende</summary>
+        <ul>
+          <li><b>61 Augen</b> = gewonnen (Gegner: 60).</li>
+          <li><b>Schneider:</b> Die Verlierer haben nur 29 Augen oder weniger (Gewinner 91+).</li>
+          <li><b>Schwarz:</b> Die Verlierer machen keinen einzigen Stich (120 : 0).</li>
+          <li><b>Laufende:</b> Hat die Spielerpartei die höchsten Trümpfe lückenlos in Reihe (ab Eichel-Ober, mindestens 3; beim Wenz ab Eichel-Unter, mindestens 2), zählt jeder als Extra.</li>
+        </ul>
+        <p>Spielpunkte hier: Sauspiel 1, Wenz/Solo 2, Schneider +1, Schwarz +1, jeder Laufende +1. Beim Solo/Wenz zahlt jeder Gegner an den Solospieler (und umgekehrt). Kein echtes Geld – nur Punkte zum Üben.</p>
+        <p style="color:#cfe5cf">Trainer-Variante: eine Ansagerunde, kein Kontra/Re, kein Tout. Alle anderen Regeln wie oben werden vom Spiel streng geprüft – unerlaubte Karten leuchten nicht und lassen sich nicht spielen.</p>
+      </details>
+
+      <details><summary>6. Glossar – Schafkopf-Wörter</summary>
+        <dl class="gloss">
+          <dt>Sau</dt><dd>Das Ass (11 Augen). Im Sauspiel wird eine Sau „gerufen“.</dd>
+          <dt>Ober / Unter</dt><dd>Die Bildkarten über/unter dem König. Fast immer Trumpf – außer Ober beim Wenz.</dd>
+          <dt>Trumpf</dt><dd>Karten, die jede normale Farbe schlagen.</dd>
+          <dt>Stich</dt><dd>Eine Runde: Jeder legt eine Karte, die höchste gewinnt alle vier.</dd>
+          <dt>Augen</dt><dd>Die Punkte auf den Karten (Sau 11, Zehn 10 …).</dd>
+          <dt>Bedienen</dt><dd>Die angespielte Farbe (oder Trumpf) zugeben – Pflicht, wenn möglich.</dd>
+          <dt>Stechen</dt><dd>Mit Trumpf einen Farbstich gewinnen.</dd>
+          <dt>Schmieren</dt><dd>Dem Partner eine wertvolle Karte (Sau/Zehn) in seinen sicheren Stich legen.</dd>
+          <dt>Suchen</dt><dd>Die gerufene Farbe anspielen, damit der Partner die Sau zeigen muss.</dd>
+          <dt>Davonlaufen</dt><dd>Partner mit 4+ Karten der gerufenen Farbe darf die Sau beim ersten Suchen noch verstecken.</dd>
+          <dt>Vorhand</dt><dd>Links vom Geber: sagt zuerst an und spielt den ersten Stich an.</dd>
+          <dt>Schneider / Schwarz</dt><dd>Verlierer unter 30 Augen / ohne Stich – gibt Extra-Punkte.</dd>
+          <dt>Laufende</dt><dd>Die höchsten Trümpfe lückenlos in einer Hand/Partei.</dd>
+        </dl>
+      </details>
+    </div>
+  </section>
+</div>
+<div id="modalRoot"></div>
+
+<script>
+"use strict";
+/* ================= Karten & Regeln (Bayerisches Schafkopf) ================= */
+var SUITS=["eichel","gras","herz","schellen"];
+var SUIT_LABEL={eichel:"Eichel",gras:"Gras",herz:"Herz",schellen:"Schellen"};
+var SUIT_COLOR={eichel:"#7c4a12",gras:"#15803d",herz:"#dc2626",schellen:"#d97706"};
+var RANKS=["sau","zehn","koenig","ober","unter","9","8","7"];
+var RANK_LABEL={sau:"Sau",zehn:"Zehn",koenig:"König",ober:"Ober",unter:"Unter","9":"9","8":"8","7":"7"};
+var RANK_PTS={sau:11,zehn:10,koenig:4,ober:3,unter:2,"9":0,"8":0,"7":0};
+var NAMES=["Du","Anna","Ben","Clara"];
+function suitIcon(suit){
+  var c=SUIT_COLOR[suit];
+  if(suit==="herz")return '<svg viewBox="0 0 100 100"><path d="M50 86 C20 62 8 44 8 28 C8 14 19 6 31 6 C41 6 48 12 50 19 C52 12 59 6 69 6 C81 6 92 14 92 28 C92 44 80 62 50 86Z" fill="'+c+'"/></svg>';
+  if(suit==="gras")return '<svg viewBox="0 0 100 100"><path d="M82 12 C45 14 18 38 16 82 C58 80 82 52 82 12Z" fill="'+c+'"/><path d="M22 78 C38 55 58 34 78 18" stroke="#14532d" stroke-width="5" fill="none" stroke-linecap="round"/></svg>';
+  if(suit==="eichel")return '<svg viewBox="0 0 100 100"><path d="M50 92 C32 78 24 58 26 42 L74 42 C76 58 68 78 50 92Z" fill="'+c+'"/><path d="M18 42 C18 26 32 18 50 18 C68 18 82 26 82 42 C64 36 36 36 18 42Z" fill="#4d2c07"/><path d="M50 18 C50 10 56 6 62 5" stroke="#4d2c07" stroke-width="6" fill="none" stroke-linecap="round"/></svg>';
+  return '<svg viewBox="0 0 100 100"><path d="M50 14 C34 14 26 28 26 46 C26 62 20 70 14 76 L86 76 C80 70 74 62 74 46 C74 28 66 14 50 14Z" fill="'+c+'"/><circle cx="50" cy="86" r="8" fill="#92400e"/><rect x="44" y="4" width="12" height="12" rx="4" fill="#92400e"/></svg>';
+}
+function makeDeck(){var d=[];SUITS.forEach(function(s){RANKS.forEach(function(r){d.push({suit:s,rank:r,id:s+"-"+r});});});return d;}
+function cardName(c){return SUIT_LABEL[c.suit]+"-"+RANK_LABEL[c.rank];}
+function pts(c){return RANK_PTS[c.rank];}
+/* game: {type:'saus'|'wenz'|'solo'|'ramsch', trumpSuit, calledSuit, declarer, partner} */
+function isTrump(c,g){
+  if(g.type==="wenz")return c.rank==="unter";
+  if(c.rank==="ober"||c.rank==="unter")return true;
+  return c.suit===g.trumpSuit;
+}
+function trumpStrength(c,g){ /* höher = stärker, nur für Trümpfe */
+  var si=SUITS.indexOf(c.suit);
+  if(c.rank==="ober")return 100-si;
+  if(c.rank==="unter")return 90-si;
+  return {sau:80,zehn:70,koenig:60,"9":50,"8":40,"7":30}[c.rank];
+}
+function suitStrength(c){ /* in normaler Farbe; Ober nur beim Wenz relevant */
+  return {sau:70,zehn:60,koenig:50,ober:40,"9":30,"8":20,"7":10,unter:5}[c.rank];
+}
+function catOf(c,g){return isTrump(c,g)?"trumpf":c.suit;}
+function isCalledSau(c,g){return g.type==="saus"&&c.suit===g.calledSuit&&c.rank==="sau";}
+function trickWinnerIdx(trick,g){ /* trick: [{player,card}] -> Index in trick */
+  var best=0;
+  for(var i=1;i<trick.length;i++){
+    var a=trick[best].card,b=trick[i].card;
+    var at=isTrump(a,g),bt=isTrump(b,g);
+    if(bt&&!at){best=i;continue;}
+    if(bt&&at&&trumpStrength(b,g)>trumpStrength(a,g)){best=i;continue;}
+    if(!bt&&!at&&b.suit===trick[0].card.suit&&suitStrength(b)>suitStrength(a)){best=i;}
+  }
+  return best;
+}
+function legalCards(hand,trick,g,player,davonGelaufen){
+  var calledSauInHand=hand.filter(function(c){return isCalledSau(c,g);});
+  var iAmPartner=g.type==="saus"&&player!==g.declarer&&calledSauInHand.length>0;
+  if(trick.length===0){
+    /* Gerufene Sau nicht anspielen (außer letzte Karte) */
+    if(iAmPartner&&hand.length>1)return hand.filter(function(c){return !isCalledSau(c,g);});
+    return hand.slice();
+  }
+  var ledCat=catOf(trick[0].card,g);
+  var follow=hand.filter(function(c){return catOf(c,g)===ledCat;});
+  if(follow.length){
+    if(iAmPartner&&ledCat===g.calledSuit){
+      var suitCount=hand.filter(function(c){return catOf(c,g)===g.calledSuit;}).length;
+      if(suitCount>=4&&!davonGelaufen)return follow; /* Davonlaufen erlaubt */
+      return calledSauInHand; /* Sau muss zugegeben werden */
+    }
+    return follow;
+  }
+  /* Frei: alles außer gerufener Sau (nicht schmieren), außer letzte Karte */
+  if(iAmPartner&&hand.length>1)return hand.filter(function(c){return !isCalledSau(c,g);});
+  return hand.slice();
+}
+function illegalReason(card,hand,trick,g,player,davonGelaufen){
+  if(isCalledSau(card,g)&&player!==g.declarer&&g.type==="saus"){
+    if(trick.length&&catOf(trick[0].card,g)===g.calledSuit&&!davonGelaufen)
+      return "Die gerufene Sau musst du jetzt zugeben – "+SUIT_LABEL[g.calledSuit]+" wurde gesucht!";
+    return "Die gerufene Sau darfst du nicht einfach wegwerfen oder schmieren. Sie kommt, wenn "+SUIT_LABEL[g.calledSuit]+" angespielt wird – so erkennt dich dein Partner.";
+  }
+  if(trick.length){
+    var led=trick[0].card,ledCat=catOf(led,g);
+    var follow=hand.filter(function(c){return catOf(c,g)===ledCat;});
+    if(follow.length&&catOf(card,g)!==ledCat){
+      if(ledCat==="trumpf")return "Trumpf ist angespielt ("+cardName(led)+") – du musst Trumpf zugeben (Trumpfzwang). Die leuchtenden Karten gehen.";
+      return SUIT_LABEL[ledCat]+" ist angespielt ("+cardName(led)+") – du musst "+SUIT_LABEL[ledCat]+" bedienen (Farbzwang). Achtung: Ober und Unter zählen als Trumpf, nicht als Farbe!";
+    }
+    if(iAmPartnerCheck(hand,g,player)&&ledCat===g.calledSuit)
+      return "Dein Partner sucht die "+SUIT_LABEL[g.calledSuit]+"-Sau – du musst sie jetzt zugeben.";
+  }
+  return "Diese Karte geht gerade nicht. Die leuchtenden Karten sind erlaubt.";
+}
+function iAmPartnerCheck(hand,g,player){return g.type==="saus"&&player!==g.declarer&&hand.some(function(c){return isCalledSau(c,g);});}
+function sortHand(hand,g){
+  return hand.slice().sort(function(a,b){
+    var at=isTrump(a,g),bt=isTrump(b,g);
+    if(at!==bt)return at?-1:1;
+    if(at)return trumpStrength(b,g)-trumpStrength(a,g);
+    var s=SUITS.indexOf(a.suit)-SUITS.indexOf(b.suit);
+    if(s)return s;
+    return suitStrength(b)-suitStrength(a);
+  });
+}
+function callableSuits(hand){ /* Sau rufen: Farbe ohne Sau, aber mit mind. einer Karte, nicht Herz */
+  return SUITS.filter(function(s){
+    if(s==="herz")return false;
+    var cards=hand.filter(function(c){return c.suit===s&&c.rank!=="ober"&&c.rank!=="unter";});
+    return cards.length>0&&!cards.some(function(c){return c.rank==="sau";});
+  });
+}
+/* Regel-Selbsttests */
+(function(){
+  var deck=makeDeck();
+  console.assert(deck.length===32,"32 Karten");
+  console.assert(deck.reduce(function(s,c){return s+pts(c);},0)===120,"120 Augen");
+  var g={type:"saus",trumpSuit:"herz",calledSuit:"gras",declarer:0};
+  var eo={suit:"eichel",rank:"ober"},go={suit:"gras",rank:"ober"},h7={suit:"herz",rank:"7"},es={suit:"eichel",rank:"sau"};
+  console.assert(isTrump(eo,g)&&isTrump(h7,g)&&!isTrump(es,g),"Trumpf Sauspiel");
+  console.assert(trickWinnerIdx([{player:0,card:go},{player:1,card:eo}],g)===1,"Eichel-Ober höchster Trumpf");
+  console.assert(trickWinnerIdx([{player:0,card:es},{player:1,card:h7}],g)===1,"Herz 7 sticht Eichel-Sau");
+  var gw={type:"wenz",trumpSuit:null};
+  console.assert(isTrump({suit:"schellen",rank:"unter"},gw)&&!isTrump(eo,gw),"Wenz: nur Unter Trumpf");
+  console.assert(suitStrength({suit:"eichel",rank:"ober"})<suitStrength({suit:"eichel",rank:"koenig"}),"Wenz Ober unter König");
+})();
+
+/* ================= Spielzustand ================= */
+var S=null, timer=null, trainerOn=true, soundOn=false, selected=null, hintCard=null;
+var sessionScore=[0,0,0,0], roundNo=0, dealer=3;
+function $(id){return document.getElementById(id);}
+function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}return a;}
+function later(fn,ms){clearTimeout(timer);timer=setTimeout(fn,ms);}
+function beep(f,d){if(!soundOn)return;try{var ctx=beep.ctx||(beep.ctx=new (window.AudioContext||window.webkitAudioContext)());var o=ctx.createOscillator(),gn=ctx.createGain();o.frequency.value=f;o.connect(gn);gn.connect(ctx.destination);gn.gain.setValueAtTime(.12,ctx.currentTime);gn.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+(d||.12));o.start();o.stop(ctx.currentTime+(d||.12));}catch(e){}}
+
+function newRound(){
+  roundNo++;
+  var deck=shuffle(makeDeck()),hands=[[],[],[],[]];
+  /* 2x4 geben */
+  for(var r=0;r<2;r++)for(var p=0;p<4;p++){var pl=(dealer+1+p)%4;for(var k=0;k<4;k++)hands[pl].push(deck.pop());}
+  var forehand=(dealer+1)%4;
+  S={hands:hands,initialHands:hands.map(function(h){return h.slice();}),dealer:dealer,forehand:forehand,
+     phase:"bidding",bidOrder:[0,1,2,3].map(function(i){return (forehand+i)%4;}),bidPos:0,
+     currentBid:null,bids:{},game:{type:"saus",trumpSuit:"herz",calledSuit:null,declarer:null,partner:null,partnerKnown:false},
+     trick:[],turn:forehand,leader:forehand,eyes:[0,0,0,0],tricksWon:[0,0,0,0],trickNo:1,
+     davonGelaufen:false,log:[],lastTrickText:""};
+  selected=null;hintCard=null;
+  S.hands[0]=sortHand(S.hands[0],S.game);
+  setMsg("Runde "+roundNo+" · "+NAMES[dealer]+" gibt. <b>"+NAMES[forehand]+"</b> ist Vorhand und sagt zuerst an. Schau dir deine Karten an: Das goldene TRUMPF-Etikett zeigt Trumpfkarten.");
+  addLog("Neue Runde. Geber: "+NAMES[dealer]+", Vorhand: "+NAMES[forehand]+".");
+  render();
+  later(bidStep,900);
+}
+function addLog(t){S.log.unshift(t);S.log=S.log.slice(0,4);$("log").innerHTML=S.log.map(escapeHtml).join("<br>");}
+function escapeHtml(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;");}
+function setMsg(html){$("msg").innerHTML=html;}
+
+/* ---------- Ansagen ---------- */
+var BID_VALUE={saus:1,wenz:2,solo:3};
+var BID_LABEL={saus:"🐷 Sauspiel",wenz:"🎩 Wenz",solo:"👑 Farbsolo"};
+function handAnalysis(hand){
+  var g={type:"saus",trumpSuit:"herz"};
+  var trumps=hand.filter(function(c){return isTrump(c,g);});
+  var ober=hand.filter(function(c){return c.rank==="ober";}).length;
+  var unter=hand.filter(function(c){return c.rank==="unter";}).length;
+  var sideSau=hand.filter(function(c){return c.rank==="sau"&&c.suit!=="herz";}).length;
+  return {trumps:trumps.length,ober:ober,unter:unter,sideSau:sideSau,callable:callableSuits(hand),
+          trumpPts:trumps.reduce(function(s,c){return s+pts(c);},0)};
+}
+function aiBidChoice(p){
+  var hand=S.hands[p],a=handAnalysis(hand),cur=S.currentBid?BID_VALUE[S.currentBid.type]:0;
+  var jitter=Math.random()*1.2;
+  var soloBest=0;
+  SUITS.forEach(function(s){var g={type:"solo",trumpSuit:s};var n=hand.filter(function(c){return isTrump(c,g);}).length;
+    var strong=hand.filter(function(c){return isTrump(c,g)&&(c.rank==="ober"||c.rank==="unter"||c.rank==="sau");}).length;
+    soloBest=Math.max(soloBest,n+strong*.5);});
+  var wenzScore=a.unter*2.2+a.sideSau*1.1+(hand.some(function(c){return c.suit==="eichel"&&c.rank==="unter";})?1:0)+jitter;
+  var soloScore=soloBest+a.sideSau*.7+jitter;
+  var sausScore=a.trumps+a.ober*1.1+a.unter*.7+a.sideSau*1.0+jitter;
+  if(cur<3&&soloScore>=8.6)return "solo";
+  if(cur<2&&wenzScore>=7.6)return "wenz";
+  if(cur<1&&sausScore>=7.4&&a.callable.length)return "saus";
+  return null;
+}
+function bidStep(){
+  if(!S||S.phase!=="bidding")return;
+  if(S.bidPos>=4){finishBidding();return;}
+  var p=S.bidOrder[S.bidPos];
+  if(p===0){renderBidButtons();return;}
+  var choice=aiBidChoice(p);
+  if(choice){S.currentBid={type:choice,player:p};S.bids[p]=choice;
+    setMsg("<b>"+NAMES[p]+"</b> sagt an: <b>"+BID_LABEL[choice]+"</b>"+(choice==="saus"?" (Herz Trumpf, Partner wird gerufen)":choice==="wenz"?" (allein, nur Unter Trumpf)":" (allein gegen 3)")+".");
+    addLog(NAMES[p]+": "+BID_LABEL[choice]);
+  }else{S.bids[p]="weiter";setMsg("<b>"+NAMES[p]+"</b> sagt: „Weiter.“");addLog(NAMES[p]+": Weiter");}
+  beep(choice?660:440,.09);
+  S.bidPos++;render();
+  later(bidStep,1050);
+}
+function renderBidButtons(){
+  var cur=S.currentBid?BID_VALUE[S.currentBid.type]:0;
+  var a=handAnalysis(S.hands[0]);
+  var rec=a.trumps>=6?"Starkes Blatt! Ein Sauspiel oder sogar Solo ist drin.":
+          a.trumps>=5?"Gutes Blatt – ein Sauspiel kannst du wagen.":
+          a.trumps>=4?"Mittleres Blatt. Sauspiel nur, wenn du mutig bist – sonst Weiter.":
+          "Schwaches Blatt (wenig Trumpf). „Weiter“ ist meist richtig.";
+  setMsg("<b>Du bist dran mit Ansagen.</b> "+(S.currentBid?"Aktuell: <b>"+BID_LABEL[S.currentBid.type]+"</b> von "+NAMES[S.currentBid.player]+". Du musst höher ansagen oder Weiter.":"Noch hat keiner ein Spiel angesagt.")+
+    "<br>🎓 Dein Blatt: <b>"+a.trumps+" Trumpf</b> ("+a.ober+" Ober, "+a.unter+" Unter), "+a.sideSau+" Sauen daneben. "+rec);
+  var html='<button class="ghost" data-bid="weiter">Weiter<small>nicht spielen</small></button>';
+  if(cur<1)html+='<button class="opt" data-bid="saus" '+(a.callable.length?"":"disabled")+'>🐷 Sauspiel<small>Herz Trumpf · Sau rufen'+(a.callable.length?"":" · geht nicht: keine rufbare Sau")+'</small></button>';
+  if(cur<2)html+='<button class="opt" data-bid="wenz">🎩 Wenz<small>allein · nur Unter Trumpf</small></button>';
+  if(cur<3)html+='<button class="opt" data-bid="solo">👑 Farbsolo<small>allein gegen 3</small></button>';
+  $("actions").innerHTML=html;
+  Array.prototype.forEach.call($("actions").querySelectorAll("[data-bid]"),function(b){
+    b.onclick=function(){
+      var v=b.getAttribute("data-bid");
+      if(v!=="weiter"){S.currentBid={type:v,player:0};S.bids[0]=v;addLog("Du: "+BID_LABEL[v]);}
+      else{S.bids[0]="weiter";addLog("Du: Weiter");}
+      $("actions").innerHTML="";S.bidPos++;render();later(bidStep,500);
+    };
+  });
+  renderHand();
+}
+function finishBidding(){
+  if(!S.currentBid){
+    S.game={type:"ramsch",trumpSuit:"herz",calledSuit:null,declarer:null,partner:null,partnerKnown:true};
+    setMsg("Keiner will spielen → <b>🍂 Ramsch!</b> Herz ist Trumpf, jeder für sich. Wer die <b>wenigsten Augen</b> hat, gewinnt. Also: Stiche mit vielen Augen vermeiden!");
+    addLog("Ramsch – wenigste Augen gewinnen.");
+    startPlay();return;
+  }
+  var bid=S.currentBid;
+  S.game.declarer=bid.player;S.game.type=bid.type;
+  if(bid.type==="wenz"){S.game.trumpSuit=null;
+    setMsg("<b>"+NAMES[bid.player]+"</b> spielt <b>🎩 Wenz</b> allein. Nur die 4 Unter sind Trumpf, Ober sind normale Karten!");
+    startPlay();return;}
+  if(bid.type==="saus"){
+    S.game.trumpSuit="herz";
+    if(bid.player===0){chooseCalledSau();return;}
+    var cs=callableSuits(S.hands[bid.player]);
+    /* KI ruft Farbe mit Zehn oder wenigen Karten */
+    cs.sort(function(x,y){
+      var score=function(s){var cards=S.hands[bid.player].filter(function(c){return c.suit===s&&c.rank!=="ober"&&c.rank!=="unter";});
+        return cards.length-(cards.some(function(c){return c.rank==="zehn";})?2:0);};
+      return score(x)-score(y);});
+    S.game.calledSuit=cs[0];
+    findPartner();
+    setMsg("<b>"+NAMES[bid.player]+"</b> spielt <b>🐷 Sauspiel</b> und ruft die <b>"+SUIT_LABEL[cs[0]]+"-Sau</b>. Wer sie hat, ist der heimliche Partner. Herz ist Trumpf.");
+    addLog(NAMES[bid.player]+" ruft "+SUIT_LABEL[cs[0]]+"-Sau.");
+    startPlay();return;
+  }
+  /* Solo */
+  if(bid.player===0){chooseSoloSuit();return;}
+  var best="herz",bestN=-1;
+  SUITS.forEach(function(s){var g={type:"solo",trumpSuit:s};var n=S.hands[bid.player].filter(function(c){return isTrump(c,g);}).length;if(n>bestN){bestN=n;best=s;}});
+  S.game.trumpSuit=best;
+  setMsg("<b>"+NAMES[bid.player]+"</b> spielt <b>👑 Farbsolo</b> allein. Trumpf ist <b>"+SUIT_LABEL[best]+"</b> (plus alle Ober und Unter).");
+  addLog(NAMES[bid.player]+" Solo, Trumpf "+SUIT_LABEL[best]+".");
+  startPlay();
+}
+function findPartner(){
+  for(var p=0;p<4;p++)if(p!==S.game.declarer&&S.hands[p].some(function(c){return isCalledSau(c,S.game);}))S.game.partner=p;
+  if(S.game.partner===0)S.game.partnerKnown=false; /* für Anzeige: du weißt es, andere nicht */
+}
+function chooseCalledSau(){
+  S.phase="call";
+  var a=handAnalysis(S.hands[0]);
+  setMsg("<b>Du spielst Sauspiel.</b> Welche Sau rufst du? Du brauchst eine Karte dieser Farbe, darfst die Sau aber nicht selbst haben. Tipp: Ruf eine Farbe, in der du die <b>Zehn</b> hast – dann ist die Sau deines Partners sicher bei euch.");
+  $("actions").innerHTML=a.callable.map(function(s){
+    var cards=S.hands[0].filter(function(c){return c.suit===s&&c.rank!=="ober"&&c.rank!=="unter";});
+    return '<button class="opt" data-call="'+s+'">'+SUIT_LABEL[s]+'-Sau rufen<small>deine '+SUIT_LABEL[s]+'-Karten: '+cards.map(function(c){return RANK_LABEL[c.rank];}).join(", ")+'</small></button>';
+  }).join("");
+  Array.prototype.forEach.call($("actions").querySelectorAll("[data-call]"),function(b){
+    b.onclick=function(){S.game.calledSuit=b.getAttribute("data-call");findPartner();$("actions").innerHTML="";
+      setMsg("Du rufst die <b>"+SUIT_LABEL[S.game.calledSuit]+"-Sau</b>. Wer sie hat, ist dein Partner – du erfährst es, sobald die Sau fällt. Herz ist Trumpf.");
+      addLog("Du rufst "+SUIT_LABEL[S.game.calledSuit]+"-Sau.");startPlay();};
+  });
+  render();
+}
+function chooseSoloSuit(){
+  S.phase="call";
+  setMsg("<b>Du spielst Farbsolo</b> allein gegen 3. Welche Farbe wird Trumpf? Nimm die Farbe, von der du die meisten Karten hast (Ober/Unter sind sowieso Trumpf).");
+  $("actions").innerHTML=SUITS.map(function(s){
+    var g={type:"solo",trumpSuit:s};var n=S.hands[0].filter(function(c){return isTrump(c,g);}).length;
+    return '<button class="opt" data-suit="'+s+'">'+SUIT_LABEL[s]+' Trumpf<small>'+n+' Trumpfkarten insgesamt</small></button>';
+  }).join("");
+  Array.prototype.forEach.call($("actions").querySelectorAll("[data-suit]"),function(b){
+    b.onclick=function(){S.game.trumpSuit=b.getAttribute("data-suit");$("actions").innerHTML="";
+      setMsg("Solo mit <b>"+SUIT_LABEL[S.game.trumpSuit]+"</b> als Trumpf. Ziel: 61 Augen allein!");
+      addLog("Du Solo, Trumpf "+SUIT_LABEL[S.game.trumpSuit]+".");startPlay();};
+  });
+  render();
+}
+function startPlay(){
+  S.phase="playing";S.turn=S.forehand;S.leader=S.forehand;
+  S.hands[0]=sortHand(S.hands[0],S.game);
+  render();
+  later(nextTurn,1100);
+}
+
+/* ---------- KI-Kartenwahl ---------- */
+function relation(p,q){ /* aus Sicht von p: mate/opp/unknown */
+  var g=S.game;
+  if(p===q)return "self";
+  if(g.type==="ramsch")return "opp";
+  if(g.type==="wenz"||g.type==="solo")return (p===g.declarer||q===g.declarer)?"opp":"mate";
+  /* Sauspiel */
+  if(p===g.partner)return q===g.declarer?"mate":"opp";
+  if(p===g.declarer)return (g.partnerKnown&&q===g.partner)?"mate":(g.partnerKnown?"opp":"unknown");
+  /* Verteidiger */
+  if(q===g.declarer)return "opp";
+  return g.partnerKnown?(q===g.partner?"opp":"mate"):"unknown";
+}
+function aiChoose(p){
+  var hand=S.hands[p],g=S.game,trick=S.trick;
+  var legal=legalCards(hand,trick,g,p,S.davonGelaufen);
+  if(legal.length===1)return legal[0];
+  var byStrength=function(a,b){return cardPower(a,g)-cardPower(b,g);};
+  if(trick.length===0)return aiLead(p,legal);
+  var winIdx=trickWinnerIdx(trick,g),winner=trick[winIdx].player;
+  var trickPts=trick.reduce(function(s,t){return s+pts(t.card);},0);
+  var rel=relation(p,winner);
+  var last=trick.length===3;
+  function wouldWin(c){return trickWinnerIdx(trick.concat([{player:p,card:c}]),g)===trick.length;}
+  var winners=legal.filter(wouldWin).sort(byStrength);
+  var losers=legal.filter(function(c){return !wouldWin(c);});
+  if(g.type==="ramsch"){
+    /* Stich vermeiden, hohe Augen nur abwerfen wenn Stich sicher an anderen geht */
+    if(losers.length)return losers.sort(function(a,b){return pts(b)-pts(a)||cardPower(a,g)-cardPower(b,g);})[0];
+    return winners[0];
+  }
+  if(rel==="mate"){
+    /* Schmieren: viele Augen, aber Partner nicht überstechen */
+    var schmieren=losers.filter(function(c){return pts(c)>=10;}).sort(function(a,b){return pts(b)-pts(a);});
+    if(schmieren.length&&(last||isTrump(trick[winIdx].card,g)))return schmieren[0];
+    var cheap=losers.sort(function(a,b){return pts(a)-pts(b)||cardPower(a,g)-cardPower(b,g);});
+    if(cheap.length)return cheap[0];
+    return winners[0];
+  }
+  /* Gegner oder unbekannt führt */
+  var wantWin=trickPts>=10||(last&&trickPts>=4)||(rel==="opp"&&trickPts>=6);
+  if(wantWin&&winners.length){
+    /* Nicht mit Eichel-Ober auf wertlosen Stich verschwenden */
+    var w=winners[0];
+    if(!(trumpStrengthSafe(w,g)>=99&&trickPts<14)||last)return w;
+  }
+  if(losers.length){
+    /* Wertlos abwerfen, gern Farbe leer machen */
+    return losers.sort(function(a,b){
+      var voidBonus=function(c){return hand.filter(function(x){return catOf(x,g)===catOf(c,g);}).length===1?-3:0;};
+      return (pts(a)+voidBonus(a))-(pts(b)+voidBonus(b))||cardPower(a,g)-cardPower(b,g);
+    })[0];
+  }
+  return winners[0];
+}
+function trumpStrengthSafe(c,g){return isTrump(c,g)?trumpStrength(c,g):0;}
+function cardPower(c,g){return isTrump(c,g)?100+trumpStrength(c,g):suitStrength(c);}
+function aiLead(p,legal){
+  var g=S.game,hand=S.hands[p];
+  var sorted=legal.slice().sort(function(a,b){return cardPower(a,g)-cardPower(b,g);});
+  if(g.type==="ramsch"){
+    var low=sorted.filter(function(c){return !isTrump(c,g)&&pts(c)===0;});
+    return (low[0]||sorted[0]);
+  }
+  /* Sauspiel: Spieler sucht die gerufene Farbe, Verteidiger auch */
+  if(g.type==="saus"&&p!==g.partner){
+    var search=legal.filter(function(c){return catOf(c,g)===g.calledSuit;})
+      .sort(function(a,b){return suitStrength(a)-suitStrength(b);});
+    var trumps=legal.filter(function(c){return isTrump(c,g);});
+    if(search.length&&trumps.length<=4&&Math.random()<.7)return search[0];
+  }
+  var amDeclarerSide=(g.type!=="saus"&&p===g.declarer)||(g.type==="saus"&&(p===g.declarer||p===g.partner));
+  if(amDeclarerSide){
+    /* Trumpf ziehen, wenn stark */
+    var myTrumps=legal.filter(function(c){return isTrump(c,g);}).sort(function(a,b){return trumpStrength(b,g)-trumpStrength(a,g);});
+    if(myTrumps.length>=4)return myTrumps[Math.min(1,myTrumps.length-1)];
+    var sideSau=legal.filter(function(c){return !isTrump(c,g)&&c.rank==="sau";});
+    if(sideSau.length)return sideSau[0];
+    if(myTrumps.length)return myTrumps[myTrumps.length-1];
+  }else{
+    var sau=legal.filter(function(c){return !isTrump(c,g)&&c.rank==="sau";});
+    if(sau.length&&Math.random()<.8)return sau[0];
+    var lowSuit=legal.filter(function(c){return !isTrump(c,g)&&pts(c)===0;});
+    if(lowSuit.length)return lowSuit[0];
+  }
+  return sorted[0];
+}
+function explainChoice(p,card){
+  var g=S.game,trick=S.trick,hand=S.hands[p];
+  if(trick.length===0){
+    if(g.type==="ramsch")return "Im Ramsch willst du Stiche mit Augen vermeiden – eine wertlose Karte anspielen ist gut.";
+    if(g.type==="saus"&&catOf(card,g)===g.calledSuit&&p===g.declarer)return "Damit „suchst“ du die gerufene "+SUIT_LABEL[g.calledSuit]+"-Sau: Dein Partner muss sie zugeben und ihr erkennt euch.";
+    if(isTrump(card,g))return "Trumpf anspielen zieht den Gegnern die Trümpfe – gut, wenn deine Partei stark ist.";
+    if(card.rank==="sau")return "Eine Sau (11 Augen) in eigener Farbe ist meist sicher – nur Trumpf kann sie stechen.";
+    return "Eine ruhige Karte anspielen und schauen, was passiert.";
+  }
+  var winIdx=trickWinnerIdx(trick,g),winner=trick[winIdx].player;
+  var trickPts=trick.reduce(function(s,t){return s+pts(t.card);},0);
+  var wouldWin=trickWinnerIdx(trick.concat([{player:p,card:card}]),g)===trick.length;
+  var ledCat=catOf(trick[0].card,g);
+  var mustFollow=hand.some(function(c){return catOf(c,g)===ledCat;});
+  var rel=relation(p,winner);
+  if(isCalledSau(card,g))return "Die gerufene Sau muss jetzt fallen – "+SUIT_LABEL[g.calledSuit]+" wurde gesucht. Dein Partner erkennt dich!";
+  if(rel==="mate"&&pts(card)>=10&&!wouldWin)return NAMES[winner]+" (dein Partner) gewinnt den Stich gerade – schmier ihm die "+cardName(card)+" ("+pts(card)+" Augen) dazu!";
+  if(wouldWin&&rel!=="mate")return "Damit gewinnst du den Stich ("+trickPts+" Augen liegen schon drin) – und zwar so günstig wie möglich.";
+  if(!wouldWin&&pts(card)===0)return "Der Stich geht gerade an "+NAMES[winner]+". Wirf eine wertlose Karte ab (0 Augen) und spare deine guten Karten.";
+  if(mustFollow)return "Du musst bedienen ("+(ledCat==="trumpf"?"Trumpfzwang":"Farbzwang "+SUIT_LABEL[ledCat])+"). Diese Karte ist eine gute Wahl dafür.";
+  if(isTrump(card,g))return "Du kannst nicht bedienen, also stichst du mit Trumpf.";
+  return "Eine vernünftige Karte in dieser Lage.";
+}
+
+/* ---------- Spielablauf ---------- */
+function nextTurn(){
+  if(!S||S.phase!=="playing")return;
+  if(S.trick.length===4)return; /* Auswertung läuft */
+  var p=S.turn;
+  render();
+  if(p===0){
+    var legal=legalCards(S.hands[0],S.trick,S.game,0,S.davonGelaufen);
+    var ledText=S.trick.length?("Angespielt: <b>"+cardName(S.trick[0].card)+"</b> von "+NAMES[S.trick[0].player]+". "):"Du spielst an. ";
+    setMsg(ledText+"<b>Du bist dran.</b> "+(trainerOn?"Tippe eine leuchtende Karte an – ich erkläre sie dir, dann spielst du sie.":"Tippe eine leuchtende Karte zum Spielen."));
+    if(legal.length===1&&trainerOn)setMsg(ledText+"<b>Du bist dran.</b> Nur eine Karte geht: <b>"+cardName(legal[0])+"</b>. "+explainChoice(0,legal[0]));
+    return;
+  }
+  later(function(){
+    if(!S||S.phase!=="playing"||S.turn!==p)return;
+    playCard(p,aiChoose(p));
+  },750+Math.random()*450);
+}
+function playCard(p,card){
+  var hand=S.hands[p],idx=hand.findIndex(function(c){return c.id===card.id;});
+  if(idx<0)return;
+  /* Davonlaufen erkennen */
+  var g=S.game;
+  if(g.type==="saus"&&p===g.partner&&S.trick.length&&catOf(S.trick[0].card,g)===g.calledSuit&&!isCalledSau(card,g)){
+    S.davonGelaufen=true;g.partnerKnown=true;
+    addLog(NAMES[p]+" läuft davon (4+ "+SUIT_LABEL[g.calledSuit]+"-Karten) – Partner erkannt!");
+  }
+  hand.splice(idx,1);
+  S.trick.push({player:p,card:card});
+  beep(p===0?520:392,.08);
+  if(g.type==="saus"&&isCalledSau(card,g)&&!g.partnerKnown){
+    g.partnerKnown=true;g.partner=p;
+    addLog("Die "+SUIT_LABEL[g.calledSuit]+"-Sau fällt – "+NAMES[p]+" ist Partner von "+NAMES[g.declarer]+"!");
+    setMsg("🐷 Die <b>"+SUIT_LABEL[g.calledSuit]+"-Sau</b> fällt! <b>"+NAMES[p]+"</b> ist der Partner von <b>"+NAMES[g.declarer]+"</b>.");
+  }
+  selected=null;hintCard=null;
+  if(S.trick.length===4){render();later(finishTrick,1250);}
+  else{S.turn=(p+1)%4;render();later(nextTurn,260);}
+}
+function finishTrick(){
+  if(!S||S.trick.length!==4)return;
+  var g=S.game,winIdx=trickWinnerIdx(S.trick,g),winner=S.trick[winIdx].player;
+  var winCard=S.trick[winIdx].card;
+  var trickPts=S.trick.reduce(function(s,t){return s+pts(t.card);},0);
+  S.eyes[winner]+=trickPts;S.tricksWon[winner]++;
+  var why;
+  if(isTrump(winCard,g))why=cardName(winCard)+" ist der höchste Trumpf im Stich";
+  else why=cardName(winCard)+" ist die höchste "+SUIT_LABEL[winCard.suit]+"-Karte und kein Trumpf lag drin";
+  S.lastTrickText="Stich "+S.trickNo+": "+NAMES[winner]+" gewinnt "+trickPts+" Augen ("+why+").";
+  addLog(S.lastTrickText);
+  setMsg("🏆 <b>"+NAMES[winner]+"</b> gewinnt den Stich: <b>"+trickPts+" Augen</b>. "+(trainerOn?why+".":"")+
+    (S.trickNo<8?" "+NAMES[winner]+" spielt jetzt an.":""));
+  beep(winner===0?784:330,.15);
+  S.trick=[];S.trickNo++;S.leader=winner;S.turn=winner;
+  render();
+  if(S.trickNo>8){later(roundEnd,900);}
+  else later(nextTurn,950);
+}
+function partyOf(p){
+  var g=S.game;
+  if(g.type==="saus")return (p===g.declarer||p===g.partner)?"spieler":"gegner";
+  if(g.type==="ramsch")return "ramsch"+p;
+  return p===g.declarer?"spieler":"gegner";
+}
+function laufendeCount(){
+  var g=S.game;
+  if(g.type==="ramsch")return 0;
+  var partyCards=[];
+  for(var p=0;p<4;p++)if(partyOf(p)==="spieler")partyCards=partyCards.concat(S.initialHands[p]);
+  var trumps=makeDeck().filter(function(c){return isTrump(c,g);})
+    .sort(function(a,b){return trumpStrength(b,g)-trumpStrength(a,g);});
+  var n=0;
+  for(var i=0;i<trumps.length;i++){
+    if(partyCards.some(function(c){return c.id===trumps[i].id;}))n++;else break;
+  }
+  var min=g.type==="wenz"?2:3;
+  return n>=min?n:0;
+}
+function roundEnd(){
+  S.phase="ended";
+  var g=S.game,rows=[],title="",detail="";
+  var delta=[0,0,0,0];
+  if(g.type==="ramsch"){
+    var durch=S.tricksWon.indexOf(8);
+    var winner;
+    if(durch>=0){winner=durch;title="🍂 Durchmarsch! "+NAMES[winner]+" macht alle Stiche";}
+    else{
+      var minEyes=Math.min.apply(null,S.eyes);
+      var cands=[0,1,2,3].filter(function(p){return S.eyes[p]===minEyes;});
+      winner=cands[0];
+      title="🍂 Ramsch: "+NAMES[winner]+" gewinnt mit nur "+minEyes+" Augen";
+      if(cands.length>1)detail="Gleichstand bei "+minEyes+" Augen – "+NAMES[winner]+" gewinnt als Erster in der Reihe.";
+    }
+    var val=durch>=0?2:1;
+    for(var p=0;p<4;p++)delta[p]=p===winner?val*3:-val;
+    detail+=" Im Ramsch zählt: wenig Augen = gut.";
+  }else{
+    var spielerEyes=0,gegnerEyes=0,spielerTricks=0,gegnerTricks=0;
+    for(var q=0;q<4;q++){
+      if(partyOf(q)==="spieler"){spielerEyes+=S.eyes[q];spielerTricks+=S.tricksWon[q];}
+      else{gegnerEyes+=S.eyes[q];gegnerTricks+=S.tricksWon[q];}
+    }
+    var spielerWins=spielerEyes>=61;
+    var loserEyes=spielerWins?gegnerEyes:spielerEyes;
+    var loserTricks=spielerWins?gegnerTricks:spielerTricks;
+    var schneider=loserEyes<=29,schwarz=loserTricks===0;
+    var lauf=laufendeCount();
+    var base=g.type==="saus"?1:2;
+    var value=base+(schneider?1:0)+(schwarz?1:0)+lauf;
+    var gameLabel=g.type==="saus"?"Sauspiel ("+NAMES[g.declarer]+" + "+NAMES[g.partner]+")":
+                  g.type==="wenz"?"Wenz ("+NAMES[g.declarer]+" allein)":"Farbsolo "+SUIT_LABEL[g.trumpSuit]+" ("+NAMES[g.declarer]+" allein)";
+    title=(spielerWins?"✅ Spielerpartei gewinnt":"❌ Gegner gewinnen")+" – "+spielerEyes+" : "+gegnerEyes+" Augen";
+    detail=gameLabel+". Spielerpartei brauchte 61, Gegner 60. "+
+      (schwarz?"Schwarz! Die Verlierer haben keinen Stich. ":schneider?"Schneider! Verlierer nur "+loserEyes+" Augen (unter 30). ":"")+
+      (lauf?lauf+" Laufende. ":"")+"Wert: "+value+" Spielpunkt"+(value>1?"e":"")+
+      " ("+base+" Basis"+(schneider?" +1 Schneider":"")+(schwarz?" +1 Schwarz":"")+(lauf?" +"+lauf+" Laufende":"")+").";
+    for(var r=0;r<4;r++){
+      var inSpieler=partyOf(r)==="spieler";
+      var won=spielerWins===inSpieler;
+      if(g.type==="saus")delta[r]=won?value:-value;
+      else delta[r]=(r===g.declarer)?(won?value*3:-value*3):(won?value:-value);
+    }
+  }
+  for(var s=0;s<4;s++){sessionScore[s]+=delta[s];
+    rows.push("<tr><td>"+NAMES[s]+"</td><td>"+S.eyes[s]+" Augen · "+S.tricksWon[s]+(S.tricksWon[s]===1?" Stich":" Stiche")+"</td><td>"+(delta[s]>0?"+":"")+delta[s]+"</td><td>Σ "+sessionScore[s]+"</td></tr>");}
+  dealer=(dealer+1)%4;
+  $("modalRoot").innerHTML='<div class="modal"><div class="box"><h2>'+title+'</h2><p>'+detail+'</p>'+
+    '<table><tr><th>Spieler</th><th>Runde</th><th>Punkte</th><th>Gesamt</th></tr>'+rows.join("")+'</table>'+
+    '<button class="primary" id="nextRoundBtn">▶ Nächste Runde (Geber: '+NAMES[dealer]+')</button></div></div>';
+  $("nextRoundBtn").onclick=function(){$("modalRoot").innerHTML="";newRound();};
+  render();
+}
+
+/* ---------- Darstellung ---------- */
+function cardHTML(c,opts){
+  opts=opts||{};
+  var g=S?S.game:{type:"saus",trumpSuit:"herz"};
+  var trump=opts.trump!==undefined?opts.trump:isTrump(c,g);
+  return '<span class="rank" style="color:'+SUIT_COLOR[c.suit]+'">'+RANK_LABEL[c.rank]+'</span>'+
+    (trump?'<span class="trumpdot">TRUMPF</span>':"")+
+    '<span class="suitbig">'+suitIcon(c.suit)+'</span>'+
+    '<span class="pts">'+SUIT_LABEL[c.suit]+'<br>'+pts(c)+' Augen</span>';
+}
+function gameLabel(){
+  var g=S.game;
+  if(S.phase==="bidding")return "Ansagen läuft";
+  if(g.type==="saus")return "🐷 Sauspiel · "+NAMES[g.declarer]+" ruft "+(g.calledSuit?SUIT_LABEL[g.calledSuit]+"-Sau":"…")+(g.partnerKnown?" · Partner: "+NAMES[g.partner]:" · Partner geheim");
+  if(g.type==="wenz")return "🎩 Wenz · "+NAMES[g.declarer]+" allein · nur Unter Trumpf";
+  if(g.type==="solo")return "👑 Solo · "+NAMES[g.declarer]+" allein · Trumpf "+SUIT_LABEL[g.trumpSuit];
+  return "🍂 Ramsch · wenigste Augen gewinnen";
+}
+function render(){
+  if(!S)return;
+  var g=S.game;
+  var trumpText=g.type==="wenz"?"nur Unter":SUIT_LABEL[g.trumpSuit||"herz"]+" + Ober/Unter";
+  var eyesText;
+  if(S.phase==="bidding"||S.phase==="call")eyesText="Ziel: 61 Augen (Gegner 60)";
+  else if(g.type==="ramsch")eyesText="Augen: "+NAMES.map(function(n,p){return n+" "+S.eyes[p];}).join(" · ");
+  else if(g.type==="saus"&&!g.partnerKnown)eyesText="Augen je Spieler: "+NAMES.map(function(n,p){return n+" "+S.eyes[p];}).join(" · ");
+  else{
+    var se=0,ge=0;for(var p=0;p<4;p++)(partyOf(p)==="spieler"?se+=S.eyes[p]:ge+=S.eyes[p]);
+    eyesText="Spielerpartei <b>"+se+"</b> : Gegner <b>"+ge+"</b> Augen (Ziel 61 / 60)";
+  }
+  $("status").innerHTML='<span class="chip">'+gameLabel()+' · Trumpf: <b>'+trumpText+'</b></span>'+
+    '<span class="chip">'+eyesText+' · Σ Du <b>'+sessionScore[0]+'</b></span>';
+  $("table").classList.toggle("compact",S.phase==="bidding"||S.phase==="call");
+  [1,2,3].forEach(function(p){
+    var badge="";
+    if(S.phase!=="bidding"){
+      if(p===g.declarer)badge=" · Spieler";
+      else if(g.type==="saus"&&g.partnerKnown&&p===g.partner)badge=" · Partner";
+    }
+    if(p===S.dealer)badge+=" · Geber";
+    var backs="";for(var i=0;i<S.hands[p].length;i++)backs+='<span class="back"></span>';
+    $("opp"+p).innerHTML='<div class="who'+(S.phase==="playing"&&S.turn===p?" dran":"")+'">'+NAMES[p]+badge+'</div>'+
+      '<div class="backs">'+backs+'</div>'+
+      '<div class="meta">'+S.hands[p].length+' Karten · '+S.eyes[p]+' Augen · '+S.tricksWon[p]+(S.tricksWon[p]===1?' Stich':' Stiche')+'</div>';
+  });
+  var trickHtml="";
+  S.trick.forEach(function(t){
+    trickHtml+='<div class="slot s'+t.player+'"><div class="card static" style="width:100%;height:100%">'+cardHTML(t.card)+'</div><span class="lbl">'+NAMES[t.player]+'</span></div>';
+  });
+  $("trick").innerHTML=trickHtml;
+  var ci=$("centerinfo");
+  if(S.phase==="playing"&&S.trick.length){
+    var w=S.trick[trickWinnerIdx(S.trick,g)];
+    var tp=S.trick.reduce(function(s,t){return s+pts(t.card);},0);
+    ci.innerHTML="Stich "+Math.min(S.trickNo,8)+" von 8<br>"+tp+" Augen liegen drin<br>führt: <b>"+NAMES[w.player]+"</b>";
+    ci.style.display="";
+  }else if(S.phase==="playing"){
+    ci.innerHTML="Stich "+Math.min(S.trickNo,8)+" von 8<br>"+NAMES[S.leader]+" spielt an";
+    ci.style.display="";
+  }else ci.style.display="none";
+  renderHand();
+}
+function renderHand(){
+  var handEl=$("hand");
+  var myTurn=S&&S.phase==="playing"&&S.turn===0&&S.trick.length<4;
+  var legal=myTurn?legalCards(S.hands[0],S.trick,S.game,0,S.davonGelaufen):[];
+  handEl.innerHTML=S.hands[0].map(function(c,i){
+    var isLegal=legal.some(function(x){return x.id===c.id;});
+    var cls="card"+(myTurn?(isLegal?" playable":" dim"):"")+(selected===c.id?" sel":"")+(hintCard===c.id?" hint":"");
+    return '<button class="'+cls+'" data-card="'+c.id+'" style="z-index:'+(selected===c.id?20:i)+'" aria-label="'+cardName(c)+', '+pts(c)+' Augen'+(isTrump(c,S.game)?", Trumpf":"")+'">'+cardHTML(c)+'</button>';
+  }).join("");
+  Array.prototype.forEach.call(handEl.querySelectorAll("[data-card]"),function(b){
+    b.onclick=function(){onCardTap(b.getAttribute("data-card"));};
+  });
+}
+function onCardTap(id){
+  var card=S.hands[0].find(function(c){return c.id===id;});
+  if(!card)return;
+  beep(600,.05);
+  if(!(S.phase==="playing"&&S.turn===0)){
+    setMsg("<b>"+cardName(card)+"</b> · "+pts(card)+" Augen · "+(isTrump(card,S.game)?"Trumpf":"Farbe "+SUIT_LABEL[card.suit])+
+      (card.rank==="ober"||card.rank==="unter"?" – Ober und Unter sind (außer Ober beim Wenz) immer Trumpf!":""));
+    return;
+  }
+  var legal=legalCards(S.hands[0],S.trick,S.game,0,S.davonGelaufen);
+  if(!legal.some(function(c){return c.id===id;})){
+    setMsg("🚫 <b>"+cardName(card)+" geht nicht.</b> "+illegalReason(card,S.hands[0],S.trick,S.game,0,S.davonGelaufen));
+    beep(200,.15);return;
+  }
+  if(trainerOn&&selected!==id){
+    selected=id;renderHand();
+    setMsg("<b>"+cardName(card)+"</b> ("+pts(card)+" Augen"+(isTrump(card,S.game)?", Trumpf":"")+"). 🎓 "+explainChoice(0,card)+
+      '<br><button id="playSel" style="background:var(--gold);color:var(--ink);margin-top:7px">▶ Diese Karte spielen</button>');
+    $("playSel").onclick=function(){playCard(0,card);};
+    return;
+  }
+  playCard(0,card);
+}
+
+/* ================= Trainer ================= */
+function miniCard(suit,rank,cap,trump){
+  var c={suit:suit,rank:rank};
+  return '<div><div class="card static mini">'+cardHTML(c,{trump:!!trump})+'</div>'+(cap?'<div class="cap">'+cap+'</div>':"")+'</div>';
+}
+var LESSONS=[
+ {title:"1. Augen zählen",intro:"Jede Karte hat einen Punktewert („Augen“). Sau und Zehn sind die wertvollsten Karten im Spiel.",
+  cards:[["herz","sau"],["gras","zehn"],["eichel","koenig"],["schellen","7"]],
+  q:"Wie viele Augen hat die Gras-Zehn?",opts:["10 Augen","4 Augen","0 Augen"],right:0,
+  why:"Zehn = 10 Augen, Sau = 11, König = 4, Ober = 3, Unter = 2, 9/8/7 = 0. Alle Karten zusammen: 120 Augen."},
+ {title:"2. Trumpf schlägt Farbe",intro:"Im Sauspiel ist Herz Trumpf – und alle Ober und Unter. Selbst die kleinste Trumpfkarte sticht die größte Farbkarte.",
+  cards:[["eichel","sau"],["herz","7"]],
+  q:"Sauspiel: Eichel-Sau wird angespielt, jemand legt Herz-7 dazu. Wer gewinnt den Stich?",opts:["Die Eichel-Sau (11 Augen)","Die Herz-7 (Trumpf)"],right:1,
+  why:"Herz ist Trumpf, und Trumpf schlägt jede Farbe – auch die Sau. Darum sind Sauen in fremden Farben gefährdet, wenn jemand diese Farbe nicht mehr hat und stechen kann."},
+ {title:"3. Ober & Unter sind Trumpf",intro:"Der häufigste Anfängerfehler: Eichel-Ober ist kein „Eichel“, sondern Trumpf! Reihenfolge: Ober vor Unter, Eichel vor Gras vor Herz vor Schellen.",
+  cards:[["gras","ober"],["eichel","ober"],["schellen","unter"],["herz","sau"]],
+  q:"Welcher ist der stärkste Trumpf von allen?",opts:["Gras-Ober","Eichel-Ober","Herz-Sau"],right:1,
+  why:"Eichel-Ober ist der höchste Trumpf, dann Gras-Ober, Herz-Ober, Schellen-Ober, dann die Unter in gleicher Reihenfolge, dann Herz-Sau, Herz-Zehn, Herz-König, Herz-9/8/7."},
+ {title:"4. Farbzwang (Bedienen)",intro:"Wird eine Farbe angespielt, musst du sie zugeben, wenn du sie hast. Ober/Unter zählen dabei nicht als Farbe.",
+  cards:[["gras","koenig"],["gras","9"],["eichel","ober"],["herz","8"]],
+  q:"Angespielt ist Gras-Zehn. Deine Karten oben. Welche darfst du legen?",opts:["Eichel-Ober (Trumpf stechen)","Nur Gras-König oder Gras-9","Herz-8 abwerfen"],right:1,
+  why:"Du hast Gras, also musst du Gras bedienen (Farbzwang). Stechen oder Abwerfen geht nur, wenn du die angespielte Farbe gar nicht hast."},
+ {title:"5. Die Sau rufen",intro:"Im Sauspiel rufst du eine Sau, die du nicht hast – aber du brauchst eine Karte dieser Farbe. Herz-Sau geht nie, Herz ist Trumpf.",
+  cards:[["eichel","zehn"],["eichel","9"],["gras","sau"],["herz","koenig"]],
+  q:"Deine Karten oben. Welche Sau kannst du rufen?",opts:["Gras-Sau","Herz-Sau","Eichel-Sau"],right:2,
+  why:"Eichel-Sau: Du hast Eichel-Karten (Zehn, 9), aber nicht die Sau. Gras-Sau hast du selbst, Herz ist Trumpf. Bonus: Mit der Eichel-Zehn in deiner Hand ist die gerufene Sau bei euch sicher."},
+ {title:"6. Schmieren & Ziel 61",intro:"Gewinnt dein Partner den Stich sicher, leg ihm wertvolle Karten dazu („schmieren“). Ziel der Spielerpartei: 61 Augen, Gegner brauchen nur 60.",
+  cards:[["herz","ober"],["eichel","sau"],["schellen","8"]],
+  q:"Dein Partner führt den Stich mit dem Herz-Ober, du bist Letzter. Was legst du?",opts:["Schellen-8 (0 Augen)","Eichel-Sau (11 Augen) schmieren"],right:1,
+  why:"Der Stich gehört euch sicher – die Sau bringt 11 Augen in euren Stich statt später vielleicht an die Gegner zu gehen. Aber Vorsicht: Nur schmieren, wenn der Partner wirklich sicher führt!"},
+ {title:"7. Wenz – nur Unter Trumpf",intro:"Beim Wenz spielt einer allein, und nur die 4 Unter sind Trumpf. Ober sind normale Farbkarten: Sau > Zehn > König > Ober > 9 > 8 > 7.",
+  cards:[["eichel","ober"],["eichel","koenig"],["schellen","unter"]],
+  q:"Wenz: Eichel-König wird angespielt, du hast Eichel-Ober und Schellen-Unter. Was stimmt?",opts:["Eichel-Ober sticht den König","Du musst Eichel-Ober bedienen – er ist schwächer als der König","Schellen-Unter ist kein Trumpf"],right:1,
+  why:"Beim Wenz ist der Ober eine normale Eichel-Karte und schwächer als der König. Du musst Eichel bedienen. Der Schellen-Unter wäre Trumpf, darf aber erst, wenn du kein Eichel hast."},
+ {title:"8. Schneider",intro:"Nicht nur gewinnen zählt: Bleiben die Verlierer unter 30 Augen, ist es „Schneider“ und gibt einen Extra-Punkt. Kein Stich = „Schwarz“.",
+  cards:[["herz","sau"],["herz","zehn"],["gras","sau"]],
+  q:"Spielerpartei hat 95 Augen, Gegner 25. Was ist das?",opts:["Knapp gewonnen","Schneider – Extra-Punkt","Unentschieden"],right:1,
+  why:"Gegner unter 30 Augen = Schneider (Spielerpartei 91+). Darum lohnt es sich, auch bei sicherem Sieg noch Augen zu sammeln – und als Gegner, wenigstens 30 zu erreichen."}
+];
+var lessonIdx=0,lessonDone={};
+function renderTrainer(){
+  var L=LESSONS[lessonIdx];
+  var doneCount=Object.keys(lessonDone).length;
+  $("trainerPanel").innerHTML=
+    '<h2>🎓 Trainer: Schafkopf lernen</h2>'+
+    '<p>Lektion '+(lessonIdx+1)+' von '+LESSONS.length+' · geschafft: <span id="doneCount">'+doneCount+'</span>/'+LESSONS.length+'</p>'+
+    '<div class="progress"><i style="width:'+(doneCount/LESSONS.length*100)+'%"></i></div>'+
+    '<h3>'+L.title+'</h3><p>'+L.intro+'</p>'+
+    '<div class="cardrow">'+L.cards.map(function(c){return miniCard(c[0],c[1],"",isTrump({suit:c[0],rank:c[1]},{type:lessonIdx===6?"wenz":"saus",trumpSuit:"herz"}));}).join("")+'</div>'+
+    '<p><b>'+L.q+'</b></p>'+
+    '<div class="opts">'+L.opts.map(function(o,i){return '<button data-opt="'+i+'">'+o+'</button>';}).join("")+'</div>'+
+    '<div id="lessonFeedback"></div>'+
+    '<div class="actions"><button class="ghost" id="prevLesson" '+(lessonIdx===0?"disabled":"")+'>← Zurück</button>'+
+    '<button class="primary" id="nextLesson">'+(lessonIdx===LESSONS.length-1?"🎉 Fertig – ab ins Spiel!":"Nächste Lektion →")+'</button></div>'+
+    (doneCount===LESSONS.length?'<div class="feedback good">🏆 Alle Lektionen geschafft! Jetzt im Spiel den <b>💡 Tipp</b>-Knopf nutzen, wenn du unsicher bist – er erklärt jede empfohlene Karte.</div>':"");
+  Array.prototype.forEach.call($("trainerPanel").querySelectorAll("[data-opt]"),function(b){
+    b.onclick=function(){
+      var i=+b.getAttribute("data-opt"),ok=i===L.right;
+      Array.prototype.forEach.call($("trainerPanel").querySelectorAll("[data-opt]"),function(x,j){
+        x.classList.toggle("right",j===L.right);x.classList.toggle("wrong",j===i&&!ok);x.disabled=true;});
+      if(ok)lessonDone[lessonIdx]=true;
+      beep(ok?784:220,.15);
+      $("lessonFeedback").innerHTML='<div class="feedback '+(ok?"good":"bad")+'">'+(ok?"✅ <b>Richtig!</b> ":"❌ <b>Nicht ganz.</b> ")+L.why+'</div>';
+      var dc=$("doneCount");if(dc)dc.textContent=Object.keys(lessonDone).length;
+      var bar=$("trainerPanel").querySelector(".progress i");
+      if(bar)bar.style.width=(Object.keys(lessonDone).length/LESSONS.length*100)+"%";
+    };
+  });
+  $("prevLesson").onclick=function(){if(lessonIdx>0){lessonIdx--;renderTrainer();}};
+  $("nextLesson").onclick=function(){
+    if(lessonIdx<LESSONS.length-1){lessonIdx++;renderTrainer();}
+    else showView("game");
+  };
+}
+
+/* ================= Navigation & Buttons ================= */
+function showView(v){
+  ["game","trainer","rules"].forEach(function(x){
+    $("view-"+x).classList.toggle("hidden",x!==v);
+    $("tab-"+x).classList.toggle("on",x===v);
+  });
+  if(v==="trainer")renderTrainer();
+  window.scrollTo(0,0);
+}
+$("tab-game").onclick=function(){showView("game");};
+$("tab-trainer").onclick=function(){showView("trainer");};
+$("tab-rules").onclick=function(){showView("rules");};
+$("reloadBtn").onclick=function(){location.reload();};
+$("soundBtn").onclick=function(){soundOn=!soundOn;$("soundBtn").textContent=soundOn?"🔊":"🔇";if(soundOn)beep(660,.1);};
+$("trainerToggle").onclick=function(){
+  trainerOn=!trainerOn;selected=null;
+  $("trainerToggle").textContent="🎓 Trainer: "+(trainerOn?"an":"aus");
+  $("trainerToggle").classList.toggle("on",trainerOn);
+  setMsg(trainerOn?"Trainer an: Tippe eine Karte an, ich erkläre sie vor dem Spielen.":"Trainer aus: Karte antippen spielt sie sofort. Der 💡 Tipp geht trotzdem.");
+  renderHand();
+};
+$("newBtn").onclick=function(){
+  clearTimeout(timer);$("modalRoot").innerHTML="";$("actions").innerHTML="";
+  sessionScore=[0,0,0,0];roundNo=0;dealer=3;newRound();
+};
+$("tipBtn").onclick=function(){
+  if(!S||S.phase!=="playing"||S.turn!==0){
+    setMsg("💡 Der Tipp geht, wenn du am Zug bist. "+(S&&S.phase==="bidding"?"Bei der Ansage steht meine Einschätzung zu deinem Blatt oben in der Nachricht.":""));
+    return;
+  }
+  var card=aiChoose(0);
+  hintCard=card.id;selected=card.id;renderHand();
+  setMsg("💡 <b>Tipp: "+cardName(card)+"</b> ("+pts(card)+" Augen"+(isTrump(card,S.game)?", Trumpf":"")+"). "+explainChoice(0,card)+
+    '<br><button id="playHint" style="background:var(--gold);color:var(--ink);margin-top:7px">▶ Tipp spielen</button>');
+  $("playHint").onclick=function(){playCard(0,card);};
+};
+/* Trumpf-Reihe in den Regeln */
+(function(){
+  var g={type:"saus",trumpSuit:"herz"};
+  var trumps=makeDeck().filter(function(c){return isTrump(c,g);})
+    .sort(function(a,b){return trumpStrength(b,g)-trumpStrength(a,g);});
+  $("trumpRow").innerHTML=trumps.map(function(c,i){
+    return miniCard(c.suit,c.rank,(i+1)+". "+cardName(c),true);
+  }).join("");
+})();
+newRound();
+</script>
+</body>
+</html>
