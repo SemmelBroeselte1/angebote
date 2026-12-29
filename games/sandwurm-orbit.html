@@ -169,9 +169,53 @@
   .dot.rock { background: #9b7b5a; border-radius: 40% 55% 45% 60%; }
   .dot.warn { background: transparent; border-top: 3px dashed #ff6b4a; width: 18px; height: 0; }
 
-  /* Schwierigkeit: 4 Knöpfe nebeneinander */
-  .diffLabel { font-size: 12px; font-weight: 900; color: #f0c98a; letter-spacing: .05em; margin: 12px 0 6px; }
-  .diffRow { display: flex; gap: 6px; }
+  /* Modus + Schwierigkeit */
+  .diffLabel { font-size: 12px; font-weight: 900; color: #f0c98a; letter-spacing: .05em; margin: 10px 0 5px; }
+  .diffRow, .modeRow { display: flex; gap: 6px; }
+  .modeBtn {
+    flex: 1;
+    min-height: 48px;
+    border-radius: 13px;
+    border: 2px solid rgba(255, 205, 130, .4);
+    background: rgba(255, 220, 170, .08);
+    color: #ffe9c4;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 900;
+    cursor: pointer;
+    padding: 4px 2px;
+    line-height: 1.2;
+  }
+  .modeBtn small { display: block; font-size: 10.5px; font-weight: 700; color: #f0c98a; }
+  .modeBtn.active {
+    background: linear-gradient(180deg, #53e6cf, #149e8c);
+    border-color: #b8fff2;
+    color: #04332c;
+    box-shadow: 0 3px 0 #0b6e60;
+  }
+  .modeBtn.active small { color: #0b554a; }
+  .modeBtn:active { transform: translateY(2px); }
+  .panelNote { font-size: 11px !important; color: #d9b57c !important; margin: 4px 0 0 !important; }
+
+  /* Aktive Power-ups: kompakte Chips mit Restzeit */
+  #powerHud {
+    position: absolute; top: 64px; left: 10px;
+    display: flex; flex-direction: column; gap: 5px;
+    z-index: 5; pointer-events: none;
+  }
+  .powerChip {
+    background: rgba(43, 24, 8, .78);
+    border: 1.5px solid rgba(255, 205, 130, .55);
+    border-radius: 11px;
+    padding: 4px 9px 6px;
+    font-size: 12.5px; font-weight: 900; color: #fff3df;
+    white-space: nowrap;
+    backdrop-filter: blur(3px);
+    min-width: 128px;
+  }
+  .powerChip b { float: right; margin-left: 10px; color: #8ff3e2; }
+  .powerBar { height: 4px; border-radius: 2px; background: rgba(255,255,255,.22); margin-top: 4px; overflow: hidden; clear: both; }
+  .powerBar i { display: block; height: 100%; width: 100%; border-radius: 2px; transform-origin: left center; }
   .diffBtn {
     flex: 1;
     min-height: 46px;
@@ -238,6 +282,8 @@
     </div>
   </div>
 
+  <div id="powerHud" aria-live="polite"></div>
+
   <div id="shapeToast">⭕ Arena: Kreis</div>
 
   <div id="laneBar" aria-label="Bahnauswahl: vier Bahnen vom Felsen zur Wand">
@@ -251,13 +297,16 @@
   <div class="overlay" id="startScreen">
     <div class="panel">
       <h1>🪱 SANDWURM ORBIT</h1>
-      <p><b>Tippen</b> wechselt die Bahn – erst zum Felsen, dann wieder zur Wand (Ping-Pong). Oder unten eine der <b>4 Bahnen</b> direkt antippen.</p>
-      <p style="font-size:13px;color:#f0c98a">Die Arena formt sich langsam um: ⭕ Kreis · 🥚 Ei · 〰️ Welle · ⬛ Viereck · Ellipse</p>
+      <p id="startDesc"><b>Tippen</b> wechselt die Bahn – erst zum Felsen, dann wieder zur Wand (Ping-Pong). Oder unten eine der <b>4 Bahnen</b> direkt antippen.</p>
+      <p id="startSub" style="font-size:13px;color:#f0c98a">Die Arena formt sich langsam um: ⭕ Kreis · 🥚 Ei · 〰️ Welle · ⬛ Viereck · Ellipse</p>
       <div class="legend">
         <span><i class="dot crystal"></i>Kristalle = Combo</span>
         <span><i class="dot rock"></i>Ausweichen!</span>
         <span><i class="dot warn"></i>Warnlinie</span>
+        <span>🛡️ Schild · 🧲 Magnet · 🐌 Zeitlupe · ⭐ ×2 · 🚀 Turbo</span>
       </div>
+      <div class="diffLabel">MODUS</div>
+      <div class="modeRow"></div>
       <div class="diffLabel">SCHWIERIGKEIT</div>
       <div class="diffRow"></div>
       <button class="bigBtn" id="startBtn">▶ Losgraben!</button>
@@ -273,6 +322,8 @@
         <div><b id="finalCrystals">0</b>Kristalle</div>
         <div><b id="finalNear">0</b>Near Miss</div>
       </div>
+      <div class="diffLabel">MODUS</div>
+      <div class="modeRow"></div>
       <div class="diffLabel">SCHWIERIGKEIT</div>
       <div class="diffRow"></div>
       <button class="bigBtn" id="restartBtn">↻ Nochmal!</button>
@@ -282,6 +333,9 @@
   <div class="overlay hidden" id="pauseScreen">
     <div class="panel">
       <h2>⏸ Pause</h2>
+      <div class="diffLabel">MODUS</div>
+      <div class="modeRow"></div>
+      <p class="panelNote">Moduswechsel startet eine neue Runde.</p>
       <div class="diffLabel">SCHWIERIGKEIT</div>
       <div class="diffRow"></div>
       <button class="bigBtn" id="resumeBtn">▶ Weiter</button>
@@ -292,10 +346,20 @@
 <script>
 "use strict";
 /* ================= Sandwurm Orbit =================
-   4 Bahnen, Tippen = Ping-Pong nach innen/außen (oder Bahn direkt wählen).
-   Arena morph langsam zwischen Kreis, Ellipse, Ei, Welle und
-   abgerundetem Viereck. Alles in Polarkoordinaten (Winkel, Bahnradius),
-   die Form skaliert nur die Darstellung -> Kollisionen bleiben fair.   */
+   4 Bahnen, Tippen = Ping-Pong (oder Bahn direkt wählen). Zwei Modi:
+   - Rund: Arena morph langsam zwischen Kreis, Ellipse, Ei, Welle und
+     abgerundetem Viereck (Polarkoordinaten Winkel/Bahnradius).
+   - Endlos: geradeaus nach oben, Strecke kurvt sanft links/rechts,
+     4 Bahnen quer (Streckenposition/Querposition).
+   Beide teilen sich dieselbe Logik über pointAt(pos, lat): pos = Winkel
+   bzw. Strecke, lat = Bahnradius bzw. Querlage. Power-ups in beiden Modi. */
+
+var modeKey = "rund";   // rund | endlos (gespeichert)
+try {
+  var savedMode = localStorage.getItem("sandwurm-orbit-mode");
+  if (savedMode === "rund" || savedMode === "endlos") modeKey = savedMode;
+} catch (e) {}
+function isEndless() { return modeKey === "endlos"; }
 
 var wrap = document.getElementById("wrap");
 var canvas = document.getElementById("game");
@@ -317,9 +381,15 @@ function resize() {
   canvas.height = Math.round(H * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   CX = W / 2;
-  CY = H / 2 + Math.min(20, H * 0.025);
-  R = Math.min(W, H) / 2 * 0.965;
-  if (H > W) R = Math.min(W / 2 * 0.975, H * 0.435);
+  if (isEndless()) {
+    /* R = Quer-Maßstab der Strecke, CY = feste Wurmhöhe, Welt scrollt */
+    R = Math.max(240, Math.min(480, Math.min(W * 0.9, H * 0.62)));
+    CY = H * 0.66;
+  } else {
+    CY = H / 2 + Math.min(20, H * 0.025);
+    R = Math.min(W, H) / 2 * 0.965;
+    if (H > W) R = Math.min(W / 2 * 0.975, H * 0.435);
+  }
 }
 window.addEventListener("resize", resize);
 
@@ -356,11 +426,37 @@ function polar(a, r) {
   var d = r * R * shapeScale(a);
   return { x: CX + Math.cos(a) * d, y: CY + Math.sin(a) * d };
 }
+
+/* ---------- Endlos-Strecke: sanfte Kurven links/rechts ---------- */
+var LANE_CENTER = 0.6675;   // Mitte der 4 Bahnen (Querlage 0)
+var FWD = 0.62;             // Bildschirm-Vorwärtsmaß pro Strecken-Einheit (× R)
+function curveX(s) {
+  return R * (0.16 * Math.sin(s * 0.62 - 0.6) + 0.05 * Math.sin(s * 1.3 + 2.0));
+}
+function curveDX(s) {
+  return R * (0.16 * 0.62 * Math.cos(s * 0.62 - 0.6) + 0.05 * 1.3 * Math.cos(s * 1.3 + 2.0));
+}
+/* Einheitliche Position: Rund = polar(Winkel, Radius),
+   Endlos = Strecke s (vorwärts = oben), Querlage lat (links..rechts) */
+function pointAt(pos, lat) {
+  if (!isEndless()) return polar(pos, lat);
+  return {
+    x: CX + curveX(pos) + (lat - LANE_CENTER) * R,
+    y: CY - (pos - angle) * R * FWD
+  };
+}
 function tangentAt(a, r) {
+  if (isEndless()) {
+    var p = pointAt(a, r);
+    var dx = curveDX(a), dy = -R * FWD;
+    var len = Math.sqrt(dx * dx + dy * dy) || 1;
+    var fx = dx / len, fy = dy / len;
+    return { fx: fx, fy: fy, rx: -fy, ry: fx, x: p.x, y: p.y };  // r = nach rechts
+  }
   var p1 = polar(a + 0.02, r), p2 = polar(a - 0.02, r);
-  var dx = p1.x - p2.x, dy = p1.y - p2.y, len = Math.sqrt(dx * dx + dy * dy) || 1;
-  var p = polar(a, r), rx = p.x - CX, ry = p.y - CY, rl = Math.sqrt(rx * rx + ry * ry) || 1;
-  return { fx: dx / len, fy: dy / len, rx: rx / rl, ry: ry / rl, x: p.x, y: p.y };
+  var ddx = p1.x - p2.x, ddy = p1.y - p2.y, llen = Math.sqrt(ddx * ddx + ddy * ddy) || 1;
+  var pp = polar(a, r), rx = pp.x - CX, ry = pp.y - CY, rl = Math.sqrt(rx * rx + ry * ry) || 1;
+  return { fx: ddx / llen, fy: ddy / llen, rx: rx / rl, ry: ry / rl, x: pp.x, y: pp.y };
 }
 
 var shapeToast = document.getElementById("shapeToast");
@@ -372,6 +468,10 @@ function showShapeToast() {
   toastTimer = 2.6;
 }
 function updateShape(dt) {
+  if (isEndless()) {
+    if (toastTimer > 0) { toastTimer -= dt; if (toastTimer <= 0) shapeToast.classList.remove("on"); }
+    return;
+  }
   shapeRot += dt * 0.018;                       // Form dreht sich ganz langsam mit
   if (toastTimer > 0) {
     toastTimer -= dt;
@@ -406,15 +506,24 @@ try {
 } catch (e) {}
 function diff() { return DIFFS[diffKey]; }
 
-var bests = { leicht: 0, mittel: 0, schwer: 0, extrem: 0 };
+/* Rekord pro Modus + Schwierigkeit (Rund behält die alten Schlüssel) */
+var bests = {
+  rund:   { leicht: 0, mittel: 0, schwer: 0, extrem: 0 },
+  endlos: { leicht: 0, mittel: 0, schwer: 0, extrem: 0 }
+};
 try {
   for (var bi = 0; bi < DIFF_ORDER.length; bi++) {
-    bests[DIFF_ORDER[bi]] = parseInt(localStorage.getItem("sandwurm-orbit-best-" + DIFF_ORDER[bi]) || "0", 10) || 0;
+    bests.rund[DIFF_ORDER[bi]] = parseInt(localStorage.getItem("sandwurm-orbit-best-" + DIFF_ORDER[bi]) || "0", 10) || 0;
+    bests.endlos[DIFF_ORDER[bi]] = parseInt(localStorage.getItem("sandwurm-orbit-best-endlos-" + DIFF_ORDER[bi]) || "0", 10) || 0;
   }
-  if (!bests.mittel) bests.mittel = parseInt(localStorage.getItem("sandwurm-orbit-best") || "0", 10) || 0;
+  if (!bests.rund.mittel) bests.rund.mittel = parseInt(localStorage.getItem("sandwurm-orbit-best") || "0", 10) || 0;
 } catch (e) {}
+function best() { return bests[modeKey][diffKey]; }
 function saveBest() {
-  try { localStorage.setItem("sandwurm-orbit-best-" + diffKey, String(bests[diffKey])); } catch (e) {}
+  try {
+    var key = isEndless() ? "sandwurm-orbit-best-endlos-" + diffKey : "sandwurm-orbit-best-" + diffKey;
+    localStorage.setItem(key, String(bests[modeKey][diffKey]));
+  } catch (e) {}
 }
 
 /* ---------- Deko (fester Seed) ---------- */
@@ -456,6 +565,21 @@ var COMBO_TIME = 4.5;
 var trail = [];
 var obstacles = [], crystals = [], particles = [], floaters = [], ambient = [];
 var spawnTimer = 1.4, crystalTimer = 0.8;
+
+/* ---------- Power-ups (beide Modi) ---------- */
+var POWER_TYPES = {
+  shield: { icon: "🛡️", name: "Schild",        dur: 15, color: "#7ec8ff", pitch: 523 },
+  magnet: { icon: "🧲", name: "Magnet",        dur: 8,  color: "#ff8fb3", pitch: 587 },
+  slow:   { icon: "🐌", name: "Zeitlupe",      dur: 7,  color: "#9fd8ff", pitch: 440 },
+  double: { icon: "⭐", name: "Doppel-Punkte", dur: 10, color: "#ffd23e", pitch: 659 },
+  turbo:  { icon: "🚀", name: "Turbo-Punkte",  dur: 6,  color: "#ff9a3e", pitch: 784 }
+};
+var POWER_ORDER = ["shield", "magnet", "slow", "double", "turbo"];
+var powerups = [];
+var activePowers = { shield: 0, magnet: 0, slow: 0, double: 0, turbo: 0 };
+var powerTimer = 6.5, invulnT = 0;
+function pointsMult() { return (activePowers.double > 0 ? 2 : 1) * (activePowers.turbo > 0 ? 3 : 1); }
+function speedFactor() { return (activePowers.slow > 0 ? 0.55 : 1) * (activePowers.turbo > 0 ? 1.4 : 1); }
 var shake = 0, deathAt = 0, overShown = false, rockNearCooldown = 0;
 var dashOffset = 0, time = 0;
 
@@ -465,6 +589,8 @@ for (var ai = 0; ai < 75; ai++) {
 
 function comboMult() { return Math.min(8, 1 + Math.floor(comboChain / 3)); }
 function normAngle(a) { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; }
+/* Positionsdifferenz: Rund gewickelt, Endlos roh (Strecke wächst endlos) */
+function posDiff(a) { return isEndless() ? a : normAngle(a); }
 
 /* ---------- Audio ---------- */
 var audioCtx = null, masterGain = null, noiseBuf = null, soundOn = true;
@@ -517,6 +643,18 @@ var sfx = {
   },
   near: function () { noiseHit(0.28, "highpass", 700, 2600, 0.2); tone(940, 0.14, "triangle", 0.14, 1320); },
   warn: function () { tone(440, 0.1, "square", 0.05); tone(440, 0.1, "square", 0.05, null, 0.14); },
+  power: function (type) {
+    var base = POWER_TYPES[type].pitch;
+    tone(base, 0.13, "triangle", 0.22);
+    tone(base * 1.25, 0.13, "triangle", 0.22, null, 0.09);
+    tone(base * 1.5, 0.24, "triangle", 0.24, null, 0.18);
+    noiseHit(0.3, "highpass", 1200, 3200, 0.12);
+  },
+  shieldBreak: function () {
+    noiseHit(0.35, "bandpass", 2400, 500, 0.4);
+    tone(880, 0.3, "sine", 0.2, 220);
+    tone(1320, 0.22, "triangle", 0.14, 440, 0.05);
+  },
   start: function () { tone(392, 0.14, "triangle", 0.2); tone(523, 0.14, "triangle", 0.2, null, 0.1); tone(659, 0.22, "triangle", 0.22, null, 0.2); },
   over: function () {
     noiseHit(0.5, "lowpass", 1400, 120, 0.5);
@@ -536,10 +674,41 @@ var nextDirEl = document.getElementById("nextDir");
 var laneDots = document.querySelectorAll(".laneDot");
 var lastShownScore = -1, lastShownBest = -1, lastShownCombo = -1;
 
+/* Power-up-Chips: aktiv + Restzeit (Sekunden + Balken) */
+var powerHud = document.getElementById("powerHud");
+var powerChips = {};
+function syncPowerHUD() {
+  for (var i = 0; i < POWER_ORDER.length; i++) {
+    var key = POWER_ORDER[i], t = POWER_TYPES[key];
+    if (activePowers[key] > 0 && !powerChips[key]) {
+      var chip = document.createElement("div");
+      chip.className = "powerChip";
+      chip.style.borderColor = t.color;
+      chip.innerHTML = t.icon + " " + t.name + (key === "shield" ? " ×1" : "") +
+        "<b></b><div class='powerBar'><i style='background:" + t.color + "'></i></div>";
+      powerHud.appendChild(chip);
+      powerChips[key] = { el: chip, sec: chip.querySelector("b"), bar: chip.querySelector("i"), lastSec: -1 };
+    } else if (activePowers[key] <= 0 && powerChips[key]) {
+      powerHud.removeChild(powerChips[key].el);
+      delete powerChips[key];
+    }
+  }
+  tickPowerHUD();
+}
+function tickPowerHUD() {
+  for (var key in powerChips) {
+    var c = powerChips[key];
+    var sec = Math.ceil(activePowers[key]);
+    if (sec !== c.lastSec) { c.sec.textContent = sec + "s"; c.lastSec = sec; }
+    c.bar.style.transform = "scaleX(" + Math.max(0, Math.min(1, activePowers[key] / POWER_TYPES[key].dur)) + ")";
+  }
+}
+
 function updateHUD() {
+  tickPowerHUD();
   var s = Math.floor(score);
   if (s !== lastShownScore) { scoreVal.textContent = s; lastShownScore = s; }
-  var b = Math.max(bests[diffKey], s);
+  var b = Math.max(best(), s);
   if (b !== lastShownBest) { bestVal.textContent = b; lastShownBest = b; }
   var m = comboMult();
   if (comboChain > 0) {
@@ -555,14 +724,18 @@ function updateLaneUI() {
   for (var i = 0; i < laneDots.length; i++) {
     laneDots[i].classList.toggle("active", i === laneIndex);
   }
-  nextDirEl.innerHTML = laneDir < 0 ? "👆 <b>zum Felsen</b>" : "👆 <b>zur Wand</b>";
+  if (isEndless()) {
+    nextDirEl.innerHTML = laneDir < 0 ? "👆 <b>nach links</b>" : "👆 <b>nach rechts</b>";
+  } else {
+    nextDirEl.innerHTML = laneDir < 0 ? "👆 <b>zum Felsen</b>" : "👆 <b>zur Wand</b>";
+  }
 }
 function syncDiffUI() {
   var btns = document.querySelectorAll(".diffBtn");
   for (var i = 0; i < btns.length; i++) {
     btns[i].classList.toggle("active", btns[i].getAttribute("data-diff") === diffKey);
   }
-  diffVal.textContent = diff().label;
+  diffVal.textContent = (isEndless() ? "Endlos" : "Rund") + " · " + diff().label;
   lastShownBest = -1;
   updateHUD();
 }
@@ -589,9 +762,76 @@ function setDifficulty(key) {
   }
 })();
 
+/* ---------- Moduswahl: Rund / Endlos gerade mit Kurven (gespeichert) ---------- */
+var MODES = {
+  rund:   { label: "Rund",   icon: "⭕", hint: "Arena-Formen" },
+  endlos: { label: "Endlos", icon: "〰️", hint: "gerade + Kurven" }
+};
+function syncModeUI() {
+  var btns = document.querySelectorAll(".modeBtn");
+  for (var i = 0; i < btns.length; i++) {
+    btns[i].classList.toggle("active", btns[i].getAttribute("data-mode") === modeKey);
+  }
+  var desc = document.getElementById("startDesc");
+  var sub = document.getElementById("startSub");
+  if (isEndless()) {
+    desc.innerHTML = "<b>Tippen</b> wechselt die Bahn – erst nach links, dann wieder nach rechts (Ping-Pong). Oder unten eine der <b>4 Bahnen</b> direkt antippen.";
+    sub.textContent = "Endlos geradeaus nach oben – die Strecke kurvt sanft links und rechts. ⬆️ Wie weit schaffst du es?";
+    canvas.setAttribute("aria-label", "Sandwurm Orbit Endlos-Modus: Der Sandwurm gräbt endlos nach oben auf vier Bahnen, die Strecke kurvt sanft links und rechts. Tippen wechselt die Bahn.");
+  } else {
+    desc.innerHTML = "<b>Tippen</b> wechselt die Bahn – erst zum Felsen, dann wieder zur Wand (Ping-Pong). Oder unten eine der <b>4 Bahnen</b> direkt antippen.";
+    sub.textContent = "Die Arena formt sich langsam um: ⭕ Kreis · 🥚 Ei · 〰️ Welle · ⬛ Viereck · Ellipse";
+    canvas.setAttribute("aria-label", "Sandwurm Orbit Spielfeld: Ein Sandwurm gräbt auf vier Bahnen um einen Felsen. Tippen wechselt die Bahn nach innen oder außen, die Arena ändert langsam ihre Form.");
+  }
+  var laneNames = isEndless()
+    ? ["Bahn 1, ganz links", "Bahn 2", "Bahn 3", "Bahn 4, ganz rechts"]
+    : ["Bahn 1, ganz innen am Felsen", "Bahn 2", "Bahn 3", "Bahn 4, ganz außen an der Wand"];
+  for (i = 0; i < laneDots.length; i++) laneDots[i].setAttribute("aria-label", laneNames[i]);
+  document.getElementById("laneBar").setAttribute("aria-label",
+    isEndless() ? "Bahnauswahl: vier Bahnen von links nach rechts" : "Bahnauswahl: vier Bahnen vom Felsen zur Wand");
+  syncDiffUI();   // Rekord + Modusname im HUD
+  updateLaneUI();
+}
+function setMode(key) {
+  if (!MODES[key] || key === modeKey) { syncModeUI(); return; }
+  modeKey = key;
+  try { localStorage.setItem("sandwurm-orbit-mode", key); } catch (e) {}
+  resize();
+  shapeToast.classList.remove("on");
+  toastTimer = 0;
+  /* Vorschau/Runde sauber im neuen Modus aufsetzen */
+  obstacles = []; crystals = []; powerups = []; particles = []; floaters = [];
+  for (var pk in activePowers) activePowers[pk] = 0;
+  invulnT = 0;
+  syncPowerHUD();
+  angle = isEndless() ? 0 : -Math.PI / 2;
+  laneIndex = 2; laneDir = -1;
+  radius = LANES[2]; radiusVel = 0; targetLane = LANES[2];
+  resetTrail();
+  syncModeUI();
+  if (state === "playing" || state === "paused") startGame();
+  else updateHUD();
+}
+(function buildModeRows() {
+  var rows = document.querySelectorAll(".modeRow");
+  var order = ["rund", "endlos"];
+  for (var r = 0; r < rows.length; r++) {
+    for (var i = 0; i < order.length; i++) {
+      (function (key) {
+        var b = document.createElement("button");
+        b.className = "modeBtn";
+        b.setAttribute("data-mode", key);
+        b.innerHTML = MODES[key].icon + " " + MODES[key].label + "<small>" + MODES[key].hint + "</small>";
+        b.addEventListener("click", function () { initAudio(); setMode(key); tone(620, 0.1, "triangle", 0.15); b.blur(); });
+        rows[r].appendChild(b);
+      })(order[i]);
+    }
+  }
+})();
+
 /* ---------- Partikel / Staub ---------- */
 function burst(a, r, count, colors, power, size, life) {
-  var p = polar(a, r);
+  var p = pointAt(a, r);
   for (var i = 0; i < count; i++) {
     if (particles.length > 340) return;
     var dir = Math.random() * Math.PI * 2;
@@ -607,7 +847,7 @@ function burst(a, r, count, colors, power, size, life) {
   }
 }
 function dustCloud(a, r) {
-  var p = polar(a, r);
+  var p = pointAt(a, r);
   var tg = tangentAt(a, r);
   for (var i = 0; i < 13; i++) {
     if (particles.length > 340) return;
@@ -627,7 +867,7 @@ function dustCloud(a, r) {
   burst(a, r, 9, ["#f2d5a0", "#d9a961", "#b57e35"], 0.8, 0.011, 0.5);
 }
 function addFloater(a, r, text, color, big) {
-  var p = polar(a, r);
+  var p = pointAt(a, r);
   floaters.push({ x: (p.x - CX) / R, y: (p.y - CY) / R, text: text, color: color, life: 0, maxLife: 1.15, big: !!big });
 }
 
@@ -636,11 +876,21 @@ function laneFreeAt(a, laneIdx) {
   var nearCount2 = 0;
   for (var i = 0; i < obstacles.length; i++) {
     var o = obstacles[i];
-    var d = Math.abs(normAngle(o.a - a));
+    var d = Math.abs(posDiff(o.a - a));
     if (o.laneIdx === laneIdx && d < 0.42) return false;
     if (d < 0.55) nearCount2++;
   }
   return nearCount2 < 2;   // höchstens 2 Bahnen an einer Stelle blockiert
+}
+/* Wie weit voraus gespawnt wird. Endlos: mindestens bis über den oberen
+   Bildrand und immer so weit, dass Warnzeit + Reaktionszeit bleibt
+   (auch bei Turbo); die Warnung erscheint dann oben am Bildrand. */
+function visibleAhead() { return (CY + 70) / (R * FWD); }
+function spawnAhead(type) {
+  if (!isEndless()) return (type === "worm" ? 2.95 : 2.5) + Math.random() * 0.5;
+  var warn = diff().warn * (type === "worm" ? 1.2 : 1);
+  var effSpeed = speed * Math.max(1, speedFactor());
+  return Math.min(4.4, Math.max(visibleAhead(), effSpeed * (warn + 1.05))) + Math.random() * 0.35;
 }
 function spawnObstacle() {
   var d = diff();
@@ -650,7 +900,7 @@ function spawnObstacle() {
   if (elapsed > d.wormAt && roll < d.wormCh && !enemyAlive) type = "worm";
   else if (elapsed > d.rootAt && roll < d.wormCh + d.rootCh) type = "root";
 
-  var a = angle + (type === "worm" ? 2.95 : 2.5) + Math.random() * 0.5;
+  var a = angle + spawnAhead(type);
   var order = [0, 1, 2, 3].sort(function () { return Math.random() - 0.5; });
   var laneIdx = -1;
   for (var i = 0; i < 4; i++) if (laneFreeAt(a, order[i])) { laneIdx = order[i]; break; }
@@ -660,7 +910,7 @@ function spawnObstacle() {
     type: type, a: a, laneIdx: laneIdx, lane: LANES[laneIdx],
     state: "warn", warnT: d.warn * (type === "worm" ? 1.2 : 1),
     seed: Math.random() * 100,
-    passed: false, prevDiff: normAngle(angle - a),
+    passed: false, prevDiff: posDiff(angle - a),
     hitR: type === "root" ? 0.078 : 0.072,
     halfW: type === "root" ? 0.115 : 0.105
   });
@@ -669,31 +919,52 @@ function spawnObstacle() {
 function spawnCrystals() {
   var laneIdx = (Math.random() * 4) | 0;
   var lane = LANES[laneIdx];
-  var startA = angle + 1.7 + Math.random() * 1.2;
+  var startA = angle + (isEndless() ? visibleAhead() * 0.72 + Math.random() * 0.8
+                                    : 1.7 + Math.random() * 1.2);
   var n = 3 + ((Math.random() * 3) | 0);
   for (var i = 0; i < n; i++) {
     var a = startA + i * 0.17;
     var blocked = obstacles.some(function (o) {
-      return o.laneIdx === laneIdx && Math.abs(normAngle(o.a - a)) < 0.3;
+      return o.laneIdx === laneIdx && Math.abs(posDiff(o.a - a)) < 0.3;
     });
     if (!blocked) crystals.push({ a: a, lane: lane, ph: Math.random() * 6.28 });
+  }
+}
+function spawnPowerup() {
+  var type = POWER_ORDER[(Math.random() * POWER_ORDER.length) | 0];
+  var a = angle + (isEndless() ? Math.max(1.6, visibleAhead() * 0.85) + Math.random() * 0.5
+                               : 2.1 + Math.random() * 0.9);
+  var order = [0, 1, 2, 3].sort(function () { return Math.random() - 0.5; });
+  for (var i = 0; i < 4; i++) {
+    var laneIdx = order[i];
+    var blocked = obstacles.some(function (o) {
+      return o.laneIdx === laneIdx && Math.abs(posDiff(o.a - a)) < 0.4;
+    });
+    if (!blocked) {
+      powerups.push({ type: type, a: a, laneIdx: laneIdx, lane: LANES[laneIdx], ph: Math.random() * 6.28 });
+      return;
+    }
   }
 }
 
 /* ---------- Steuerung ---------- */
 function resetTrail() {
   trail = [];
-  for (var i = 90; i >= 0; i--) trail.push({ a: angle - i * 0.016, r: radius });
+  var step = isEndless() ? 0.02 : 0.016;
+  for (var i = 90; i >= 0; i--) trail.push({ a: angle - i * step, r: radius });
 }
 function startGame() {
-  angle = -Math.PI / 2;
+  angle = isEndless() ? 0 : -Math.PI / 2;
   laneIndex = 2; laneDir = -1;
   radius = LANES[2]; radiusVel = 0; targetLane = LANES[2];
   speed = diff().speed; elapsed = 0;
   score = 0; crystalsGot = 0; nearCount = 0; switches = 0;
   comboChain = 0; comboTimer = 0;
-  obstacles = []; crystals = []; particles = []; floaters = [];
-  spawnTimer = 1.6; crystalTimer = 0.7;
+  obstacles = []; crystals = []; powerups = []; particles = []; floaters = [];
+  for (var pk in activePowers) activePowers[pk] = 0;
+  invulnT = 0;
+  syncPowerHUD();
+  spawnTimer = 1.6; crystalTimer = 0.7; powerTimer = 6.5;
   shake = 0; rockNearCooldown = 0; overShown = false;
   resetTrail();
   state = "playing";
@@ -739,8 +1010,8 @@ function gameOver() {
   dustCloud(angle, radius);
   sfx.over();
   var s = Math.floor(score);
-  var isRecord = s > bests[diffKey];
-  if (isRecord) { bests[diffKey] = s; saveBest(); }
+  var isRecord = s > best();
+  if (isRecord) { bests[modeKey][diffKey] = s; saveBest(); }
   document.getElementById("finalScore").textContent = s;
   document.getElementById("finalCrystals").textContent = crystalsGot;
   document.getElementById("finalNear").textContent = nearCount;
@@ -842,10 +1113,11 @@ function update(dt) {
   if (shake > 0) shake = Math.max(0, shake - dt * 0.06);
 
   if (state === "start") {
-    angle += 0.45 * dt / Math.max(0.7, shapeScale(angle));
+    angle += isEndless() ? 0.5 * dt : 0.45 * dt / Math.max(0.7, shapeScale(angle));
+    dashOffset -= dt * R * 0.4;
     radius += (LANES[2] - radius) * Math.min(1, dt * 2);
     trail.push({ a: angle, r: radius });
-    if (trail.length > 220) trail.shift();
+    while (trail.length > 2 && angle - trail[0].a > 1.9) trail.shift();
     return;
   }
   if (state === "over") {
@@ -858,32 +1130,53 @@ function update(dt) {
   if (state !== "playing") return;
 
   var d = diff();
-  elapsed += dt;
+  /* Power-up-Zeiten laufen in Echtzeit; Zeitlupe verlangsamt die Welt,
+     Turbo beschleunigt sie (Bahnwechsel bleibt immer flott). */
+  var powerChanged = false;
+  for (var pk in activePowers) {
+    if (activePowers[pk] > 0) {
+      activePowers[pk] -= dt;
+      if (activePowers[pk] <= 0) { activePowers[pk] = 0; powerChanged = true; }
+    }
+  }
+  if (powerChanged) syncPowerHUD();
+  if (invulnT > 0) invulnT -= dt;
+  var gdt = dt * (activePowers.slow > 0 ? 0.55 : 1);   // Welt-Zeit
+
+  elapsed += gdt;
   speed = d.speed + Math.min(d.gain, elapsed * 0.0125 * d.speed);
-  /* Winkeltempo an Form anpassen: lineares Tempo bleibt überall gleich (fair) */
-  angle += speed * dt / Math.max(0.7, shapeScale(angle));
-  dashOffset -= speed * dt * radius * R;
-  score += dt * speed * 6 * d.scoreMult;
+  var effSpeed = speed * speedFactor();
+  if (isEndless()) {
+    angle += effSpeed * dt;
+    dashOffset -= effSpeed * dt * R * FWD;
+  } else {
+    /* Winkeltempo an Form anpassen: lineares Tempo bleibt überall gleich (fair) */
+    angle += effSpeed * dt / Math.max(0.7, shapeScale(angle));
+    dashOffset -= effSpeed * dt * radius * R;
+  }
+  score += dt * effSpeed * 6 * d.scoreMult * pointsMult();
 
   /* Radial-Feder zur Zielbahn mit leichtem Überschwingen */
   var accel = 88 * (targetLane - radius) - 10.8 * radiusVel;
   radiusVel += accel * dt;
   radius += radiusVel * dt;
 
-  /* Near Miss am Felsen / an der Wand durch Überschwingen */
+  /* Near Miss am Rand (Felsen/Wand bzw. Streckenrand) durch Überschwingen */
   rockNearCooldown -= dt;
   if (rockNearCooldown <= 0) {
     if (laneIndex === 0 && radius < LANES[0] - 0.018) {
       rockNearCooldown = 3.5; nearCount++;
-      var b1 = Math.round(15 * d.scoreMult);
+      var b1 = Math.round(15 * d.scoreMult * pointsMult());
       score += b1; comboTimer = Math.max(comboTimer, 1.6);
-      addFloater(angle, radius - 0.09, "Knapp am Felsen! +" + b1, "#ffd98f", false);
+      addFloater(angle, radius - 0.09,
+        (isEndless() ? "Knapp am Rand! +" : "Knapp am Felsen! +") + b1, "#ffd98f", false);
       sfx.near();
     } else if (laneIndex === 3 && radius > LANES[3] + 0.018) {
       rockNearCooldown = 3.5; nearCount++;
-      var b2 = Math.round(15 * d.scoreMult);
+      var b2 = Math.round(15 * d.scoreMult * pointsMult());
       score += b2; comboTimer = Math.max(comboTimer, 1.6);
-      addFloater(angle, radius + 0.08, "Knapp an der Wand! +" + b2, "#ffd98f", false);
+      addFloater(angle, radius + 0.08,
+        (isEndless() ? "Knapp am Rand! +" : "Knapp an der Wand! +") + b2, "#ffd98f", false);
       sfx.near();
     }
   }
@@ -892,39 +1185,46 @@ function update(dt) {
   while (trail.length > 2 && angle - trail[0].a > 1.9) trail.shift();
 
   if (comboChain > 0) {
-    comboTimer -= dt;
+    comboTimer -= gdt;
     if (comboTimer <= 0) { comboChain = 0; comboTimer = 0; }
   }
 
-  spawnTimer -= dt;
+  spawnTimer -= dt * speedFactor();
   if (spawnTimer <= 0) {
     spawnObstacle();
     var base = Math.max(1.15, d.spawn - Math.min(0.75, elapsed * 0.009));
     spawnTimer = base * (0.82 + Math.random() * 0.45);
   }
-  crystalTimer -= dt;
+  crystalTimer -= gdt;
   if (crystalTimer <= 0) {
     spawnCrystals();
     crystalTimer = 2.7 + Math.random() * 1.8;
   }
+  powerTimer -= gdt;
+  if (powerTimer <= 0) {
+    spawnPowerup();
+    powerTimer = 10 + Math.random() * 5;
+  }
 
-  var head = polar(angle, radius);
+  var head = pointAt(angle, radius);
   for (i = obstacles.length - 1; i >= 0; i--) {
     var o = obstacles[i];
     if (o.state === "warn") {
-      o.warnT -= dt;
+      o.warnT -= gdt;
       if (o.warnT <= 0) { o.state = "active"; burst(o.a, o.lane, 10, ["#e8c188", "#c98f45"], 0.7, 0.013, 0.5); }
     } else if (o.type === "worm") {
-      o.a -= (0.42 + Math.min(0.25, elapsed * 0.003)) * (0.7 + d.speed * 0.35) * dt / Math.max(0.7, shapeScale(o.a));
+      var wormSpeed = (0.42 + Math.min(0.25, elapsed * 0.003)) * (0.7 + d.speed * 0.35);
+      o.a -= isEndless() ? wormSpeed * gdt
+                         : wormSpeed * gdt / Math.max(0.7, shapeScale(o.a));
     }
-    var diffA = normAngle(angle - o.a);
+    var diffA = posDiff(angle - o.a);
 
     if (o.state === "active" && !o.passed && o.prevDiff < 0 && diffA >= 0) {
       o.passed = true;
       var radialDist = Math.abs(radius - o.lane);
       if (radialDist > o.hitR && radialDist < o.hitR + 0.07) {
         nearCount++;
-        var bonus = Math.round(25 * comboMult() * d.scoreMult);
+        var bonus = Math.round(25 * comboMult() * d.scoreMult * pointsMult());
         score += bonus;
         comboTimer = Math.max(comboTimer, 2.2);
         addFloater(angle, radius, "NEAR MISS +" + bonus, "#8ff3e2", true);
@@ -938,7 +1238,7 @@ function update(dt) {
       var collided = false;
       if (o.type === "worm") {
         for (var seg = 0; seg < 7 && !collided; seg++) {
-          var sp = polar(o.a + seg * 0.085, o.lane);
+          var sp = pointAt(o.a + seg * 0.085, o.lane);
           var dx = head.x - sp.x, dy = head.y - sp.y;
           var rr = (HEAD_R + 0.042 - seg * 0.003) * R;
           if (dx * dx + dy * dy < rr * rr) collided = true;
@@ -946,9 +1246,24 @@ function update(dt) {
       } else if (Math.abs(diffA) < o.halfW && Math.abs(radius - o.lane) < o.hitR) {
         collided = true;
       }
-      if (collided) { gameOver(); return; }
+      if (collided && invulnT <= 0) {
+        if (activePowers.shield > 0) {
+          /* Schild fängt einen Crash ab: Hindernis platzt, kurz unverwundbar */
+          activePowers.shield = 0;
+          invulnT = 1.4;
+          syncPowerHUD();
+          burst(o.a, o.lane, 30, ["#aee2ff", "#7ec8ff", "#e8c188", "#ffffff"], 1.5, 0.018, 0.8);
+          dustCloud(angle, radius);
+          addFloater(angle, radius, "🛡️ Schild gerettet!", "#aee2ff", true);
+          shake = Math.max(shake, 0.014);
+          sfx.shieldBreak();
+          obstacles.splice(i, 1);
+          continue;
+        }
+        gameOver(); return;
+      }
     }
-    if (diffA > 0.8 && o.state === "active") {
+    if (diffA > (isEndless() ? 1.15 : 0.8) && o.state === "active") {
       burst(o.a, o.lane, 7, ["#d9a961", "#b57e35"], 0.55, 0.012, 0.45);
       obstacles.splice(i, 1);
     }
@@ -956,19 +1271,46 @@ function update(dt) {
 
   for (i = crystals.length - 1; i >= 0; i--) {
     var c = crystals[i];
-    var cdiff = normAngle(angle - c.a);
-    if (Math.abs(cdiff) < 0.11 && Math.abs(radius - c.lane) < 0.082) {
+    var cdiff = posDiff(angle - c.a);
+    /* Magnet zieht Kristalle in der Nähe zum Kopf */
+    if (activePowers.magnet > 0 && cdiff > -0.9 && cdiff < 0.3 &&
+        Math.abs(radius - c.lane) < 0.36) {
+      var pull = Math.min(1, dt * 3.2);
+      c.a += posDiff(angle - c.a) * pull;
+      c.lane += (radius - c.lane) * Math.min(1, dt * 4.5);
+      cdiff = posDiff(angle - c.a);
+    }
+    var grabPos = activePowers.magnet > 0 ? 0.17 : 0.11;
+    var grabLane = activePowers.magnet > 0 ? 0.13 : 0.082;
+    if (Math.abs(cdiff) < grabPos && Math.abs(radius - c.lane) < grabLane) {
       crystals.splice(i, 1);
       crystalsGot++;
       comboChain++;
       comboTimer = COMBO_TIME;
-      var pts = Math.round(10 * comboMult() * d.scoreMult);
+      var pts = Math.round(10 * comboMult() * d.scoreMult * pointsMult());
       score += pts;
       burst(c.a, c.lane, 12, ["#8ff3e2", "#53e6cf", "#d8fff7"], 0.9, 0.012, 0.55);
       addFloater(c.a, c.lane, "+" + pts, "#8ff3e2", comboMult() >= 4);
       sfx.crystal();
-    } else if (cdiff > 0.45) {
+    } else if (cdiff > (isEndless() ? 1.05 : 0.45)) {
       crystals.splice(i, 1);
+    }
+  }
+
+  /* Power-ups einsammeln */
+  for (i = powerups.length - 1; i >= 0; i--) {
+    var pu = powerups[i];
+    var pdiff = posDiff(angle - pu.a);
+    if (Math.abs(pdiff) < 0.14 && Math.abs(radius - pu.lane) < 0.095) {
+      powerups.splice(i, 1);
+      var pt2 = POWER_TYPES[pu.type];
+      activePowers[pu.type] = pt2.dur;
+      syncPowerHUD();
+      burst(pu.a, pu.lane, 22, [pt2.color, "#ffffff", "#ffd98f"], 1.2, 0.015, 0.7);
+      addFloater(pu.a, pu.lane, pt2.icon + " " + pt2.name + "!", pt2.color, true);
+      sfx.power(pu.type);
+    } else if (pdiff > (isEndless() ? 1.05 : 0.5)) {
+      powerups.splice(i, 1);
     }
   }
 
@@ -1049,6 +1391,179 @@ function drawLanes() {
     ctx.stroke();
     shapePath(lane, null);
     ctx.strokeStyle = active ? "rgba(255,214,150,.55)" : "rgba(255,214,150,.20)";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([R * 0.035, R * 0.05]);
+    ctx.lineDashOffset = dashOffset;
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+}
+
+/* ---------- Endlos-Strecke zeichnen ---------- */
+function hashN(n) {
+  var x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return x - Math.floor(x);
+}
+function trackRange() {
+  return {
+    top: angle + (CY + 100) / (R * FWD),
+    bot: angle - (H - CY + 100) / (R * FWD)
+  };
+}
+function trackPath(lat, range) {
+  ctx.beginPath();
+  for (var s = range.bot; s <= range.top + 0.001; s += 0.07) {
+    var p = pointAt(s, lat);
+    if (s === range.bot) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+  }
+}
+function drawEndlessBackground() {
+  var g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, "#4c2c0e");
+  g.addColorStop(0.5, "#5c3511");
+  g.addColorStop(1, "#2a1808");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+
+  /* Sand-Schichten an den Seiten, scrollen mit */
+  var bandH = Math.max(40, R * 0.2);
+  var off = (angle * R * FWD) % (bandH * 2);
+  for (var by = -bandH * 2 + off, bi = 0; by < H + bandH; by += bandH, bi++) {
+    ctx.beginPath();
+    ctx.moveTo(0, by);
+    for (var bx = 0; bx <= W; bx += Math.max(24, W / 16)) {
+      ctx.lineTo(bx, by + Math.sin(bx * 0.011 + bi * 1.9) * bandH * 0.15);
+    }
+    ctx.lineTo(W, by + bandH);
+    ctx.lineTo(0, by + bandH);
+    ctx.closePath();
+    ctx.fillStyle = bi % 2 ? "rgba(255,205,140,.05)" : "rgba(20,10,2,.14)";
+    ctx.fill();
+  }
+
+  var range = trackRange();
+
+  /* Deko neben der Strecke: Steine, trockene Büsche, Wurzeln */
+  var kStart = Math.floor(range.bot / 1.1), kEnd = Math.ceil(range.top / 1.1);
+  for (var k = kStart; k <= kEnd; k++) {
+    var side = hashN(k * 3 + 1) > 0.5 ? 1 : -1;
+    var sPos = k * 1.1 + hashN(k * 5 + 2) * 0.7;
+    var lat = LANE_CENTER + side * (0.47 + hashN(k * 7 + 3) * 0.2);
+    var p = pointAt(sPos, lat);
+    if (p.x < -60 || p.x > W + 60) continue;
+    var kind = hashN(k * 11 + 4);
+    if (kind < 0.45) {           // Stein-Gruppe
+      for (var j = 0; j < 3; j++) {
+        var sr = R * (0.02 + hashN(k * 13 + j) * 0.03);
+        ctx.beginPath();
+        ctx.ellipse(p.x + (j - 1) * sr * 1.3, p.y + (hashN(k + j) - 0.5) * sr,
+                    sr, sr * 0.72, hashN(k * 17 + j) * 3, 0, Math.PI * 2);
+        ctx.fillStyle = j % 2 ? "#8a6540" : "#75522f";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(50,32,14,.6)";
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+      }
+    } else if (kind < 0.78) {    // trockener Busch
+      ctx.strokeStyle = "#6e4a1e";
+      ctx.lineCap = "round";
+      for (j = 0; j < 7; j++) {
+        var ba = -Math.PI / 2 + (j - 3) * 0.34 + (hashN(k * 19 + j) - 0.5) * 0.2;
+        var bl = R * (0.045 + hashN(k * 23 + j) * 0.035);
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.quadraticCurveTo(p.x + Math.cos(ba) * bl * 0.6, p.y + Math.sin(ba) * bl * 0.6,
+                             p.x + Math.cos(ba) * bl, p.y + Math.sin(ba) * bl);
+        ctx.lineWidth = Math.max(1.6, R * 0.007);
+        ctx.stroke();
+      }
+    } else {                     // Wurzel-Bogen
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, R * 0.055, Math.PI * 1.05, Math.PI * 1.95);
+      ctx.strokeStyle = "#5d3a17";
+      ctx.lineWidth = R * 0.02;
+      ctx.lineCap = "round";
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, R * 0.055, Math.PI * 1.05, Math.PI * 1.95);
+      ctx.strokeStyle = "#7d5023";
+      ctx.lineWidth = R * 0.011;
+      ctx.stroke();
+    }
+  }
+
+  /* Sandbahn (zwischen den Rändern 0.365 .. 0.97) */
+  ctx.beginPath();
+  var s, pp;
+  for (s = range.bot; s <= range.top + 0.001; s += 0.07) {
+    pp = pointAt(s, 0.365);
+    if (s === range.bot) ctx.moveTo(pp.x, pp.y); else ctx.lineTo(pp.x, pp.y);
+  }
+  for (s = range.top; s >= range.bot - 0.001; s -= 0.07) {
+    pp = pointAt(s, 0.97);
+    ctx.lineTo(pp.x, pp.y);
+  }
+  ctx.closePath();
+  g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, "#e9bd7d");
+  g.addColorStop(0.55, "#dda95e");
+  g.addColorStop(1, "#c98a3e");
+  ctx.fillStyle = g;
+  ctx.fill();
+
+  /* Quer-Schichten auf der Bahn (geben Tempo-Gefühl) */
+  ctx.save();
+  ctx.clip();
+  var tStart = Math.floor(range.bot / 0.55), tEnd = Math.ceil(range.top / 0.55);
+  for (k = tStart; k <= tEnd; k++) {
+    var pL = pointAt(k * 0.55, 0.35), pR = pointAt(k * 0.55, 0.985);
+    ctx.beginPath();
+    ctx.moveTo(pL.x, pL.y);
+    ctx.lineTo(pR.x, pR.y);
+    ctx.strokeStyle = k % 2 ? "rgba(140,85,30,.16)" : "rgba(255,225,170,.14)";
+    ctx.lineWidth = R * 0.07;
+    ctx.stroke();
+  }
+  /* Sandkörner auf der Bahn */
+  var gStart = Math.floor(range.bot * 2), gEnd = Math.ceil(range.top * 2);
+  for (k = gStart; k <= gEnd; k++) {
+    for (j = 0; j < 3; j++) {
+      var gs = k / 2 + hashN(k * 29 + j * 7) * 0.5;
+      var gl = 0.39 + hashN(k * 31 + j * 11) * 0.55;
+      var gp = pointAt(gs, gl);
+      ctx.fillStyle = hashN(k + j) > 0.5 ? "rgba(255,232,190,.5)" : "rgba(120,70,25,.4)";
+      ctx.beginPath();
+      ctx.arc(gp.x, gp.y, Math.max(1, R * 0.006), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+
+  /* Streckenränder (Sandwände links/rechts) */
+  var edges = [0.345, 0.99];
+  for (var e = 0; e < 2; e++) {
+    trackPath(edges[e], range);
+    ctx.strokeStyle = "#7c4c1e";
+    ctx.lineWidth = R * 0.075;
+    ctx.lineCap = "round";
+    ctx.stroke();
+    trackPath(edges[e] + (e === 0 ? 0.028 : -0.028), range);
+    ctx.strokeStyle = "rgba(255,205,130,.4)";
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+  }
+}
+function drawEndlessLanes() {
+  var range = trackRange();
+  for (var i = 0; i < 4; i++) {
+    var active = state === "playing" && laneIndex === i;
+    trackPath(LANES[i], range);
+    ctx.strokeStyle = active ? "rgba(110,62,20,.55)" : "rgba(110,62,20,.4)";
+    ctx.lineWidth = R * 0.125;
+    ctx.lineCap = "round";
+    ctx.stroke();
+    trackPath(LANES[i], range);
+    ctx.strokeStyle = active ? "rgba(255,214,150,.55)" : "rgba(255,214,150,.2)";
     ctx.lineWidth = 2;
     ctx.setLineDash([R * 0.035, R * 0.05]);
     ctx.lineDashOffset = dashOffset;
@@ -1157,7 +1672,7 @@ function drawRock() {
 
 function drawCrystal(c) {
   var bob = Math.sin(time * 3.2 + c.ph) * 0.012;
-  var p = polar(c.a, c.lane + bob);
+  var p = pointAt(c.a, c.lane + bob);
   var s = R * 0.037 * (1 + Math.sin(time * 4 + c.ph) * 0.1);
   var g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, s * 2.6);
   g.addColorStop(0, "rgba(120,245,225,.75)");
@@ -1188,8 +1703,43 @@ function drawCrystal(c) {
   ctx.restore();
 }
 
+function drawPowerup(pu) {
+  var t = POWER_TYPES[pu.type];
+  var bob = Math.sin(time * 3 + pu.ph) * 0.012;
+  var p = pointAt(pu.a, pu.lane + bob);
+  if (p.y < -90 || p.y > H + 90) return;
+  var s = R * 0.058 * (1 + Math.sin(time * 4.5 + pu.ph) * 0.08);
+  var g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, s * 2.4);
+  g.addColorStop(0, t.color + "cc");
+  g.addColorStop(1, t.color + "00");
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(p.x, p.y, s * 2.4, 0, Math.PI * 2); ctx.fill();
+  /* Blase */
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, s, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(46,26,9,.82)";
+  ctx.fill();
+  ctx.strokeStyle = t.color;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.save();
+  ctx.setLineDash([5, 6]);
+  ctx.lineDashOffset = -time * 26;
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, s * 1.22, 0, Math.PI * 2);
+  ctx.strokeStyle = t.color;
+  ctx.lineWidth = 2;
+  ctx.globalAlpha = 0.75;
+  ctx.stroke();
+  ctx.restore();
+  ctx.font = Math.round(s * 1.25) + "px 'Trebuchet MS', sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(t.icon, p.x, p.y + s * 0.06);
+}
+
 function drawRockObstacle(o, alpha) {
-  var p = polar(o.a, o.lane);
+  var p = pointAt(o.a, o.lane);
   var s = R * 0.082;
   ctx.save();
   ctx.globalAlpha = alpha;
@@ -1288,7 +1838,7 @@ function drawEnemyWorm(o, alpha) {
   for (var i = segs - 1; i >= 0; i--) {
     var a = o.a + i * 0.085;
     var wob = Math.sin(time * 9 - i * 1.1 + o.seed) * 0.012;
-    var p = polar(a, o.lane + wob);
+    var p = pointAt(a, o.lane + wob);
     var sr = R * (0.046 - i * 0.0035);
     ctx.beginPath();
     ctx.arc(p.x, p.y, sr, 0, Math.PI * 2);
@@ -1297,7 +1847,7 @@ function drawEnemyWorm(o, alpha) {
     ctx.strokeStyle = "#4a1830";
     ctx.lineWidth = 1.6;
     ctx.stroke();
-    var sp = polar(a, o.lane + wob + 0.055);
+    var sp = pointAt(a, o.lane + wob + 0.055);
     ctx.beginPath();
     ctx.moveTo(p.x, p.y);
     ctx.lineTo(sp.x, sp.y);
@@ -1347,8 +1897,35 @@ function drawEnemyWorm(o, alpha) {
 
 function drawWarning(o) {
   var pulse = 0.55 + Math.sin(time * 14) * 0.45;
-  var pIn = polar(o.a, o.lane - 0.075);
-  var pOut = polar(o.a, o.lane + 0.075);
+  /* Endlos: Hindernis noch über dem Bildrand -> Warnmarker oben in seiner Bahn */
+  if (isEndless()) {
+    var wp = pointAt(o.a, o.lane);
+    if (wp.y < 58) {
+      var mx2 = Math.max(30, Math.min(W - 30, wp.x));
+      var my2 = 76 + Math.sin(time * 10) * 3;
+      var ms2 = R * 0.042 * (1 + pulse * 0.15);
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(mx2, my2 + ms2);
+      ctx.lineTo(mx2 + ms2 * 0.9, my2 - ms2 * 0.75);
+      ctx.lineTo(mx2 - ms2 * 0.9, my2 - ms2 * 0.75);
+      ctx.closePath();
+      ctx.fillStyle = "rgba(255,90,50,.95)";
+      ctx.fill();
+      ctx.strokeStyle = "#7c1d05";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = "#fff3df";
+      ctx.font = "900 " + Math.round(ms2 * 1.2) + "px 'Trebuchet MS', sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("!", mx2, my2 - ms2 * 0.05);
+      ctx.restore();
+      return;
+    }
+  }
+  var pIn = pointAt(o.a, o.lane - 0.075);
+  var pOut = pointAt(o.a, o.lane + 0.075);
   ctx.save();
   if (o.type === "rock") drawRockObstacle(o, 0.3 + pulse * 0.25);
   else if (o.type === "root") drawRootObstacle(o, 0.3 + pulse * 0.25);
@@ -1362,7 +1939,7 @@ function drawWarning(o) {
   ctx.lineDashOffset = -time * 40;
   ctx.stroke();
   ctx.setLineDash([]);
-  var mp = polar(o.a, o.lane);
+  var mp = pointAt(o.a, o.lane);
   var ms = R * 0.034 * (1 + pulse * 0.18);
   ctx.beginPath();
   ctx.moveTo(mp.x, mp.y - ms);
@@ -1384,13 +1961,15 @@ function drawWarning(o) {
 
 function drawWorm() {
   if (state === "over" && time - deathAt > 0.12) return;
+  ctx.save();
+  if (invulnT > 0 && Math.floor(time * 10) % 2 === 0) ctx.globalAlpha = 0.45;
   var segCount = Math.min(18, 12 + Math.floor(crystalsGot / 8));
   var spacing = HEAD_R * 1.12;
   var pts = [{ a: angle, r: radius }];
   var acc = 0, need = spacing, prev = { a: angle, r: radius };
   for (var i = trail.length - 1; i >= 0 && pts.length <= segCount; i--) {
     var t = trail[i];
-    var dA = (prev.a - t.a) * ((prev.r + t.r) / 2);
+    var dA = (prev.a - t.a) * (isEndless() ? FWD : (prev.r + t.r) / 2);
     var dR = prev.r - t.r;
     acc += Math.sqrt(dA * dA + dR * dR);
     if (acc >= need) { pts.push({ a: t.a, r: t.r }); need += spacing; }
@@ -1400,7 +1979,7 @@ function drawWorm() {
   ctx.globalAlpha = 0.22;
   ctx.fillStyle = "#5c3511";
   for (i = pts.length - 1; i >= 0; i--) {
-    var shp = polar(pts[i].a, pts[i].r);
+    var shp = pointAt(pts[i].a, pts[i].r);
     ctx.beginPath();
     ctx.ellipse(shp.x + R * 0.012, shp.y + R * 0.02, R * HEAD_R * 0.95, R * HEAD_R * 0.7, pts[i].a, 0, Math.PI * 2);
     ctx.fill();
@@ -1410,7 +1989,7 @@ function drawWorm() {
   for (i = pts.length - 1; i >= 1; i--) {
     var frac = i / segCount;
     var sr = R * HEAD_R * (1 - frac * 0.52) * (1 + Math.sin(time * 10 - i * 0.9) * 0.045);
-    var p = polar(pts[i].a, pts[i].r);
+    var p = pointAt(pts[i].a, pts[i].r);
     ctx.beginPath();
     ctx.arc(p.x, p.y, sr, 0, Math.PI * 2);
     ctx.fillStyle = i % 2 ? "#e07b39" : "#c65a24";
@@ -1423,9 +2002,9 @@ function drawWorm() {
     ctx.fillStyle = "rgba(255,220,170,.5)";
     ctx.fill();
     if (i % 2 === 0 && i < segCount - 1) {
-      var tip = polar(pts[i].a, pts[i].r + HEAD_R * 1.25);
-      var b1 = polar(pts[i].a - 0.045, pts[i].r + HEAD_R * 0.55);
-      var b2 = polar(pts[i].a + 0.045, pts[i].r + HEAD_R * 0.55);
+      var tip = pointAt(pts[i].a, pts[i].r + HEAD_R * 1.25);
+      var b1 = pointAt(pts[i].a - 0.045, pts[i].r + HEAD_R * 0.55);
+      var b2 = pointAt(pts[i].a + 0.045, pts[i].r + HEAD_R * 0.55);
       ctx.beginPath();
       ctx.moveTo(b1.x, b1.y); ctx.lineTo(tip.x, tip.y); ctx.lineTo(b2.x, b2.y);
       ctx.closePath();
@@ -1442,7 +2021,7 @@ function drawWorm() {
 
   /* Pfeil: wohin der nächste Tipp geht (zum Felsen / zur Wand) */
   if (state === "playing") {
-    var ap = polar(angle, radius + laneDir * 0.108);
+    var ap = pointAt(angle, radius + laneDir * 0.108);
     var pulse = 0.55 + Math.sin(time * 6) * 0.3;
     ctx.save();
     ctx.globalAlpha = pulse;
@@ -1529,6 +2108,38 @@ function drawWorm() {
     ctx.arc(hp.x + fx * hr * 0.08 + rx * cI * hr * 0.72, hp.y + fy * hr * 0.08 + ry * cI * hr * 0.72, hr * 0.2, 0, Math.PI * 2);
     ctx.fill();
   }
+  ctx.restore();
+
+  /* Aktive Power-ups am Kopf sichtbar: Schild-Blase / Magnet-Ring */
+  if (state === "playing" && activePowers.shield > 0) {
+    var shieldPulse = 1 + Math.sin(time * 5) * 0.06;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(hp.x, hp.y, hr * 1.75 * shieldPulse, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(126,200,255,.16)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(174,226,255,.9)";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(hp.x - hr * 0.7, hp.y - hr * 0.9, hr * 0.42, Math.PI * 0.9, Math.PI * 1.5);
+    ctx.strokeStyle = "rgba(255,255,255,.85)";
+    ctx.lineWidth = 3.5;
+    ctx.lineCap = "round";
+    ctx.stroke();
+    ctx.restore();
+  }
+  if (state === "playing" && activePowers.magnet > 0) {
+    ctx.save();
+    ctx.setLineDash([7, 9]);
+    ctx.lineDashOffset = -time * 44;
+    ctx.beginPath();
+    ctx.arc(hp.x, hp.y, hr * 2.7, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(255,143,179,.75)";
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.restore();
+  }
 }
 
 function drawParticles() {
@@ -1589,11 +2200,17 @@ function draw() {
   if (shake > 0) {
     ctx.translate((Math.random() - 0.5) * shake * R * 2, (Math.random() - 0.5) * shake * R * 2);
   }
-  drawBackground();
-  drawLanes();
-  drawWall();
   var i;
+  if (isEndless()) {
+    drawEndlessBackground();
+    drawEndlessLanes();
+  } else {
+    drawBackground();
+    drawLanes();
+    drawWall();
+  }
   for (i = 0; i < crystals.length; i++) drawCrystal(crystals[i]);
+  for (i = 0; i < powerups.length; i++) drawPowerup(powerups[i]);
   for (i = 0; i < obstacles.length; i++) {
     var o = obstacles[i];
     if (o.state === "warn") drawWarning(o);
@@ -1601,11 +2218,36 @@ function draw() {
     else if (o.type === "root") drawRootObstacle(o, 1);
     else drawEnemyWorm(o, 1);
   }
-  drawRock();
+  if (!isEndless()) drawRock();
+
+  /* Turbo: Geschwindigkeits-Streifen */
+  if (state === "playing" && activePowers.turbo > 0) {
+    ctx.save();
+    ctx.strokeStyle = "rgba(255,190,110,.4)";
+    ctx.lineCap = "round";
+    for (i = 0; i < 16; i++) {
+      var sx = hashN(i * 37 + 5) * W;
+      var sy = ((hashN(i * 41 + 9) * H + time * H * 1.6) % (H + 140)) - 70;
+      var sl = 42 + hashN(i * 43) * 60;
+      ctx.lineWidth = 2 + hashN(i * 47) * 2.5;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx, sy + sl);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   drawWorm();
   drawParticles();
   drawFloaters();
   ctx.restore();
+
+  /* Zeitlupe: kühler Schleier */
+  if (state === "playing" && activePowers.slow > 0) {
+    ctx.fillStyle = "rgba(70,140,255,.10)";
+    ctx.fillRect(0, 0, W, H);
+  }
 
   var g = ctx.createRadialGradient(CX, CY, R * 0.75, CX, CY, Math.max(W, H) * 0.72);
   g.addColorStop(0, "rgba(30,15,2,0)");
@@ -1625,9 +2267,9 @@ function frame(ts) {
   draw();
 }
 resize();
+angle = isEndless() ? 0 : -Math.PI / 2;
 resetTrail();
-syncDiffUI();
-updateLaneUI();
+syncModeUI();
 updateHUD();
 requestAnimationFrame(frame);
 </script>
