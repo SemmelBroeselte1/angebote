@@ -1,0 +1,1398 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>Sandwurm Orbit</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
+  body {
+    font-family: "Trebuchet MS", "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: #2a1808;
+    color: #fff3df;
+    /* Abstand zur Handy-Navigationsleiste unten, Hintergrund läuft durch */
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  #wrap {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    height: calc(100dvh - max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    overflow: hidden;
+    touch-action: none;
+  }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+  /* ---------- HUD: kompakt oben, verdeckt das Spielfeld nicht ---------- */
+  #hud {
+    position: absolute; top: 0; left: 0; right: 0;
+    display: flex; align-items: flex-start; gap: 8px;
+    padding: 10px 10px 0;
+    pointer-events: none;
+    z-index: 5;
+  }
+  .pill {
+    background: rgba(43, 24, 8, .72);
+    border: 1.5px solid rgba(255, 205, 130, .45);
+    border-radius: 999px;
+    padding: 6px 13px;
+    font-weight: 800;
+    font-size: 15px;
+    line-height: 1.15;
+    white-space: nowrap;
+    backdrop-filter: blur(3px);
+  }
+  .pill small { display: block; font-size: 10.5px; font-weight: 700; color: #f0c98a; letter-spacing: .04em; }
+  #scorePill { min-width: 96px; }
+  #comboPill {
+    margin: 0 auto;
+    text-align: center;
+    color: #8ff3e2;
+    border-color: rgba(120, 240, 220, .55);
+    opacity: 0;
+    transform: scale(.85);
+    transition: opacity .18s, transform .18s;
+  }
+  #comboPill.on { opacity: 1; transform: scale(1); }
+  #comboBarWrap { height: 4px; border-radius: 2px; background: rgba(255,255,255,.22); margin-top: 4px; overflow: hidden; }
+  #comboBar { height: 100%; width: 100%; background: #53e6cf; border-radius: 2px; transform-origin: left center; }
+  #hudBtns { display: flex; gap: 7px; pointer-events: auto; }
+  .iconBtn {
+    width: 42px; height: 42px; min-height: 42px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(255, 205, 130, .5);
+    background: rgba(43, 24, 8, .72);
+    color: #ffe9c4;
+    font-size: 19px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    padding: 0;
+  }
+  .iconBtn:active { transform: scale(.93); }
+
+  #hint {
+    position: absolute; left: 50%; bottom: 14px;
+    transform: translateX(-50%);
+    background: rgba(43, 24, 8, .66);
+    border: 1.5px solid rgba(255, 205, 130, .4);
+    color: #ffe9c4;
+    border-radius: 999px;
+    padding: 7px 16px;
+    font-size: 14px; font-weight: 800;
+    white-space: nowrap;
+    pointer-events: none;
+    z-index: 5;
+    transition: opacity .5s;
+  }
+  #hint.gone { opacity: 0; }
+
+  /* ---------- Overlays: klein & mittig ---------- */
+  .overlay {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    z-index: 10;
+    padding: 16px;
+  }
+  .overlay.hidden { display: none; }
+  .panel {
+    background: rgba(46, 26, 9, .88);
+    border: 2px solid rgba(255, 205, 130, .55);
+    border-radius: 22px;
+    padding: 17px 20px 15px;
+    text-align: center;
+    max-width: 350px;
+    width: 100%;
+    box-shadow: 0 14px 44px rgba(0,0,0,.55);
+    backdrop-filter: blur(4px);
+  }
+  .panel h1 {
+    margin: 0 0 2px;
+    font-size: 26px;
+    letter-spacing: .02em;
+    white-space: nowrap;
+    color: #ffd98f;
+    text-shadow: 0 3px 0 #8a4d12;
+  }
+  .panel h2 { margin: 0 0 4px; font-size: 26px; color: #ffd98f; text-shadow: 0 3px 0 #8a4d12; }
+  .panel p { margin: 6px 0; font-size: 15px; font-weight: 700; color: #ffe9c4; line-height: 1.35; }
+  .legend {
+    display: flex; justify-content: center; gap: 14px; flex-wrap: wrap;
+    margin: 12px 0 4px; font-size: 12.5px; font-weight: 700; color: #f4d9ab;
+  }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .dot { width: 13px; height: 13px; display: inline-block; }
+  .dot.crystal { background: #53e6cf; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+  .dot.rock { background: #9b7b5a; border-radius: 40% 55% 45% 60%; }
+  .dot.warn { background: transparent; border-top: 3px dashed #ff6b4a; width: 18px; height: 0; }
+  .bigBtn {
+    margin-top: 14px;
+    min-height: 54px;
+    width: 100%;
+    border: none;
+    border-radius: 16px;
+    background: linear-gradient(180deg, #ffb03a, #f07d16);
+    color: #3a1c02;
+    font-family: inherit;
+    font-size: 20px;
+    font-weight: 900;
+    cursor: pointer;
+    box-shadow: 0 5px 0 #9c4d05, 0 10px 22px rgba(0,0,0,.4);
+  }
+  .bigBtn:active { transform: translateY(3px); box-shadow: 0 2px 0 #9c4d05; }
+  .stats { display: flex; justify-content: center; gap: 18px; margin-top: 10px; }
+  .stats div { font-size: 12px; font-weight: 700; color: #f0c98a; }
+  .stats b { display: block; font-size: 21px; color: #fff3df; }
+  #newRecord { color: #8ff3e2; font-size: 15px; display: none; }
+  @media (max-width: 430px) {
+    .pill { font-size: 13.5px; padding: 5px 10px; }
+    #scorePill { min-width: 82px; }
+    .panel h1 { font-size: 24px; }
+    #hint { font-size: 13px; bottom: 10px; }
+  }
+</style>
+<style id="nav-safe2">:root{--bottom-padding:64px !important}</style></head>
+<body>
+<div id="wrap">
+  <canvas id="game" role="img" aria-label="Sandwurm Orbit Spielfeld: Ein Sandwurm kreist um einen Felsen. Tippen wechselt die Bahn."></canvas>
+
+  <div id="hud">
+    <div class="pill" id="scorePill"><span id="scoreVal">0</span> Punkte<small>Rekord: <span id="bestVal">0</span></small></div>
+    <div class="pill" id="comboPill">Combo ×<span id="comboVal">1</span><div id="comboBarWrap"><div id="comboBar"></div></div></div>
+    <div id="hudBtns">
+      <button class="iconBtn" id="pauseBtn" aria-label="Pause">⏸</button>
+      <button class="iconBtn" id="soundBtn" aria-label="Ton an oder aus">🔊</button>
+    </div>
+  </div>
+
+  <div id="hint" class="gone">👆 Tippen = Bahn wechseln</div>
+
+  <div class="overlay" id="startScreen">
+    <div class="panel">
+      <h1>🪱 SANDWURM ORBIT</h1>
+      <p>Grabe um den Sandstein-Felsen.<br><b>Tippen</b> oder <b>Leertaste</b> wechselt die Bahn!</p>
+      <div class="legend">
+        <span><i class="dot crystal"></i>Kristalle = Combo</span>
+        <span><i class="dot rock"></i>Ausweichen!</span>
+        <span><i class="dot warn"></i>Warnlinie</span>
+      </div>
+      <p style="font-size:13px;color:#f0c98a">Knapp vorbei = Near-Miss-Bonus 🎯</p>
+      <button class="bigBtn" id="startBtn">▶ Losgraben!</button>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="overScreen">
+    <div class="panel">
+      <h2>💥 Autsch! Gecrasht</h2>
+      <p id="newRecord">🏆 Neuer Rekord!</p>
+      <div class="stats">
+        <div><b id="finalScore">0</b>Punkte</div>
+        <div><b id="finalCrystals">0</b>Kristalle</div>
+        <div><b id="finalNear">0</b>Near Miss</div>
+      </div>
+      <button class="bigBtn" id="restartBtn">↻ Nochmal!</button>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="pauseScreen">
+    <div class="panel">
+      <h2>⏸ Pause</h2>
+      <button class="bigBtn" id="resumeBtn">▶ Weiter</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ================= Sandwurm Orbit =================
+   1-Button: Tippen / Leertaste wechselt innere <-> äußere Bahn
+   um einen zentralen Sandstein-Felsen (Polarkoordinaten).      */
+
+var wrap = document.getElementById("wrap");
+var canvas = document.getElementById("game");
+var ctx = canvas.getContext("2d");
+
+/* ---------- Geometrie (Einheiten: Vielfache von R = Arena-Radius) ---------- */
+var W = 0, H = 0, CX = 0, CY = 0, R = 100;
+var ROCK_R = 0.315;          // zentraler Felsen
+var LANE_IN = 0.525;         // innere Bahn
+var LANE_OUT = 0.805;        // äußere Bahn
+var WALL_R = 0.955;          // äußere Sandwand
+var HEAD_R = 0.056;          // Wurmkopf-Radius
+
+function resize() {
+  var rect = wrap.getBoundingClientRect();
+  var dpr = Math.min(window.devicePixelRatio || 1, 2);
+  W = Math.max(280, rect.width);
+  H = Math.max(320, rect.height);
+  canvas.width = Math.round(W * dpr);
+  canvas.height = Math.round(H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  CX = W / 2;
+  CY = H / 2 + Math.min(26, H * 0.03);   // etwas unter Mitte: HUD oben frei
+  R = Math.min(W, H) / 2 * 0.985;
+  if (H > W) R = Math.min(W / 2 * 0.99, H * 0.44);
+}
+window.addEventListener("resize", resize);
+
+/* ---------- Zufall mit Seed für feste Deko ---------- */
+function seeded(seed) {
+  var s = seed;
+  return function () { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+}
+var decoRand = seeded(987654);
+var rockNoise = [], wallNoise = [], speckles = [], cracks = [], decoRoots = [];
+(function makeDeco() {
+  var i, v = 1;
+  for (i = 0; i < 56; i++) { v += (decoRand() - 0.5) * 0.09; v = Math.max(0.9, Math.min(1.1, v)); rockNoise.push(v); }
+  v = 1;
+  for (i = 0; i < 64; i++) { v += (decoRand() - 0.5) * 0.035; v = Math.max(0.965, Math.min(1.035, v)); wallNoise.push(v); }
+  for (i = 0; i < 260; i++) {
+    speckles.push({ a: decoRand() * Math.PI * 2, r: 0.36 + decoRand() * 0.6, s: 0.004 + decoRand() * 0.009, l: decoRand() });
+  }
+  for (i = 0; i < 7; i++) {
+    var a0 = decoRand() * Math.PI * 2, pts = [], rr = 0.1 + decoRand() * 0.08, aa = a0;
+    for (var j = 0; j < 5; j++) { pts.push({ a: aa, r: rr }); aa += (decoRand() - 0.5) * 0.35; rr += 0.035 + decoRand() * 0.03; }
+    cracks.push(pts);
+  }
+  for (i = 0; i < 9; i++) decoRoots.push({ a: decoRand() * Math.PI * 2, len: 0.05 + decoRand() * 0.07, bend: (decoRand() - 0.5) * 0.5 });
+})();
+
+/* ---------- Spielzustand ---------- */
+var state = "start";           // start | playing | paused | over
+var angle = -Math.PI / 2;      // Winkel des Wurmkopfs (wächst = im Uhrzeigersinn)
+var radius = LANE_OUT;         // aktueller Bahnradius (Einheiten)
+var radiusVel = 0;
+var targetLane = LANE_OUT;
+var speed = 0.95;              // rad/s
+var elapsed = 0;
+var score = 0, best = 0, crystalsGot = 0, nearCount = 0, switches = 0;
+var comboChain = 0, comboTimer = 0;
+var COMBO_TIME = 4.5;
+var trail = [];                // Verlaufshistorie {a, r} für Segmente
+var obstacles = [], crystals = [], particles = [], floaters = [], ambient = [];
+var spawnTimer = 1.4, crystalTimer = 0.8;
+var shake = 0, deathAt = 0, overShown = false, rockNearCooldown = 0, hintTimer = 0;
+var dashOffset = 0, time = 0;
+
+try { best = parseInt(localStorage.getItem("sandwurm-orbit-best") || "0", 10) || 0; } catch (e) { best = 0; }
+function saveBest() { try { localStorage.setItem("sandwurm-orbit-best", String(best)); } catch (e) {} }
+
+for (var ai = 0; ai < 75; ai++) {
+  ambient.push({ x: Math.random() * 2 - 1, y: Math.random() * 2 - 1, s: 0.6 + Math.random() * 1.9, v: 0.02 + Math.random() * 0.05, ph: Math.random() * 6.28 });
+}
+
+function comboMult() { return Math.min(8, 1 + Math.floor(comboChain / 3)); }
+function normAngle(a) { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; }
+function polar(a, r) { return { x: CX + Math.cos(a) * r * R, y: CY + Math.sin(a) * r * R }; }
+
+/* ---------- Audio (Web Audio, abschaltbar) ---------- */
+var audioCtx = null, masterGain = null, noiseBuf = null, soundOn = true;
+function initAudio() {
+  if (audioCtx) { if (audioCtx.state === "suspended") audioCtx.resume(); return; }
+  try {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = 0.5;
+    masterGain.connect(audioCtx.destination);
+    noiseBuf = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.6, audioCtx.sampleRate);
+    var d = noiseBuf.getChannelData(0);
+    for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  } catch (e) { audioCtx = null; }
+}
+function tone(freq, dur, type, vol, slideTo, delay) {
+  if (!soundOn || !audioCtx) return;
+  var t = audioCtx.currentTime + (delay || 0);
+  var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.type = type || "sine";
+  o.frequency.setValueAtTime(freq, t);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(30, slideTo), t + dur);
+  g.gain.setValueAtTime(vol || 0.2, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g); g.connect(masterGain);
+  o.start(t); o.stop(t + dur + 0.02);
+}
+function noiseHit(dur, filterType, fFrom, fTo, vol) {
+  if (!soundOn || !audioCtx) return;
+  var t = audioCtx.currentTime;
+  var src = audioCtx.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+  var f = audioCtx.createBiquadFilter(); f.type = filterType || "bandpass"; f.Q.value = 0.9;
+  f.frequency.setValueAtTime(fFrom, t);
+  f.frequency.exponentialRampToValueAtTime(Math.max(40, fTo), t + dur);
+  var g = audioCtx.createGain();
+  g.gain.setValueAtTime(vol || 0.25, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  src.connect(f); f.connect(g); g.connect(masterGain);
+  src.start(t); src.stop(t + dur + 0.02);
+}
+var sfx = {
+  switchLane: function (inward) {
+    noiseHit(0.22, "bandpass", inward ? 900 : 350, inward ? 320 : 950, 0.32);
+    tone(inward ? 190 : 130, 0.16, "sine", 0.16, inward ? 110 : 210);
+  },
+  crystal: function () {
+    var base = 620 * Math.pow(2, Math.min(comboChain, 14) / 12);
+    tone(base, 0.14, "sine", 0.22);
+    tone(base * 1.5, 0.2, "sine", 0.16, null, 0.055);
+  },
+  near: function () { noiseHit(0.28, "highpass", 700, 2600, 0.2); tone(940, 0.14, "triangle", 0.14, 1320); },
+  warn: function () { tone(440, 0.1, "square", 0.05); tone(440, 0.1, "square", 0.05, null, 0.14); },
+  start: function () { tone(392, 0.14, "triangle", 0.2); tone(523, 0.14, "triangle", 0.2, null, 0.1); tone(659, 0.22, "triangle", 0.22, null, 0.2); },
+  over: function () {
+    noiseHit(0.5, "lowpass", 1400, 120, 0.5);
+    tone(240, 0.65, "sawtooth", 0.2, 45);
+    tone(120, 0.65, "square", 0.1, 38, 0.05);
+  }
+};
+
+/* ---------- HUD ---------- */
+var scoreVal = document.getElementById("scoreVal");
+var bestVal = document.getElementById("bestVal");
+var comboPill = document.getElementById("comboPill");
+var comboVal = document.getElementById("comboVal");
+var comboBar = document.getElementById("comboBar");
+var hintEl = document.getElementById("hint");
+var lastShownScore = -1, lastShownBest = -1, lastShownCombo = -1;
+function updateHUD() {
+  var s = Math.floor(score);
+  if (s !== lastShownScore) { scoreVal.textContent = s; lastShownScore = s; }
+  var b = Math.max(best, s);
+  if (b !== lastShownBest) { bestVal.textContent = b; lastShownBest = b; }
+  var m = comboMult();
+  if (comboChain > 0) {
+    comboPill.classList.add("on");
+    if (m !== lastShownCombo) { comboVal.textContent = m; lastShownCombo = m; }
+    comboBar.style.transform = "scaleX(" + Math.max(0, comboTimer / COMBO_TIME) + ")";
+  } else {
+    comboPill.classList.remove("on");
+    lastShownCombo = -1;
+  }
+}
+
+/* ---------- Partikel / Staub ---------- */
+function burst(a, r, count, colors, power, size, life) {
+  var p = polar(a, r);
+  for (var i = 0; i < count; i++) {
+    if (particles.length > 340) return;
+    var dir = Math.random() * Math.PI * 2;
+    var sp = (0.25 + Math.random() * 0.9) * (power || 1);
+    particles.push({
+      x: (p.x - CX) / R, y: (p.y - CY) / R,
+      vx: Math.cos(dir) * sp * 0.35, vy: Math.sin(dir) * sp * 0.35 - 0.05,
+      life: 0, maxLife: (life || 0.7) * (0.6 + Math.random() * 0.8),
+      size: (size || 0.02) * (0.6 + Math.random()),
+      color: colors[(Math.random() * colors.length) | 0],
+      grav: 0.55, puff: false
+    });
+  }
+}
+function dustCloud(a, r) {
+  /* Staubwolke beim Bahnwechsel: weiche, wachsende Puffs + Sandkörner */
+  var p = polar(a, r);
+  for (var i = 0; i < 13; i++) {
+    if (particles.length > 340) return;
+    var back = a - Math.PI / 2; /* entgegen der Fahrtrichtung (tangential zurück) */
+    var spread = (Math.random() - 0.5) * 1.5;
+    var sp = 0.1 + Math.random() * 0.28;
+    particles.push({
+      x: (p.x - CX) / R + (Math.random() - 0.5) * 0.05,
+      y: (p.y - CY) / R + (Math.random() - 0.5) * 0.05,
+      vx: Math.cos(back + spread) * sp, vy: Math.sin(back + spread) * sp - 0.03,
+      life: 0, maxLife: 0.55 + Math.random() * 0.55,
+      size: 0.028 + Math.random() * 0.045,
+      color: ["#e8c188", "#d9a961", "#c98f45", "#f2d5a0"][(Math.random() * 4) | 0],
+      grav: -0.05, puff: true
+    });
+  }
+  burst(a, r, 9, ["#f2d5a0", "#d9a961", "#b57e35"], 0.8, 0.011, 0.5);
+}
+function addFloater(a, r, text, color, big) {
+  var p = polar(a, r);
+  floaters.push({ x: (p.x - CX) / R, y: (p.y - CY) / R, text: text, color: color, life: 0, maxLife: 1.15, big: !!big });
+}
+
+/* ---------- Spawning ---------- */
+function laneFreeAt(a, lane, minGap) {
+  for (var i = 0; i < obstacles.length; i++) {
+    var o = obstacles[i];
+    var d = Math.abs(normAngle(o.a - a));
+    if (o.lane !== lane && d < minGap) return false;      // nie beide Bahnen zugleich zu
+    if (o.lane === lane && d < 0.34) return false;
+  }
+  return true;
+}
+function spawnObstacle() {
+  var lane = Math.random() < 0.5 ? LANE_IN : LANE_OUT;
+  var a = angle + 2.45 + Math.random() * 0.55;            // voraus, gegenüberliegende Seite
+  if (!laneFreeAt(a, lane, 0.62)) {
+    lane = lane === LANE_IN ? LANE_OUT : LANE_IN;
+    if (!laneFreeAt(a, lane, 0.62)) return;
+  }
+  var roll = Math.random();
+  var type = "rock";
+  var enemyAlive = obstacles.some(function (o) { return o.type === "worm"; });
+  if (elapsed > 24 && roll < 0.24 && !enemyAlive) type = "worm";
+  else if (elapsed > 11 && roll < 0.52) type = "root";
+  obstacles.push({
+    type: type, a: a, lane: lane,
+    state: "warn", warnT: type === "worm" ? 1.0 : 0.85,
+    seed: Math.random() * 100,
+    passed: false, prevDiff: normAngle(angle - a),
+    hitR: type === "root" ? 0.125 : 0.108,
+    halfW: type === "root" ? 0.135 : 0.115
+  });
+  if (type === "worm") sfx.warn();
+}
+function spawnCrystals() {
+  var lane = Math.random() < 0.5 ? LANE_IN : LANE_OUT;
+  var startA = angle + 1.7 + Math.random() * 1.2;
+  var n = 3 + ((Math.random() * 3) | 0);
+  for (var i = 0; i < n; i++) {
+    var a = startA + i * 0.17;
+    var blocked = obstacles.some(function (o) {
+      return o.lane === lane && Math.abs(normAngle(o.a - a)) < 0.3;
+    });
+    if (!blocked) crystals.push({ a: a, lane: lane, ph: Math.random() * 6.28, got: false });
+  }
+}
+
+/* ---------- Spielsteuerung ---------- */
+function resetTrail() {
+  trail = [];
+  for (var i = 90; i >= 0; i--) trail.push({ a: angle - i * 0.016, r: radius });
+}
+function startGame() {
+  angle = -Math.PI / 2;
+  radius = LANE_OUT; radiusVel = 0; targetLane = LANE_OUT;
+  speed = 0.95; elapsed = 0;
+  score = 0; crystalsGot = 0; nearCount = 0; switches = 0;
+  comboChain = 0; comboTimer = 0;
+  obstacles = []; crystals = []; particles = []; floaters = [];
+  spawnTimer = 1.6; crystalTimer = 0.7;
+  shake = 0; rockNearCooldown = 0; overShown = false;
+  hintTimer = 6;
+  hintEl.classList.remove("gone");
+  resetTrail();
+  state = "playing";
+  document.getElementById("startScreen").classList.add("hidden");
+  document.getElementById("overScreen").classList.add("hidden");
+  document.getElementById("pauseScreen").classList.add("hidden");
+  updateHUD();
+}
+function switchLane() {
+  targetLane = targetLane === LANE_IN ? LANE_OUT : LANE_IN;
+  switches++;
+  dustCloud(angle, radius);
+  sfx.switchLane(targetLane === LANE_IN);
+  if (switches >= 3) hintEl.classList.add("gone");
+}
+function gameOver() {
+  state = "over";
+  deathAt = time;
+  overShown = false;
+  shake = 0.035;
+  burst(angle, radius, 46, ["#e07b39", "#c65a24", "#f2c078", "#8a4d12"], 1.7, 0.02, 0.95);
+  dustCloud(angle, radius);
+  sfx.over();
+  var s = Math.floor(score);
+  var isRecord = s > best;
+  if (isRecord) { best = s; saveBest(); }
+  document.getElementById("finalScore").textContent = s;
+  document.getElementById("finalCrystals").textContent = crystalsGot;
+  document.getElementById("finalNear").textContent = nearCount;
+  document.getElementById("newRecord").style.display = isRecord && s > 0 ? "block" : "none";
+  hintEl.classList.add("gone");
+  updateHUD();
+}
+function pauseGame() {
+  if (state !== "playing") return;
+  state = "paused";
+  document.getElementById("pauseScreen").classList.remove("hidden");
+}
+function resumeGame() {
+  if (state !== "paused") return;
+  state = "playing";
+  document.getElementById("pauseScreen").classList.add("hidden");
+}
+function primaryAction() {
+  initAudio();
+  if (state === "start") { sfx.start(); startGame(); }
+  else if (state === "playing") switchLane();
+  else if (state === "paused") resumeGame();
+  else if (state === "over" && time - deathAt > 0.85) { sfx.start(); startGame(); }
+}
+
+/* Eingaben: Touch / Maus / Tastatur */
+wrap.addEventListener("pointerdown", function (e) {
+  if (e.target.closest("button")) return;
+  e.preventDefault();
+  primaryAction();
+});
+window.addEventListener("keydown", function (e) {
+  if (e.repeat) return;
+  if (e.code === "Space" || e.code === "ArrowUp" || e.code === "ArrowDown" || e.code === "Enter") {
+    e.preventDefault();
+    primaryAction();
+  } else if (e.code === "KeyP" || e.code === "Escape") {
+    if (state === "playing") pauseGame(); else if (state === "paused") resumeGame();
+  } else if (e.code === "KeyM") toggleSound();
+});
+document.addEventListener("visibilitychange", function () { if (document.hidden) pauseGame(); });
+document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+
+var soundBtn = document.getElementById("soundBtn");
+function toggleSound() {
+  soundOn = !soundOn;
+  soundBtn.textContent = soundOn ? "🔊" : "🔇";
+  if (soundOn) { initAudio(); tone(660, 0.12, "sine", 0.18); }
+}
+soundBtn.addEventListener("click", function (e) { e.stopPropagation(); toggleSound(); soundBtn.blur(); });
+document.getElementById("pauseBtn").addEventListener("click", function (e) {
+  e.stopPropagation(); initAudio();
+  if (state === "playing") pauseGame(); else if (state === "paused") resumeGame();
+  this.blur();
+});
+document.getElementById("startBtn").addEventListener("click", function () { this.blur(); primaryAction(); });
+document.getElementById("restartBtn").addEventListener("click", function () { this.blur(); if (time - deathAt > 0.4) { initAudio(); sfx.start(); startGame(); } });
+document.getElementById("resumeBtn").addEventListener("click", function () { this.blur(); resumeGame(); });
+
+/* ---------- Update ---------- */
+function update(dt) {
+  time += dt;
+
+  /* Rieselnde Sandpartikel im Hintergrund */
+  for (var i = 0; i < ambient.length; i++) {
+    var p = ambient[i];
+    p.y += p.v * dt;
+    p.x += Math.sin(time * 0.7 + p.ph) * 0.012 * dt;
+    if (p.y > 1.05) { p.y = -1.05; p.x = Math.random() * 2 - 1; }
+  }
+  /* Partikel & Floater immer weiterlaufen lassen */
+  for (i = particles.length - 1; i >= 0; i--) {
+    var pt = particles[i];
+    pt.life += dt;
+    if (pt.life >= pt.maxLife) { particles.splice(i, 1); continue; }
+    pt.vy += pt.grav * dt * 0.35;
+    pt.x += pt.vx * dt; pt.y += pt.vy * dt;
+    pt.vx *= (1 - 1.6 * dt); pt.vy *= (1 - 1.2 * dt);
+  }
+  for (i = floaters.length - 1; i >= 0; i--) {
+    floaters[i].life += dt;
+    floaters[i].y -= 0.14 * dt;
+    if (floaters[i].life >= floaters[i].maxLife) floaters.splice(i, 1);
+  }
+  if (shake > 0) shake = Math.max(0, shake - dt * 0.06);
+
+  if (state === "start") {
+    /* Attract-Modus: Wurm kreist langsam hinter dem Start-Screen */
+    angle += 0.45 * dt;
+    radius += (LANE_OUT - radius) * Math.min(1, dt * 2);
+    trail.push({ a: angle, r: radius });
+    if (trail.length > 220) trail.shift();
+    return;
+  }
+  if (state === "over") {
+    if (!overShown && time - deathAt > 0.65) {
+      overShown = true;
+      document.getElementById("overScreen").classList.remove("hidden");
+    }
+    return;
+  }
+  if (state !== "playing") return;
+
+  elapsed += dt;
+  speed = 0.95 + Math.min(0.85, elapsed * 0.0125);
+  angle += speed * dt;
+  dashOffset -= speed * dt * radius * R;
+  score += dt * speed * 6;
+
+  /* Radial-Feder zur Zielbahn (mit leichtem Überschwingen = Risiko) */
+  var accel = 95 * (targetLane - radius) - 11.5 * radiusVel;
+  radiusVel += accel * dt;
+  radius += radiusVel * dt;
+
+  /* Near Miss am inneren Felsen / an der Außenwand durch Überschwingen */
+  rockNearCooldown -= dt;
+  if (rockNearCooldown <= 0) {
+    if (targetLane === LANE_IN && radius < LANE_IN - 0.02) {
+      rockNearCooldown = 3.5; nearCount++;
+      score += 15; comboTimer = Math.max(comboTimer, 1.6);
+      addFloater(angle, radius - 0.1, "Knapp am Felsen! +15", "#ffd98f", false);
+      sfx.near();
+    } else if (targetLane === LANE_OUT && radius > LANE_OUT + 0.02) {
+      rockNearCooldown = 3.5; nearCount++;
+      score += 15; comboTimer = Math.max(comboTimer, 1.6);
+      addFloater(angle, radius + 0.09, "Knapp an der Wand! +15", "#ffd98f", false);
+      sfx.near();
+    }
+  }
+
+  /* Trail-Historie */
+  trail.push({ a: angle, r: radius });
+  while (trail.length > 2 && angle - trail[0].a > 1.9) trail.shift();
+
+  /* Combo-Timer */
+  if (comboChain > 0) {
+    comboTimer -= dt;
+    if (comboTimer <= 0) { comboChain = 0; comboTimer = 0; }
+  }
+  if (hintTimer > 0) { hintTimer -= dt; if (hintTimer <= 0) hintEl.classList.add("gone"); }
+
+  /* Spawning */
+  spawnTimer -= dt;
+  if (spawnTimer <= 0) {
+    spawnObstacle();
+    var base = 2.35 - Math.min(1.0, elapsed * 0.014);
+    spawnTimer = base * (0.82 + Math.random() * 0.45);
+  }
+  crystalTimer -= dt;
+  if (crystalTimer <= 0) {
+    spawnCrystals();
+    crystalTimer = 2.7 + Math.random() * 1.8;
+  }
+
+  /* Hindernisse */
+  var head = polar(angle, radius);
+  for (i = obstacles.length - 1; i >= 0; i--) {
+    var o = obstacles[i];
+    if (o.state === "warn") {
+      o.warnT -= dt;
+      if (o.warnT <= 0) { o.state = "active"; burst(o.a, o.lane, 10, ["#e8c188", "#c98f45"], 0.7, 0.013, 0.5); }
+    } else if (o.type === "worm") {
+      o.a -= (0.5 + Math.min(0.25, elapsed * 0.003)) * dt;   /* Tunnel-Wurm kommt entgegen */
+    }
+    var diff = normAngle(angle - o.a);
+
+    /* Near Miss: knapp am Hindernis vorbei (Bahnwechsel in letzter Sekunde) */
+    if (o.state === "active" && !o.passed && o.prevDiff < 0 && diff >= 0) {
+      o.passed = true;
+      var radialDist = Math.abs(radius - o.lane);
+      if (radialDist > o.hitR && radialDist < o.hitR + 0.075) {
+        nearCount++;
+        var bonus = 25 * comboMult();
+        score += bonus;
+        comboTimer = Math.max(comboTimer, 2.2);
+        addFloater(angle, radius, "NEAR MISS +" + bonus, "#8ff3e2", true);
+        sfx.near();
+        shake = Math.max(shake, 0.006);
+      }
+    }
+    o.prevDiff = diff;
+
+    /* Kollision (nur Kopf, fair) */
+    if (o.state === "active") {
+      var collided = false;
+      if (o.type === "worm") {
+        for (var seg = 0; seg < 7 && !collided; seg++) {
+          var sp = polar(o.a + seg * 0.085, o.lane);
+          var dx = head.x - sp.x, dy = head.y - sp.y;
+          var rr = (HEAD_R + 0.042 - seg * 0.003) * R;
+          if (dx * dx + dy * dy < rr * rr) collided = true;
+        }
+      } else if (Math.abs(diff) < o.halfW && Math.abs(radius - o.lane) < o.hitR) {
+        collided = true;
+      }
+      if (collided) { gameOver(); return; }
+    }
+    /* Hinter dem Spieler: Hindernis gräbt sich ein / verschwindet */
+    if (diff > 0.75 && o.state === "active") {
+      burst(o.a, o.lane, 7, ["#d9a961", "#b57e35"], 0.55, 0.012, 0.45);
+      obstacles.splice(i, 1);
+    }
+  }
+
+  /* Kristalle */
+  for (i = crystals.length - 1; i >= 0; i--) {
+    var c = crystals[i];
+    var cdiff = normAngle(angle - c.a);
+    if (Math.abs(cdiff) < 0.11 && Math.abs(radius - c.lane) < 0.115) {
+      crystals.splice(i, 1);
+      crystalsGot++;
+      comboChain++;
+      comboTimer = COMBO_TIME;
+      var pts = 10 * comboMult();
+      score += pts;
+      burst(c.a, c.lane, 12, ["#8ff3e2", "#53e6cf", "#d8fff7"], 0.9, 0.012, 0.55);
+      addFloater(c.a, c.lane, "+" + pts, "#8ff3e2", comboMult() >= 4);
+      sfx.crystal();
+    } else if (cdiff > 0.45) {
+      crystals.splice(i, 1);
+    }
+  }
+
+  updateHUD();
+}
+
+/* ---------- Zeichnen ---------- */
+function circlePath(r, noise, rot) {
+  ctx.beginPath();
+  var n = noise ? noise.length : 72;
+  for (var i = 0; i <= n; i++) {
+    var a = (i % n) / n * Math.PI * 2 + (rot || 0);
+    var rr = r * R * (noise ? noise[i % n] : 1);
+    var x = CX + Math.cos(a) * rr, y = CY + Math.sin(a) * rr;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+}
+
+function drawBackground() {
+  var g = ctx.createRadialGradient(CX, CY, R * 0.1, CX, CY, Math.max(W, H) * 0.75);
+  g.addColorStop(0, "#7a4a1c");
+  g.addColorStop(0.45, "#5c3511");
+  g.addColorStop(1, "#2a1808");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+
+  /* Erdschichten über die ganze Fläche (füllt Hochformat oben/unten) */
+  var bandH = Math.max(34, R * 0.17);
+  for (var by = -bandH, bi = 0; by < H + bandH; by += bandH, bi++) {
+    ctx.beginPath();
+    ctx.moveTo(0, by);
+    for (var bx = 0; bx <= W; bx += Math.max(24, W / 18)) {
+      ctx.lineTo(bx, by + Math.sin(bx * 0.012 + bi * 1.7) * bandH * 0.16);
+    }
+    ctx.lineTo(W, by + bandH);
+    ctx.lineTo(0, by + bandH);
+    ctx.closePath();
+    ctx.fillStyle = bi % 2 ? "rgba(255,205,140,.055)" : "rgba(20,10,2,.13)";
+    ctx.fill();
+  }
+
+  /* Sand-Scheibe der Arena */
+  g = ctx.createRadialGradient(CX, CY, R * 0.2, CX, CY, R * 1.02);
+  g.addColorStop(0, "#e9bd7d");
+  g.addColorStop(0.55, "#dda95e");
+  g.addColorStop(0.85, "#c98a3e");
+  g.addColorStop(1, "#a96f2c");
+  circlePath(1.0, null);
+  ctx.fillStyle = g;
+  ctx.fill();
+
+  /* Erdschichten-Ringe */
+  ctx.save();
+  circlePath(1.0, null);
+  ctx.clip();
+  var bands = [0.42, 0.55, 0.68, 0.8, 0.9];
+  for (var i = 0; i < bands.length; i++) {
+    ctx.beginPath();
+    ctx.arc(CX, CY, bands[i] * R, 0, Math.PI * 2);
+    ctx.strokeStyle = i % 2 ? "rgba(140,85,30,.20)" : "rgba(255,225,170,.16)";
+    ctx.lineWidth = R * 0.055;
+    ctx.stroke();
+  }
+  /* Sandkörner / Kiesel */
+  for (i = 0; i < speckles.length; i++) {
+    var s = speckles[i], p = polar(s.a, s.r);
+    ctx.fillStyle = s.l > 0.5 ? "rgba(255,232,190,.5)" : "rgba(120,70,25,.45)";
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, Math.max(1, s.s * R), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawLanes() {
+  var lanes = [LANE_IN, LANE_OUT];
+  for (var i = 0; i < 2; i++) {
+    var lane = lanes[i];
+    var active = state === "playing" && targetLane === lane;
+    /* Grab-Rinne */
+    ctx.beginPath();
+    ctx.arc(CX, CY, lane * R, 0, Math.PI * 2);
+    ctx.strokeStyle = active ? "rgba(110,62,20,.62)" : "rgba(110,62,20,.46)";
+    ctx.lineWidth = R * 0.155;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(CX, CY, lane * R, 0, Math.PI * 2);
+    ctx.strokeStyle = active ? "rgba(255,214,150,.5)" : "rgba(255,214,150,.22)";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([R * 0.035, R * 0.05]);
+    ctx.lineDashOffset = dashOffset;
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+}
+
+function drawWall() {
+  /* Äußere Sandwand mit unregelmäßiger Innenkante */
+  ctx.beginPath();
+  ctx.arc(CX, CY, R * 1.06, 0, Math.PI * 2);
+  var n = wallNoise.length;
+  for (var i = n; i >= 0; i--) {
+    var a = (i % n) / n * Math.PI * 2;
+    var rr = WALL_R * R * wallNoise[i % n];
+    var x = CX + Math.cos(a) * rr, y = CY + Math.sin(a) * rr;
+    if (i === n) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  var g = ctx.createRadialGradient(CX, CY, WALL_R * R, CX, CY, R * 1.08);
+  g.addColorStop(0, "#8a5a28");
+  g.addColorStop(1, "#4c2c0e");
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(CX, CY, WALL_R * R, 0, Math.PI * 2);
+  ctx.strokeStyle = "rgba(255,205,130,.35)";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+}
+
+function drawRock() {
+  /* Wurzeln, die aus dem Felsen ragen (Deko) */
+  ctx.lineCap = "round";
+  for (var i = 0; i < decoRoots.length; i++) {
+    var dr = decoRoots[i];
+    var p0 = polar(dr.a, ROCK_R * 0.92);
+    var p1 = polar(dr.a + dr.bend * 0.4, ROCK_R + dr.len * 0.6);
+    var p2 = polar(dr.a + dr.bend, ROCK_R + dr.len);
+    ctx.beginPath();
+    ctx.moveTo(p0.x, p0.y);
+    ctx.quadraticCurveTo(p1.x, p1.y, p2.x, p2.y);
+    ctx.strokeStyle = "#6e4520";
+    ctx.lineWidth = Math.max(2, R * 0.016);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(p1.x, p1.y);
+    var pb = polar(dr.a + dr.bend + 0.22, ROCK_R + dr.len * 0.85);
+    ctx.lineTo(pb.x, pb.y);
+    ctx.lineWidth = Math.max(1.2, R * 0.009);
+    ctx.stroke();
+  }
+
+  /* Sandstein-Felsen */
+  circlePath(ROCK_R, rockNoise);
+  var g = ctx.createRadialGradient(CX - R * 0.08, CY - R * 0.1, R * 0.04, CX, CY, ROCK_R * R * 1.1);
+  g.addColorStop(0, "#c98d54");
+  g.addColorStop(0.55, "#a96f38");
+  g.addColorStop(1, "#7c4c1e");
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.save();
+  circlePath(ROCK_R, rockNoise);
+  ctx.clip();
+  var strata = [0.1, 0.16, 0.22, 0.27];
+  for (i = 0; i < strata.length; i++) {
+    ctx.beginPath();
+    ctx.arc(CX, CY + R * 0.03, strata[i] * R, 0, Math.PI * 2);
+    ctx.strokeStyle = i % 2 ? "rgba(90,50,18,.35)" : "rgba(255,220,170,.28)";
+    ctx.lineWidth = R * 0.028;
+    ctx.stroke();
+  }
+  /* Risse */
+  ctx.strokeStyle = "rgba(70,38,12,.65)";
+  ctx.lineWidth = Math.max(1.2, R * 0.006);
+  for (i = 0; i < cracks.length; i++) {
+    ctx.beginPath();
+    for (var j = 0; j < cracks[i].length; j++) {
+      var cp = polar(cracks[i][j].a, cracks[i][j].r);
+      if (j === 0) ctx.moveTo(cp.x, cp.y); else ctx.lineTo(cp.x, cp.y);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+  circlePath(ROCK_R, rockNoise);
+  ctx.strokeStyle = "rgba(70,38,12,.7)";
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+
+  /* Glühender Wurzelkern im Zentrum */
+  var pulse = 1 + Math.sin(time * 2.4) * 0.12;
+  g = ctx.createRadialGradient(CX, CY, 0, CX, CY, R * 0.13 * pulse);
+  g.addColorStop(0, "rgba(255,214,120,.95)");
+  g.addColorStop(0.4, "rgba(255,150,50,.55)");
+  g.addColorStop(1, "rgba(255,120,30,0)");
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(CX, CY, R * 0.13 * pulse, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.save();
+  ctx.translate(CX, CY);
+  ctx.rotate(Math.sin(time * 0.8) * 0.2);
+  var cs = R * 0.045 * pulse;
+  ctx.beginPath();
+  ctx.moveTo(0, -cs); ctx.lineTo(cs * 0.62, 0); ctx.lineTo(0, cs); ctx.lineTo(-cs * 0.62, 0);
+  ctx.closePath();
+  ctx.fillStyle = "#ffcf6e";
+  ctx.fill();
+  ctx.strokeStyle = "#b96a12";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawCrystal(c) {
+  var bob = Math.sin(time * 3.2 + c.ph) * 0.012;
+  var p = polar(c.a, c.lane + bob);
+  var s = R * 0.037 * (1 + Math.sin(time * 4 + c.ph) * 0.1);
+  var g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, s * 2.6);
+  g.addColorStop(0, "rgba(120,245,225,.75)");
+  g.addColorStop(1, "rgba(120,245,225,0)");
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(p.x, p.y, s * 2.6, 0, Math.PI * 2); ctx.fill();
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.rotate(Math.sin(time * 2 + c.ph) * 0.35);
+  ctx.beginPath();
+  ctx.moveTo(0, -s * 1.35); ctx.lineTo(s * 0.72, 0); ctx.lineTo(0, s * 1.35); ctx.lineTo(-s * 0.72, 0);
+  ctx.closePath();
+  var cg = ctx.createLinearGradient(-s, -s, s, s);
+  cg.addColorStop(0, "#c8fff5");
+  cg.addColorStop(0.5, "#53e6cf");
+  cg.addColorStop(1, "#149e8c");
+  ctx.fillStyle = cg;
+  ctx.fill();
+  ctx.strokeStyle = "#0b6e60";
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(0, -s * 1.35); ctx.lineTo(0, s * 1.35);
+  ctx.moveTo(-s * 0.72, 0); ctx.lineTo(s * 0.72, 0);
+  ctx.strokeStyle = "rgba(255,255,255,.65)";
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawRockObstacle(o, alpha) {
+  var p = polar(o.a, o.lane);
+  var s = R * 0.095;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(p.x, p.y);
+  ctx.rotate(o.seed);
+  ctx.beginPath();
+  var pts = [[-1, .55], [-.75, -.5], [-.2, -.95], [.55, -.8], [1, -.1], [.8, .7], [.1, .95], [-.6, .85]];
+  for (var i = 0; i < pts.length; i++) {
+    if (i === 0) ctx.moveTo(pts[i][0] * s, pts[i][1] * s);
+    else ctx.lineTo(pts[i][0] * s, pts[i][1] * s);
+  }
+  ctx.closePath();
+  var g = ctx.createLinearGradient(-s, -s, s, s);
+  g.addColorStop(0, "#a8845f");
+  g.addColorStop(0.55, "#7d5c3a");
+  g.addColorStop(1, "#54391e");
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.strokeStyle = "#3d2812";
+  ctx.lineWidth = 2.2;
+  ctx.stroke();
+  /* Facetten */
+  ctx.beginPath();
+  ctx.moveTo(-s * 0.2, -s * 0.95); ctx.lineTo(s * 0.05, -s * 0.1); ctx.lineTo(s * 0.8, s * 0.7);
+  ctx.moveTo(s * 0.05, -s * 0.1); ctx.lineTo(-s * 0.75, s * 0.4);
+  ctx.moveTo(s * 0.05, -s * 0.1); ctx.lineTo(s * 1.0, -s * 0.1);
+  ctx.strokeStyle = "rgba(50,32,14,.55)";
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-s * 0.55, -s * 0.55); ctx.lineTo(-s * 0.1, -s * 0.75);
+  ctx.strokeStyle = "rgba(255,230,190,.7)";
+  ctx.lineWidth = 2.4;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawRootObstacle(o, alpha) {
+  var inner = o.lane === LANE_IN;
+  var rFrom = inner ? ROCK_R * 0.9 : WALL_R * 1.0;
+  var rTo = inner ? o.lane + 0.085 : o.lane - 0.085;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.lineCap = "round";
+  /* Hauptwurzel mit Biegung */
+  var bend = Math.sin(o.seed) * 0.06;
+  var p0 = polar(o.a, rFrom);
+  var p1 = polar(o.a + bend, (rFrom + rTo) / 2);
+  var p2 = polar(o.a + bend * 0.4, rTo);
+  ctx.beginPath();
+  ctx.moveTo(p0.x, p0.y);
+  ctx.quadraticCurveTo(p1.x, p1.y, p2.x, p2.y);
+  ctx.strokeStyle = "#5d3a17";
+  ctx.lineWidth = R * 0.052;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(p0.x, p0.y);
+  ctx.quadraticCurveTo(p1.x, p1.y, p2.x, p2.y);
+  ctx.strokeStyle = "#7d5023";
+  ctx.lineWidth = R * 0.034;
+  ctx.stroke();
+  /* Seitenäste + Spitze */
+  var branches = [-0.16, 0.15, -0.1];
+  for (var i = 0; i < branches.length; i++) {
+    var t = 0.45 + i * 0.2;
+    var bp = polar(o.a + bend * t, rFrom + (rTo - rFrom) * t);
+    var ep = polar(o.a + bend * t + branches[i], rFrom + (rTo - rFrom) * (t + 0.22));
+    ctx.beginPath();
+    ctx.moveTo(bp.x, bp.y);
+    ctx.lineTo(ep.x, ep.y);
+    ctx.strokeStyle = "#6e4520";
+    ctx.lineWidth = R * (0.02 - i * 0.004);
+    ctx.stroke();
+  }
+  /* Dornen an der Spitze */
+  ctx.fillStyle = "#4c2c0e";
+  for (i = -1; i <= 1; i++) {
+    var tp = polar(o.a + bend * 0.4 + i * 0.07, rTo + (inner ? 0.035 : -0.035));
+    ctx.beginPath();
+    ctx.arc(tp.x, tp.y, R * 0.014, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawEnemyWorm(o, alpha) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  var segs = 7;
+  for (var i = segs - 1; i >= 0; i--) {
+    var a = o.a + i * 0.085;
+    var wob = Math.sin(time * 9 - i * 1.1 + o.seed) * 0.012;
+    var p = polar(a, o.lane + wob);
+    var sr = R * (0.046 - i * 0.0035);
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, sr, 0, Math.PI * 2);
+    ctx.fillStyle = i % 2 ? "#7a2e4d" : "#93395c";
+    ctx.fill();
+    ctx.strokeStyle = "#4a1830";
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    /* Stachel auf dem Rücken */
+    var sp = polar(a, o.lane + wob + 0.055);
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    ctx.lineTo(sp.x, sp.y);
+    ctx.strokeStyle = "#4a1830";
+    ctx.lineWidth = Math.max(2, R * 0.012);
+    ctx.lineCap = "round";
+    ctx.stroke();
+  }
+  /* Kopf: schaut dem Spieler entgegen (bewegt sich gegen den Uhrzeigersinn) */
+  var hp = polar(o.a, o.lane);
+  var dirA = o.a - Math.PI / 2; /* Blickrichtung tangential rückwärts */
+  var fx = Math.cos(dirA), fy = Math.sin(dirA);
+  var rx = Math.cos(o.a), ry = Math.sin(o.a);
+  /* Maul mit Zähnen */
+  ctx.beginPath();
+  ctx.arc(hp.x + fx * R * 0.032, hp.y + fy * R * 0.032, R * 0.026, 0, Math.PI * 2);
+  ctx.fillStyle = "#38091c";
+  ctx.fill();
+  ctx.fillStyle = "#fff3df";
+  for (var tI = -1; tI <= 1; tI++) {
+    var tx = hp.x + fx * R * 0.045 + rx * tI * R * 0.016;
+    var ty = hp.y + fy * R * 0.045 + ry * tI * R * 0.016;
+    ctx.beginPath();
+    ctx.moveTo(tx - rx * R * 0.007, ty - ry * R * 0.007);
+    ctx.lineTo(tx + rx * R * 0.007, ty + ry * R * 0.007);
+    ctx.lineTo(tx - fx * R * 0.014, ty - fy * R * 0.014);
+    ctx.closePath();
+    ctx.fill();
+  }
+  /* Böse Augen */
+  for (var eI = -1; eI <= 1; eI += 2) {
+    var ex = hp.x + fx * R * 0.014 + rx * eI * R * 0.026;
+    var ey = hp.y + fy * R * 0.014 + ry * eI * R * 0.026;
+    ctx.beginPath();
+    ctx.arc(ex, ey, R * 0.013, 0, Math.PI * 2);
+    ctx.fillStyle = "#ffd23e";
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(ex + fx * R * 0.005, ey + fy * R * 0.005, R * 0.006, 0, Math.PI * 2);
+    ctx.fillStyle = "#1c0a02";
+    ctx.fill();
+    /* Braue */
+    ctx.beginPath();
+    ctx.moveTo(ex - rx * eI * R * 0.016 - fx * R * 0.01, ey - ry * eI * R * 0.016 - fy * R * 0.01);
+    ctx.lineTo(ex + rx * eI * R * 0.014 + fx * R * 0.012, ey + ry * eI * R * 0.014 + fy * R * 0.012);
+    ctx.strokeStyle = "#38091c";
+    ctx.lineWidth = Math.max(2, R * 0.009);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawWarning(o) {
+  var pulse = 0.55 + Math.sin(time * 14) * 0.45;
+  var pIn = polar(o.a, o.lane - 0.14);
+  var pOut = polar(o.a, o.lane + 0.14);
+  ctx.save();
+  /* Geist des Hindernisses */
+  if (o.type === "rock") drawRockObstacle(o, 0.3 + pulse * 0.25);
+  else if (o.type === "root") drawRootObstacle(o, 0.3 + pulse * 0.25);
+  else drawEnemyWorm(o, 0.3 + pulse * 0.25);
+  /* Warnlinie quer über die Bahn */
+  ctx.beginPath();
+  ctx.moveTo(pIn.x, pIn.y);
+  ctx.lineTo(pOut.x, pOut.y);
+  ctx.strokeStyle = "rgba(255,80,50," + (0.55 + pulse * 0.45) + ")";
+  ctx.lineWidth = 3.5;
+  ctx.setLineDash([7, 6]);
+  ctx.lineDashOffset = -time * 40;
+  ctx.stroke();
+  ctx.setLineDash([]);
+  /* Ausrufezeichen-Marker */
+  var mp = polar(o.a, o.lane);
+  var ms = R * 0.034 * (1 + pulse * 0.18);
+  ctx.beginPath();
+  ctx.moveTo(mp.x, mp.y - ms);
+  ctx.lineTo(mp.x + ms * 0.9, mp.y + ms * 0.75);
+  ctx.lineTo(mp.x - ms * 0.9, mp.y + ms * 0.75);
+  ctx.closePath();
+  ctx.fillStyle = "rgba(255,90,50,.92)";
+  ctx.fill();
+  ctx.strokeStyle = "#7c1d05";
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+  ctx.fillStyle = "#fff3df";
+  ctx.font = "900 " + Math.round(ms * 1.25) + "px 'Trebuchet MS', sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("!", mp.x, mp.y + ms * 0.22);
+  ctx.restore();
+}
+
+function drawWorm() {
+  if (state === "over" && time - deathAt > 0.12) return; /* Wurm ist zerplatzt */
+  var segCount = Math.min(18, 12 + Math.floor(crystalsGot / 8));
+  var spacing = HEAD_R * 1.12;
+  /* Segmente aus der Verlaufshistorie abtasten */
+  var pts = [{ a: angle, r: radius }];
+  var acc = 0, need = spacing, prev = { a: angle, r: radius };
+  for (var i = trail.length - 1; i >= 0 && pts.length <= segCount; i--) {
+    var t = trail[i];
+    var dA = (prev.a - t.a) * ((prev.r + t.r) / 2);
+    var dR = prev.r - t.r;
+    acc += Math.sqrt(dA * dA + dR * dR);
+    if (acc >= need) { pts.push({ a: t.a, r: t.r }); need += spacing; }
+    prev = t;
+  }
+  /* Schatten */
+  ctx.save();
+  ctx.globalAlpha = 0.22;
+  ctx.fillStyle = "#5c3511";
+  for (i = pts.length - 1; i >= 0; i--) {
+    var shp = polar(pts[i].a, pts[i].r);
+    ctx.beginPath();
+    ctx.ellipse(shp.x + R * 0.012, shp.y + R * 0.02, R * HEAD_R * 0.95, R * HEAD_R * 0.7, pts[i].a, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  /* Körper: Schwanz -> Kopf */
+  for (i = pts.length - 1; i >= 1; i--) {
+    var frac = i / segCount;
+    var sr = R * HEAD_R * (1 - frac * 0.52) * (1 + Math.sin(time * 10 - i * 0.9) * 0.045);
+    var p = polar(pts[i].a, pts[i].r);
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, sr, 0, Math.PI * 2);
+    ctx.fillStyle = i % 2 ? "#e07b39" : "#c65a24";
+    ctx.fill();
+    ctx.strokeStyle = "#8a3d10";
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    /* Glanzpunkt */
+    ctx.beginPath();
+    ctx.arc(p.x - sr * 0.32, p.y - sr * 0.36, sr * 0.3, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255,220,170,.5)";
+    ctx.fill();
+    /* Rückenstachel (radial nach außen) */
+    if (i % 2 === 0 && i < segCount - 1) {
+      var tip = polar(pts[i].a, pts[i].r + HEAD_R * 1.25);
+      var b1 = polar(pts[i].a - 0.045, pts[i].r + HEAD_R * 0.55);
+      var b2 = polar(pts[i].a + 0.045, pts[i].r + HEAD_R * 0.55);
+      ctx.beginPath();
+      ctx.moveTo(b1.x, b1.y); ctx.lineTo(tip.x, tip.y); ctx.lineTo(b2.x, b2.y);
+      ctx.closePath();
+      ctx.fillStyle = "#8a3d10";
+      ctx.fill();
+    }
+  }
+
+  /* Kopf */
+  var hp = polar(angle, radius);
+  var hr = R * HEAD_R * 1.12;
+  ctx.beginPath();
+  ctx.arc(hp.x, hp.y, hr, 0, Math.PI * 2);
+  var g = ctx.createRadialGradient(hp.x - hr * 0.35, hp.y - hr * 0.4, hr * 0.2, hp.x, hp.y, hr * 1.15);
+  g.addColorStop(0, "#f49a4e");
+  g.addColorStop(1, "#c65a24");
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.strokeStyle = "#8a3d10";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  var dirA = angle + Math.PI / 2;                 /* Blick tangential vorwärts */
+  var fx = Math.cos(dirA), fy = Math.sin(dirA);
+  var rx = Math.cos(angle), ry = Math.sin(angle); /* radial nach außen */
+  /* Fühler */
+  ctx.strokeStyle = "#8a3d10";
+  ctx.lineWidth = Math.max(2, R * 0.009);
+  ctx.lineCap = "round";
+  for (var fI = -1; fI <= 1; fI += 2) {
+    var wig = Math.sin(time * 7 + fI) * 0.012;
+    ctx.beginPath();
+    ctx.moveTo(hp.x + fx * hr * 0.55 + rx * fI * hr * 0.4, hp.y + fy * hr * 0.55 + ry * fI * hr * 0.4);
+    ctx.quadraticCurveTo(
+      hp.x + fx * hr * 1.25 + rx * fI * hr * 0.75, hp.y + fy * hr * 1.25 + ry * fI * hr * 0.75,
+      hp.x + fx * hr * 1.6 + rx * (fI * hr * 1.05 + wig * R), hp.y + fy * hr * 1.6 + ry * (fI * hr * 1.05 + wig * R)
+    );
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(hp.x + fx * hr * 1.6 + rx * (fI * hr * 1.05 + wig * R), hp.y + fy * hr * 1.6 + ry * (fI * hr * 1.05 + wig * R), R * 0.011, 0, Math.PI * 2);
+    ctx.fillStyle = "#ffd98f";
+    ctx.fill();
+  }
+  /* Augen (schauen in Fahrtrichtung, leicht zur Zielbahn) */
+  var lookR = (targetLane - radius) * 1.6;
+  for (var eI = -1; eI <= 1; eI += 2) {
+    var ex = hp.x + fx * hr * 0.34 + rx * eI * hr * 0.46;
+    var ey = hp.y + fy * hr * 0.34 + ry * eI * hr * 0.46;
+    ctx.beginPath();
+    ctx.arc(ex, ey, hr * 0.3, 0, Math.PI * 2);
+    ctx.fillStyle = "#fff8ea";
+    ctx.fill();
+    ctx.strokeStyle = "#8a3d10";
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(ex + fx * hr * 0.13 + rx * lookR * hr * 0.3, ey + fy * hr * 0.13 + ry * lookR * hr * 0.3, hr * 0.15, 0, Math.PI * 2);
+    ctx.fillStyle = "#2a1404";
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(ex + fx * hr * 0.18 + rx * lookR * hr * 0.3, ey + fy * hr * 0.18 + ry * lookR * hr * 0.3 - hr * 0.05, hr * 0.055, 0, Math.PI * 2);
+    ctx.fillStyle = "#ffffff";
+    ctx.fill();
+  }
+  /* Maul: offener Sandwurm-Schlund mit Zähnchen */
+  var mx = hp.x + fx * hr * 0.78, my = hp.y + fy * hr * 0.78;
+  ctx.beginPath();
+  ctx.arc(mx, my, hr * 0.34, 0, Math.PI * 2);
+  ctx.fillStyle = "#5c1f08";
+  ctx.fill();
+  ctx.fillStyle = "#fff3df";
+  for (var tI = 0; tI < 6; tI++) {
+    var ta = tI / 6 * Math.PI * 2 + time * 1.5;
+    var tx = mx + Math.cos(ta) * hr * 0.3, ty = my + Math.sin(ta) * hr * 0.3;
+    ctx.beginPath();
+    ctx.moveTo(tx - Math.sin(ta) * hr * 0.07, ty + Math.cos(ta) * hr * 0.07);
+    ctx.lineTo(tx + Math.sin(ta) * hr * 0.07, ty - Math.cos(ta) * hr * 0.07);
+    ctx.lineTo(mx + Math.cos(ta) * hr * 0.14, my + Math.sin(ta) * hr * 0.14);
+    ctx.closePath();
+    ctx.fill();
+  }
+  /* Wangen */
+  ctx.fillStyle = "rgba(255,120,90,.45)";
+  for (var cI = -1; cI <= 1; cI += 2) {
+    ctx.beginPath();
+    ctx.arc(hp.x + fx * hr * 0.08 + rx * cI * hr * 0.72, hp.y + fy * hr * 0.08 + ry * cI * hr * 0.72, hr * 0.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawParticles() {
+  for (var i = 0; i < particles.length; i++) {
+    var p = particles[i];
+    var t = p.life / p.maxLife;
+    var x = CX + p.x * R, y = CY + p.y * R;
+    ctx.save();
+    if (p.puff) {
+      ctx.globalAlpha = 0.34 * (1 - t);
+      ctx.beginPath();
+      ctx.arc(x, y, p.size * R * (0.6 + t * 1.5), 0, Math.PI * 2);
+      ctx.fillStyle = p.color;
+      ctx.fill();
+    } else {
+      ctx.globalAlpha = 1 - t;
+      ctx.beginPath();
+      ctx.arc(x, y, Math.max(1, p.size * R * (1 - t * 0.5)), 0, Math.PI * 2);
+      ctx.fillStyle = p.color;
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+  /* Rieselnder Sand */
+  ctx.fillStyle = "rgba(255,228,180,.55)";
+  for (i = 0; i < ambient.length; i++) {
+    var a = ambient[i];
+    ctx.globalAlpha = 0.25 + 0.4 * Math.abs(Math.sin(time + a.ph));
+    ctx.beginPath();
+    ctx.arc(CX + a.x * R * 1.05, CY + a.y * R * 1.05, a.s, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawFloaters() {
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  for (var i = 0; i < floaters.length; i++) {
+    var f = floaters[i];
+    var t = f.life / f.maxLife;
+    var scale = f.big ? 1 + Math.sin(Math.min(1, t * 3) * Math.PI) * 0.25 : 1;
+    ctx.save();
+    ctx.globalAlpha = t < 0.7 ? 1 : 1 - (t - 0.7) / 0.3;
+    ctx.font = "900 " + Math.round((f.big ? 21 : 15) * scale * Math.max(0.8, R / 340)) + "px 'Trebuchet MS', sans-serif";
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "rgba(58,30,5,.85)";
+    var x = CX + f.x * R, y = CY + f.y * R;
+    ctx.strokeText(f.text, x, y);
+    ctx.fillStyle = f.color;
+    ctx.fillText(f.text, x, y);
+    ctx.restore();
+  }
+}
+
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  ctx.save();
+  if (shake > 0) {
+    ctx.translate((Math.random() - 0.5) * shake * R * 2, (Math.random() - 0.5) * shake * R * 2);
+  }
+  drawBackground();
+  drawLanes();
+  drawWall();
+  var i;
+  for (i = 0; i < crystals.length; i++) drawCrystal(crystals[i]);
+  for (i = 0; i < obstacles.length; i++) {
+    var o = obstacles[i];
+    if (o.state === "warn") drawWarning(o);
+    else if (o.type === "rock") drawRockObstacle(o, 1);
+    else if (o.type === "root") drawRootObstacle(o, 1);
+    else drawEnemyWorm(o, 1);
+  }
+  drawRock();
+  drawWorm();
+  drawParticles();
+  drawFloaters();
+  ctx.restore();
+
+  /* Vignette */
+  var g = ctx.createRadialGradient(CX, CY, R * 0.75, CX, CY, Math.max(W, H) * 0.72);
+  g.addColorStop(0, "rgba(30,15,2,0)");
+  g.addColorStop(1, "rgba(30,15,2,.5)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+}
+
+/* ---------- Hauptschleife ---------- */
+var lastTs = 0;
+function frame(ts) {
+  requestAnimationFrame(frame);
+  if (!lastTs) lastTs = ts;
+  var dt = Math.min(0.033, (ts - lastTs) / 1000);
+  lastTs = ts;
+  if (state !== "paused") update(dt);
+  draw();
+}
+resize();
+resetTrail();
+updateHUD();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
