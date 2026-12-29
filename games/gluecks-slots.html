@@ -38,8 +38,8 @@
       radial-gradient(120% 70% at 50% -10%, var(--page-bg) 0%, var(--page-bg2) 70%);
     color:var(--cream);
     overflow:hidden;
-    /* Abstand zur Handy-Navigationsleiste unten */
-    padding:8px 8px calc(max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)) + 10px);
+    /* Abstand zur Handy-Navigationsleiste unten, mit Luft zum Rand */
+    padding:10px 10px calc(max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)) + 18px);
   }
   button{ font:inherit; cursor:pointer; border:none; min-height:44px; }
   button:active{ transform:translateY(2px) scale(.98); }
@@ -57,7 +57,7 @@
     background:linear-gradient(180deg,var(--plum2) 0%,var(--plum) 45%,var(--plum3) 100%);
     border:3px solid var(--gold);
     border-radius:26px;
-    padding:8px 10px 10px;
+    padding:8px 10px 16px;
     box-shadow:0 18px 50px rgba(20,0,40,.45), inset 0 0 0 2px rgba(255,201,51,.25), inset 0 2px 0 rgba(255,255,255,.25);
     overflow:hidden;
   }
@@ -91,6 +91,14 @@
     color:var(--cream); font-size:24px; line-height:1;
     display:flex; align-items:center; justify-content:center;
   }
+  .iconbtn svg{ width:28px; height:28px; display:block; }
+  #soundBtn .waves{ opacity:1; transition:opacity .15s ease; }
+  #soundBtn .slash{ opacity:0; transition:opacity .15s ease; }
+  #soundBtn.muted{ border-color:rgba(255,77,141,.75); background:rgba(230,57,80,.20); }
+  #soundBtn.muted .waves{ opacity:0; }
+  #soundBtn.muted .slash{ opacity:1; }
+  #soundBtn.muted .speaker-body{ opacity:.55; }
+  .chipicon{ width:19px; height:19px; vertical-align:-4px; margin-right:4px; }
 
   /* Jackpot */
   .jackpot{
@@ -132,7 +140,10 @@
     line-height:1; user-select:none; overflow:hidden;
     box-shadow:inset 0 -6px 10px rgba(180,120,20,.15);
   }
+  .cell{ transition:opacity .25s ease, filter .25s ease; }
   .cell.spinning{ filter:blur(1.5px) saturate(1.2); }
+  /* Beim Gewinn: nur die gerade gezeigte Linie ist hell, alles andere dunkel */
+  .cell.dim{ opacity:.32; filter:grayscale(.75); }
   .cell.stop{ animation:stopbounce .32s ease; }
   @keyframes stopbounce{ 0%{ transform:translateY(-7px);} 55%{ transform:translateY(4px);} 100%{ transform:translateY(0);} }
   .cell.win{
@@ -142,11 +153,6 @@
     z-index:2;
   }
   @keyframes winpulse{ from{ transform:scale(1); box-shadow:0 0 0 0 rgba(255,157,0,.0);} to{ transform:scale(1.07); box-shadow:0 0 16px 4px rgba(255,157,0,.8);} }
-  .cell .seven{
-    font-weight:900; color:var(--red);
-    font-size:1.05em;
-    text-shadow:0 2px 0 #ffd0d8;
-  }
   #lineSvg{ position:absolute; inset:8px; width:calc(100% - 16px); height:calc(100% - 16px); pointer-events:none; z-index:3; overflow:visible; }
   #lineSvg polyline{ fill:none; stroke:var(--pink); stroke-width:5; stroke-linecap:round; stroke-linejoin:round; opacity:.85; filter:drop-shadow(0 0 4px rgba(255,77,141,.9)); }
 
@@ -167,6 +173,14 @@
     line-height:1.2; padding:4px 6px 0;
   }
   .message .winamt{ color:var(--gold); text-shadow:0 0 12px rgba(255,201,51,.6); }
+  .breakdown{
+    flex:0 0 auto; min-height:22px; text-align:center;
+    font-size:14.5px; font-weight:700; line-height:1.35; color:var(--gold-soft);
+    padding:0 8px; font-variant-numeric:tabular-nums;
+  }
+  .breakdown:empty::before{ content:"\00a0"; }
+  .breakdown .part{ padding:1px 6px; border-radius:999px; }
+  .breakdown .part.active{ background:var(--gold); color:#5b3200; font-weight:900; }
 
   /* Münzen / Gewinn / Einsatz-Anzeige */
   .stats{ display:grid; grid-template-columns:1.25fr 1fr 1fr; gap:8px; flex:0 0 auto; }
@@ -248,6 +262,7 @@
     animation:bwzoom .55s ease both;
   }
   .bigwin .bwamount{ font-size:clamp(34px,10vw,52px); font-weight:900; color:#fff; font-variant-numeric:tabular-nums; }
+  .bigwin .bwbreakdown{ font-size:16px; font-weight:700; color:var(--gold-soft); line-height:1.4; max-width:440px; font-variant-numeric:tabular-nums; }
   .bigwin .bwtap{ font-size:17px; color:var(--gold-soft); font-weight:700; }
   @keyframes bwzoom{ from{ transform:scale(.4) rotate(-4deg);} to{ transform:scale(1) rotate(0);} }
 
@@ -283,10 +298,20 @@
   }
   .sheet h2{ margin:0 0 10px; font-size:28px; text-align:center; color:var(--gold); }
   .sheet p{ font-size:16.5px; line-height:1.4; margin:7px 0; }
-  .paytable{ width:100%; border-collapse:collapse; font-size:17px; margin:8px 0; }
-  .paytable td{ padding:4px 4px; border-bottom:1px solid rgba(255,233,168,.25); white-space:nowrap; }
-  .paytable td.sym{ font-size:21px; white-space:nowrap; letter-spacing:1px; }
-  .paytable td.amt{ text-align:right; font-weight:900; color:var(--gold); white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .paytable{ width:100%; border-collapse:collapse; font-size:16px; margin:8px 0; table-layout:fixed; }
+  .paytable td{ padding:4px 4px; border-bottom:1px solid rgba(255,233,168,.25); }
+  .paytable td.sym{ font-size:20px; white-space:nowrap; letter-spacing:1px; width:32%; }
+  .paytable td.amt{ text-align:right; font-weight:900; color:var(--gold); font-variant-numeric:tabular-nums; line-height:1.3; }
+  /* Beispielbild der 5 Gewinnlinien in der Hilfe */
+  .lineexamples{ margin:10px 0 4px; display:flex; flex-direction:column; gap:7px; }
+  .lineexample{ display:flex; align-items:center; gap:12px; }
+  .lineexample .lname{ flex:1 1 auto; font-size:16.5px; font-weight:900; color:var(--cream); }
+  .minigrid{
+    flex:0 0 auto; display:grid; grid-template-columns:repeat(5,17px); grid-template-rows:repeat(3,17px);
+    gap:3px; background:rgba(0,0,0,.35); padding:5px; border-radius:10px; border:1.5px solid var(--panel-line);
+  }
+  .minigrid i{ border-radius:4px; background:rgba(255,248,231,.22); }
+  .minigrid i.on{ background:var(--gold); box-shadow:0 0 6px rgba(255,201,51,.9); }
   .bigclose{
     display:block; width:100%; margin-top:14px; min-height:62px; border-radius:18px;
     position:sticky; bottom:0; z-index:2;
@@ -295,9 +320,22 @@
   }
   .resetbtn{
     display:block; width:100%; margin-top:10px; min-height:50px; border-radius:14px;
-    background:rgba(255,255,255,.12); color:var(--gold-soft);
-    font-size:16px; font-weight:700; border:2px solid var(--panel-line);
+    background:transparent; color:rgba(255,233,168,.78);
+    font-size:15px; font-weight:700; border:1.5px solid rgba(255,233,168,.35);
   }
+  /* Neustart bewusst weit weg vom Primär-Knopf und nur sekundär gestaltet */
+  .resetwrap{ margin-top:38px; padding-top:20px; border-top:1px dashed rgba(255,233,168,.35); }
+  .resetwrap .resetbtn{ margin-top:0; }
+  .confirmbox{
+    display:none; margin-top:14px; padding:14px; border-radius:16px;
+    background:rgba(0,0,0,.32); border:2px solid rgba(255,77,141,.65); text-align:center;
+  }
+  .confirmbox.show{ display:block; }
+  .confirmbox p{ margin:0 0 14px; font-size:16.5px; font-weight:700; }
+  .confirmrow{ display:flex; gap:14px; }
+  .confirmrow button{ flex:1 1 0; min-height:56px; border-radius:14px; font-size:17px; font-weight:900; padding:6px 4px; }
+  #resetCancel{ background:linear-gradient(180deg,#2fd08c,#159a5f); color:#fff; box-shadow:0 4px 0 #0b6b3f; }
+  #resetConfirm{ background:transparent; color:#ff9db8; border:2px solid rgba(255,77,141,.8); }
 
   /* Bonus-Rad */
   .wheelwrap{ position:relative; width:min(78vw,340px); aspect-ratio:1; margin:8px auto 4px; }
@@ -316,6 +354,12 @@
   #wheelResult{ text-align:center; font-size:24px; font-weight:900; min-height:34px; color:var(--gold); margin:6px 0 0; }
 
   @media (max-width:600px){
+    /* Edge-to-Edge: Automat füllt den Bildschirm, Farbverlauf läuft bis unten durch */
+    body{ padding:0; background:var(--plum3); }
+    .machine{
+      max-width:none; border:none; border-radius:0; box-shadow:none;
+      padding:10px 10px calc(max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)) + 24px);
+    }
     .betlabel{ display:none; }
     .betbox{ justify-content:center; }
     .controls{ align-items:center; }
@@ -324,7 +368,8 @@
   }
   @media (max-height:640px){
     .jackpot .jamount{ font-size:28px; }
-    .message{ min-height:32px; font-size:18px; }
+    .message{ min-height:30px; font-size:18px; }
+    .breakdown{ min-height:18px; font-size:12.5px; }
     #spinBtn{ min-height:72px; }
     .bonusbtn{ min-height:48px; font-size:15px; }
     .iconbtn{ width:46px; height:46px; }
@@ -348,7 +393,16 @@
       </div>
       <div class="xpbar" aria-hidden="true"><div class="xpfill" id="xpFill"></div></div>
     </div>
-    <button class="iconbtn" id="soundBtn" aria-label="Ton an oder aus">🔊</button>
+    <button class="iconbtn" id="soundBtn" aria-label="Ton ausschalten" aria-pressed="true">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path class="speaker-body" d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z" fill="currentColor"/>
+        <g class="waves" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <path d="M15 9.2a4 4 0 0 1 0 5.6"/>
+          <path d="M17.6 6.8a7.4 7.4 0 0 1 0 10.4"/>
+        </g>
+        <line class="slash" x1="3.5" y1="3.5" x2="20.5" y2="20.5" stroke="#ff4d8d" stroke-width="2.6" stroke-linecap="round"/>
+      </svg>
+    </button>
     <button class="iconbtn" id="helpBtn" aria-label="Hilfe und Gewinnplan">❓</button>
   </div>
 
@@ -365,15 +419,16 @@
   </section>
 
   <div class="message" id="message" aria-live="polite">Viel Glück! 🍀</div>
+  <div class="breakdown" id="breakdown" aria-live="polite"></div>
 
   <section class="stats" aria-label="Münzen, Gewinn und Einsatz">
     <div class="stat coins"><div class="slabel">🪙 MÜNZEN</div><div class="svalue" id="coinsValue">2.000</div></div>
     <div class="stat winstat"><div class="slabel">🏆 GEWINN</div><div class="svalue" id="winValue">0</div></div>
-    <div class="stat"><div class="slabel">🎲 EINSATZ</div><div class="svalue" id="betValue">50</div></div>
+    <div class="stat"><div class="slabel"><svg class="chipicon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#e63950"/><circle cx="12" cy="12" r="8.6" fill="none" stroke="#fff8e7" stroke-width="3.6" stroke-dasharray="6.8 6.7"/><circle cx="12" cy="12" r="5" fill="#fff8e7"/><circle cx="12" cy="12" r="2.4" fill="#e63950"/></svg>EINSATZ</div><div class="svalue" id="betValue">50</div></div>
   </section>
 
   <section class="bonusrow">
-    <button class="bonusbtn" id="dailyBtn">🎁 Tages-Bonus<small id="dailySub">+500 Münzen holen</small></button>
+    <button class="bonusbtn" id="dailyBtn">🪙 Tages-Bonus<small id="dailySub">+500 Münzen holen</small></button>
     <button class="bonusbtn" id="wheelBtn">
       <span id="wheelLabel">🎡 Bonus-Rad</span>
       <span class="wheelbar" aria-hidden="true"><span class="wheelfill" id="wheelFill" style="display:block"></span></span>
@@ -383,13 +438,13 @@
 
   <section class="controls">
     <div class="betbox">
-      <div class="betlabel">EINSATZ</div>
+      <div class="betlabel"><svg class="chipicon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#e63950"/><circle cx="12" cy="12" r="8.6" fill="none" stroke="#fff8e7" stroke-width="3.6" stroke-dasharray="6.8 6.7"/><circle cx="12" cy="12" r="5" fill="#fff8e7"/><circle cx="12" cy="12" r="2.4" fill="#e63950"/></svg>EINSATZ</div>
       <div class="betstepper">
         <button class="stepbtn" id="betMinus" aria-label="Einsatz kleiner">−</button>
         <button class="stepbtn" id="betPlus" aria-label="Einsatz größer">+</button>
       </div>
     </div>
-    <button id="spinBtn">🎰 DREHEN</button>
+    <button id="spinBtn">DREHEN</button>
     <button id="autoBtn" aria-pressed="false">▶ AUTO<small id="autoState">aus</small></button>
   </section>
 
@@ -398,6 +453,7 @@
   <div class="bigwin" id="bigwin" role="button" aria-label="Weiter">
     <div class="bwtitle" id="bigwinTitle">GROSSER GEWINN!</div>
     <div class="bwamount" id="bigwinAmount">0</div>
+    <div class="bwbreakdown" id="bigwinBreakdown"></div>
     <div class="bwtap">Antippen zum Weiterspielen 👆</div>
   </div>
 </main>
@@ -406,17 +462,29 @@
 <div class="overlay" id="helpOverlay" role="dialog" aria-modal="true" aria-label="Hilfe und Gewinnplan">
   <div class="sheet">
     <h2>❓ So geht's</h2>
-    <p>Tippe auf <b>🎰 DREHEN</b>. Gleiche Symbole in einer Reihe von links geben Münzen. Es gibt <b>5 Gewinnlinien</b>: oben, Mitte, unten und zwei schräge.</p>
-    <p style="text-align:center"><b>Gewinnplan</b> – Zahl × (Einsatz ÷ 5):</p>
+    <p>Tippe auf <b>DREHEN</b>. Es gibt nur <b>5 Gewinnlinien</b>: 3 gerade Reihen und 2 Diagonalen. Eine Reihe <b>beginnt immer ganz links</b> – gleiche Symbole nebeneinander geben Münzen:</p>
+    <div class="lineexamples" id="lineExamples" aria-label="Die fünf Gewinnlinien als Bild"></div>
+    <p id="lineExampleText"></p>
+    <p>Beim Gewinn leuchtet <b>immer nur eine Linie</b> und alle anderen Symbole werden dunkel. Darunter steht in Worten, was gewonnen hat. Gibt es mehrere Gewinne, werden sie nacheinander gezeigt.</p>
+    <p style="text-align:center" id="paytableHead"><b>Gewinnplan</b></p>
     <table class="paytable" id="paytable"></table>
-    <p>🃏 <b>Joker</b> ersetzt jedes Symbol (außer 🎁).</p>
-    <p>🎁 <b>3 oder mehr Geschenke</b> irgendwo = <b>8 Freispiele</b> mit doppeltem Gewinn! ⭐</p>
-    <p>🎡 Nach je <b>12 Drehs</b> ist das <b>Bonus-Rad</b> bereit – einfach antippen und extra Münzen oder Freispiele gewinnen.</p>
-    <p>🎁 Jeden Tag gibt es einen <b>Tages-Bonus</b> von 500 Münzen.</p>
-    <p>💎 Fünfmal <b>7</b> in einer Reihe knackt den <b>Jackpot</b>!</p>
+    <p id="jokerRule"></p>
+    <p id="scatterRule"></p>
+    <p id="jackpotRule"></p>
+    <p id="wheelRule"></p>
+    <p id="dailyRule"></p>
     <p>🪙 Alles nur Spielmünzen – <b>kein echtes Geld</b> und keine Werbung. Wenn die Münzen leer sind, gibt es gratis Nachschub.</p>
     <button class="bigclose" id="helpClose">Alles klar! 👍</button>
-    <button class="resetbtn" id="resetBtn">🔄 Von vorne anfangen (2.000 Münzen, Level 1)</button>
+    <div class="resetwrap">
+      <button class="resetbtn" id="resetBtn">Von vorne anfangen</button>
+      <div class="confirmbox" id="resetConfirmBox" role="alertdialog" aria-label="Neustart bestätigen">
+        <p id="resetConfirmText"></p>
+        <div class="confirmrow">
+          <button id="resetCancel">Abbrechen</button>
+          <button id="resetConfirm">Ja, zurücksetzen</button>
+        </div>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -431,7 +499,7 @@
     </div>
     <p id="wheelResult">Tippe auf Drehen!</p>
     <button class="bigclose" id="wheelSpinBtn">🎡 RAD DREHEN</button>
-    <button class="resetbtn" id="wheelClose" style="display:none">Weiterspielen 🎰</button>
+    <button class="resetbtn" id="wheelClose" style="display:none">Weiterspielen</button>
   </div>
 </div>
 
@@ -439,7 +507,7 @@
 <div class="overlay" id="refillOverlay" role="dialog" aria-modal="true" aria-label="Gratis-Münzen">
   <div class="sheet" style="text-align:center">
     <h2>🪙 Münzen leer?</h2>
-    <p style="font-size:64px;margin:4px 0">🎁</p>
+    <p style="font-size:64px;margin:4px 0">🪙</p>
     <p>Kein Problem – hier ist gratis Nachschub.<br>Nur Spielmünzen, versprochen!</p>
     <button class="bigclose" id="refillBtn">+1.000 Münzen holen 🪙</button>
   </div>
@@ -449,31 +517,46 @@
 (function(){
   "use strict";
 
-  /* ---------- Symbole & Gewinnplan ---------- */
-  // weight = Häufigkeit, pay = Gewinn x Linien-Einsatz (Einsatz / 5) für 3 / 4 / 5 in Reihe
+  /* ---------- Single Source of Truth: Symbole, Regeln, Beträge ----------
+     Genau diese sieben Symbole liegen auf den Walzen – und nur diese
+     kommen in Gewinnplan, Freispiel- und Jackpot-Regel vor. */
+  // weight = Häufigkeit, pay = Gewinn × Linien-Einsatz (Einsatz / 5) für 3 / 4 / 5 in Reihe
   var SYMBOLS = [
-    { id:"cherry",  icon:"🍒", weight:22, pay:[4,12,40] },
-    { id:"lemon",   icon:"🍋", weight:19, pay:[4,15,50] },
-    { id:"grape",   icon:"🍇", weight:16, pay:[6,20,70] },
-    { id:"bell",    icon:"🔔", weight:13, pay:[8,30,100] },
-    { id:"star",    icon:"⭐", weight:10, pay:[12,50,150] },
-    { id:"diamond", icon:"💎", weight:6,  pay:[20,80,300] },
-    { id:"seven",   icon:"7",  weight:3,  pay:[40,200,1000] },
-    { id:"joker",   icon:"🃏", weight:5,  pay:null },   // Wild
-    { id:"gift",    icon:"🎁", weight:6,  pay:null }    // Scatter -> Freispiele
+    { id:"cherry",  icon:"🍒", name:"Kirschen",  weight:24, pay:[4,12,40] },
+    { id:"lemon",   icon:"🍋", name:"Zitronen",  weight:21, pay:[4,15,50] },
+    { id:"grape",   icon:"🍇", name:"Trauben",   weight:18, pay:[6,20,70] },
+    { id:"bell",    icon:"🔔", name:"Glocken",   weight:15, pay:[8,30,100] },
+    { id:"star",    icon:"⭐", name:"Sterne",    weight:6,  pay:[12,50,150] },
+    { id:"diamond", icon:"💎", name:"Diamanten", weight:4,  pay:[20,80,300] },
+    { id:"joker",   icon:"🃏", name:"Joker",     weight:5,  pay:null }   // ersetzt jedes Symbol auf einer Linie
   ];
+  var CHERRY_PAIR_PAY = 1;        // 2 Kirschen = 1 × Linien-Einsatz
+  var SCATTER_ID = "star";        // ⭐ überall = Freispiele
+  var SCATTER_AWARDS = {          // Anzahl Sterne -> Freispiele + Münzen × Einsatz
+    3: { free:8,  mult:2 },
+    4: { free:12, mult:5 },
+    5: { free:20, mult:20 }
+  };
+  var JACKPOT_ID = "diamond";     // 💎💎💎💎💎 auf einer Linie = Jackpot (Icon = Text)
+  var JACKPOT_COUNT = 5;
+  var FREESPIN_MULT = 2;          // Gewinne in Freispielen zählen doppelt
+  var START_COINS = 2000;
+  var JACKPOT_SEED = 5000;
   var BY_ID = {};
   SYMBOLS.forEach(function(s){ BY_ID[s.id] = s; });
   var TOTAL_WEIGHT = SYMBOLS.reduce(function(a,s){ return a + s.weight; }, 0);
 
   // 5 Gewinnlinien: Reihe (0=oben,1=Mitte,2=unten) pro Walze
+  // Nur 5 Linien: 3 gerade Reihen + 2 Diagonalen
   var LINES = [
-    [1,1,1,1,1],
-    [0,0,0,0,0],
-    [2,2,2,2,2],
-    [0,1,2,1,0],
-    [2,1,0,1,2]
+    [0,0,0,0,0],   // Obere Reihe
+    [1,1,1,1,1],   // Mittlere Reihe
+    [2,2,2,2,2],   // Untere Reihe
+    [0,1,2,1,0],   // Diagonale von oben links (V)
+    [2,1,0,1,2]    // Diagonale von unten links (Λ)
   ];
+  var LINE_NAMES = ["Obere Reihe", "Mittlere Reihe", "Untere Reihe",
+                    "Diagonale ↘↗", "Diagonale ↗↘"];
   var BETS = [10,20,50,100,200,500];
   var WHEEL_EVERY = 12;
   var DAILY_AMOUNT = 500;
@@ -493,11 +576,11 @@
   }
   var saved = loadState() || {};
   var state = {
-    coins:      typeof saved.coins === "number" ? saved.coins : 2000,
+    coins:      typeof saved.coins === "number" ? saved.coins : START_COINS,
     betIndex:   typeof saved.betIndex === "number" ? Math.min(Math.max(saved.betIndex,0),BETS.length-1) : 2,
     level:      typeof saved.level === "number" ? saved.level : 1,
     xp:         typeof saved.xp === "number" ? saved.xp : 0,
-    jackpot:    typeof saved.jackpot === "number" ? saved.jackpot : 5000,
+    jackpot:    typeof saved.jackpot === "number" ? saved.jackpot : JACKPOT_SEED,
     lastDaily:  saved.lastDaily || "",
     sound:      saved.sound !== false,
     wheelCount: typeof saved.wheelCount === "number" ? saved.wheelCount : 0,
@@ -525,7 +608,8 @@
       wheelBtn = $("wheelBtn"), wheelLabel = $("wheelLabel"),
       wheelSub = $("wheelSub"), wheelFill = $("wheelFill"),
       freespinBanner = $("freespinBanner"),
-      bigwinEl = $("bigwin"), bigwinTitle = $("bigwinTitle"), bigwinAmount = $("bigwinAmount");
+      bigwinEl = $("bigwin"), bigwinTitle = $("bigwinTitle"), bigwinAmount = $("bigwinAmount"),
+      breakdownEl = $("breakdown");
 
   // 5x3 Zellen, grid[row][col]
   var grid = [[],[],[]];
@@ -541,17 +625,14 @@
   }
   function setCell(row, col, symId){
     var cell = grid[row][col];
-    if (symId === "seven"){
-      cell.innerHTML = '<span class="seven">7</span>';
-    } else {
-      cell.textContent = BY_ID[symId].icon;
-    }
+    cell.textContent = BY_ID[symId].icon;
     cell.dataset.sym = symId;
   }
+  // Startbild zeigt alle sieben Walzen-Symbole, aber keine Gewinnlinie
   var START_GRID = [
     ["cherry","lemon","bell","star","grape"],
-    ["bell","star","diamond","seven","bell"],
-    ["lemon","grape","cherry","lemon","star"]
+    ["bell","star","diamond","joker","bell"],
+    ["lemon","grape","cherry","lemon","bell"]
   ];
   function showStartGrid(){
     for (var r = 0; r < 3; r++)
@@ -621,20 +702,28 @@
     levelBadge.textContent = "⭐ Level " + state.level;
     xpText.textContent = fmt(state.xp) + " / " + fmt(xpNeeded()) + " Punkte";
     xpFill.style.width = Math.min(100, state.xp / xpNeeded() * 100) + "%";
-    $("soundBtn").textContent = state.sound ? "🔊" : "🔇";
+    var soundBtn = $("soundBtn");
+    soundBtn.classList.toggle("muted", !state.sound);
+    soundBtn.setAttribute("aria-pressed", state.sound ? "true" : "false");
+    soundBtn.setAttribute("aria-label", state.sound ? "Ton ausschalten" : "Ton einschalten");
+    soundBtn.title = state.sound ? "Ton an" : "Ton aus";
 
     var dailyReady = state.lastDaily !== todayStr();
     dailyBtn.classList.toggle("done", !dailyReady);
     dailyBtn.disabled = !dailyReady;
-    dailySub.textContent = dailyReady ? "+" + fmt(DAILY_AMOUNT) + " Münzen holen" : "morgen wieder 🎁";
+    dailySub.textContent = dailyReady ? "+" + fmt(DAILY_AMOUNT) + " Münzen holen" : "morgen wieder";
 
     var wheelReady = state.wheelCount >= WHEEL_EVERY;
     wheelBtn.classList.toggle("ready", wheelReady);
-    wheelFill.style.width = Math.min(100, state.wheelCount / WHEEL_EVERY * 100) + "%";
+    // Fortschritt exakt aus den verbleibenden Drehs: (12 - verbleibende) / 12
+    var remaining = Math.max(0, WHEEL_EVERY - state.wheelCount);
+    var progress = (WHEEL_EVERY - remaining) / WHEEL_EVERY;
+    wheelFill.style.width = (progress * 100) + "%";
+    wheelBtn.setAttribute("aria-label", wheelReady ? "Bonus-Rad bereit, antippen" :
+      "Bonus-Rad: " + (WHEEL_EVERY - remaining) + " von " + WHEEL_EVERY + " Drehs, noch " + remaining);
     wheelLabel.textContent = wheelReady ? "🎡 Bonus-Rad bereit!" : "🎡 Bonus-Rad";
-    var left = WHEEL_EVERY - state.wheelCount;
     wheelSub.textContent = wheelReady ? "Antippen & gewinnen!" :
-      "noch " + left + (left === 1 ? " Dreh" : " Drehs");
+      (WHEEL_EVERY - remaining) + "/" + WHEEL_EVERY + " Drehs · noch " + remaining;
 
     if (state.freispiele > 0){
       freespinBanner.textContent = "⭐ FREISPIELE: noch " + state.freispiele + " · Gewinn ×2 ⭐";
@@ -644,11 +733,23 @@
     } else {
       freespinBanner.classList.remove("show");
       spinBtn.classList.remove("freespin");
-      spinBtn.textContent = "🎰 DREHEN";
+      spinBtn.textContent = "DREHEN";
     }
     save();
   }
   function setMessage(html){ messageEl.innerHTML = html; }
+  var breakdownDetails = [];
+  function setBreakdown(details, activeIndices){
+    breakdownDetails = details || [];
+    breakdownEl.innerHTML = "";
+    breakdownDetails.forEach(function(d, i){
+      if (i > 0) breakdownEl.appendChild(document.createTextNode(" · "));
+      var span = document.createElement("span");
+      span.className = "part" + (activeIndices && activeIndices.indexOf(i) >= 0 ? " active" : "");
+      span.textContent = d;
+      breakdownEl.appendChild(span);
+    });
+  }
 
   /* ---------- Effekte ---------- */
   var reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -707,84 +808,139 @@
     return "cherry";
   }
   function evaluate(result, betAmount, multiplier){
-    // result[row][col]
+    // result[row][col]; details erklärt jeden Teilbetrag, Summe = totalWin
     var lineBet = betAmount / LINES.length;
-    var totalWin = 0, winningCells = {}, winningLines = [], jackpotHit = false;
+    var totalWin = 0, winningCells = {}, winningLines = [], jackpotHit = false, jackpotLine = -1, details = [], groups = [];
+    var multNote = multiplier > 1 ? " × " + multiplier : "";
 
     LINES.forEach(function(line, li){
       var seq = line.map(function(row, col){ return result[row][col]; });
       // Zielsymbol: erstes Symbol, das kein Joker ist
       var target = null;
       for (var i = 0; i < seq.length; i++){
-        if (seq[i] !== "joker" && seq[i] !== "gift"){ target = seq[i]; break; }
-        if (seq[i] === "gift") break;
+        if (seq[i] !== "joker"){ target = seq[i]; break; }
       }
       if (!target){
-        // nur Joker (und evtl. Geschenk): Joker zählen wie Diamanten
+        // Nur Joker von links: zählen wie Diamanten (steht so in den Regeln)
         var jokers = 0;
         while (jokers < seq.length && seq[jokers] === "joker") jokers++;
         if (jokers >= 3){
-          totalWin += BY_ID.diamond.pay[jokers - 3] * lineBet;
-          winningLines.push(li);
-          for (var j = 0; j < jokers; j++) winningCells[line[j] + "," + j] = true;
+          var jWin = Math.round(BY_ID[JACKPOT_ID].pay[jokers - 3] * lineBet * multiplier);
+          totalWin += jWin;
+          winningLines.push({ line:li, count:jokers });
+          var jCells = [];
+          for (var j = 0; j < jokers; j++){ winningCells[line[j] + "," + j] = true; jCells.push(line[j] + "," + j); }
+          groups.push({ line:li, count:jokers, cells:jCells, detail:details.length });
+          details.push(LINE_NAMES[li] + ": " + jokers + " Joker " + BY_ID.joker.icon +
+            " wie Diamanten = " + fmt(jWin) + " 🪙 (" + BY_ID[JACKPOT_ID].pay[jokers - 3] +
+            " × " + fmt(lineBet) + multNote + ")");
+          if (jokers === JACKPOT_COUNT){ jackpotHit = true; jackpotLine = li; }
         }
         return;
       }
       var count = 0;
       while (count < seq.length && (seq[count] === target || seq[count] === "joker")) count++;
-      var win = 0;
-      if (count >= 3) win = BY_ID[target].pay[count - 3] * lineBet;
-      else if (count === 2 && target === "cherry") win = 1 * lineBet; // Kirschen-Paar
-      if (win > 0){
+      var payMult = 0;
+      if (count >= 3) payMult = BY_ID[target].pay[count - 3];
+      else if (count === 2 && target === "cherry") payMult = CHERRY_PAIR_PAY;
+      if (payMult > 0){
+        var win = Math.round(payMult * lineBet * multiplier);
         totalWin += win;
-        winningLines.push(li);
-        for (var k = 0; k < count; k++) winningCells[line[k] + "," + k] = true;
-        if (target === "seven" && count === 5) jackpotHit = true;
+        // Nur die gewerteten Felder (count Stück von links) werden markiert
+        winningLines.push({ line:li, count:count });
+        var wCells = [];
+        for (var k = 0; k < count; k++){ winningCells[line[k] + "," + k] = true; wCells.push(line[k] + "," + k); }
+        groups.push({ line:li, count:count, cells:wCells, detail:details.length });
+        details.push(LINE_NAMES[li] + ": " + count + " " + BY_ID[target].name + " " +
+          BY_ID[target].icon + " = " + fmt(win) + " 🪙 (" + payMult + " × " + fmt(lineBet) + multNote + ")");
+        if (target === JACKPOT_ID && count === JACKPOT_COUNT){ jackpotHit = true; jackpotLine = li; }
       }
     });
 
-    // Geschenke (Scatter) überall
-    var gifts = 0, giftCells = [];
+    // Sterne (Scatter) überall auf den Walzen = Freispiele
+    var scatters = 0, scatterCells = [];
     for (var r = 0; r < 3; r++)
       for (var c = 0; c < 5; c++)
-        if (result[r][c] === "gift"){ gifts++; giftCells.push(r + "," + c); }
+        if (result[r][c] === SCATTER_ID){ scatters++; scatterCells.push(r + "," + c); }
     var freispieleWon = 0;
-    if (gifts >= 3){
-      freispieleWon = gifts === 3 ? 8 : (gifts === 4 ? 12 : 20);
-      totalWin += betAmount * (gifts === 3 ? 2 : (gifts === 4 ? 5 : 20));
-      giftCells.forEach(function(k){ winningCells[k] = true; });
+    if (scatters >= 3){
+      var award = SCATTER_AWARDS[Math.min(scatters, 5)];
+      freispieleWon = award.free;
+      var sWin = Math.round(betAmount * award.mult * multiplier);
+      totalWin += sWin;
+      scatterCells.forEach(function(k){ winningCells[k] = true; });
+      groups.push({ line:-1, count:scatters, cells:scatterCells.slice(), detail:details.length });
+      details.push("Überall: " + scatters + " Sterne " + BY_ID[SCATTER_ID].icon + " = " +
+        award.free + " Freispiele + " + fmt(sWin) + " 🪙 (" + award.mult + " × " +
+        fmt(betAmount) + multNote + ")");
     }
 
-    totalWin = Math.round(totalWin * multiplier);
     return {
       totalWin: totalWin,
+      details: details,
+      groups: groups,
       winningCells: winningCells,
       winningLines: winningLines,
-      gifts: gifts,
+      scatters: scatters,
       freispieleWon: freispieleWon,
-      jackpotHit: jackpotHit
+      jackpotHit: jackpotHit,
+      jackpotLine: jackpotLine
     };
   }
+  var lastWinLines = [];
   function drawWinLines(winningLines){
+    lastWinLines = winningLines || [];
     var svg = $("lineSvg");
     svg.innerHTML = "";
-    if (!winningLines.length) return;
+    if (!lastWinLines.length) return;
     var w = reelFrame.clientWidth - 16, h = reelFrame.clientHeight - 16;
     svg.setAttribute("viewBox", "0 0 " + w + " " + h);
-    winningLines.forEach(function(li){
-      var pts = LINES[li].map(function(row, col){
+    lastWinLines.forEach(function(wl){
+      // Linie nur über die gewerteten Felder, nicht über die ganze Walzenbreite
+      var pts = [];
+      for (var col = 0; col < wl.count; col++){
         var x = (col + 0.5) * (w / 5);
-        var y = (row + 0.5) * (h / 3);
-        return x.toFixed(1) + "," + y.toFixed(1);
-      }).join(" ");
+        var y = (LINES[wl.line][col] + 0.5) * (h / 3);
+        pts.push(x.toFixed(1) + "," + y.toFixed(1));
+      }
       var pl = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
-      pl.setAttribute("points", pts);
+      pl.setAttribute("points", pts.join(" "));
       svg.appendChild(pl);
     });
   }
+  var showcaseTimer = null;
+  function stopShowcase(){
+    if (showcaseTimer){ clearInterval(showcaseTimer); showcaseTimer = null; }
+  }
   function clearWins(){
-    cells.forEach(function(cell){ cell.classList.remove("win"); });
+    stopShowcase();
+    cells.forEach(function(cell){ cell.classList.remove("win"); cell.classList.remove("dim"); });
+    lastWinLines = [];
     $("lineSvg").innerHTML = "";
+  }
+  // Zeigt die Gewinne nacheinander: immer nur eine Linie hell, Rest abgedunkelt,
+  // und der passende Satz im Banner ist markiert.
+  function showWinGroups(groups, details, extraDetailForLine){
+    stopShowcase();
+    if (!groups.length){ clearWins(); setBreakdown(details); return; }
+    var idx = 0;
+    function showOne(){
+      var g = groups[idx % groups.length];
+      cells.forEach(function(cell){ cell.classList.remove("win"); cell.classList.add("dim"); });
+      g.cells.forEach(function(k){
+        var parts = k.split(",");
+        grid[+parts[0]][+parts[1]].classList.remove("dim");
+        grid[+parts[0]][+parts[1]].classList.add("win");
+      });
+      drawWinLines(g.line >= 0 ? [{ line:g.line, count:g.count }] : []);
+      var active = [g.detail];
+      if (extraDetailForLine && g.line >= 0 && extraDetailForLine.line === g.line)
+        active.push(extraDetailForLine.detail);
+      setBreakdown(details, active);
+      idx++;
+    }
+    showOne();
+    if (groups.length > 1) showcaseTimer = setInterval(showOne, 1400);
   }
 
   /* ---------- Drehen ---------- */
@@ -831,6 +987,7 @@
 
     spinning = true;
     clearWins();
+    setBreakdown([]);
     winEl.textContent = "0";
     spinBtn.disabled = true;
     $("betMinus").disabled = true;
@@ -843,7 +1000,7 @@
       state.coins -= betAmount;
       state.jackpot += Math.max(1, Math.round(betAmount * 0.04));
       state.wheelCount = Math.min(WHEEL_EVERY, state.wheelCount + 1);
-      setMessage("🎰 Die Walzen drehen sich …");
+      setMessage("Die Walzen drehen sich …");
     }
     addXp(Math.max(2, Math.round(betAmount / 5)));
     renderAll(false);
@@ -855,12 +1012,12 @@
       for (var r = 0; r < 3; r++)
         result[r][c] = randomSymbol();
 
-    // Spannung: 2+ Geschenke in den ersten Walzen -> letzte Walzen langsamer
-    var earlyGifts = 0;
+    // Spannung: 2+ Sterne in den ersten Walzen -> letzte Walzen langsamer
+    var earlyStars = 0;
     for (var c2 = 0; c2 < 3; c2++)
       for (var r2 = 0; r2 < 3; r2++)
-        if (result[r2][c2] === "gift") earlyGifts++;
-    var anticipation = earlyGifts >= 2;
+        if (result[r2][c2] === SCATTER_ID) earlyStars++;
+    var anticipation = earlyStars >= 2;
 
     var stopped = 0;
     for (var col = 0; col < 5; col++){
@@ -882,9 +1039,9 @@
             setCell(row, col, result[row][col]);
           }
           sndStop();
-          // Geschenk in dieser Walze?
+          // Stern in dieser Walze?
           for (var row2 = 0; row2 < 3; row2++)
-            if (result[row2][col] === "gift") sndScatter();
+            if (result[row2][col] === SCATTER_ID) sndScatter();
           if (anticipation && col === 2) reelFrame.classList.add("anticipation");
           stopped++;
           if (stopped === 5){
@@ -897,26 +1054,23 @@
   }
 
   function finishSpin(result, betAmount, wasFree){
-    var outcome = evaluate(result, betAmount, wasFree ? 2 : 1);
+    var outcome = evaluate(result, betAmount, wasFree ? FREESPIN_MULT : 1);
     var win = outcome.totalWin;
+    var details = outcome.details.slice();
 
+    var jackpotDetail = null;
     if (outcome.jackpotHit){
-      win += state.jackpot;
       var jp = state.jackpot;
-      state.jackpot = 5000;
-      setTimeout(function(){
-        showBigWin("💎 JACKPOT! 💎", jp);
-        sndFanfare(); coinRain(60);
-      }, 500);
+      win += jp;
+      jackpotDetail = { line: outcome.jackpotLine, detail: details.length };
+      details.push("Jackpot: " + JACKPOT_COUNT + " Diamanten " + BY_ID[JACKPOT_ID].icon +
+        " = +" + fmt(jp) + " 🪙");
+      state.jackpot = JACKPOT_SEED;
     }
 
     if (win > 0){
       state.coins += win;
-      Object.keys(outcome.winningCells).forEach(function(k){
-        var parts = k.split(",");
-        grid[+parts[0]][+parts[1]].classList.add("win");
-      });
-      drawWinLines(outcome.winningLines);
+      showWinGroups(outcome.groups, details, jackpotDetail);
       // Gewinn hochzählen
       var start = null, dur = Math.min(1400, 400 + win);
       (function countUp(ts){
@@ -928,19 +1082,24 @@
       flyCoins(Math.min(10, 4 + Math.floor(win / Math.max(1, betAmount))));
     } else {
       winEl.textContent = "0";
+      setBreakdown(details);
     }
 
-    if (outcome.freispieleWon > 0){
-      state.freispiele += outcome.freispieleWon;
-      setMessage("🎁🎁🎁 <b>" + outcome.freispieleWon + " FREISPIELE!</b> Gewinn ×2 ⭐");
+    if (outcome.freispieleWon > 0) state.freispiele += outcome.freispieleWon;
+    if (outcome.jackpotHit){
+      setMessage(BY_ID[JACKPOT_ID].icon + " <b>JACKPOT geknackt:</b> <span class='winamt'>" + fmt(win) + " Münzen!</span>");
+      showBigWin(BY_ID[JACKPOT_ID].icon + " JACKPOT! " + BY_ID[JACKPOT_ID].icon, win, details);
+      sndFanfare(); coinRain(60);
+    } else if (outcome.freispieleWon > 0){
+      setMessage(BY_ID[SCATTER_ID].icon + " <b>" + outcome.freispieleWon + " FREISPIELE!</b> Gewinn ×" + FREESPIN_MULT);
       sndFanfare(); coinRain(34);
-    } else if (win >= betAmount * 25 && !outcome.jackpotHit){
+    } else if (win >= betAmount * 25){
       setMessage("🤩 MEGA-GEWINN: <span class='winamt'>" + fmt(win) + " Münzen!</span>");
-      showBigWin("🤩 MEGA-GEWINN!", win);
+      showBigWin("🤩 MEGA-GEWINN!", win, details);
       sndWin(true); coinRain(48);
-    } else if (win >= betAmount * 10 && !outcome.jackpotHit){
+    } else if (win >= betAmount * 10){
       setMessage("🎉 GROSSER GEWINN: <span class='winamt'>" + fmt(win) + " Münzen!</span>");
-      showBigWin("🎉 GROSSER GEWINN!", win);
+      showBigWin("🎉 GROSSER GEWINN!", win, details);
       sndWin(true); coinRain(36);
     } else if (win > 0){
       setMessage("🏆 Gewonnen: <span class='winamt'>" + fmt(win) + " Münzen!</span>");
@@ -951,7 +1110,7 @@
       var encouragement = [
         "Knapp daneben! 🍀 Nochmal?",
         "Das Glück kommt gleich … ✨",
-        "Fast! Die nächste Runde wird's! 🎰",
+        "Fast! Die nächste Runde wird's!",
         "Nicht aufgeben – viel Glück! 🍀"
       ];
       setMessage(encouragement[Math.floor(Math.random() * encouragement.length)]);
@@ -973,7 +1132,8 @@
     }
 
     if (autoOn || state.freispiele > 0){
-      var delay = bigwinEl.classList.contains("show") ? 2600 : (win > 0 ? 1700 : 800);
+      var delay = bigwinEl.classList.contains("show") ? 3400 :
+        (win > 0 ? Math.max(2200, Math.min(outcome.groups.length, 4) * 1400 + 600) : 800);
       autoTimer = setTimeout(function(){
         if (autoOn || state.freispiele > 0) spin();
       }, delay);
@@ -982,9 +1142,10 @@
     }
   }
 
-  function showBigWin(title, amount){
+  function showBigWin(title, amount, details){
     bigwinTitle.textContent = title;
     bigwinAmount.textContent = fmt(amount) + " 🪙";
+    $("bigwinBreakdown").textContent = details && details.length ? details.join("  ·  ") : "";
     bigwinEl.classList.add("show");
     setTimeout(function(){ bigwinEl.classList.remove("show"); }, 3400);
   }
@@ -1032,19 +1193,19 @@
     if (spinning) return;
     if (state.betIndex > 0) state.betIndex--;
     renderAll(false); sndClick();
-    setMessage("🎲 Einsatz: <b>" + fmt(bet()) + " Münzen</b>");
+    clearWins(); setBreakdown([]); setMessage("Einsatz: <b>" + fmt(bet()) + " Münzen</b>");
   });
   $("betPlus").addEventListener("click", function(){
     if (spinning) return;
     if (state.betIndex < BETS.length - 1) state.betIndex++;
     renderAll(false); sndClick();
-    setMessage("🎲 Einsatz: <b>" + fmt(bet()) + " Münzen</b>");
+    clearWins(); setBreakdown([]); setMessage("Einsatz: <b>" + fmt(bet()) + " Münzen</b>");
   });
   $("soundBtn").addEventListener("click", function(){
     state.sound = !state.sound;
     renderAll(false);
     if (state.sound) sndClick();
-    setMessage(state.sound ? "🔊 Ton ist an." : "🔇 Ton ist aus.");
+    setMessage(state.sound ? "Ton ist an." : "Ton ist aus (durchgestrichener Lautsprecher).");
   });
 
   /* ---------- Tages-Bonus ---------- */
@@ -1055,7 +1216,8 @@
     state.coins += DAILY_AMOUNT;
     renderAll(true);
     coinRain(30); sndFanfare();
-    setMessage("🎁 Tages-Bonus: <span class='winamt'>+" + fmt(DAILY_AMOUNT) + " Münzen!</span>");
+    clearWins(); setBreakdown([]);
+    setMessage("🪙 Tages-Bonus: <span class='winamt'>+" + fmt(DAILY_AMOUNT) + " Münzen!</span>");
   });
 
   /* ---------- Gratis-Nachschub ---------- */
@@ -1161,11 +1323,15 @@
       if (seg.type === "free"){
         state.freispiele += seg.amount;
         $("wheelResult").textContent = "⭐ " + seg.amount + " Freispiele gewonnen!";
+        clearWins(); setBreakdown([]);
         setMessage("🎡 Bonus-Rad: <b>" + seg.amount + " Freispiele!</b> ⭐");
       } else {
         var amount = seg.fixed ? seg.fixed : bet() * seg.mult;
         state.coins += amount;
         $("wheelResult").textContent = "🪙 +" + fmt(amount) + " Münzen!";
+        clearWins();
+        setBreakdown([seg.fixed ? "Bonus-Rad-Feld: " + fmt(amount) + " 🪙" :
+          "Bonus-Rad: " + seg.mult + " × Einsatz " + fmt(bet()) + " = " + fmt(amount) + " 🪙"]);
         setMessage("🎡 Bonus-Rad: <span class='winamt'>+" + fmt(amount) + " Münzen!</span>");
       }
       renderAll(true);
@@ -1181,34 +1347,91 @@
   });
 
   /* ---------- Hilfe ---------- */
-  (function buildPaytable(){
-    var rows = "";
-    SYMBOLS.forEach(function(s){
-      if (!s.pay) return;
-      var icon = s.id === "seven" ? '<span style="color:#ff8fa3;font-weight:900">7</span>' : s.icon;
-      rows += "<tr><td class='sym'>" + icon + icon + icon + "</td>" +
-              "<td class='amt'>3× = " + s.pay[0] + " · 4× = " + s.pay[1] + " · 5× = " + s.pay[2] + "</td></tr>";
+  function buildPaytable(){
+    // Alle Angaben werden aus SYMBOLS / SCATTER_AWARDS / Konstanten erzeugt
+    // und zeigen echte Münzbeträge zum aktuellen Einsatz.
+    var lineBet = bet() / LINES.length;
+    // Beispielbild: die 5 Linien als Mini-Spielfelder, aus LINES erzeugt
+    var ex = "";
+    LINES.forEach(function(line, li){
+      ex += "<div class='lineexample'><span class='lname'>" + LINE_NAMES[li] + "</span><span class='minigrid'>";
+      for (var r = 0; r < 3; r++)
+        for (var c = 0; c < 5; c++)
+          ex += "<i" + (line[c] === r ? " class='on'" : "") + "></i>";
+      ex += "</span></div>";
     });
-    rows += "<tr><td class='sym'>🍒🍒</td><td class='amt'>2 Kirschen = 1</td></tr>";
+    $("lineExamples").innerHTML = ex;
+    $("lineExampleText").innerHTML = "<b>Beispiel:</b> " + LINE_NAMES[0] + " " +
+      BY_ID.cherry.icon + BY_ID.cherry.icon + BY_ID.cherry.icon + BY_ID.grape.icon + BY_ID.cherry.icon +
+      " → nur die ersten 3 Kirschen zählen (die Traube stoppt die Reihe) = <b>" +
+      fmt(BY_ID.cherry.pay[0] * lineBet) + " 🪙</b> bei Einsatz " + fmt(bet()) + ".";
+    $("paytableHead").innerHTML = "<b>Gewinnplan</b> bei Einsatz " + fmt(bet()) +
+      " 🪙 (Linien-Einsatz " + fmt(lineBet) + " 🪙)";
+    var rows = "";
+    SYMBOLS.forEach(function(sym){
+      if (!sym.pay) return;
+      rows += "<tr><td class='sym'>" + sym.icon + sym.icon + sym.icon + "</td>" +
+              "<td class='amt'>3× = " + fmt(sym.pay[0] * lineBet) + " · 4× = " +
+              fmt(sym.pay[1] * lineBet) + " · 5× = " + fmt(sym.pay[2] * lineBet) + " 🪙</td></tr>";
+    });
+    rows += "<tr><td class='sym'>🍒🍒</td><td class='amt'>2 Kirschen = " +
+      fmt(CHERRY_PAIR_PAY * lineBet) + " 🪙 (" + CHERRY_PAIR_PAY + " × Linien-Einsatz)</td></tr>";
+    rows += "<tr><td class='sym'>" + BY_ID[SCATTER_ID].icon + BY_ID[SCATTER_ID].icon + BY_ID[SCATTER_ID].icon +
+      "</td><td class='amt'>überall: " + SCATTER_AWARDS[3].free + " Freispiele + " +
+      fmt(SCATTER_AWARDS[3].mult * bet()) + " 🪙</td></tr>";
+    rows += "<tr><td class='sym'>" + BY_ID[JACKPOT_ID].icon + "×" + JACKPOT_COUNT +
+      "</td><td class='amt'>auf einer Linie: " + fmt(BY_ID[JACKPOT_ID].pay[2] * lineBet) +
+      " 🪙 + Jackpot</td></tr>";
     $("paytable").innerHTML = rows;
-  })();
+
+    $("jokerRule").innerHTML = BY_ID.joker.icon + " <b>Joker</b> ersetzt jedes Symbol auf einer Gewinnlinie. " +
+      "Eine Reihe nur aus Jokern zählt wie " + BY_ID[JACKPOT_ID].icon + " Diamanten. " +
+      "Für Freispiele zählen nur echte " + BY_ID[SCATTER_ID].icon + " Sterne.";
+    $("scatterRule").innerHTML = BY_ID[SCATTER_ID].icon + " <b>Freispiele:</b> " +
+      "3 Sterne irgendwo = " + SCATTER_AWARDS[3].free + " Freispiele + " + SCATTER_AWARDS[3].mult + " × Einsatz, " +
+      "4 Sterne = " + SCATTER_AWARDS[4].free + " Freispiele + " + SCATTER_AWARDS[4].mult + " × Einsatz, " +
+      "5 oder mehr Sterne = " + SCATTER_AWARDS[5].free + " Freispiele + " + SCATTER_AWARDS[5].mult + " × Einsatz. " +
+      "In Freispielen zählt jeder Gewinn ×" + FREESPIN_MULT + ".";
+    $("jackpotRule").innerHTML = BY_ID[JACKPOT_ID].icon + " <b>Jackpot:</b> " + JACKPOT_COUNT + "× " +
+      BY_ID[JACKPOT_ID].icon + " Diamanten auf einer Gewinnlinie knacken den Jackpot (Joker zählt mit) – " +
+      "zusätzlich zum Liniengewinn. Danach startet er wieder bei " + fmt(JACKPOT_SEED) + " 🪙.";
+    $("wheelRule").innerHTML = "🎡 Nach je <b>" + WHEEL_EVERY + " Drehs</b> ist das <b>Bonus-Rad</b> bereit " +
+      "(Freispiele zählen nicht mit) – einfach antippen und extra Münzen oder Freispiele gewinnen.";
+    $("dailyRule").innerHTML = "🪙 Jeden Tag gibt es einen <b>Tages-Bonus</b> von " + fmt(DAILY_AMOUNT) + " Münzen.";
+    $("resetConfirmText").textContent = "Wirklich von vorne anfangen? Münzen (" + fmt(START_COINS) +
+      "), Level 1 und Jackpot (" + fmt(JACKPOT_SEED) + ") werden zurückgesetzt.";
+  }
   $("helpBtn").addEventListener("click", function(){
     ensureAudio(); sndClick();
+    buildPaytable();
+    $("resetConfirmBox").classList.remove("show");
     $("helpOverlay").classList.add("show");
   });
   $("helpClose").addEventListener("click", function(){
     $("helpOverlay").classList.remove("show");
     sndClick();
   });
+  // Neustart: erst Bestätigung, Abbrechen ist der sichere, betonte Knopf
   $("resetBtn").addEventListener("click", function(){
+    buildPaytable();
+    $("resetConfirmBox").classList.add("show");
+    $("resetConfirmBox").scrollIntoView({ block:"nearest", behavior:"smooth" });
+    sndClick();
+  });
+  $("resetCancel").addEventListener("click", function(){
+    $("resetConfirmBox").classList.remove("show");
+    sndClick();
+  });
+  $("resetConfirm").addEventListener("click", function(){
     stopAuto();
-    state = { coins:2000, betIndex:2, level:1, xp:0, jackpot:5000,
+    state = { coins:START_COINS, betIndex:2, level:1, xp:0, jackpot:JACKPOT_SEED,
               lastDaily:"", sound:state.sound, wheelCount:0, freispiele:0 };
-    clearWins(); showStartGrid();
+    clearWins(); showStartGrid(); setBreakdown([]);
     winEl.textContent = "0";
+    $("resetConfirmBox").classList.remove("show");
     $("helpOverlay").classList.remove("show");
     renderAll(false);
-    setMessage("🔄 Frisch gestartet – viel Glück! 🍀");
+    setMessage("Frisch gestartet – viel Glück! 🍀");
     sndClick();
   });
   // Fenster durch Tippen auf den dunklen Hintergrund schließen (nur Hilfe)
@@ -1225,19 +1448,21 @@
     }
   }, 4000);
 
-  window.addEventListener("resize", function(){ drawWinLines([]); });
+  window.addEventListener("resize", function(){ drawWinLines(lastWinLines); });
 
   /* ---------- Start ---------- */
+  $("refillBtn").textContent = "+" + fmt(REFILL_AMOUNT) + " Münzen holen 🪙";
+  buildPaytable();
   showStartGrid();
   renderAll(false);
   if (state.lastDaily !== todayStr()){
-    setMessage("🎁 <b>Tages-Bonus</b> wartet unten!");
+    setMessage("🪙 <b>Tages-Bonus</b> wartet unten!");
   } else if (state.wheelCount >= WHEEL_EVERY){
     setMessage("🎡 Das <b>Bonus-Rad</b> ist bereit – antippen!");
   } else if (state.freispiele > 0){
     setMessage("⭐ Du hast noch <b>" + state.freispiele + " Freispiele</b>!");
   } else {
-    setMessage("Viel Glück! 🍀 Tippe auf 🎰 DREHEN");
+    setMessage("Viel Glück! 🍀 Tippe auf DREHEN");
   }
 })();
 </script>
