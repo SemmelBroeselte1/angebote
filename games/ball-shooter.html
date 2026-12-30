@@ -151,10 +151,10 @@
     <div class="overlay" id="menuOv">
       <div class="panel">
         <h1><span class="l">Ball</span>-<span class="r">Shooter</span> 🎯</h1>
-        <p>Gegner kommen von oben! Schieß sie ab, bevor sie die rote Linie erreichen. Jeder Treffer-Gegner bringt <b style="color:#ffd94d">+10 🪙</b> — ein neuer Ball kostet nur <b style="color:#ffd94d">2 🪙</b>.</p>
+        <p>Gegner kommen von oben! Schieß sie ab, bevor sie die rote Linie erreichen. Jeder Treffer-Gegner bringt <b style="color:#ffd94d">+10 🪙</b> — Nachkaufen: leichter Ball <b style="color:#ffd94d">2 🪙</b>, schwerer Power-Ball <b style="color:#ffd94d">3 🪙</b>.</p>
         <div class="howto">
           <div class="bl"><b>🔵 Links tippen = Leichte Bälle</b>Schnell &amp; flach, prallen stark ab. Schaden 1. Ideal gegen Flitzer.</div>
-          <div class="br"><b>🟠 Rechts tippen = Schwere Bälle</b>Langsam, große Bogenbahn, durchschlagen Gegner. Schaden 4. Ideal gegen Panzer.</div>
+          <div class="br"><b>🟠 Rechts tippen = Schwere Bälle</b>Mehr Power, fliegen hoch in großer Bogenbahn und durchschlagen Gegner. Schaden 4. Ideal gegen Panzer.</div>
           <div><b>👆 Ziehen &amp; halten</b>Zielen mit Flugbahn-Vorschau, gehalten = Dauerfeuer.</div>
           <div><b>⭐ Power-ups abschießen</b>Dreifach-Schuss, Doppel-Schaden, Bonus-Bälle, Einfrieren, Münzregen.</div>
         </div>
@@ -215,8 +215,8 @@
       </div>
       <div class="bar barR"><i id="barR" style="width:100%"></i></div>
       <div class="buyRow">
-        <button class="buy buyR" id="buyR1">+1 Ball · 2🪙</button>
-        <button class="buy buyR" id="buyR10">+10 · 20🪙</button>
+        <button class="buy buyR" id="buyR1">+1 Ball · 3🪙</button>
+        <button class="buy buyR" id="buyR10">+10 · 30🪙</button>
       </div>
     </div>
   </div>
@@ -256,7 +256,7 @@ if(window.ResizeObserver)new ResizeObserver(resize).observe(wrap);
 var DIFFS={
   leicht:{label:"Leicht",spawn:1500,speed:.68,hp:.75,grav:.85,wind:0,lives:5},
   mittel:{label:"Mittel",spawn:1080,speed:1,hp:1,grav:1,wind:26,lives:3},
-  schwer:{label:"Schwer",spawn:760,speed:1.38,hp:1.45,grav:1.28,wind:70,lives:3}
+  schwer:{label:"Schwer",spawn:760,speed:1.38,hp:1.45,grav:1.15,wind:70,lives:3}
 };
 var TYPES={
   flitzer:{r:16,hp:1,vy:88,score:10,color:"#ff5d8f",dark:"#b81f52",name:"Flitzer"},
@@ -289,8 +289,15 @@ var bannerT=null;
 
 var $=function(id){return document.getElementById(id);};
 function cannon(side){var m=54*S;return side==="L"?{x:m,y:H-42*S}:{x:W-m,y:H-42*S};}
-function ballSpeed(side){return (side==="L"?860:640)*S;}
-function ballGrav(side){return (side==="L"?300:760)*D.grav*S;}
+/* Heavy balls scale with arena HEIGHT, not the width-based sprite scale S:
+   on a tall tablet arena S stayed ~1.45 while H grew far beyond it, so the
+   heavy balls peaked at about 1/3 of the field and could not reach enemies.
+   With height scaling a straight-up heavy shot now peaks near the top edge
+   on phone, tablet and desktop alike (apex = speed^2 / (2*gravity)). */
+function heavyScale(){return clamp(H/640,.92,1.6);}
+function ballSpeed(side){return side==="L"?860*S:800*heavyScale();}
+function ballGrav(side){return (side==="L"?300*S:540*heavyScale())*D.grav;}
+function ballPrice(side){return side==="R"?3:2;}
 function ballR(side){return (side==="L"?9:15)*S;}
 function rand(a,b){return a+Math.random()*(b-a);}
 function clamp(v,a,b){return v<a?a:v>b?b:v;}
@@ -330,8 +337,8 @@ function updateHUD(){
   $("magR").classList.toggle("empty",magR===0&&state==="playing");
   $("magL").classList.toggle("activeL",pointer.inside&&pointer.side==="L"&&state==="playing");
   $("magR").classList.toggle("activeR",pointer.inside&&pointer.side==="R"&&state==="playing");
-  $("buyL1").disabled=coins<2;$("buyR1").disabled=coins<2;
-  $("buyL10").disabled=coins<20;$("buyR10").disabled=coins<20;
+  $("buyL1").disabled=coins<ballPrice("L");$("buyR1").disabled=coins<ballPrice("R");
+  $("buyL10").disabled=coins<10*ballPrice("L");$("buyR10").disabled=coins<10*ballPrice("R");
   var fxHtml="";
   if(fx.triple>0)fxHtml+='<div class="fx">🔱 Dreifach '+Math.ceil(fx.triple)+'s</div>';
   if(fx.double>0)fxHtml+='<div class="fx">💥 Doppel-Schaden '+Math.ceil(fx.double)+'s</div>';
@@ -444,7 +451,7 @@ function fire(side){
   sShoot(side);updateHUD();
 }
 function buy(side,n){
-  var cost=n*2;
+  var cost=n*ballPrice(side);
   if(coins<cost||state==="menu"||state==="over")return;
   audio();coins-=cost;
   if(side==="L")magL+=n;else magR+=n;
