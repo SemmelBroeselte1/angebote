@@ -386,6 +386,7 @@ function noiseBurst(dur,vol,fc){
   src.connect(f).connect(g).connect(ac.destination);src.start();
 }
 function sfx(kind){
+  try{
   if(!save.sound)return;
   if(kind==="drop")tone(700,0,.28,"sine",.07,240);
   else if(kind==="place"){tone(120,0,.16,"sine",.3,60);noiseBurst(.09,.14,300);}
@@ -399,6 +400,7 @@ function sfx(kind){
   else if(kind==="ach"){tone(784,0,.14,"triangle",.16);tone(988,.12,.14,"triangle",.16);tone(1318,.24,.26,"triangle",.16);}
   else if(kind==="win"){[523,659,784,1046,1318].forEach((f,i)=>tone(f,i*.13,.3,"triangle",.18));}
   else if(kind==="lose"){[392,330,262,196].forEach((f,i)=>tone(f,i*.17,.3,"triangle",.16));}
+  }catch(e){/* Ton darf das Spiel nie stoppen */}
 }
 
 /* ---------- Spielzustand ---------- */
@@ -476,9 +478,9 @@ function drop(){
     save.stats.magnetUsed++;run.magnetArmed=false;sfx("magnet");persist();
   }
   if(run.shieldLeft>0)run.shieldLeft--;
-  run.mode="falling";run.started=true;
+  run.mode="falling";run.started=true;run.fallT=0;
   $("hint").style.opacity=0;
-  sfx("drop");updateHUD();
+  updateHUD();sfx("drop");
 }
 function landBlock(){
   const f=run.falling,sup=support();
@@ -529,6 +531,7 @@ function landBlock(){
   nextBlock();updateHUD();
 }
 function nextBlock(){
+  run.falling=null;run.fallT=0;
   const top=run.blocks[run.blocks.length-1];
   run.curW=top?top.w:run.def.startW;
   run.wideArmed=false; // Breite wurde schon auf den abgeworfenen Block angewendet
@@ -620,9 +623,12 @@ function update(dt){
   const swayAmp=0.0016+Math.abs(run.balance)*0.00016+run.blocks.length*0.00012;
   run.sway=Math.sin(run.time*1.7)*swayAmp+gustPush*(0.7+run.blocks.length*0.05);
 
-  updateWind(dt);
+  try{updateWind(dt);}catch(e){}
   if(run.mode==="swing"){
+    if(!isFinite(run.swingPhase))run.swingPhase=0;
     run.swingPhase+=dt*run.def.swing*run.diff.speed*1.9;
+  }else if(run.mode==="falling"&&!run.falling){
+    nextBlock();updateHUD(); // kein Block in der Luft -> nächster an den Kran
   }else if(run.mode==="falling"&&run.falling){
     const f=run.falling,sup=support();
     f.vy+=1500*dt;
@@ -635,7 +641,17 @@ function update(dt){
     }
     f.vx*=Math.pow(0.35,dt); // Luftwiderstand
     f.x+=f.vx*dt;f.y+=f.vy*dt;
-    if(f.y+BLOCK_H>=sup.topY){f.y=sup.topY-BLOCK_H;landBlock();}
+    run.fallT=(run.fallT||0)+dt;
+    if(!isFinite(f.x)||!isFinite(f.y)||run.fallT>3){
+      // Notfall: Block hängt (z. B. ungültige Position) -> trotzdem weiter geht's
+      f.x=isFinite(f.x)?f.x:CX-f.w/2;f.y=sup.topY-BLOCK_H;f.vx=0;
+      try{landBlock();}catch(e){if(run.mode==="falling"){nextBlock();updateHUD();}}
+    }
+    else if(f.y+BLOCK_H>=sup.topY){
+      f.y=sup.topY-BLOCK_H;
+      try{landBlock();}
+      catch(e){if(run.mode==="falling"){nextBlock();updateHUD();}}
+    }
     else if(f.y>H+80){run.falling=null;run.misses++;run.hearts--;run.combo=0;
       if(run.hearts<=0)gameOver();else{nextBlock();updateHUD();}}
   }
@@ -1027,10 +1043,18 @@ resize();updateHUD();
 requestAnimationFrame(()=>{resize();});
 let last=performance.now();
 function frame(now){
-  const dt=clamp((now-last)/1000,0,0.05);last=now;
-  if(run&&!anyOverlayOpen()){update(dt);if(run.mode==="swing"||run.mode==="falling")$("dropBtn").disabled=run.mode!=="swing";}
-  draw();
-  requestAnimationFrame(frame);
+  requestAnimationFrame(frame); // Schleife läuft weiter, auch wenn ein Frame fehlschlägt
+  let dt=(now-last)/1000;last=now;
+  if(!isFinite(dt)||dt<0)dt=0.016;
+  dt=clamp(dt,0,0.05);
+  if(run&&!anyOverlayOpen()){
+    try{update(dt);}catch(e){
+      if(run.mode==="falling"){try{nextBlock();}catch(_){}}
+    }
+    // Knopf immer zum Zustand passend: schwingt ein Block, ist Abwerfen aktiv
+    $("dropBtn").disabled=run.mode!=="swing";
+  }
+  try{draw();}catch(e){}
 }
 requestAnimationFrame(frame);
 </script>
