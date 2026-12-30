@@ -107,6 +107,11 @@
   .bigbtn.orange:active { box-shadow: 0 1px 0 #b95a08; }
   .bigbtn.blue { background: #4361ee; box-shadow: 0 6px 0 #2b3fa3, 0 10px 20px rgba(0,0,0,.2); }
   .bigbtn.blue:active { box-shadow: 0 1px 0 #2b3fa3; }
+  .bigbtn.purple { background: #9b5de5; box-shadow: 0 6px 0 #6d35b8, 0 10px 20px rgba(0,0,0,.2); }
+  .bigbtn.purple:active { box-shadow: 0 1px 0 #6d35b8; }
+  .btnrow { display: flex; justify-content: center; flex-wrap: wrap; gap: 2px 8px; }
+  .sect { margin: 16px 0 0 !important; font-size: 16px !important; }
+  .sect .total { color: #e09a00; }
 
   .steps { display: flex; justify-content: center; gap: clamp(8px, 3vw, 22px); margin: 14px 0 4px; flex-wrap: wrap; }
   .step { display: flex; flex-direction: column; align-items: center; gap: 3px; font-weight: 800; font-size: 14.5px; color: #4a6579; width: 96px; }
@@ -128,6 +133,11 @@
   .lvlbtn .n { display: block; font-size: 26px; font-weight: 800; line-height: 1.05; }
   .lvlbtn .st { display: block; font-size: 16px; letter-spacing: 2px; color: #ffb703; line-height: 1.15; }
   .lvlbtn .st .off { color: #ddd3b8; }
+  .lvlgrid.rand { grid-template-columns: repeat(5, 1fr); gap: 8px; max-width: 430px; }
+  .lvlgrid.rand .lvlbtn { min-height: 58px; border-color: #cdb2f5; background: #f4ecff; box-shadow: 0 4px 0 #9b5de5; padding: 6px 2px 4px; }
+  .lvlgrid.rand .lvlbtn:active { box-shadow: 0 1px 0 #9b5de5; }
+  .lvlgrid.rand .lvlbtn .n { font-size: 19px; }
+  .lvlgrid.rand .lvlbtn .st { font-size: 13px; letter-spacing: 1px; }
 
   .stars { font-size: clamp(52px, 13vw, 76px); line-height: 1.1; letter-spacing: 8px; }
   .stars span { display: inline-block; color: #e5dcc0; }
@@ -145,11 +155,39 @@
   }
   .birdrow b { color: #274156; }
   .hidden { display: none !important; }
+  /* Kompaktes Menü auf dem Handy: Auswahl ohne langes Scrollen */
+  @media (max-width: 640px) {
+    .panel { padding: 16px 16px 14px; border-width: 4px; border-radius: 24px; }
+    .panel h1 { font-size: 34px; }
+    .panel p { font-size: 15px; margin: 6px 0; }
+    .steps { margin: 10px 0 2px; gap: 10px; }
+    .step { width: 86px; font-size: 13px; }
+    .step .num { width: 34px; height: 34px; font-size: 17px; }
+    .bigbtn { font-size: 21px; padding: 10px 32px; min-height: 52px; margin-top: 9px; }
+    .sect { margin-top: 11px !important; font-size: 15px !important; }
+    .lvlgrid { gap: 8px; margin-top: 9px; }
+    .lvlbtn { min-height: 60px; }
+    .lvlbtn .n { font-size: 22px; }
+    .lvlgrid.rand .lvlbtn { min-height: 52px; }
+  }
+  @media (max-height: 560px) {
+    .panel { padding: 12px 22px; }
+    .panel h1 { font-size: 32px; }
+    .panel h2 { font-size: 28px; }
+    .panel p { font-size: 14.5px; margin: 4px 0; }
+    .steps { display: none; }
+    .bigbtn { font-size: 19px; padding: 8px 28px; min-height: 46px; margin-top: 8px; }
+    .sect { margin-top: 9px !important; }
+    .lvlgrid { gap: 7px; margin-top: 8px; }
+    .lvlbtn { min-height: 52px; }
+    .lvlbtn .n { font-size: 20px; }
+    .lvlgrid.rand .lvlbtn { min-height: 47px; }
+  }
   @media (prefers-reduced-motion: reduce) {
     .panel, .stars span.on { animation: none; }
   }
 </style>
-<style id="nav-safe">html{box-sizing:border-box}body{box-sizing:border-box;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 64px) !important}</style><style id="nav-safe2">:root{--bottom-padding:64px !important}body{padding-bottom:0 !important}body>*{max-height:calc(100dvh - 64px)}</style></head>
+<style id="nav-safe2">:root{--bottom-padding:64px !important}</style></head>
 <body>
 <div id="wrap">
   <canvas id="game" aria-label="Vogel-Schleuder-Spiel: Ziehe den Vogel zurück und lass ihn auf die Türme fliegen"></canvas>
@@ -181,9 +219,14 @@
         <div class="step"><span class="num">2</span>Mit den Punkten zielen</div>
         <div class="step"><span class="num">3</span>Loslassen!</div>
       </div>
-      <button class="bigbtn" id="btnPlay">▶&nbsp; Spielen</button>
-      <p style="margin-top:14px">Oder wähle ein Level:</p>
+      <div class="btnrow">
+        <button class="bigbtn" id="btnPlay">▶&nbsp; Spielen</button>
+        <button class="bigbtn purple btnRandom">🎲 Zufalls-Level</button>
+      </div>
+      <p class="sect">Level wählen <span class="total" id="totalStars"></span></p>
       <div class="lvlgrid" id="lvlGrid"></div>
+      <p class="sect">🎲 Zufalls-Level wählen</p>
+      <div class="lvlgrid rand" id="randGrid"></div>
       <button class="bigbtn blue" id="btnHelp" style="font-size:18px;padding:10px 30px;min-height:50px">Die Vögel kennenlernen</button>
     </div>
 
@@ -198,6 +241,7 @@
         <div class="birdrow"><span class="bdot" style="background:#3b3b4f"></span><span><b>Bruno Bumm</b> – explodiert! Knackt sogar Stein.</span></div>
       </div>
       <p>Achtung vor den roten KNALL-Kisten – die machen BUMM!</p>
+      <p>Das Fangnetz rechts fängt Vögel und Monster auf –<br>nichts fliegt mehr aus dem Bild weg!</p>
       <button class="bigbtn" id="btnHelpBack">Alles klar!</button>
     </div>
 
@@ -207,16 +251,22 @@
       <div class="stars" id="winStars"><span>★</span><span>★</span><span>★</span></div>
       <p id="winText">Alle Monster sind vertrieben!</p>
       <p><b id="winScore" style="font-size:22px;color:#274156"></b></p>
-      <button class="bigbtn orange" id="btnWinRetry">Nochmal</button>
-      <button class="bigbtn" id="btnNext">Weiter ▶</button>
+      <div class="btnrow">
+        <button class="bigbtn orange" id="btnWinRetry">Nochmal</button>
+        <button class="bigbtn" id="btnNext">Weiter ▶</button>
+        <button class="bigbtn purple btnRandom">🎲 Zufalls-Level</button>
+      </div>
     </div>
 
     <!-- Verloren -->
     <div class="panel hidden" id="panelLose">
       <h2>Knapp daneben!</h2>
       <p id="loseText">Ein paar Muffel-Monster sind noch da.<br>Zieh den Vogel weiter zurück und versuch es nochmal – du schaffst das!</p>
-      <button class="bigbtn blue" id="btnLoseMenu">Level wählen</button>
-      <button class="bigbtn" id="btnLoseRetry">Nochmal versuchen</button>
+      <div class="btnrow">
+        <button class="bigbtn blue" id="btnLoseMenu">Level wählen</button>
+        <button class="bigbtn" id="btnLoseRetry">Nochmal versuchen</button>
+        <button class="bigbtn purple btnRandom">🎲 Zufalls-Level</button>
+      </div>
     </div>
   </div>
 </div>
@@ -228,6 +278,8 @@
    Eigene kleine Physik-Engine (Kreise + Rechtecke), Canvas.
    ============================================================ */
 var W = 1280, H = 720, GROUND = 640;
+/* Fangnetz links/rechts: nichts fliegt oder rollt aus dem Bild */
+var LEFT_WALL = 24, RIGHT_WALL = 1250;
 var ANCHOR = { x: 215, y: 488 };
 var GRAV = 1150;
 var canvas = document.getElementById("game");
@@ -321,7 +373,10 @@ var G = {
   dragPos: null, kbAim: null,
   flightTime: 0, settleTime: 0, winTimer: -1, specialUsed: false,
   shake: 0, time: 0, toastTimer: 0, stretchSnd: 0,
-  stars: [0,0,0,0,0,0], best: [0,0,0,0,0,0], seenBird: {}
+  stars: [0,0,0,0,0,0], best: [0,0,0,0,0,0], seenBird: {},
+  /* Zufalls-Level: randSeed gesetzt = Zufalls-Level, randSlot 0-8 = Auswahl, -1 = frei gewürfelt */
+  randSeed: null, randSlot: -1, currentDef: null,
+  randStars: [0,0,0,0,0,0,0,0,0], randBest: [0,0,0,0,0,0,0,0,0]
 };
 var nextId = 1;
 var pairCooldown = {};
@@ -346,19 +401,19 @@ function addBlock(x, hAbove, w, h, mat, angle) {
   return addBody({
     type: "rect", kind: "block", mat: mat, x: x, y: GROUND - hAbove, w: w, h: h,
     angle: angle || 0, mass: Math.max(1.2, w * h / 650 * m.density),
-    hp: m.hp, maxHp: m.hp, rest: 0.08, fric: 0.85
+    hp: m.hp, maxHp: m.hp, rest: 0.08, fric: 0.95
   });
 }
 function addTNT(x, hAbove) {
   return addBody({
     type: "rect", kind: "tnt", x: x, y: GROUND - hAbove, w: 48, h: 48,
-    mass: 4, hp: 26, maxHp: 26, rest: 0.08, fric: 0.85
+    mass: 4, hp: 26, maxHp: 26, rest: 0.08, fric: 0.95
   });
 }
 function addBlob(x, hAbove, r) {
   return addBody({
     type: "circle", kind: "blob", x: x, y: GROUND - hAbove, r: r || 27,
-    mass: 4.5, hp: 25, maxHp: 25, rest: 0.32, fric: 0.7, blink: rand(0, 3)
+    mass: 4.5, hp: 25, maxHp: 25, rest: 0.32, fric: 0.85, blink: rand(0, 3)
   });
 }
 function addBall(x, hAbove, r) {
@@ -410,9 +465,9 @@ var LEVELS = [
   }},
   { birds: ["blue", "red", "blue", "red"], build: function () {
       /* Glashaus */
-      addBlock(820, 45, 18, 90, "glass");
-      addBlock(980, 45, 18, 90, "glass");
-      addBlock(900, 101, 220, 22, "wood");
+      addBlock(830, 45, 22, 90, "glass");
+      addBlock(970, 45, 22, 90, "glass");
+      addBlock(900, 101, 210, 22, "wood");
       addBlob(900, 27);
       addBlock(900, 112 + 27, 54, 54, "glass");
       addBlob(900, 112 + 54 + 24, 24);
@@ -466,17 +521,175 @@ var LEVELS = [
   }}
 ];
 
-function loadLevel(idx, announce) {
-  G.level = idx;
+/* ---------------- Zufalls-Level-Generator ---------------- */
+/* Deterministisch pro Seed: „Nochmal“ lädt exakt dasselbe Level.
+   Alle Bauten stehen mit Abstand zum Fangnetz und sind nie
+   komplett mit Stein verschlossen – immer abschließbar. */
+function mulberry(seed) {
+  var a = seed >>> 0;
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    var t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function slotSeed(slot) { return 7101 + slot * 1379; }
+function makeRandomLevel(seed, slot) {
+  var rng = mulberry(seed * 2654435761 % 4294967296);
+  var diff = slot >= 0 ? slot + 1 : 1 + Math.floor(rng() * 9); /* 1..9 */
+  function pick(arr) { return arr[Math.floor(rng() * arr.length)]; }
+  function pickMat(allowStone) {
+    var r = rng();
+    var stoneP = allowStone ? (diff >= 8 ? 0.3 : diff >= 5 ? 0.18 : 0) : 0;
+    if (r < stoneP) return "stone";
+    if (r < stoneP + 0.36) return "glass";
+    return "wood";
+  }
+  var centersAll = [690, 890, 1090];
+  var nStruct = diff <= 2 ? 2 : 3;
+  var centers = nStruct === 3 ? centersAll.slice()
+    : pick([[690, 1090], [690, 890], [890, 1090]]);
+  var types = diff >= 3
+    ? ["tower", "house", "crates", "pyramid", "double", "tower", "house"]
+    : ["tower", "house", "crates", "pyramid", "tower"];
+  var plan = centers.map(function (cx) {
+    var type = pick(types);
+    var topKind = rng() < 0.62 ? "blob" : (rng() < 0.55 ? "tnt" : "none");
+    if (type === "double" && topKind === "tnt") topKind = "blob";
+    var p = {
+      type: type, cx: cx, topKind: topKind,
+      mat: pickMat(type === "tower" || type === "double"),
+      mat2: pickMat(false),
+      legH: pick([96, 112]),
+      stack: 2 + (rng() < 0.5 ? 1 : 0),
+      side: rng() < 0.4 ? pick(["tnt", "ball", "blob"]) : null
+    };
+    if (type === "house" || type === "pyramid") p.side = null; /* zu breit für Seitenplatz */
+    /* Kisten haben kein Monster innen, alle anderen Bauten schon */
+    p.monsters = (type === "double" ? 2 : type === "crates" ? 0 : 1) +
+      (topKind === "blob" ? 1 : 0) + (p.side === "blob" ? 1 : 0);
+    return p;
+  });
+  /* Monsterzahl begrenzen (max. 5), damit die Vögel reichen */
+  var total = plan.reduce(function (s, p) { return s + p.monsters; }, 0);
+  for (var i = plan.length - 1; i >= 0 && total > 5; i--) {
+    if (plan[i].topKind === "blob") { plan[i].topKind = "tnt"; plan[i].monsters--; total--; }
+    else if (plan[i].side === "blob") { plan[i].side = "tnt"; plan[i].monsters--; total--; }
+  }
+  /* Mindestens 3 Monster, sonst wäre das Level sofort gewonnen */
+  for (var j = 0; j < plan.length && total < 3; j++) {
+    if (plan[j].topKind !== "blob") { plan[j].topKind = "blob"; plan[j].monsters++; total++; }
+  }
+  for (var k = 0; k < plan.length && total < 3; k++) {
+    if (!plan[k].side && plan[k].type !== "house" && plan[k].type !== "pyramid") {
+      plan[k].side = "blob"; plan[k].monsters++; total++;
+    }
+  }
+  var hasGlass = plan.some(function (p) { return p.mat === "glass" || p.mat2 === "glass"; });
+  var hasStone = plan.some(function (p) { return p.mat === "stone"; });
+  var nBirds = clamp(total + 2, 4, 6);
+  var birds = [];
+  for (var b = 0; b < nBirds; b++) {
+    var r = rng();
+    birds.push(r < 0.34 ? "red" : r < 0.56 ? "blue" : r < 0.78 ? "yellow" : "black");
+  }
+  if (hasGlass && birds.indexOf("blue") < 0) birds[1] = "blue";
+  if (hasStone && birds.indexOf("black") < 0) birds[nBirds - 1] = "black";
+  if (birds[0] === "black") birds[0] = "red";
+  var ballPlank = rng() < 0.4;
+  var midTNT = centers.length === 2 && centers[1] - centers[0] >= 380 && rng() < 0.45;
+  return {
+    birds: birds, monsters: total, diff: diff,
+    build: function () {
+      plan.forEach(function (p) {
+        var cx = p.cx, top;
+        if (p.type === "tower") {
+          top = tower(cx, 0, p.mat, p.legH);
+          addBlob(cx, 27);
+          if (p.topKind === "blob") addBlob(cx, top + 24, 24);
+          else if (p.topKind === "tnt") addTNT(cx, top + 24);
+        } else if (p.type === "double") {
+          var t1 = tower(cx, 0, p.mat, 112);
+          var t2 = tower(cx, t1, p.mat2, 90);
+          addBlob(cx, 27);
+          addBlob(cx, t1 + 25, 25);
+          if (p.topKind === "blob") addBlob(cx, t2 + 24, 24);
+        } else if (p.type === "house") {
+          addBlock(cx - 74, 46, 22, 92, p.mat === "stone" ? "wood" : p.mat);
+          addBlock(cx + 74, 46, 22, 92, p.mat === "stone" ? "wood" : p.mat);
+          addBlock(cx, 103, 196, 22, p.mat2);
+          addBlob(cx, 27);
+          if (p.topKind === "blob") {
+            addBlock(cx, 141, 54, 54, p.mat2);
+            addBlob(cx, 168 + 24, 24);
+          } else if (p.topKind === "tnt") addTNT(cx, 114 + 24);
+          else addBall(cx, 114 + 25, 25);
+        } else if (p.type === "crates") {
+          for (var s = 0; s < p.stack; s++) {
+            addBlock(cx, 27 + s * 54, 54, 54, s % 2 ? p.mat2 : (p.mat === "stone" ? "wood" : p.mat));
+          }
+          top = p.stack * 54;
+          if (p.topKind === "tnt") addTNT(cx, top + 24);
+          else if (p.topKind === "blob") addBlob(cx, top + 24, 24);
+          else addBall(cx, top + 25, 25);
+        } else { /* pyramid: Kisten + Planke + Kiste, Monster darunter */
+          addBlock(cx - 56, 27, 54, 54, p.mat === "stone" ? "wood" : p.mat);
+          addBlock(cx + 56, 27, 54, 54, p.mat2);
+          addBlock(cx, 65, 176, 22, p.mat2);
+          addBlock(cx, 103, 54, 54, p.mat === "stone" ? "wood" : p.mat);
+          addBlob(cx, 27);
+          if (p.topKind === "tnt") addTNT(cx, 130 + 24);
+          else if (p.topKind === "blob") addBlob(cx, 130 + 24, 24);
+          else addBall(cx, 130 + 25, 25);
+        }
+        if (p.side) {
+          var sx = cx + 88;
+          if (sx < RIGHT_WALL - 40) {
+            if (p.side === "tnt") addTNT(sx, 24);
+            else if (p.side === "ball") addBall(sx, 25, 25);
+            else addBlob(sx, 24, 24);
+          }
+        }
+      });
+      if (ballPlank) {
+        addBlock(540, 11, 110, 22, "wood");
+        addBall(540, 22 + 25, 25);
+      }
+      if (midTNT) addTNT((centers[0] + centers[1]) / 2, 24);
+    }
+  };
+}
+
+function levelLabel() {
+  if (G.randSeed !== null) {
+    return G.randSlot >= 0 ? "Zufalls-Level " + (G.randSlot + 1)
+                           : "Zufalls-Level #" + G.randSeed;
+  }
+  return "Level " + (G.level + 1);
+}
+function loadCurrent(announce) {
+  var def = G.currentDef || LEVELS[G.level];
   G.score = 0;
   G.bodies = []; G.particles = []; G.floaters = []; G.explosions = [];
   G.activeBirds = []; pairCooldown = {};
-  G.queue = LEVELS[idx].birds.slice();
+  G.queue = def.birds.slice();
   G.mode = "aim"; G.dragPos = null; G.kbAim = null;
   G.winTimer = -1; G.flightTime = 0; G.settleTime = 0;
-  LEVELS[idx].build();
-  /* kurz vorschlafen lassen, damit Türme ruhig stehen */
-  for (var i = 0; i < 40; i++) physicsStep(1 / 60);
+  activePointer = null;
+  def.build();
+  /* Vorschlafen lassen, damit Türme ruhig stehen – dabei kein Schaden,
+     damit kein Monster vor dem ersten Schuss umfällt */
+  G.presleep = true;
+  for (var i = 0; i < 90; i++) physicsStep(1 / 60);
+  G.presleep = false;
+  /* Ruhige, abgestützte Körper einfrieren */
+  G.bodies.forEach(function (b) {
+    if (!b.dead && b.supported && len(b.vx, b.vy) < 45) {
+      b.sleeping = true; b.vx = 0; b.vy = 0; b.av = 0;
+    }
+  });
+  G.score = 0; G.particles = []; G.floaters = []; G.explosions = [];
   updateHUD();
   if (announce) {
     var first = G.queue[0];
@@ -489,7 +702,8 @@ function loadLevel(idx, announce) {
       };
       toast(tips[first], 3400);
     } else {
-      toast("Level " + (idx + 1) + " – vertreib alle Muffel-Monster!", 2200);
+      toast((G.randSeed !== null ? "🎲 " : "") + levelLabel() +
+            " – vertreib alle Muffel-Monster!", 2200);
     }
   }
 }
@@ -499,7 +713,10 @@ function blobCount() {
   return n;
 }
 function updateHUD() {
-  document.getElementById("hudLevel").textContent = (G.level + 1) + " / " + LEVELS.length;
+  document.getElementById("hudLevel").textContent =
+    G.randSeed !== null
+      ? (G.randSlot >= 0 ? "🎲 " + (G.randSlot + 1) + " / 9" : "🎲 #" + G.randSeed)
+      : (G.level + 1) + " / " + LEVELS.length;
   document.getElementById("hudScore").textContent = G.score.toLocaleString("de-DE");
   document.getElementById("hudMonsters").textContent = blobCount();
 }
@@ -626,6 +843,22 @@ function groundContacts(b) {
   }
   return out;
 }
+/* Fangnetz: Halbebenen links/rechts, kann nicht durchtunnelt werden.
+   Normale zeigt vom Körper zur Wand (wie beim Boden nach unten). */
+function wallContacts(b) {
+  var out = [];
+  if (b.type === "circle") {
+    if (b.x + b.r > RIGHT_WALL - 0.6) out.push({ nx: 1, ny: 0, pen: Math.max(0, b.x + b.r - RIGHT_WALL), px: RIGHT_WALL, py: b.y, wall: true });
+    if (b.x - b.r < LEFT_WALL + 0.6) out.push({ nx: -1, ny: 0, pen: Math.max(0, LEFT_WALL - (b.x - b.r)), px: LEFT_WALL, py: b.y, wall: true });
+  } else {
+    var cs = corners(b);
+    for (var i = 0; i < 4; i++) {
+      if (cs[i].x > RIGHT_WALL - 0.6) out.push({ nx: 1, ny: 0, pen: Math.max(0, cs[i].x - RIGHT_WALL), px: RIGHT_WALL, py: cs[i].y, wall: true });
+      if (cs[i].x < LEFT_WALL + 0.6) out.push({ nx: -1, ny: 0, pen: Math.max(0, LEFT_WALL - cs[i].x), px: LEFT_WALL, py: cs[i].y, wall: true });
+    }
+  }
+  return out;
+}
 function effInvMass(b) { return b.sleeping ? 0 : b.invMass; }
 function effInvInertia(b) { return b.sleeping ? 0 : b.invInertia; }
 function velAt(b, px, py) {
@@ -646,12 +879,21 @@ function physicsStep(dt) {
     /* integrieren */
     for (i = 0; i < G.bodies.length; i++) {
       var b = G.bodies[i];
-      b.contacts = 0;
+      b.contacts = 0; b.supported = false;
       if (b.dead || b.sleeping) continue;
       b.vy += GRAV * sdt;
       var damp = Math.exp(-0.08 * sdt);
       b.vx *= damp; b.vy *= damp;
-      b.av *= Math.exp(-0.5 * sdt);
+      var spd = len(b.vx, b.vy);
+      if (spd > 2350) { b.vx *= 2350 / spd; b.vy *= 2350 / spd; }
+      b.av *= Math.exp(-0.9 * sdt);
+      /* Langsame Körper stärker dämpfen, damit Stapel zur Ruhe kommen
+         und runde Monster nicht von Dächern rollen */
+      if (b.kind !== "bird" && spd < 75) {
+        var ld = Math.exp(-2.8 * sdt);
+        b.vx *= ld; b.vy *= ld;
+        b.av *= Math.exp(-3.5 * sdt);
+      }
       b.x += b.vx * sdt;
       b.y += b.vy * sdt;
       b.angle += b.av * sdt;
@@ -665,6 +907,11 @@ function physicsStep(dt) {
       var gc = groundContacts(a);
       for (j = 0; j < gc.length; j++) {
         manifolds.push({ a: a, b: null, m: gc[j], group: gc.length });
+        a.contacts++; a.supported = true;
+      }
+      var wc = wallContacts(a);
+      for (j = 0; j < wc.length; j++) {
+        manifolds.push({ a: a, b: null, m: wc[j], group: wc.length, wall: true });
         a.contacts++;
       }
       for (j = i + 1; j < G.bodies.length; j++) {
@@ -675,6 +922,8 @@ function physicsStep(dt) {
         if (Math.abs(a.x - bb.x) > reach || Math.abs(a.y - bb.y) > reach) continue;
         var ms = collide(a, bb);
         if (!ms) continue;
+        if (ms[0].ny > 0.55) a.supported = true;
+        if (ms[0].ny < -0.55) bb.supported = true;
         if (a.sleeping && bb.sleeping) { a.contacts++; bb.contacts++; continue; }
         a.contacts++; bb.contacts++;
         /* aufwecken bei hartem Aufprall */
@@ -691,9 +940,10 @@ function physicsStep(dt) {
       var vb = mf.b ? velAt(mf.b, mf.m.px, mf.m.py) : { x: 0, y: 0 };
       var vn = (vb.x - va.x) * mf.m.nx + (vb.y - va.y) * mf.m.ny;
       mf.impact = -vn;
-      if (mf.impact > 150) applyImpactDamage(mf.a, mf.b, mf.impact, mf.m.px, mf.m.py);
-      if (mf.impact > 260 && G.mode !== "menu") {
-        Sound.thud(mf.impact / 2600);
+      /* Fangnetz ist weich: weniger Schaden als Boden/Stein */
+      if (mf.impact > 150) applyImpactDamage(mf.a, mf.b, mf.impact, mf.m.px, mf.m.py, mf.wall ? 0.45 : 1);
+      if (mf.impact > 260 && G.mode !== "menu" && !G.presleep) {
+        Sound.thud(mf.impact / (mf.wall ? 4200 : 2600));
         if (mf.impact > 520 && !reducedMotion) G.shake = Math.max(G.shake, 4);
       }
       if (mf.a.kind === "bird" && mf.a.birdType === "black" && mf.a.fuse < 0 && mf.impact > 300) mf.a.fuse = 0.75;
@@ -722,13 +972,14 @@ function physicsStep(dt) {
       var bd = G.bodies[i];
       if (bd.dead) continue;
       if (bd.sleeping) {
-        if (bd.contacts === 0) wake(bd);
+        /* Ohne Halt von unten (z. B. nur am Netz hängend) wieder fallen */
+        if (bd.contacts === 0 || !bd.supported) wake(bd);
         continue;
       }
       var sp = len(bd.vx, bd.vy);
-      if (sp < 17 && Math.abs(bd.av) < 0.14 && bd.contacts > 0) {
+      if (sp < 30 && Math.abs(bd.av) < 0.4 && bd.contacts > 0 && bd.supported) {
         bd.sleepTime += sdt;
-        if (bd.sleepTime > 0.35) {
+        if (bd.sleepTime > 0.22) {
           bd.sleeping = true; bd.vx = 0; bd.vy = 0; bd.av = 0;
         }
       } else bd.sleepTime = 0;
@@ -755,7 +1006,7 @@ function solveContact(mf) {
   var denom = ima + imb + ran * ran * iia + rbn * rbn * iib;
   if (denom === 0) return;
   var e = 0;
-  if (mf.impact > 185) e = b ? Math.min(a.rest, b.rest) : a.rest;
+  if (mf.impact > 185) e = mf.wall ? a.rest * 0.7 : (b ? Math.min(a.rest, b.rest) : a.rest);
   var jn = -(1 + e) * vn / denom;
   if (jn < 0) jn = 0;
   var ix = jn * m.nx, iy = jn * m.ny;
@@ -778,18 +1029,18 @@ function solveContact(mf) {
   applyImpulse(a, -jt * tx, -jt * ty, m.px, m.py);
   if (b) applyImpulse(b, jt * tx, jt * ty, m.px, m.py);
 }
-function applyImpactDamage(a, b, impact, px, py) {
+function applyImpactDamage(a, b, impact, px, py, scale) {
   var key = a.id + "-" + (b ? b.id : 0);
   var now = G.time;
   if (pairCooldown[key] && now - pairCooldown[key] < 0.13) return;
   pairCooldown[key] = now;
-  damageBody(a, impact, b ? b.mass : null, px, py);
-  if (b) damageBody(b, impact, a.mass, px, py);
+  damageBody(a, impact, b ? b.mass : null, px, py, scale);
+  if (b) damageBody(b, impact, a.mass, px, py, scale);
 }
-function damageBody(body, impact, otherMass, px, py) {
-  if (body.dead || body.kind === "bird" || body.kind === "ball") return;
+function damageBody(body, impact, otherMass, px, py, scale) {
+  if (G.presleep || body.dead || body.kind === "bird" || body.kind === "ball") return;
   var factor = otherMass === null ? 1.6 : 2 * otherMass / (otherMass + body.mass);
-  var dmg = Math.max(0, impact - 215) / 7 * factor;
+  var dmg = Math.max(0, impact - 215) / 7 * factor * (scale || 1);
   if (dmg <= 0) return;
   body.hp -= dmg;
   wake(body);
@@ -944,7 +1195,9 @@ function triggerSpecial() {
   }
 }
 function endTurn() {
-  if (blobCount() === 0) return;
+  /* Sieg geht immer vor – auch wenn das letzte Monster erst
+     während der Beruhigungsphase umfällt */
+  if (blobCount() === 0) { if (G.mode !== "over") winLevel(); return; }
   if (G.queue.length) {
     G.mode = "aim"; G.kbAim = null;
     var t = G.queue[0];
@@ -971,18 +1224,24 @@ function winLevel() {
     toast("Bonus für übrige Vögel: <b>+" + bonus + "</b>", 2600);
   }
   var stars = G.queue.length >= 2 ? 3 : (G.queue.length === 1 ? 2 : 1);
-  if (stars > G.stars[G.level]) G.stars[G.level] = stars;
-  if (G.score > G.best[G.level]) G.best[G.level] = G.score;
+  if (G.randSeed !== null && G.randSlot >= 0) {
+    if (stars > G.randStars[G.randSlot]) G.randStars[G.randSlot] = stars;
+    if (G.score > G.randBest[G.randSlot]) G.randBest[G.randSlot] = G.score;
+  } else if (G.randSeed === null) {
+    if (stars > G.stars[G.level]) G.stars[G.level] = stars;
+    if (G.score > G.best[G.level]) G.best[G.level] = G.score;
+  }
   updateHUD();
   Sound.win();
   confetti();
   var titles = ["Geschafft!", "Toll gemacht!", "Super Wurf!", "Fantastisch!"];
+  var allFixedDone = G.randSeed === null && G.level === LEVELS.length - 1;
   document.getElementById("winTitle").textContent =
-    G.level === LEVELS.length - 1 ? "Du hast alle Level geschafft!" : titles[Math.floor(rand(0, titles.length))];
+    allFixedDone ? "Du hast alle Level geschafft!" : titles[Math.floor(rand(0, titles.length))];
   document.getElementById("winText").textContent =
-    G.level === LEVELS.length - 1
-      ? "Alle Muffel-Monster sind vertrieben und die Eier sind wieder sicher!"
-      : "Alle Muffel-Monster sind vertrieben!";
+    allFixedDone
+      ? "Alle Muffel-Monster sind vertrieben und die Eier sind wieder sicher! Probier die 🎲 Zufalls-Level!"
+      : levelLabel() + " geschafft – alle Muffel-Monster sind vertrieben!";
   document.getElementById("winScore").textContent = "Punkte: " + G.score.toLocaleString("de-DE");
   var starEls = document.querySelectorAll("#winStars span");
   starEls.forEach(function (el, i) {
@@ -991,7 +1250,9 @@ function winLevel() {
     if (i < stars) el.classList.add("on");
   });
   document.getElementById("btnNext").textContent =
-    G.level === LEVELS.length - 1 ? "Level wählen" : "Weiter ▶";
+    G.randSeed !== null
+      ? (G.randSlot >= 0 && G.randSlot < 8 ? "Weiter ▶" : "Neues Zufalls-Level 🎲")
+      : (G.level === LEVELS.length - 1 ? "Level wählen" : "Weiter ▶");
   setTimeout(function () { if (G.mode === "over") showPanel("panelWin"); }, reducedMotion ? 60 : 750);
 }
 
@@ -1026,6 +1287,26 @@ function update(dt) {
   G.bodies = G.bodies.filter(function (b) { return !b.dead; });
   G.activeBirds = G.activeBirds.filter(function (b) { return !b.dead; });
 
+  /* Sicherheitsnetz: Sollte trotz Fangnetz je etwas aus der Welt
+     geraten, wird es gezählt/entfernt – kein Level hängt je fest. */
+  G.bodies.slice().forEach(function (b) {
+    var out = !isFinite(b.x + b.y + b.vx + b.vy) ||
+              b.x < -90 || b.x > W + 90 || b.y > H + 160;
+    if (!out || b.dead) return;
+    if (b.kind === "blob") {
+      b.x = clamp(isFinite(b.x) ? b.x : RIGHT_WALL - 40, 60, RIGHT_WALL - 40);
+      b.y = GROUND - 30;
+      breakBody(b); /* vertrieben = zählt für den Sieg */
+    } else if (b.kind === "bird") {
+      b.dead = true;
+      spawnPoof(clamp(b.x, 60, RIGHT_WALL - 40), clamp(b.y, 60, GROUND - 30), "#ffffff", 8);
+    } else {
+      b.dead = true;
+    }
+  });
+  G.bodies = G.bodies.filter(function (b) { return !b.dead; });
+  G.activeBirds = G.activeBirds.filter(function (b) { return !b.dead; });
+
   /* Partikel + schwebende Punkte */
   G.particles = G.particles.filter(function (p) {
     p.t += dt;
@@ -1052,19 +1333,23 @@ function update(dt) {
     if (G.winTimer > 1.15) { winLevel(); return; }
   }
 
+  if (G.mode === "aim" && !G.queue.length && blobCount() > 0) endTurn();
+
   if (G.mode === "fly") {
     G.flightTime += dt;
     G.activeBirds.slice().forEach(function (b) {
       var sp = len(b.vx, b.vy);
-      if (b.age > 0.9 && sp < 75) b.restTime += dt; else b.restTime = 0;
-      var gone = b.x > W + 260 || b.x < -260 || b.y > H + 200;
-      if (gone || b.restTime > 0.95 || b.age > 9) {
-        if (b.birdType === "black" && !gone) {
+      if (b.age > 0.9 && sp < 85) b.restTime += dt; else b.restTime = 0;
+      /* Jeder Flug endet garantiert: Ruhe, Alter oder Flugzeit-Limit.
+         Das Fangnetz hält den Vogel dabei immer im Bild. */
+      if (b.restTime > 0.8 || b.age > 7.5 || G.flightTime > 8) {
+        if (b.birdType === "black") {
           b.dead = true;
-          explode(b.x, b.y, 215, 860);
+          explode(clamp(b.x, 60, RIGHT_WALL - 40), clamp(b.y, 60, GROUND - 20), 215, 860);
         } else {
           b.dead = true;
-          if (!gone) { spawnPoof(b.x, b.y, "#ffffff", 8); spawnFeathers(b.x, b.y, b.birdType, 5); }
+          spawnPoof(b.x, b.y, "#ffffff", 8);
+          spawnFeathers(b.x, b.y, b.birdType, 5);
         }
       }
     });
@@ -1080,7 +1365,7 @@ function update(dt) {
       var bd = G.bodies[j];
       if (!bd.sleeping && len(bd.vx, bd.vy) > 55) { calm = false; break; }
     }
-    if ((calm && G.settleTime > 0.45) || G.settleTime > 3.2) endTurn();
+    if ((calm && G.settleTime > 0.45) || G.settleTime > 2.6) endTurn();
   }
 }
 
@@ -1220,6 +1505,27 @@ function drawTree(x, s) {
     ctx.beginPath(); ctx.arc(p[0], p[1], 6, 0, 7); ctx.fill();
   });
   ctx.restore();
+}
+/* Sichtbares Fangnetz an beiden Rändern (passend zu den Wänden) */
+function drawNet(x0, x1) {
+  var top = 46;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(x0, top, x1 - x0, GROUND - top); ctx.clip();
+  ctx.fillStyle = "rgba(255,255,255,.13)";
+  ctx.fillRect(x0, top, x1 - x0, GROUND - top);
+  ctx.strokeStyle = "rgba(255,255,255,.55)"; ctx.lineWidth = 2;
+  var step = 17, hgt = GROUND - top;
+  for (var d = -hgt; d < (x1 - x0) + hgt; d += step) {
+    ctx.beginPath(); ctx.moveTo(x0 + d, top); ctx.lineTo(x0 + d + hgt * 0.55, GROUND); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x0 + d, top); ctx.lineTo(x0 + d - hgt * 0.55, GROUND); ctx.stroke();
+  }
+  ctx.restore();
+  /* Pfosten + Querlatte */
+  ctx.fillStyle = "#8a5a33";
+  ctx.fillRect(x0 + (x1 - x0) / 2 - 5, top - 8, 10, GROUND - top + 8);
+  ctx.fillRect(x0 - 2, top - 12, x1 - x0 + 4, 10);
+  ctx.fillStyle = "#a9743f";
+  ctx.beginPath(); ctx.arc(x0 + (x1 - x0) / 2, top - 14, 8, 0, 7); ctx.fill();
 }
 function rr(x, y, w, h, r) {
   r = Math.min(r, w / 2, h / 2);
@@ -1580,7 +1886,7 @@ function drawTrajectory(from) {
   for (var i = 0; i < 22; i++) {
     vy += GRAV * dt;
     x += vx * dt; y += vy * dt;
-    if (y > GROUND - 6) break;
+    if (y > GROUND - 6 || x > RIGHT_WALL - 8 || x < LEFT_WALL + 8) break;
     var r = 7.5 - i * 0.22;
     ctx.fillStyle = "rgba(255,255,255," + (0.95 - i * 0.032) + ")";
     ctx.strokeStyle = "rgba(39,65,86,.35)"; ctx.lineWidth = 2;
@@ -1636,6 +1942,8 @@ function render() {
   var visR = (view.vw - view.ox) / view.scale + 60;
   var visB = (view.vh - view.oy) / view.scale + 60;
   drawLandscape(visL, visR, visB);
+  drawNet(2, LEFT_WALL);
+  drawNet(RIGHT_WALL, W - 2);
 
   var loaded = (G.mode === "aim" || G.mode === "drag" || G.mode === "menu") ? loadedType() : null;
   var bPos = loaded ? birdRestPos() : null;
@@ -1693,7 +2001,7 @@ function render() {
   }
 
   /* Ziel-Hinweis beim ersten Vogel */
-  if (G.mode === "aim" && G.level === 0 && G.queue.length === LEVELS[0].birds.length) {
+  if (G.mode === "aim" && G.randSeed === null && G.level === 0 && G.queue.length === LEVELS[0].birds.length) {
     var pulse = 1 + Math.sin(G.time * 4) * 0.07;
     ctx.save();
     ctx.translate(ANCHOR.x - 6, ANCHOR.y - 96);
@@ -1800,9 +2108,13 @@ window.addEventListener("keydown", function (e) {
     else if (G.mode === "aim" && G.kbAim) {
       var pull = len(ANCHOR.x - G.kbAim.x, ANCHOR.y - G.kbAim.y);
       if (pull > 26) launch(G.kbAim);
-    } else if (G.mode === "menu") startGame(G.level);
+    } else if (G.mode === "menu") {
+      if (G.randSeed !== null) startRandom(G.randSeed, G.randSlot);
+      else startGame(G.level);
+    }
   }
   if (e.key === "r" || e.key === "R") restart();
+  if (e.key === "z" || e.key === "Z") newRandom();
   if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].indexOf(e.key) >= 0) {
     e.preventDefault();
     keys[e.key] = true;
@@ -1831,28 +2143,63 @@ function showPanel(id) {
   if (id === "panelStart") buildLevelGrid();
 }
 function hidePanels() { overlay.classList.add("hidden"); }
+function starHTML(n) {
+  var st = "";
+  for (var s = 0; s < 3; s++) st += s < n ? "★" : "<span class='off'>★</span>";
+  return st;
+}
 function buildLevelGrid() {
   var grid = document.getElementById("lvlGrid");
   grid.innerHTML = "";
   LEVELS.forEach(function (lv, i) {
     var btn = document.createElement("button");
     btn.className = "lvlbtn";
-    btn.setAttribute("aria-label", "Level " + (i + 1) + " spielen");
-    var st = "";
-    for (var s = 0; s < 3; s++) st += s < G.stars[i] ? "★" : "<span class='off'>★</span>";
-    btn.innerHTML = "<span class='n'>" + (i + 1) + "</span><span class='st'>" + st + "</span>";
+    btn.setAttribute("aria-label", "Level " + (i + 1) + " spielen, " + G.stars[i] + " von 3 Sternen");
+    btn.innerHTML = "<span class='n'>" + (i + 1) + "</span><span class='st'>" + starHTML(G.stars[i]) + "</span>";
     btn.addEventListener("click", function () { Sound.ensure(); Sound.click(); startGame(i); });
     grid.appendChild(btn);
   });
+  var rgrid = document.getElementById("randGrid");
+  rgrid.innerHTML = "";
+  for (var k = 0; k < 9; k++) {
+    (function (slot) {
+      var btn = document.createElement("button");
+      btn.className = "lvlbtn";
+      btn.setAttribute("aria-label", "Zufalls-Level " + (slot + 1) + " spielen, " + G.randStars[slot] + " von 3 Sternen");
+      btn.innerHTML = "<span class='n'>🎲 " + (slot + 1) + "</span><span class='st'>" + starHTML(G.randStars[slot]) + "</span>";
+      btn.addEventListener("click", function () {
+        Sound.ensure(); Sound.click(); startRandom(slotSeed(slot), slot);
+      });
+      rgrid.appendChild(btn);
+    })(k);
+  }
+  var total = G.stars.concat(G.randStars).reduce(function (s, n) { return s + n; }, 0);
+  document.getElementById("totalStars").textContent = "· ⭐ " + total + " / 45";
 }
 function startGame(idx) {
+  G.level = idx; G.randSeed = null; G.randSlot = -1;
+  G.currentDef = LEVELS[idx];
   hidePanels();
-  loadLevel(idx, true);
+  loadCurrent(true);
+}
+function startRandom(seed, slot) {
+  G.randSeed = seed; G.randSlot = slot;
+  G.currentDef = makeRandomLevel(seed, slot);
+  hidePanels();
+  loadCurrent(true);
+}
+function newRandom() {
+  startRandom(1000 + Math.floor(Math.random() * 9000), -1);
 }
 function restart() {
   hidePanels();
-  loadLevel(G.level, false);
-  toast("Level " + (G.level + 1) + " – nochmal!", 1500);
+  loadCurrent(false);
+  toast(levelLabel() + " – nochmal!", 1500);
+}
+function toMenu() {
+  loadCurrent(false);
+  G.mode = "menu";
+  showPanel("panelStart");
 }
 var soundOnSVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" stroke="none"/><path d="M16 9c1.2 1.6 1.2 4.4 0 6"/><path d="M18.6 6.5c2.3 3 2.3 8 0 11"/></svg>';
 var soundOffSVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" stroke="none"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5"/></svg>';
@@ -1868,11 +2215,12 @@ document.getElementById("btnRestart").addEventListener("click", function () {
   Sound.ensure(); Sound.click(); restart();
 });
 document.getElementById("btnMenu").addEventListener("click", function () {
-  Sound.ensure(); Sound.click();
-  G.mode = "menu";
-  loadLevel(G.level, false);
-  G.mode = "menu";
-  showPanel("panelStart");
+  Sound.ensure(); Sound.click(); toMenu();
+});
+document.querySelectorAll(".btnRandom").forEach(function (btn) {
+  btn.addEventListener("click", function () {
+    Sound.ensure(); Sound.click(); newRandom();
+  });
 });
 document.getElementById("btnPlay").addEventListener("click", function () {
   Sound.ensure(); Sound.click();
@@ -1889,11 +2237,11 @@ document.getElementById("btnHelpBack").addEventListener("click", function () {
 });
 document.getElementById("btnNext").addEventListener("click", function () {
   Sound.ensure(); Sound.click();
-  if (G.level >= LEVELS.length - 1) {
-    G.mode = "menu";
-    loadLevel(0, false);
-    G.mode = "menu";
-    showPanel("panelStart");
+  if (G.randSeed !== null) {
+    if (G.randSlot >= 0 && G.randSlot < 8) startRandom(slotSeed(G.randSlot + 1), G.randSlot + 1);
+    else newRandom();
+  } else if (G.level >= LEVELS.length - 1) {
+    toMenu();
   } else startGame(G.level + 1);
 });
 document.getElementById("btnWinRetry").addEventListener("click", function () {
@@ -1903,16 +2251,13 @@ document.getElementById("btnLoseRetry").addEventListener("click", function () {
   Sound.ensure(); Sound.click(); restart();
 });
 document.getElementById("btnLoseMenu").addEventListener("click", function () {
-  Sound.ensure(); Sound.click();
-  G.mode = "menu";
-  loadLevel(G.level, false);
-  G.mode = "menu";
-  showPanel("panelStart");
+  Sound.ensure(); Sound.click(); toMenu();
 });
 
 /* ---------------- Start ---------------- */
 resize();
-loadLevel(0, false);
+G.currentDef = LEVELS[0];
+loadCurrent(false);
 G.mode = "menu";
 showPanel("panelStart");
 
