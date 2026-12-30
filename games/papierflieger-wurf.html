@@ -42,6 +42,10 @@
   #aimInfo .step{flex:1;min-width:0;font-size:14.5px;line-height:1.25;color:#17324a}
   #aimInfo .step b{display:flex;align-items:center;justify-content:center;width:30px;height:30px;margin:0 auto 4px;border-radius:50%;background:#ffb703;color:#4a3200;font-size:17px}
   #aimInfo .step small{font-size:12px;line-height:1.3}
+  #aimInfo .powerbar{height:18px;border-radius:999px;background:#dbe7ef;overflow:hidden;margin:7px 2px 3px;box-shadow:inset 0 1px 3px rgba(20,60,90,.25)}
+  #aimInfo .powerfill{height:100%;border-radius:999px;background:#35c759;transition:width .05s linear}
+  #aimInfo .powerfill.mid{background:#ffb703}
+  #aimInfo .powerfill.max{background:#ff3b30}
   .pitch{position:absolute;bottom:14px;z-index:6;width:76px;height:76px;border-radius:50%;background:rgba(255,255,255,.94);font-size:13.5px;line-height:1.12;box-shadow:0 3px 12px rgba(20,60,90,.3);display:none;flex-direction:column;align-items:center;justify-content:center;user-select:none;-webkit-user-select:none;touch-action:none}
   .pitch span{font-size:24px;line-height:1}
   .pitch small{font-size:10.5px;font-weight:800;color:#5b7a90;letter-spacing:.04em}
@@ -208,7 +212,7 @@
       <button class="close" data-close="helpOverlay">✕</button>
       <h2>✈️ So geht's</h2>
       <div class="howto">
-        <p><b>1 · Zurückziehen:</b> Finger auf den Bildschirm und wie eine Schleuder <b>links/runter ziehen</b>. Je weiter du ziehst, desto mehr Kraft. Die Punkte zeigen die Flugbahn.</p>
+        <p><b>1 · Zurückziehen:</b> Finger auf den Bildschirm und wie eine Schleuder <b>links/runter ziehen</b>. Kurz ziehen reicht: Etwa <b>ein Drittel der Bildschirmbreite = 100% Kraft</b> – die Kraftanzeige über dem Flieger und unten zeigt dir die Prozentzahl. Die Punkte zeigen die Flugbahn.</p>
         <p><b>2 · Loslassen:</b> Finger loslassen = werfen.</p>
         <p><b>3 · Steuern – Knopf gedrückt HALTEN:</b> <b>Nase hoch ⬆️ halten</b> = der Flieger steigt sichtbar, wird dabei aber langsamer. <b>Nase runter ⬇️ halten</b> = er taucht ab und wird schneller. Je länger du hältst, desto stärker die Wirkung – unten in der Mitte siehst du Nasen-Winkel und Stärke. Zu lange hoch halten = Strömungsabriss, der Flieger kippt ab. Kurz halten, loslassen, gleiten lassen!</p>
         <p><b>Aufwind 🌡️:</b> In den schimmernden Säulen trägt dich warme Luft nach oben.</p>
@@ -246,7 +250,7 @@
 "use strict";
 /* Bei jedem Update erhöhen – steht sichtbar am Neu-laden-Knopf,
    damit man erkennt, ob wirklich die neue Version geladen wurde. */
-var APP_VERSION = "v3";
+var APP_VERSION = "v4";
 /* ============ Speicher ============ */
 var SAVE_KEY = "papierflieger-wurf-v1";
 var save = { coins:0, upgrades:{paper:0,wing:0,arm:0,magnet:0}, stars:{}, best:0,
@@ -301,7 +305,7 @@ var pitchHold = 0, lastPitchInput = 0; // Haltezeit: länger halten = stärker s
 function holdFactor(){ return 1 + clamp(pitchHold/0.9, 0, 1) * 0.6; }
 function aimHelpHTML(){
   return '<div class="steps">' +
-    '<div class="step"><b>1</b>Zurückziehen<small>links/runter, wie eine Schleuder</small></div>' +
+    '<div class="step"><b>1</b>Zurückziehen<small>kurz links/runter – ⅓ Bildschirm = 100% Kraft</small></div>' +
     '<div class="step"><b>2</b>Loslassen<small>= werfen!</small></div>' +
     '<div class="step"><b>3</b>Nase ⬆️⬇️ HALTEN<small>im Flug steuern, länger = stärker</small></div></div>';
 }
@@ -381,7 +385,9 @@ function resetFlight(){
   particles = []; floaters = [];
   if (lvl) lvl.coins.forEach(function(c){ c.got=false; c.ox=0; c.oy=0; });
   if (lvl) lvl.rings.forEach(function(r){ r.got=false; });
-  cam.x = -16; cam.y = -2;
+  // Flieger startet weiter rechts (~46% der Breite), damit links genug
+  // Platz zum Zurückziehen bleibt, ohne an den Bildschirmrand zu stoßen.
+  cam.x = W > 0 ? -(W/scale())*0.46 : -18; cam.y = -2.5;
   document.body.classList.remove("flying");
   document.getElementById("aimInfo").innerHTML = aimHelpHTML();
   updateStatus();
@@ -784,6 +790,30 @@ function draw(){
   ctx.fillStyle = "rgba(30,70,40," + (0.3*hgt) + ")";
   ctx.beginPath(); ctx.ellipse(sx(plane.x), shY+3, 16*hgt+5, 4.5*hgt+1.5, 0, 0, 6.29); ctx.fill();
   drawPlane(sx(plane.x), sy(plane.y), Math.max(15, s*2.5), plane.pitch);
+  // Kraftanzeige direkt über dem Flieger, damit man sie beim Ziehen sieht
+  if (state === "aim" && aim){
+    var pct = Math.round(aim.power*100);
+    var bw = 140, bh = 17;
+    var bx = clamp(sx(plane.x) - bw/2, 6, W - bw - 6);
+    var by = Math.max(104, sy(plane.y) - 62);
+    ctx.fillStyle = "rgba(255,255,255,.94)";
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(bx-4, by-4, bw+8, bh+8, 12); else ctx.rect(bx-4, by-4, bw+8, bh+8);
+    ctx.fill();
+    ctx.fillStyle = "#dbe7ef";
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(bx, by, bw, bh, 8); else ctx.rect(bx, by, bw, bh);
+    ctx.fill();
+    if (aim.power > 0){
+      ctx.fillStyle = pct >= 100 ? "#ff3b30" : pct >= 55 ? "#ffb703" : "#35c759";
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(bx, by, Math.max(bh, bw*aim.power), bh, 8); else ctx.rect(bx, by, bw*aim.power, bh);
+      ctx.fill();
+    }
+    ctx.font = "900 13px 'Trebuchet MS',sans-serif"; ctx.textAlign = "center";
+    ctx.fillStyle = "#17324a";
+    ctx.fillText(pct >= 100 ? "💪 100% MAX!" : "Kraft " + pct + "%", bx + bw/2, by + bh - 4);
+  }
   // Partikel & Texte
   ctx.textAlign = "center";
   particles.forEach(function(p){ ctx.globalAlpha = clamp(p.life,0,1); ctx.font = "16px sans-serif"; ctx.fillText(p.ch, sx(p.x), sy(p.y)); });
@@ -878,9 +908,9 @@ function loop(now){
   }
   // Kamera
   var s = scale(), viewW = W/s, viewH = H/s;
-  var targetX = state === "aim" ? -viewW*0.3 : plane.x - viewW*0.34;
+  var targetX = state === "aim" ? -viewW*0.46 : plane.x - viewW*0.34;
   var targetY = state === "aim" ? -2.5 : clamp(plane.y - viewH*0.52, -3, 34);
-  cam.x = lerp(cam.x, Math.max(-viewW*0.34, targetX), 1 - Math.pow(0.0015, dt));
+  cam.x = lerp(cam.x, Math.max(-viewW*0.46, targetX), 1 - Math.pow(0.0015, dt));
   cam.y = lerp(cam.y, targetY, 1 - Math.pow(0.004, dt));
   // Partikel
   particles = particles.filter(function(p){ p.life -= dt; p.x += p.vx*dt; p.y += p.vy*dt; p.vy -= dt*2; return p.life > 0; });
@@ -905,14 +935,20 @@ canvas.addEventListener("pointermove", function(e){
   var p = pointerPos(e); aim.cx = p.x; aim.cy = p.y;
   var pullX = aim.sx - p.x, pullY = p.y - aim.sy; // zurück = links/runter
   var len = Math.hypot(pullX, pullY);
-  var maxPull = Math.min(W, H) * 0.42;
+  // 100% Kraft schon nach kurzem Ziehen: ca. 35% der Bildschirmbreite
+  // (auf dem Handy ~135 px), damit man nicht bis an den Rand ziehen muss.
+  var maxPull = clamp(W * 0.35, 110, 260);
   aim.power = clamp(len / maxPull, 0, 1);
   var ang = clamp(Math.atan2(pullY, pullX), -0.18, 1.15);
   if (pullX < 4) ang = clamp(Math.atan2(pullY, 4), -0.18, 1.15);
   var speed = 6 + aim.power * (maxThrow() - 6);
   aim.vx = Math.cos(ang) * speed; aim.vy = Math.sin(ang) * speed;
   plane.pitch = ang;
-  $("aimInfo").innerHTML = "🎯 Winkel " + Math.round(ang*180/Math.PI) + "° · Kraft " + Math.round(aim.power*100) + "%" +
+  var pct = Math.round(aim.power*100);
+  $("aimInfo").innerHTML = "🎯 Winkel " + Math.round(ang*180/Math.PI) + "° · Kraft " + pct + "%" +
+    (pct >= 100 ? " 💪 MAX!" : "") +
+    '<div class="powerbar"><div class="powerfill' + (pct >= 100 ? " max" : pct >= 55 ? " mid" : "") +
+    '" style="width:' + pct + '%"></div></div>' +
     "<small>loslassen zum Werfen!</small>";
 });
 function endAim(e){
