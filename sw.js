@@ -1,4 +1,4 @@
-const CACHE = "angebote-v211";
+const CACHE = "angebote-v212";
 const ASSETS = ['games/burg-wuermer.html','games/becher-wuermer.html','games/wurm-rettung.html','games/suessigkeiten-tausch.html','games/blasen-werfer.html','games/sandwurm-orbit.html','games/gluecks-slots.html','games/wallachen.html','games/schafkopf.html','games/wurm-lauf.html','games/farb-sortierer.html','games/wurm-minigolf.html','games/papierflieger-wurf.html','games/wurm-bus-out.html','games/wurm-tower-defense.html','games/wurm-labyrinth.html',
   "./",
   "./index.html",
