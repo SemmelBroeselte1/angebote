@@ -1,0 +1,978 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="data:,">
+<title>Papierflieger-Wurf</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overscroll-behavior:none}
+  body{
+    font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;
+    background:#69b85c;color:#17324a;overflow:hidden;
+    padding-bottom:calc(64px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+  }
+  #wrap{position:relative;width:100%;height:100%;overflow:hidden;background:linear-gradient(#6ec1f0,#cdeffd 55%,#eaf9ff)}
+  canvas#game{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+  canvas#game:active{cursor:grabbing}
+  button{font-family:inherit;min-height:40px;border:0;border-radius:14px;cursor:pointer;font-weight:700}
+  .hud{position:absolute;top:0;left:0;right:0;display:flex;gap:6px;align-items:flex-start;padding:8px;pointer-events:none;z-index:5}
+  .hud .spacer{flex:1}
+  .pill{pointer-events:auto;background:rgba(255,255,255,.92);border-radius:999px;padding:7px 11px;font-size:14px;font-weight:800;box-shadow:0 2px 8px rgba(20,60,90,.18);white-space:nowrap;display:flex;align-items:center;gap:5px;min-height:40px}
+  .iconbtn{pointer-events:auto;width:42px;height:42px;min-height:42px;border-radius:50%;background:rgba(255,255,255,.94);font-size:19px;box-shadow:0 2px 8px rgba(20,60,90,.2);display:flex;align-items:center;justify-content:center;padding:0}
+  .iconbtn:active{transform:scale(.94)}
+  #levelPill{cursor:pointer}
+  #status{position:absolute;top:56px;left:8px;z-index:5;background:rgba(23,50,74,.72);color:#fff;border-radius:12px;padding:6px 10px;font-size:13px;font-weight:700;line-height:1.45;pointer-events:none}
+  #status b{color:#ffe27a}
+  #toast{position:absolute;top:114px;left:50%;transform:translate(-50%,-8px);z-index:20;background:rgba(23,50,74,.92);color:#fff;font-size:13px;font-weight:800;padding:7px 13px;border-radius:999px;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;max-width:88vw;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #toast.show{opacity:1;transform:translate(-50%,0)}
+  #aimInfo{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:5;background:rgba(255,255,255,.94);border-radius:999px;padding:8px 16px;font-weight:900;font-size:15px;box-shadow:0 3px 12px rgba(20,60,90,.25);pointer-events:none;white-space:nowrap}
+  #aimInfo small{display:block;text-align:center;font-weight:700;color:#5b7a90;font-size:11.5px}
+  .pitch{position:absolute;bottom:14px;z-index:6;width:64px;height:64px;border-radius:50%;background:rgba(255,255,255,.92);font-size:13px;line-height:1.15;box-shadow:0 3px 12px rgba(20,60,90,.3);display:none;flex-direction:column;align-items:center;justify-content:center;user-select:none;-webkit-user-select:none;touch-action:none}
+  .pitch span{font-size:22px;line-height:1}
+  .pitch.on{background:#ffd94d}
+  #pitchUp{right:14px}
+  #pitchDown{left:14px}
+  body.flying .pitch{display:flex}
+  body.flying #aimInfo{display:none}
+  /* Panels */
+  .overlay{position:absolute;inset:0;z-index:30;background:rgba(18,45,68,.45);display:none;align-items:center;justify-content:center;padding:14px}
+  .overlay.open{display:flex}
+  .panel{background:#fffdf6;border-radius:22px;max-width:560px;width:100%;max-height:100%;overflow-y:auto;padding:18px 18px 16px;box-shadow:0 14px 44px rgba(10,40,65,.4)}
+  .panel h2{margin:0 0 4px;font-size:23px}
+  .panel .sub{color:#5b7a90;font-size:13.5px;margin:0 0 12px;line-height:1.45}
+  .panel .close{float:right;width:40px;height:40px;border-radius:50%;background:#eef4f8;font-size:17px}
+  .diffrow{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+  .diffrow button{flex:1;padding:9px 4px;background:#eef4f8;color:#33536b;font-size:14px;border:2px solid transparent}
+  .diffrow button.sel{background:#ffe9a8;border-color:#f2b705;color:#5c4300}
+  .levelgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0 4px}
+  .lvl{background:linear-gradient(#bfe6fb,#e3f5ff);border:2px solid #9fd2f2;border-radius:16px;padding:9px 2px 7px;font-size:17px;color:#17324a}
+  .lvl .stars{display:block;font-size:12px;letter-spacing:1px;color:#f2a007;min-height:15px}
+  .lvl.locked{opacity:.45;background:#e8eef2;border-color:#cfdde6}
+  .lvl.current{border-color:#f2b705;box-shadow:0 0 0 2px #ffe27a}
+  .bigbtn{display:block;width:100%;padding:13px;background:#ffb703;color:#4a3200;font-size:16px;border-radius:16px;margin-top:10px;box-shadow:0 3px 0 #d99300}
+  .bigbtn:active{transform:translateY(2px);box-shadow:none}
+  .ghostbtn{display:block;width:100%;padding:11px;background:#eef4f8;color:#33536b;font-size:15px;border-radius:16px;margin-top:8px}
+  .shopitem{display:flex;gap:10px;align-items:center;background:#f4f9fc;border-radius:16px;padding:11px 12px;margin:8px 0}
+  .shopitem .ic{font-size:30px;width:44px;text-align:center}
+  .shopitem .tx{flex:1;min-width:0}
+  .shopitem .tx b{font-size:15.5px}
+  .shopitem .tx p{margin:2px 0 4px;font-size:12.5px;color:#5b7a90;line-height:1.35}
+  .pips{letter-spacing:3px;color:#f2a007;font-size:13px}
+  .pips .off{color:#d5e2ea}
+  .buy{background:#ffb703;color:#4a3200;padding:10px 13px;border-radius:13px;font-size:14px;white-space:nowrap}
+  .buy:disabled{background:#e3ebf0;color:#93a9b8;cursor:default}
+  .ach{display:flex;gap:11px;align-items:center;padding:9px 4px;border-bottom:1px solid #edf3f7}
+  .ach .ic{font-size:26px;width:40px;text-align:center;filter:grayscale(1);opacity:.4}
+  .ach.done .ic{filter:none;opacity:1}
+  .ach b{font-size:15px}
+  .ach p{margin:1px 0 0;font-size:12.5px;color:#5b7a90}
+  .ach .tick{margin-left:auto;font-size:18px}
+  .resultStars{font-size:44px;text-align:center;letter-spacing:6px;color:#e3ebf0;line-height:1.1}
+  .resultStars .on{color:#ffb703;text-shadow:0 2px 0 #d99300}
+  .resultGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 2px}
+  .resultGrid div{background:#f4f9fc;border-radius:14px;padding:9px;text-align:center}
+  .resultGrid b{display:block;font-size:20px}
+  .resultGrid span{font-size:12px;color:#5b7a90;font-weight:700}
+  .btnrow{display:flex;gap:8px}
+  .btnrow .bigbtn,.btnrow .ghostbtn{flex:1}
+  .howto{font-size:14px;line-height:1.65;color:#33536b}
+  .howto b{color:#17324a}
+  @media (max-width:430px){
+    .pill{font-size:12.5px;padding:6px 8px}
+    .iconbtn{width:40px;height:40px}
+    #status{font-size:12px;top:54px}
+    .levelgrid{grid-template-columns:repeat(3,1fr)}
+  }
+</style>
+<style id="nav-safe2">:root{--bottom-padding:64px !important}</style></head>
+<body>
+<div id="wrap">
+  <canvas id="game"></canvas>
+
+  <div class="hud">
+    <button class="pill" id="levelPill" title="Level-Karte">🗺️ <span id="levelLabel">Leicht 1</span></button>
+    <div class="pill" title="Münzen">🪙 <span id="coinLabel">0</span></div>
+    <div class="spacer"></div>
+    <button class="iconbtn" id="dailyBtn" title="Tages-Level">📅</button>
+    <button class="iconbtn" id="shopBtn" title="Shop">🛒</button>
+    <button class="iconbtn" id="achBtn" title="Erfolge">🏅</button>
+    <button class="iconbtn" id="soundBtn" title="Ton an/aus">🔊</button>
+    <button class="iconbtn" id="restartBtn" title="Neu werfen">↺</button>
+  </div>
+
+  <div id="status"></div>
+  <div id="toast"></div>
+  <div id="aimInfo">👆 Ziehen &amp; loslassen<small>zurückziehen = Winkel + Kraft, wie eine Schleuder</small></div>
+
+  <button class="pitch" id="pitchDown"><span>⬇️</span>Nase<br>runter</button>
+  <button class="pitch" id="pitchUp"><span>⬆️</span>Nase<br>hoch</button>
+
+  <!-- Level-Karte -->
+  <div class="overlay" id="mapOverlay">
+    <div class="panel">
+      <button class="close" data-close="mapOverlay">✕</button>
+      <h2>🗺️ Level-Karte</h2>
+      <p class="sub">Schaffe die Ziel-Weite für den 1. Stern. Münzen und Ringe geben die anderen Sterne. <b id="totalStars"></b></p>
+      <div class="diffrow" id="diffRow"></div>
+      <div class="levelgrid" id="levelGrid"></div>
+      <button class="bigbtn" id="dailyBtn2">📅 Tages-Level spielen</button>
+      <button class="ghostbtn" id="helpBtn">❓ So geht's</button>
+      <button class="ghostbtn" id="reloadBtn">🔄 Neu laden</button>
+    </div>
+  </div>
+
+  <!-- Shop -->
+  <div class="overlay" id="shopOverlay">
+    <div class="panel">
+      <button class="close" data-close="shopOverlay">✕</button>
+      <h2>🛒 Flieger-Werkstatt</h2>
+      <p class="sub">Verbessere deinen Papierflieger mit gesammelten Münzen. Du hast <b>🪙 <span id="shopCoins">0</span></b>.</p>
+      <div id="shopList"></div>
+    </div>
+  </div>
+
+  <!-- Erfolge -->
+  <div class="overlay" id="achOverlay">
+    <div class="panel">
+      <button class="close" data-close="achOverlay">✕</button>
+      <h2>🏅 Erfolge</h2>
+      <p class="sub" id="achSub"></p>
+      <div id="achList"></div>
+    </div>
+  </div>
+
+  <!-- Hilfe -->
+  <div class="overlay" id="helpOverlay">
+    <div class="panel">
+      <button class="close" data-close="helpOverlay">✕</button>
+      <h2>✈️ So geht's</h2>
+      <div class="howto">
+        <p><b>Werfen:</b> Finger auf den Bildschirm, <b>zurückziehen</b> (links/runter) und loslassen. Je weiter du ziehst, desto mehr Kraft. Die Punkte zeigen die Flugbahn.</p>
+        <p><b>Steuern:</b> Im Flug mit <b>Nase hoch ⬆️</b> steigen (bremst aber!) und <b>Nase runter ⬇️</b> Tempo holen. Zu steil hoch = Strömungsabriss, der Flieger kippt ab.</p>
+        <p><b>Aufwind 🌡️:</b> In den schimmernden Säulen trägt dich warme Luft nach oben.</p>
+        <p><b>Ventilatoren 🌀:</b> Blasen dich weiter – oder entgegen, je nach Richtung des Luftstroms.</p>
+        <p><b>Münzen 🪙 &amp; Ringe ⭕:</b> Einsammeln für Sterne und die Werkstatt. Durch einen Ring gibt es Extra-Münzen.</p>
+        <p><b>Wind:</b> Oben links siehst du Stärke und Richtung. Gegenwind bremst, Rückenwind schiebt.</p>
+        <p><b>Sterne:</b> ⭐ Ziel-Weite erreicht · ⭐ viele Münzen · ⭐ Ringe oder weit über das Ziel hinaus.</p>
+      </div>
+      <button class="bigbtn" data-close="helpOverlay">Los geht's!</button>
+    </div>
+  </div>
+
+  <!-- Ergebnis -->
+  <div class="overlay" id="resultOverlay">
+    <div class="panel" style="max-width:420px">
+      <h2 id="resultTitle" style="text-align:center">Gelandet!</h2>
+      <div class="resultStars" id="resultStars"></div>
+      <p class="sub" id="resultText" style="text-align:center"></p>
+      <div class="resultGrid">
+        <div><b id="rDist">0 m</b><span>Weite</span></div>
+        <div><b id="rBest">0 m</b><span>Rekord</span></div>
+        <div><b id="rCoins">🪙 0</b><span>Münzen</span></div>
+        <div><b id="rRings">⭕ 0</b><span>Ringe</span></div>
+      </div>
+      <div class="btnrow">
+        <button class="ghostbtn" id="rMap">🗺️ Karte</button>
+        <button class="bigbtn" id="rAgain">↺ Nochmal</button>
+        <button class="bigbtn" id="rNext">Weiter ➜</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ============ Speicher ============ */
+var SAVE_KEY = "papierflieger-wurf-v1";
+var save = { coins:0, upgrades:{paper:0,wing:0,arm:0,magnet:0}, stars:{}, best:0,
+             sound:true, diff:"leicht", level:1, ach:{}, totals:{flights:0,coins:0,rings:0,daily:0} };
+try {
+  var raw = localStorage.getItem(SAVE_KEY);
+  if (raw) { var p = JSON.parse(raw); for (var k in p) save[k] = p[k]; }
+} catch(e) {}
+function persist(){ try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch(e) {} }
+
+/* ============ Konstanten ============ */
+var DIFFS = {
+  leicht: { name:"Leicht", icon:"🌤️", base:70,  step:7,  wind:1.2, thermals:3, fans:1, obstacles:2, gust:0 },
+  mittel: { name:"Mittel", icon:"⛅",  base:95,  step:9,  wind:2.6, thermals:3, fans:2, obstacles:4, gust:0.4 },
+  schwer: { name:"Schwer", icon:"🌥️", base:130, step:11, wind:4.2, thermals:2, fans:3, obstacles:6, gust:0.9 },
+  extrem: { name:"Extrem", icon:"🌪️", base:170, step:13, wind:6.0, thermals:2, fans:4, obstacles:8, gust:1.6 }
+};
+var LEVELS = 12;
+var UPGRADES = [
+  { id:"paper",  icon:"🪶", name:"Leichteres Papier", desc:"Der Flieger sinkt langsamer und bleibt länger in der Luft." },
+  { id:"wing",   icon:"🪽", name:"Bessere Flügel",    desc:"Mehr Auftrieb: Er gleitet weiter und steigt leichter." },
+  { id:"arm",    icon:"💪", name:"Stärkerer Wurfarm", desc:"Mehr Kraft beim Abwurf – höhere Startgeschwindigkeit." },
+  { id:"magnet", icon:"🧲", name:"Münz-Magnet",       desc:"Münzen in der Nähe werden zum Flieger gezogen." }
+];
+var COSTS = [30, 60, 110, 180, 280];
+var ACHS = [
+  { id:"first",   icon:"✈️", name:"Erster Flug",        desc:"Wirf deinen ersten Papierflieger." },
+  { id:"d100",    icon:"💯", name:"100 Meter!",         desc:"Fliege in einem Wurf mindestens 100 m weit." },
+  { id:"d200",    icon:"🚀", name:"200 Meter!",         desc:"Fliege in einem Wurf mindestens 200 m weit." },
+  { id:"d300",    icon:"🌍", name:"300 Meter!",         desc:"Fliege in einem Wurf mindestens 300 m weit." },
+  { id:"coins50", icon:"🪙", name:"Münzsammler",        desc:"Sammle insgesamt 50 Münzen." },
+  { id:"coins250",icon:"💰", name:"Münz-Millionär",     desc:"Sammle insgesamt 250 Münzen." },
+  { id:"rings10", icon:"⭕", name:"Ring-Meister",       desc:"Fliege insgesamt durch 10 Ringe." },
+  { id:"stars10", icon:"⭐", name:"Sternenfänger",      desc:"Sammle insgesamt 10 Sterne." },
+  { id:"stars36", icon:"🌟", name:"Sternen-Profi",      desc:"Sammle insgesamt 36 Sterne." },
+  { id:"daily",   icon:"📅", name:"Tagesflieger",       desc:"Schaffe ein Tages-Level." },
+  { id:"extrem",  icon:"🌪️", name:"Sturmbezwinger",     desc:"Schaffe ein Level auf Extrem." },
+  { id:"maxup",   icon:"🏆", name:"Werkstatt-Meister",  desc:"Bringe eine Verbesserung auf Stufe 5." }
+];
+
+/* ============ Zustand ============ */
+var canvas = document.getElementById("game"), ctx = canvas.getContext("2d");
+var W = 0, H = 0, DPR = 1;
+var mode = { diff: save.diff || "leicht", level: save.level || 1, daily:false };
+var lvl = null;              // generiertes Level
+var state = "aim";           // aim | fly | landed
+var plane = null;
+var cam = { x:-14, y:-2 };
+var aim = null;              // {sx,sy,cx,cy}
+var pitchInput = 0;          // -1 runter, +1 hoch
+var flight = null;           // {coins, rings, banked, t}
+var particles = [], floaters = [];
+var timeNow = 0, landTimer = 0, toastTimer = 0;
+
+function rng(seed){ var a = seed >>> 0; return function(){ a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function hashStr(s){ var h = 2166136261; for (var i=0;i<s.length;i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function clamp(v,a,b){ return v<a?a:(v>b?b:v); }
+function lerp(a,b,t){ return a+(b-a)*t; }
+
+/* ============ Level generieren ============ */
+function groundH(x){
+  if (!lvl) return 0;
+  if (x < 6) return lerp(3.2, lvl.hill(x), clamp((x+4)/10,0,1));
+  return lvl.hill(x);
+}
+function genLevel(){
+  var d = DIFFS[mode.diff];
+  var seedStr = mode.daily ? ("daily-" + todayStr()) : (mode.diff + "-" + mode.level);
+  var R = rng(hashStr(seedStr));
+  var lv = mode.daily ? 6 : mode.level;
+  var target = Math.round(d.base + (lv-1)*d.step + R()*10);
+  var span = target + 160;
+  var p1 = R()*20, p2 = R()*20;
+  var L = {
+    target: target, span: span,
+    wind: (R()*2-1) * d.wind,
+    hill: function(x){ return 2.2 + 1.7*Math.sin(x*0.04+p1) + 1.0*Math.sin(x*0.105+p2); },
+    coins: [], rings: [], thermals: [], fans: [], obstacles: [], clouds: []
+  };
+  // Münzen in Bögen
+  var cx = 18 + R()*10;
+  while (cx < span) {
+    var cy = 9 + R()*17, n = 5 + Math.floor(R()*4), arc = (R()-0.3)*5;
+    for (var i=0;i<n;i++){
+      var t = i/(n-1);
+      L.coins.push({ x: cx + i*2.1, y: cy + Math.sin(t*Math.PI)*arc, got:false, ox:0, oy:0 });
+    }
+    cx += 26 + R()*22;
+  }
+  // Ringe
+  var rx = 42 + R()*18;
+  while (rx < span - 20) {
+    L.rings.push({ x: rx, y: 10 + R()*15, r: 3.1, got:false });
+    rx += 48 + R()*30;
+  }
+  // Aufwinde
+  for (var i=0;i<d.thermals;i++)
+    L.thermals.push({ x: 30 + R()*(span-70), w: 7 + R()*4 });
+  L.thermals.sort(function(a,b){return a.x-b.x;});
+  // Ventilatoren (auf dem Boden, blasen schräg)
+  for (var i=0;i<d.fans;i++){
+    var fx = 35 + R()*(span-80);
+    var dir = R() < (mode.diff==="leicht" ? 0.85 : 0.55) ? 1 : -1;
+    L.fans.push({ x: fx, dir: dir, power: 15 + R()*7, phase: R()*6.28 });
+  }
+  // Hindernisse: Bäume & Häuser
+  var ox = 45 + R()*15;
+  for (var i=0;i<d.obstacles && ox < span-30;i++){
+    var house = R() < 0.45;
+    L.obstacles.push({ x: ox, w: house ? 7+R()*3 : 3.2, h: house ? 8+R()*4.5 : 6.5+R()*3.5, house: house, hue: R() });
+    ox += 34 + R()*36;
+  }
+  for (var i=0;i<26;i++) L.clouds.push({ x: R()*span*1.2, y: 26+R()*26, s: 0.7+R()*1.3 });
+  lvl = L;
+  resetFlight();
+  updateHUD();
+}
+function todayStr(){ var d = new Date(); return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate(); }
+
+function resetFlight(){
+  state = "aim"; aim = null; pitchInput = 0;
+  plane = { x:0, y:14.5, vx:0, vy:0, pitch:0.12, spin:0 };
+  flight = { coins:0, rings:0, banked:false, t:0, maxX:0 };
+  particles = []; floaters = [];
+  if (lvl) lvl.coins.forEach(function(c){ c.got=false; c.ox=0; c.oy=0; });
+  if (lvl) lvl.rings.forEach(function(r){ r.got=false; });
+  cam.x = -16; cam.y = -2;
+  document.body.classList.remove("flying");
+  document.getElementById("aimInfo").innerHTML = "👆 Ziehen &amp; loslassen<small>zurückziehen = Winkel + Kraft, wie eine Schleuder</small>";
+  updateStatus();
+}
+
+/* ============ Physik ============ */
+function up(id){ return save.upgrades[id] || 0; }
+function maxThrow(){ return 23 + up("arm")*1.6; }
+function windNow(){
+  var d = DIFFS[mode.diff];
+  return lvl.wind + (d.gust ? Math.sin(timeNow*0.7)*d.gust : 0);
+}
+function stepPhysics(p, dt, collect){
+  var speed = Math.hypot(p.vx, p.vy);
+  var velAng = Math.atan2(p.vy, p.vx);
+  // Nase folgt Flugrichtung + Steuerung; bei wenig Tempo kippt sie ab (Stall)
+  var wantPitch = velAng + (collect ? pitchInput*0.38 : 0);
+  if (speed < 7) wantPitch = Math.min(wantPitch, -0.55);
+  p.pitch += clamp(wantPitch - p.pitch, -2.6*dt, 2.6*dt);
+  var aoa = p.pitch - velAng; // Anstellwinkel
+  var g = 9.8 * (1 - up("paper")*0.055);
+  var liftK = 0.024 * (1 + up("wing")*0.14);
+  var lift = Math.min(g*1.25, liftK * speed * speed) * clamp(1 + aoa*1.5, 0.15, 1.7);
+  if (speed < 6) lift *= speed/6;
+  var dragK = 0.005 + Math.abs(aoa)*0.035 + (pitchInput!==0 && collect ? 0.004 : 0);
+  var wind = windNow();
+  var rvx = p.vx - wind, rvy = p.vy;
+  var rs = Math.hypot(rvx, rvy);
+  var ax = -dragK * rs * rvx;
+  var ay = -g + lift - dragK * rs * rvy;
+  // Aufwind
+  for (var i=0;i<lvl.thermals.length;i++){
+    var th = lvl.thermals[i];
+    if (p.x > th.x - th.w/2 && p.x < th.x + th.w/2 && p.y < 46) ay += 8.5;
+  }
+  // Ventilatoren: Luftstrom schräg nach oben in Blasrichtung
+  for (var i=0;i<lvl.fans.length;i++){
+    var f = lvl.fans[i], gy = groundH(f.x);
+    var dx = (p.x - f.x) * f.dir, dy = p.y - gy;
+    if (dx > 0 && dx < 26 && dy > 0 && dy < 4 + dx*0.85) {
+      var fall = 1 - dx/26;
+      ax += f.dir * f.power * fall;
+      ay += f.power * 0.55 * fall;
+      if (collect && Math.random() < 0.35) spawnParticle(p.x, p.y, -f.dir*2, -1, "💨");
+    }
+  }
+  p.vx += ax*dt; p.vy += ay*dt;
+  p.x += p.vx*dt; p.y += p.vy*dt;
+  if (p.y > 60) { p.y = 60; p.vy = Math.min(p.vy, 0); }
+  return speed;
+}
+function obstacleHit(p){
+  for (var i=0;i<lvl.obstacles.length;i++){
+    var o = lvl.obstacles[i];
+    if (Math.abs(p.x - o.x) < o.w/2 && p.y < groundH(o.x) + o.h) return o;
+  }
+  return null;
+}
+
+/* ============ Ton ============ */
+var AC = null;
+function beep(freq, dur, type, vol, slideTo){
+  if (!save.sound) return;
+  try {
+    if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state === "suspended") AC.resume();
+    var o = AC.createOscillator(), g = AC.createGain();
+    o.type = type || "sine"; o.frequency.value = freq;
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, AC.currentTime + dur);
+    g.gain.setValueAtTime(vol || 0.12, AC.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + dur);
+    o.connect(g); g.connect(AC.destination);
+    o.start(); o.stop(AC.currentTime + dur);
+  } catch(e) {}
+}
+function sndCoin(){ beep(1320, 0.12, "sine", 0.1, 1760); }
+function sndRing(){ beep(880, 0.25, "triangle", 0.14, 1320); setTimeout(function(){ beep(1760,0.2,"sine",0.08); }, 90); }
+function sndThrow(){ beep(500, 0.35, "sine", 0.06, 1100); }
+function sndLand(){ beep(160, 0.22, "triangle", 0.14, 80); }
+function sndFanfare(){ [523,659,784,1046].forEach(function(f,i){ setTimeout(function(){ beep(f,0.28,"triangle",0.13); }, i*130); }); }
+
+/* ============ HUD / Toast ============ */
+function $(id){ return document.getElementById(id); }
+function levelKey(){ return mode.daily ? "daily-" + todayStr() : mode.diff + "-" + mode.level; }
+function levelName(){ return mode.daily ? "📅 Tages-Level" : DIFFS[mode.diff].icon + " " + DIFFS[mode.diff].name + " " + mode.level; }
+function updateHUD(){
+  $("levelLabel").textContent = mode.daily ? "Tages-Level" : DIFFS[mode.diff].name + " " + mode.level;
+  $("coinLabel").textContent = save.coins;
+  $("soundBtn").textContent = save.sound ? "🔊" : "🔇";
+  updateStatus();
+}
+function updateStatus(){
+  if (!lvl) return;
+  var w = windNow();
+  var wTxt = Math.abs(w) < 0.4 ? "Windstille" : (w > 0 ? "Rückenwind ➜ " : "⬅ Gegenwind ") + Math.abs(w).toFixed(1) + " m/s";
+  var dist = Math.max(0, Math.floor(plane ? plane.x : 0));
+  $("status").innerHTML = "🎯 Ziel <b>" + lvl.target + " m</b> · Weite <b>" + dist + " m</b><br>" +
+    "💨 " + wTxt + " · 🪙 " + (flight?flight.coins:0) + " · ⭕ " + (flight?flight.rings:0) + "/" + lvl.rings.length;
+}
+function toast(msg){
+  var t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ t.classList.remove("show"); }, 1900);
+}
+
+/* ============ Erfolge ============ */
+function totalStars(){ var s=0; for (var k in save.stars) if (k.indexOf("daily")!==0) s += save.stars[k]; return s; }
+function checkAch(id, cond){
+  if (cond && !save.ach[id]) {
+    save.ach[id] = true; persist();
+    var a = ACHS.filter(function(x){return x.id===id;})[0];
+    if (a) setTimeout(function(){ toast("🏅 Erfolg: " + a.name); beep(1046,0.3,"triangle",0.12,1568); }, 350);
+  }
+}
+function checkAllAch(dist){
+  checkAch("first", save.totals.flights >= 1);
+  checkAch("d100", dist >= 100); checkAch("d200", dist >= 200); checkAch("d300", dist >= 300);
+  checkAch("coins50", save.totals.coins >= 50); checkAch("coins250", save.totals.coins >= 250);
+  checkAch("rings10", save.totals.rings >= 10);
+  checkAch("stars10", totalStars() >= 10); checkAch("stars36", totalStars() >= 36);
+  checkAch("maxup", UPGRADES.some(function(u){ return up(u.id) >= 5; }));
+}
+
+/* ============ Flug-Ablauf ============ */
+function throwPlane(vx, vy){
+  plane.vx = vx; plane.vy = vy; plane.pitch = Math.atan2(vy, vx);
+  state = "fly"; flight.t = 0;
+  save.totals.flights++; persist();
+  document.body.classList.add("flying");
+  sndThrow(); checkAllAch(0);
+}
+function bankFlight(){
+  if (flight.banked) return;
+  flight.banked = true;
+  var earned = flight.coins + flight.rings*3;
+  save.coins += earned;
+  save.totals.coins += flight.coins;
+  save.totals.rings += flight.rings;
+  persist(); updateHUD();
+  return earned;
+}
+function land(hitObstacle){
+  state = "landed"; landTimer = 0.85;
+  document.body.classList.remove("flying");
+  sndLand();
+  for (var i=0;i<10;i++) spawnParticle(plane.x, plane.y, (Math.random()-0.5)*4, Math.random()*3, "🍂");
+  var dist = Math.max(0, Math.floor(plane.x));
+  var earned = bankFlight();
+  if (dist > save.best) save.best = dist;
+  var stars = 0;
+  if (dist >= lvl.target) stars = 1;
+  if (stars && flight.coins >= Math.ceil(lvl.coins.length*0.45)) stars = 2;
+  if (stars === 2 && (flight.rings >= Math.ceil(lvl.rings.length/2) || dist >= lvl.target*1.35)) stars = 3;
+  else if (stars === 1 && flight.rings >= Math.ceil(lvl.rings.length/2) && dist >= lvl.target*1.2) stars = 3;
+  var key = levelKey();
+  if (stars > (save.stars[key] || 0)) save.stars[key] = stars;
+  if (mode.daily && stars > 0) { save.totals.daily++; checkAch("daily", true); }
+  if (!mode.daily && mode.diff === "extrem" && stars > 0) checkAch("extrem", true);
+  persist(); checkAllAch(dist);
+  flight.result = { dist:dist, stars:stars, earned:earned, hit:!!hitObstacle };
+}
+function showResult(){
+  var r = flight.result; if (!r) return;
+  $("resultTitle").textContent = r.stars === 3 ? "🌟 Traumflug!" : r.stars > 0 ? "🎉 Ziel geschafft!" : (r.hit ? "💥 Gekracht!" : "🛬 Gelandet");
+  var sh = "";
+  for (var i=1;i<=3;i++) sh += '<span class="' + (i<=r.stars?"on":"") + '">★</span>';
+  $("resultStars").innerHTML = sh;
+  $("resultText").textContent = r.stars > 0
+    ? levelName() + " geschafft! +" + r.earned + " 🪙" + (r.stars<3 ? " – mehr Münzen/Ringe für mehr Sterne." : "")
+    : "Ziel waren " + lvl.target + " m – noch " + Math.max(0, lvl.target - r.dist) + " m gefehlt. Aufwinde und Ventilatoren helfen!";
+  $("rDist").textContent = r.dist + " m";
+  $("rBest").textContent = save.best + " m";
+  $("rCoins").textContent = "🪙 +" + r.earned;
+  $("rRings").textContent = "⭕ " + flight.rings + "/" + lvl.rings.length;
+  $("rNext").style.display = (!mode.daily && mode.level < LEVELS && r.stars > 0) ? "" : "none";
+  openOverlay("resultOverlay");
+  if (r.stars > 0) sndFanfare();
+}
+
+/* ============ Partikel / schwebende Texte ============ */
+function spawnParticle(x,y,vx,vy,ch){ particles.push({x:x,y:y,vx:vx,vy:vy,ch:ch,life:0.9}); }
+function floater(x,y,txt){ floaters.push({x:x,y:y,txt:txt,life:1.1}); }
+
+/* ============ Zeichnen ============ */
+function resize(){
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  var r = $("wrap").getBoundingClientRect();
+  W = r.width; H = r.height;
+  canvas.width = Math.round(W*DPR); canvas.height = Math.round(H*DPR);
+}
+window.addEventListener("resize", resize);
+function scale(){ var viewW = clamp(W/7.2, 44, 88); return Math.max(W/viewW, H/64); }
+function sx(x){ return (x - cam.x) * scale(); }
+function sy(y){ return H - (y - cam.y) * scale(); }
+
+function draw(){
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  var s = scale();
+  // Himmel
+  var sky = ctx.createLinearGradient(0,0,0,H);
+  sky.addColorStop(0,"#5db8f0"); sky.addColorStop(0.55,"#a8dcf7"); sky.addColorStop(1,"#e6f7ff");
+  ctx.fillStyle = sky; ctx.fillRect(0,0,W,H);
+  // Sonne
+  ctx.fillStyle = "#fff3b0"; ctx.beginPath(); ctx.arc(W-56, 138, 28, 0, 6.29); ctx.fill();
+  ctx.fillStyle = "#ffe27a"; ctx.beginPath(); ctx.arc(W-56, 138, 21, 0, 6.29); ctx.fill();
+  if (!lvl) return;
+  // Wolken (Parallax)
+  ctx.fillStyle = "rgba(255,255,255,.92)";
+  lvl.clouds.forEach(function(c){
+    var x = ((c.x - cam.x*0.35) * s) % (W+260); if (x < -160) x += W+260;
+    var y = H*0.42 - c.y*s*0.55, r = 15*c.s;
+    ctx.beginPath();
+    ctx.ellipse(x, y, r*1.7, r*0.62, 0, 0, 6.29);
+    ctx.ellipse(x-r*0.8, y+r*0.18, r, r*0.5, 0, 0, 6.29);
+    ctx.ellipse(x+r*0.85, y+r*0.15, r*1.05, r*0.52, 0, 0, 6.29);
+    ctx.fill();
+  });
+  // Ferne Stadtsilhouette (Parallax, mit Kirchturm)
+  ctx.fillStyle = "rgba(110,160,195,.45)";
+  var baseY = sy(1.5), off = -(cam.x*0.18*s) % 340;
+  for (var bx = off-340; bx < W+340; bx += 340){
+    ctx.fillRect(bx, baseY-52, 54, 52); ctx.fillRect(bx+62, baseY-38, 44, 38);
+    ctx.fillRect(bx+118, baseY-88, 20, 88); // Turm
+    ctx.beginPath(); ctx.moveTo(bx+113, baseY-88); ctx.lineTo(bx+128, baseY-124); ctx.lineTo(bx+143, baseY-88); ctx.fill();
+    ctx.fillRect(bx+150, baseY-46, 62, 46); ctx.fillRect(bx+222, baseY-64, 48, 64);
+    ctx.beginPath(); ctx.moveTo(bx+218, baseY-64); ctx.lineTo(bx+246, baseY-88); ctx.lineTo(bx+274, baseY-64); ctx.fill();
+    ctx.fillRect(bx+282, baseY-34, 50, 34);
+  }
+  // Aufwind-Säulen
+  lvl.thermals.forEach(function(th){
+    var x1 = sx(th.x-th.w/2), x2 = sx(th.x+th.w/2);
+    if (x2 < 0 || x1 > W) return;
+    var grad = ctx.createLinearGradient(0, sy(46), 0, sy(0));
+    grad.addColorStop(0,"rgba(255,190,90,0)"); grad.addColorStop(1,"rgba(255,170,60,.30)");
+    ctx.fillStyle = grad; ctx.fillRect(x1, sy(46), x2-x1, sy(0)-sy(46));
+    ctx.fillStyle = "rgba(255,140,0,.75)"; ctx.font = "bold " + Math.max(13,s*2.2) + "px sans-serif"; ctx.textAlign="center";
+    for (var i=0;i<4;i++){
+      var yy = ((timeNow*7 + i*11 + th.x) % 42);
+      ctx.fillText("︿", sx(th.x), sy(2+yy));
+    }
+    ctx.font = Math.max(14,s*2.4) + "px sans-serif";
+    ctx.fillText("🌡️", sx(th.x), sy(groundH(th.x))-6);
+  });
+  // Boden
+  ctx.beginPath(); ctx.moveTo(-4, H+4);
+  for (var px=-4; px<=W+8; px+=8){
+    var wx = cam.x + px/s;
+    ctx.lineTo(px, sy(groundH(wx)));
+  }
+  ctx.lineTo(W+4, H+4); ctx.closePath();
+  var gg = ctx.createLinearGradient(0, H*0.55, 0, H);
+  gg.addColorStop(0,"#8ed081"); gg.addColorStop(0.25,"#6fbf5e"); gg.addColorStop(1,"#4e9440");
+  ctx.fillStyle = gg; ctx.fill();
+  // Start-Hügel / Rampe
+  ctx.fillStyle = "#a9744f";
+  ctx.fillRect(sx(-7), sy(13.6), 9.4*s, 0.55*s);
+  ctx.fillStyle = "#8a5a3b";
+  ctx.fillRect(sx(-6.4), sy(13.6), 0.7*s, sy(groundH(-6))-sy(13.6));
+  ctx.fillRect(sx(1.2), sy(13.6), 0.7*s, sy(groundH(1.5))-sy(13.6));
+  ctx.font = Math.max(15,s*2.6) + "px sans-serif"; ctx.textAlign="center";
+  ctx.fillText("🏠", sx(-5.2), sy(13.8));
+  // Ziel-Flagge + Distanzmarken
+  for (var m=50; m<lvl.span; m+=50){
+    var mx = sx(m); if (mx < -40 || mx > W+40) continue;
+    ctx.fillStyle = "rgba(255,255,255,.85)";
+    ctx.fillRect(mx-1, sy(groundH(m))-14, 2, 14);
+    ctx.font = "bold 11px sans-serif"; ctx.fillStyle = "#2c5a34";
+    ctx.fillText(m+"m", mx, sy(groundH(m))+16);
+  }
+  var tx = sx(lvl.target);
+  if (tx > -60 && tx < W+60){
+    var gy = sy(groundH(lvl.target));
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(tx, gy); ctx.lineTo(tx, gy-64); ctx.stroke();
+    ctx.fillStyle = "#ff5964";
+    ctx.beginPath(); ctx.moveTo(tx, gy-64); ctx.lineTo(tx+34, gy-54); ctx.lineTo(tx, gy-44); ctx.fill();
+    ctx.font = "bold 13px sans-serif"; ctx.fillStyle = "#c22f3d";
+    ctx.fillText("🎯 "+lvl.target+" m", tx+4, gy-72);
+    ctx.fillStyle = "rgba(255,89,100,.35)";
+    ctx.fillRect(tx, gy-4, 14*s, 4);
+  }
+  // Hindernisse
+  lvl.obstacles.forEach(function(o){
+    var x = sx(o.x), gy = sy(groundH(o.x));
+    if (x < -90 || x > W+90) return;
+    if (o.house){
+      var wpx = o.w*s, hpx = o.h*s;
+      ctx.fillStyle = ["#f6d8a8","#f3c6c6","#cfe3f5"][Math.floor(o.hue*3)%3];
+      ctx.fillRect(x-wpx/2, gy-hpx*0.72, wpx, hpx*0.72);
+      ctx.fillStyle = "#b5523c";
+      ctx.beginPath(); ctx.moveTo(x-wpx/2-5, gy-hpx*0.72); ctx.lineTo(x, gy-hpx); ctx.lineTo(x+wpx/2+5, gy-hpx*0.72); ctx.fill();
+      ctx.fillStyle = "#7fb2d9";
+      ctx.fillRect(x-wpx*0.3, gy-hpx*0.55, wpx*0.2, hpx*0.2);
+      ctx.fillRect(x+wpx*0.1, gy-hpx*0.55, wpx*0.2, hpx*0.2);
+      ctx.fillStyle = "#7a4a2b"; ctx.fillRect(x-wpx*0.09, gy-hpx*0.3, wpx*0.18, hpx*0.3);
+    } else {
+      ctx.fillStyle = "#7a4a2b"; ctx.fillRect(x-3, gy-o.h*s*0.45, 6, o.h*s*0.45);
+      ctx.fillStyle = "#3e8e4f";
+      ctx.beginPath(); ctx.arc(x, gy-o.h*s*0.78, o.h*s*0.34, 0, 6.29); ctx.fill();
+      ctx.fillStyle = "#4da35e";
+      ctx.beginPath(); ctx.arc(x-o.h*s*0.2, gy-o.h*s*0.6, o.h*s*0.24, 0, 6.29); ctx.fill();
+      ctx.beginPath(); ctx.arc(x+o.h*s*0.2, gy-o.h*s*0.62, o.h*s*0.25, 0, 6.29); ctx.fill();
+    }
+  });
+  // Ventilatoren + Luftstrom
+  lvl.fans.forEach(function(f){
+    var x = sx(f.x), gy = sy(groundH(f.x));
+    if (x < -320 || x > W+320) return;
+    // Strom
+    ctx.save();
+    ctx.globalAlpha = 0.16; ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.moveTo(x, gy-2.2*s);
+    ctx.lineTo(x + f.dir*26*s, gy-(4+26*0.85)*s);
+    ctx.lineTo(x + f.dir*26*s, gy-1*s);
+    ctx.closePath(); ctx.fill(); ctx.restore();
+    ctx.strokeStyle = "rgba(255,255,255,.75)"; ctx.lineWidth = 2.5; ctx.setLineDash([7,9]);
+    ctx.lineDashOffset = -timeNow*46*f.dir;
+    for (var i=0;i<3;i++){
+      ctx.beginPath();
+      ctx.moveTo(x, gy-(1.4+i*0.9)*s);
+      ctx.lineTo(x + f.dir*(15+i*4)*s, gy-(1.4+i*0.9+(15+i*4)*0.42)*s);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    // Gestell + Rotor
+    ctx.strokeStyle = "#546e7a"; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(x, gy); ctx.lineTo(x, gy-2.2*s); ctx.stroke();
+    ctx.fillStyle = "#78909c"; ctx.beginPath(); ctx.arc(x, gy-2.6*s, 1.55*s, 0, 6.29); ctx.fill();
+    ctx.fillStyle = "#eceff1"; ctx.beginPath(); ctx.arc(x, gy-2.6*s, 1.32*s, 0, 6.29); ctx.fill();
+    ctx.save(); ctx.translate(x, gy-2.6*s); ctx.rotate(timeNow*14*f.dir + f.phase);
+    ctx.fillStyle = "#90caf9";
+    for (var b=0;b<3;b++){ ctx.rotate(2.094); ctx.beginPath(); ctx.ellipse(0, -0.72*s, 0.34*s, 0.68*s, 0.5, 0, 6.29); ctx.fill(); }
+    ctx.restore();
+    ctx.fillStyle = "#546e7a"; ctx.beginPath(); ctx.arc(x, gy-2.6*s, 0.28*s, 0, 6.29); ctx.fill();
+    ctx.font = "bold 12px sans-serif"; ctx.fillStyle = "#33536b";
+    ctx.fillText(f.dir>0 ? "🌀 ➜" : "⬅ 🌀", x, gy+16);
+  });
+  // Ringe
+  lvl.rings.forEach(function(r){
+    if (r.got) return;
+    var x = sx(r.x), y = sy(r.y);
+    if (x < -70 || x > W+70) return;
+    var pulse = 1 + Math.sin(timeNow*3 + r.x)*0.05;
+    ctx.strokeStyle = "#ff8f00"; ctx.lineWidth = Math.max(4, s*0.55);
+    ctx.beginPath(); ctx.arc(x, y, r.r*s*pulse, 0, 6.29); ctx.stroke();
+    ctx.strokeStyle = "#ffd54f"; ctx.lineWidth = Math.max(2, s*0.24);
+    ctx.beginPath(); ctx.arc(x, y, r.r*s*pulse, 0, 6.29); ctx.stroke();
+  });
+  // Münzen
+  lvl.coins.forEach(function(c){
+    if (c.got) return;
+    var x = sx(c.x + c.ox), y = sy(c.y + c.oy) + Math.sin(timeNow*2.6 + c.x)*2;
+    if (x < -30 || x > W+30) return;
+    var r = Math.max(7, s*0.95), squish = Math.abs(Math.cos(timeNow*3.4 + c.x*0.7))*0.75+0.25;
+    ctx.fillStyle = "#ffb703"; ctx.beginPath(); ctx.ellipse(x, y, r*squish, r, 0, 0, 6.29); ctx.fill();
+    ctx.strokeStyle = "#d99300"; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = "#fff3b0"; ctx.font = "bold " + Math.round(r*1.05) + "px sans-serif";
+    ctx.fillText("★", x, y + r*0.36);
+  });
+  // Ziel-Vorschau beim Zielen
+  if (state === "aim" && aim && aim.power > 0.06){
+    var sim = { x:plane.x, y:plane.y, vx:aim.vx, vy:aim.vy, pitch:Math.atan2(aim.vy, aim.vx) };
+    ctx.fillStyle = "rgba(255,255,255,.95)";
+    for (var i=0;i<46;i++){
+      stepPhysics(sim, 1/30, false);
+      if (i % 2 === 0){
+        ctx.beginPath(); ctx.arc(sx(sim.x), sy(sim.y), 3.4 - i*0.04, 0, 6.29); ctx.fill();
+      }
+      if (sim.y < groundH(sim.x)) break;
+    }
+    // Schleuder-Linie
+    ctx.strokeStyle = "rgba(255,89,100,.85)"; ctx.lineWidth = 3; ctx.setLineDash([5,5]);
+    ctx.beginPath(); ctx.moveTo(sx(plane.x), sy(plane.y)); ctx.lineTo(aim.cx, aim.cy); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  // Schatten + Flieger
+  var shY = sy(groundH(plane.x));
+  var hgt = clamp(1 - (plane.y - groundH(plane.x))/46, 0.15, 1);
+  ctx.fillStyle = "rgba(30,70,40," + (0.3*hgt) + ")";
+  ctx.beginPath(); ctx.ellipse(sx(plane.x), shY+3, 16*hgt+5, 4.5*hgt+1.5, 0, 0, 6.29); ctx.fill();
+  drawPlane(sx(plane.x), sy(plane.y), Math.max(15, s*2.5), plane.pitch);
+  // Partikel & Texte
+  ctx.textAlign = "center";
+  particles.forEach(function(p){ ctx.globalAlpha = clamp(p.life,0,1); ctx.font = "16px sans-serif"; ctx.fillText(p.ch, sx(p.x), sy(p.y)); });
+  ctx.globalAlpha = 1;
+  floaters.forEach(function(f){
+    ctx.globalAlpha = clamp(f.life,0,1);
+    ctx.font = "900 17px 'Trebuchet MS',sans-serif";
+    ctx.lineWidth = 4; ctx.strokeStyle = "rgba(255,255,255,.9)";
+    ctx.strokeText(f.txt, sx(f.x), sy(f.y)); ctx.fillStyle = "#e07b00";
+    ctx.fillText(f.txt, sx(f.x), sy(f.y));
+  });
+  ctx.globalAlpha = 1;
+}
+function drawPlane(x, y, size, pitch){
+  ctx.save(); ctx.translate(x, y); ctx.rotate(-pitch);
+  var L = size;
+  // unterer Flügel
+  ctx.fillStyle = "#cfdde8";
+  ctx.beginPath(); ctx.moveTo(L, 0); ctx.lineTo(-L*0.75, L*0.34); ctx.lineTo(-L*0.3, L*0.06); ctx.closePath(); ctx.fill();
+  // oberer Flügel
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath(); ctx.moveTo(L, 0); ctx.lineTo(-L*0.85, -L*0.42); ctx.lineTo(-L*0.28, L*0.02); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = "#9fb6c6"; ctx.lineWidth = 1.4; ctx.stroke();
+  // Rumpf-Falte
+  ctx.fillStyle = "#e8f1f7";
+  ctx.beginPath(); ctx.moveTo(L, 0); ctx.lineTo(-L*0.28, L*0.02); ctx.lineTo(-L*0.55, L*0.2); ctx.closePath(); ctx.fill();
+  // Streifen
+  ctx.strokeStyle = "#ff5964"; ctx.lineWidth = Math.max(2, L*0.09);
+  ctx.beginPath(); ctx.moveTo(L*0.55, -L*0.13); ctx.lineTo(-L*0.5, -L*0.3); ctx.stroke();
+  ctx.restore();
+}
+
+/* ============ Spielschleife ============ */
+var lastT = performance.now();
+function loop(now){
+  requestAnimationFrame(loop);
+  var dt = Math.min(0.033, (now - lastT)/1000); lastT = now;
+  timeNow += dt;
+  if (state === "fly"){
+    flight.t += dt;
+    var steps = 3, sdt = dt/steps;
+    for (var i=0;i<steps;i++) stepPhysics(plane, sdt, true);
+    flight.maxX = Math.max(flight.maxX, plane.x);
+    // Münzen
+    var magnetR = 2.2 + up("magnet")*2.4;
+    lvl.coins.forEach(function(c){
+      if (c.got) return;
+      var dx = plane.x - (c.x+c.ox), dy = plane.y - (c.y+c.oy);
+      var d = Math.hypot(dx, dy);
+      if (up("magnet") > 0 && d < magnetR && d > 0.01){ c.ox += dx/d*dt*13; c.oy += dy/d*dt*13; }
+      if (d < 2.3){
+        c.got = true; flight.coins++;
+        floater(c.x+c.ox, c.y+c.oy+1.4, "+1 🪙"); sndCoin(); updateStatus();
+      }
+    });
+    // Ringe
+    lvl.rings.forEach(function(r){
+      if (r.got) return;
+      if (Math.hypot(plane.x-r.x, plane.y-r.y) < r.r){
+        r.got = true; flight.rings++;
+        floater(r.x, r.y+r.r+1.2, "⭕ +3 🪙"); sndRing(); updateStatus();
+        for (var i=0;i<8;i++) spawnParticle(r.x, r.y, (Math.random()-0.5)*7, (Math.random()-0.5)*7, "✨");
+      }
+    });
+    // Wind-Linien
+    if (Math.random() < 0.25) spawnParticle(plane.x + (Math.random()-0.5)*30, plane.y + (Math.random()-0.5)*16, -windNow()*1.4, 0, "〰️");
+    var hit = obstacleHit(plane);
+    if (hit || plane.y <= groundH(plane.x) + 0.35){
+      plane.y = Math.max(plane.y, groundH(plane.x) + 0.35);
+      land(hit);
+    } else if (flight.t > 60 || plane.x < -30){
+      land(null);
+    }
+    updateStatus();
+  } else if (state === "landed"){
+    landTimer -= dt;
+    if (landTimer <= 0 && !$("resultOverlay").classList.contains("open")) showResult();
+  } else if (state === "aim"){
+    plane.pitch = 0.12 + Math.sin(timeNow*2)*0.03;
+    plane.y = 14.5 + Math.sin(timeNow*2.2)*0.14;
+  }
+  // Kamera
+  var s = scale(), viewW = W/s, viewH = H/s;
+  var targetX = state === "aim" ? -viewW*0.3 : plane.x - viewW*0.34;
+  var targetY = state === "aim" ? -2.5 : clamp(plane.y - viewH*0.52, -3, 34);
+  cam.x = lerp(cam.x, Math.max(-viewW*0.34, targetX), 1 - Math.pow(0.0015, dt));
+  cam.y = lerp(cam.y, targetY, 1 - Math.pow(0.004, dt));
+  // Partikel
+  particles = particles.filter(function(p){ p.life -= dt; p.x += p.vx*dt; p.y += p.vy*dt; p.vy -= dt*2; return p.life > 0; });
+  floaters = floaters.filter(function(f){ f.life -= dt; f.y += dt*3.2; return f.life > 0; });
+  draw();
+}
+
+/* ============ Eingabe: Ziehen ============ */
+function pointerPos(e){
+  var r = canvas.getBoundingClientRect();
+  return { x: e.clientX - r.left, y: e.clientY - r.top };
+}
+canvas.addEventListener("pointerdown", function(e){
+  if (state !== "aim") return;
+  var p = pointerPos(e);
+  aim = { sx:p.x, sy:p.y, cx:p.x, cy:p.y, power:0, vx:0, vy:0 };
+  canvas.setPointerCapture(e.pointerId);
+  e.preventDefault();
+});
+canvas.addEventListener("pointermove", function(e){
+  if (!aim || state !== "aim") return;
+  var p = pointerPos(e); aim.cx = p.x; aim.cy = p.y;
+  var pullX = aim.sx - p.x, pullY = p.y - aim.sy; // zurück = links/runter
+  var len = Math.hypot(pullX, pullY);
+  var maxPull = Math.min(W, H) * 0.42;
+  aim.power = clamp(len / maxPull, 0, 1);
+  var ang = clamp(Math.atan2(pullY, pullX), -0.18, 1.15);
+  if (pullX < 4) ang = clamp(Math.atan2(pullY, 4), -0.18, 1.15);
+  var speed = 6 + aim.power * (maxThrow() - 6);
+  aim.vx = Math.cos(ang) * speed; aim.vy = Math.sin(ang) * speed;
+  plane.pitch = ang;
+  $("aimInfo").innerHTML = "🎯 Winkel " + Math.round(ang*180/Math.PI) + "° · Kraft " + Math.round(aim.power*100) + "%" +
+    "<small>loslassen zum Werfen!</small>";
+});
+function endAim(e){
+  if (!aim || state !== "aim") return;
+  var a = aim; aim = null;
+  if (a.power > 0.09) throwPlane(a.vx, a.vy);
+  else { plane.pitch = 0.12; $("aimInfo").innerHTML = "👆 Weiter zurückziehen!<small>zurückziehen = Winkel + Kraft, wie eine Schleuder</small>"; }
+}
+canvas.addEventListener("pointerup", endAim);
+canvas.addEventListener("pointercancel", function(){ aim = null; });
+canvas.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+
+/* Nase hoch/runter */
+function bindPitch(id, val){
+  var el = $(id);
+  function on(e){ e.preventDefault(); pitchInput = val; el.classList.add("on"); }
+  function off(e){ if (pitchInput === val) pitchInput = 0; el.classList.remove("on"); }
+  el.addEventListener("pointerdown", on);
+  el.addEventListener("pointerup", off);
+  el.addEventListener("pointerleave", off);
+  el.addEventListener("pointercancel", off);
+}
+bindPitch("pitchUp", 1); bindPitch("pitchDown", -1);
+window.addEventListener("keydown", function(e){
+  if (e.key === "ArrowUp" || e.key === "w") { pitchInput = 1; $("pitchUp").classList.add("on"); }
+  if (e.key === "ArrowDown" || e.key === "s") { pitchInput = -1; $("pitchDown").classList.add("on"); }
+  if (e.key === " " && state === "aim") { e.preventDefault(); throwPlane(maxThrow()*0.82, maxThrow()*0.45); }
+  if (e.key === "r") restart();
+});
+window.addEventListener("keyup", function(e){
+  if (e.key === "ArrowUp" || e.key === "w" || e.key === "ArrowDown" || e.key === "s"){
+    pitchInput = 0; $("pitchUp").classList.remove("on"); $("pitchDown").classList.remove("on");
+  }
+});
+
+/* ============ Panels ============ */
+function openOverlay(id){ $(id).classList.add("open"); }
+function closeOverlay(id){ $(id).classList.remove("open"); }
+document.querySelectorAll("[data-close]").forEach(function(b){
+  b.addEventListener("click", function(){ closeOverlay(b.getAttribute("data-close")); });
+});
+document.querySelectorAll(".overlay").forEach(function(o){
+  o.addEventListener("pointerdown", function(e){ if (e.target === o && o.id !== "resultOverlay") o.classList.remove("open"); });
+});
+
+var mapDiff = mode.diff;
+function unlocked(diff, level){
+  if (level === 1) return true;
+  return (save.stars[diff + "-" + (level-1)] || 0) > 0 || (save.stars[diff + "-" + level] || 0) > 0;
+}
+function renderMap(){
+  $("totalStars").textContent = "⭐ " + totalStars() + " / " + (LEVELS*4*3) + " Sterne gesamt.";
+  var dr = $("diffRow"); dr.innerHTML = "";
+  Object.keys(DIFFS).forEach(function(key){
+    var b = document.createElement("button");
+    b.textContent = DIFFS[key].icon + " " + DIFFS[key].name;
+    if (key === mapDiff) b.className = "sel";
+    b.addEventListener("click", function(){ mapDiff = key; renderMap(); });
+    dr.appendChild(b);
+  });
+  var grid = $("levelGrid"); grid.innerHTML = "";
+  for (var i=1;i<=LEVELS;i++){
+    (function(level){
+      var b = document.createElement("button");
+      var st = save.stars[mapDiff + "-" + level] || 0;
+      var un = unlocked(mapDiff, level);
+      b.className = "lvl" + (un ? "" : " locked") + (!mode.daily && mode.diff===mapDiff && mode.level===level ? " current" : "");
+      b.innerHTML = (un ? level : "🔒") + '<span class="stars">' + "★★★".slice(0,st) + '<span style="color:#d5e2ea">' + "★★★".slice(st) + "</span></span>";
+      b.addEventListener("click", function(){
+        if (!un){ toast("🔒 Erst das Level davor schaffen!"); return; }
+        startLevel(mapDiff, level, false);
+        closeOverlay("mapOverlay");
+      });
+      grid.appendChild(b);
+    })(i);
+  }
+}
+function renderShop(){
+  $("shopCoins").textContent = save.coins;
+  var list = $("shopList"); list.innerHTML = "";
+  UPGRADES.forEach(function(u){
+    var lvlUp = up(u.id);
+    var div = document.createElement("div"); div.className = "shopitem";
+    var pips = "";
+    for (var i=0;i<5;i++) pips += '<span class="' + (i<lvlUp?"":"off") + '">●</span>';
+    div.innerHTML = '<div class="ic">' + u.icon + '</div><div class="tx"><b>' + u.name + '</b>' +
+      "<p>" + u.desc + '</p><span class="pips">' + pips + "</span></div>";
+    var buy = document.createElement("button"); buy.className = "buy";
+    if (lvlUp >= 5){ buy.textContent = "MAX ✓"; buy.disabled = true; }
+    else {
+      buy.textContent = "🪙 " + COSTS[lvlUp];
+      buy.disabled = save.coins < COSTS[lvlUp];
+      buy.addEventListener("click", function(){
+        if (save.coins < COSTS[lvlUp]) return;
+        save.coins -= COSTS[lvlUp];
+        save.upgrades[u.id] = lvlUp + 1;
+        persist(); updateHUD(); renderShop(); checkAllAch(0);
+        toast(u.icon + " " + u.name + " Stufe " + (lvlUp+1) + "!");
+        beep(880, 0.25, "triangle", 0.13, 1320);
+      });
+    }
+    div.appendChild(buy);
+    list.appendChild(div);
+  });
+}
+function renderAch(){
+  var done = ACHS.filter(function(a){ return save.ach[a.id]; }).length;
+  $("achSub").textContent = done + " von " + ACHS.length + " Erfolgen geschafft · Rekord: " + save.best + " m · Flüge: " + save.totals.flights;
+  var list = $("achList"); list.innerHTML = "";
+  ACHS.forEach(function(a){
+    var div = document.createElement("div");
+    div.className = "ach" + (save.ach[a.id] ? " done" : "");
+    div.innerHTML = '<div class="ic">' + a.icon + "</div><div><b>" + a.name + "</b><p>" + a.desc + '</p></div><div class="tick">' + (save.ach[a.id] ? "✅" : "") + "</div>";
+    list.appendChild(div);
+  });
+}
+
+/* ============ Aktionen ============ */
+function startLevel(diff, level, daily){
+  if (flight && state === "fly") bankFlight();
+  mode = { diff: diff, level: level, daily: !!daily };
+  if (!daily){ save.diff = diff; save.level = level; persist(); }
+  mapDiff = diff;
+  genLevel();
+  toast(levelName() + " · Ziel " + lvl.target + " m");
+}
+function restart(){
+  if (flight && state === "fly") bankFlight();
+  closeOverlay("resultOverlay");
+  genLevel();
+}
+$("levelPill").addEventListener("click", function(){ mapDiff = mode.diff; renderMap(); openOverlay("mapOverlay"); });
+$("shopBtn").addEventListener("click", function(){ renderShop(); openOverlay("shopOverlay"); });
+$("achBtn").addEventListener("click", function(){ renderAch(); openOverlay("achOverlay"); });
+$("restartBtn").addEventListener("click", restart);
+$("soundBtn").addEventListener("click", function(){
+  save.sound = !save.sound; persist(); updateHUD();
+  toast(save.sound ? "🔊 Ton an" : "🔇 Ton aus");
+  if (save.sound) beep(880, 0.15, "sine", 0.1);
+});
+function playDaily(){
+  closeOverlay("mapOverlay"); closeOverlay("resultOverlay");
+  startLevel("mittel", 6, true);
+}
+$("dailyBtn").addEventListener("click", playDaily);
+$("dailyBtn2").addEventListener("click", playDaily);
+$("helpBtn").addEventListener("click", function(){ closeOverlay("mapOverlay"); openOverlay("helpOverlay"); });
+$("reloadBtn").addEventListener("click", function(){ location.reload(); });
+$("rAgain").addEventListener("click", restart);
+$("rMap").addEventListener("click", function(){ closeOverlay("resultOverlay"); mapDiff = mode.diff; renderMap(); openOverlay("mapOverlay"); resetFlight(); });
+$("rNext").addEventListener("click", function(){
+  closeOverlay("resultOverlay");
+  startLevel(mode.diff, Math.min(LEVELS, mode.level+1), false);
+});
+
+/* ============ Start ============ */
+resize();
+genLevel();
+updateHUD();
+requestAnimationFrame(loop);
+setTimeout(function(){ toast("✈️ Ziehen, zielen, loslassen! Ziel: " + lvl.target + " m"); }, 400);
+</script>
+</body>
+</html>
