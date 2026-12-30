@@ -353,7 +353,8 @@ var projectiles=[];                                       /* 2: Gegner schießen
 var combo=0,comboMax=0,comboIdle=0,comboMilestone=0;      /* 6: Combo ohne Schaden */
 var paused=false;
 var bridgeMode=false;
-var bridgeShotDown=0, bridgeThrough=0;   /* 🌉 Abwehr-Zähler: abgeschossene / durchgebrochene Gegner-Gruppen */
+var bridgeShotDown=0, bridgeThrough=0;   /* 🌉 Abwehr-Zähler: niedergemähte / durchgebrochene Strom-Gruppen */
+var bridgeSectionsOpen=[false,false,false]; /* 🟨 +99-Spur je Abschnitt offen? */
 var isDaily=false, runCoins=0, runKills=0, bossHits=0, killCoinCarry=0;
 var rng=Math.random;
 function rnd(){return rng();}
@@ -506,6 +507,35 @@ function diff(){return DIFFS[diffIdx];}
 function runSpeed(){
   var base=Math.min(40,19*diff().speed*(1+Math.min(0.85,(level-1)*0.065)));
   return slowTimer>0?base*0.55:base;
+}
+/* 🌉 Brücke wie auf den Fotos: Die kleine Truppe bleibt unten stehen und
+   schießt automatisch in den roten Strom, die Steinbrücke läuft auf sie zu. */
+function bridgeSpeed(){
+  var base=[11.5,14,15.2,16.5][diffIdx]*(1+Math.min(0.35,(level-1)*0.04));
+  return slowTimer>0?base*0.55:base;
+}
+function bridgeDPS(mult){
+  return count*power()*1.7*mult*(1+comboBonus())*(doubleShot?1.5:1);
+}
+function frontRiverEnemy(maxZ){
+  var best=null,bestZ=1e9;
+  events.forEach(function(e){
+    if(e.type==="scouts"&&e.bridgeMid&&!e.done&&totalHP(e)>0){
+      var z=e.z-playerZ;
+      if(z>2&&z<(maxZ||105)&&z<bestZ){best=e;bestZ=z;}
+    }
+  });
+  return best;
+}
+function nearestBridgeCrate(){
+  var best=null,bestZ=1e9;
+  events.forEach(function(e){
+    if(e.type==="bridgeCrate"&&!e.done&&!e.destroyed){
+      var z=e.z-playerZ;
+      if(z>4&&z<115&&z<bestZ){best=e;bestZ=z;}
+    }
+  });
+  return best;
 }
 function totalHP(e){return Math.max(0,e.countF+(e.shieldF||0));}
 function wormsAlive(e){return Math.ceil(totalHP(e)/(e.hpPer||1));}
@@ -772,278 +802,285 @@ function buildLevel(){
 }
 
 
-/* ---------- 🌉 Brücken-Modus (wie auf dem Bild) ----------
-   Die eigenen Würmer BLEIBEN STEHEN (nur Spur wechseln geht): Die breite
-   Steinbrücke läuft wie ein Förderband auf sie zu – links viele blaue
-   +1-Tore (je ein neuer Wurm), rechts gelbe +33-Tore hinter Mauern/
-   Barrieren, und in der Mitte fließt KONTINUERLICH ein dichter Strom
-   roter Gegner auf die Truppe zu (alle 34 Einheiten eine neue Gruppe,
-   kleinere Würmer, sie marschieren zusätzlich selbst heran).
-   Nur wer die Gegner ständig gezielt abschießt, hält die Brücke:
-   Durchgebrochene Gruppen überrennen die Truppe und kosten Würmer.
-   Dazu Karten-Wahl (+261 Kämpfer oder Waffe) und Waffen-Barrieren
-   links/rechts: zerstören + durchlaufen schaltet die starke Waffe frei.
-   Am Ende kommt der 700er-Boss auf die stehende Truppe zu.
-   Start immer mit 💧 Stufe 1, damit sich die Waffen-Barrieren lohnen. */
+/* ---------- 🌉 Brücken-Modus (wie auf den Fotos) ----------
+   Unten steht die kleine Wurm-Truppe und schießt AUTOMATISCH nach oben.
+   Die breite Steinbrücke läuft auf sie zu:
+   - LINKS eine Reihe blauer +1-Blöcke (je nur ein neuer Wurm),
+   - RECHTS eine Reihe gelber +99-Blöcke, aber die Spur ist durch eine
+     Holz-Barriere mit großer Lebenszahl versperrt (erste: ❤️ 300).
+     Erst Barriere abschießen, dann rechts hinstellen und +99 einsammeln!
+   - IN DER MITTE fließt ohne Lücke ein dichter Strom roter Würmer von
+     ganz hinten auf die Truppe zu und marschiert selbst heran. Die
+     Truppe mäht die vorderste Gruppe automatisch nieder; gezieltes
+     Zielen (Mitte = VOLLTREFFER ×2) mäht schneller. Wer nur links die
+     +1-Blöcke nimmt, wird vom Strom überrannt – die +99er sind der Weg.
+   - Während du auf die Holz-Barriere zielst, mäht die Truppe den Strom
+     weiter automatisch, aber langsamer als mit deinem Ziel-Feuer.
+   Dazu eine Karten-Wahl (+261 Kämpfer oder 💦 Waffe) und am Ende der
+   👑 Rote König am Ende des Stroms. Start immer mit 💧 Stufe 1. */
 function buildBridgeLevel(){
   rng=Math.random;
   weaponIdx=0;
   runCoins=0;runKills=0;killCoinCarry=0;bossHits=0;sessionAch=[];
-  var d=diff(), df=[0.8,1,1.18,1.4][diffIdx]*(1+(level-1)*0.14);
-  bridgeShotDown=0;bridgeThrough=0;
-  count=Math.round((34+(level-1)*3)*(diffIdx===0?1.18:diffIdx===3?0.82:1));
+  var df=[0.75,1,1.15,1.15][diffIdx]*(1+(level-1)*0.18);
+  bridgeShotDown=0;bridgeThrough=0;bridgeSectionsOpen=[false,false,false];
+  count=[70,60,55,50][diffIdx]+(level-1)*10;
   playerX=0;targetX=0;playerZ=0;shield=false;doubleStar=false;
   magnet=0;doubleShot=false;slowTimer=0;blitzTimer=0;lightningT=0;
   flyingItems=[];enemyStun=0;
   combo=0;comboMax=0;comboIdle=0;comboMilestone=0;projectiles=[];aim.active=false;aimId=null;lastTarget=null;
   battle=null;hordeSeen=false;particles=[];floats=[];fallen=[];
   events=[];
-  var pairIdx=0;
-  function pair(z){
-    var hp=Math.round((16+pairIdx*4)*df);
-    events.push({type:"bridgeBarrier",z:z,done:false,
-      left:{kind:"plus",value:1,hp:1,maxHp:1,open:true,destroyed:true},
-      right:{kind:"plus",value:33,hp:hp,maxHp:hp,destroyed:false}});
-    pairIdx++;
+  function pair(z,sec){
+    events.push({type:"bridgeBarrier",z:z,section:sec,done:false,
+      left:{kind:"plus",value:1,open:true},
+      right:{kind:"plus",value:99,section:sec}});
   }
-  function weaponPair(z,leftTier,rightTier,leftHp,rightHp){
-    events.push({type:"bridgeBarrier",z:z,done:false,weaponPair:true,
-      left:{kind:"weapon",tier:leftTier,hp:Math.round(leftHp*df),maxHp:Math.round(leftHp*df),destroyed:false},
-      right:{kind:"weapon",tier:rightTier,hp:Math.round(rightHp*df),maxHp:Math.round(rightHp*df),destroyed:false}});
+  function crate(z,sec,hp){
+    var h=Math.round(hp*df);
+    events.push({type:"bridgeCrate",z:z,section:sec,hp:h,maxHp:h,destroyed:false,done:false});
   }
-  function mid(z,hp){
-    var e={type:"scouts",z:z,x:0,bridgeMid:true,done:false,shot:false,shotT:1.3+rnd(),jumpPhase:rnd()*6.28};
-    /* Strom-Gruppen etwas sanfter skalieren als Mauern/Boss, sonst ist
-       der dichte Strom auf Schwer/Extrem gar nicht mehr abschießbar. */
-    enemySetup(e,Math.round(hp*df*[0.94,1,0.95,0.89][diffIdx]));events.push(e);
+  function mid(z){
+    var hp=Math.round((26+z*0.72+Math.pow(z/900,2)*240)*df);
+    events.push({type:"scouts",z:z,x:0,bridgeMid:true,seed:Math.round(z*1.37),done:false,
+      shot:false,shotT:999,jumpPhase:0,kind:"normal",hpPer:1,shieldFrac:0,
+      max:hp,shieldMax:0,shieldF:0,countF:hp,count:hp});
   }
   var i;
-  for(i=0;i<10;i++)pair(90+i*55);                 /* +1 links / +33 rechts, immer wieder */
-  weaponPair(665,1,2,50,85);                      /* 💦 Stufe 2 links / 🌊 Stufe 3 rechts */
-  var horde={type:"horde",z:775,done:false,jumpPhase:rnd()*6.28};
-  enemySetup(horde,Math.round(240*df));events.push(horde);
-  for(i=0;i<8;i++)pair(865+i*55);
-  var cardEv={type:"card",z:1335,done:false,
+  crate(120,0,300);                              /* 🪵 Holz-Barriere ❤️ 300 wie auf dem Foto */
+  for(i=0;i<5;i++)pair(160+i*36,0);              /* 🟦 +1 links / 🟨 +99 rechts */
+  var cardEv={type:"card",z:360,done:false,
     left:{kind:"weapon"},
-    right:{kind:"fighters",value:Math.round(261*d.gate*(1+(level-1)*0.08))}};
+    right:{kind:"fighters",value:Math.round(261*(diffIdx===0?1.15:diffIdx===3?0.85:1))}};
   if(rnd()<0.5){var t=cardEv.left;cardEv.left=cardEv.right;cardEv.right=t;}
-  events.push(cardEv);                            /* Karten-Wahl wie auf dem Bild */
-  weaponPair(1435,3,4,320,500);                   /* ❄️ Stufe 4 links / ⚡ Stufe 5 rechts */
-  pair(1525);pair(1580);
-  /* 🔴 Fließender Gegner-Strom: von Anfang bis kurz vor den Boss kommt in
-     der Mitte ständig die nächste rote Gruppe auf die stehende Truppe zu
-     (Abstand nur 34, Spritzweite 100 – es sind immer 2–3 Gruppen im Bild
-     und sie marschieren zusätzlich selbst heran, siehe updateRun).
-     Leben wachsen mit der Strecke, passend zur wachsenden Truppe/Waffe. */
-  for(var mz=114;mz<1605;mz+=34){
-    if(mz>735&&mz<825)continue; /* Horde-Kampf füllt die Mitte */
-    mid(mz,13+mz*0.027+Math.pow(mz/1250,2)*60);
-  }
-  var boss={type:"boss",z:1680,done:false,jumpPhase:rnd()*6.28};
-  enemySetup(boss,Math.round(700*df));events.push(boss);   /* ❤️ 700 wie auf dem Bild */
+  events.push(cardEv);                           /* Karten-Wahl: Waffe oder +261 Kämpfer */
+  crate(430,1,1500);
+  for(i=0;i<5;i++)pair(470+i*36,1);
+  crate(690,2,3000);
+  for(i=0;i<5;i++)pair(730+i*36,2);
+  /* 🔴 Endloser roter Strom: alle 14 Einheiten die nächste dichte Gruppe,
+     von Anfang bis kurz vor den König – ohne Lücke, wie auf den Fotos. */
+  for(var mz=30;mz<935;mz+=14)mid(mz);
+  var boss={type:"boss",z:980,done:false,jumpPhase:rnd()*6.28};
+  enemySetup(boss,Math.round(1800*df));events.push(boss);   /* 👑 Roter König */
   TRACK_END=boss.z;
-  [[180,-0.62,"shield"],[470,0.62,"heal"],[905,-0.62,"grenade"],[1215,0.62,"bucket"],[1490,-0.62,"star"]]
-    .forEach(function(s){events.push({type:"power",z:s[0],x:s[1],kind:s[2],done:false});});
+  [[205,-0.70,"shield"],[445,0.70,"star"],[505,0.70,"heal"],[650,-0.70,"grenade"],[800,0.70,"bucket"]]
+    .forEach(function(s2){events.push({type:"power",z:s2[0],x:s2[1],kind:s2[2],done:false});});
   events.sort(function(a,b){return a.z-b.z;});
   updateHUD();
 }
-function bridgeBarrierSide(e,side){return side<0?e.left:e.right;}
-function destroyBridgeBarrier(e,sideName){
-  var o=e[sideName];o.destroyed=true;o.hp=0;
-  if(e.weaponPair){var other=sideName==="left"?"right":"left";e[other].locked=true;}
-  var p=project(Math.max(0,e.z-playerZ),sideName==="left"?-0.62:0.62);
+function destroyBridgeCrate(e){
+  e.destroyed=true;e.hp=0;bridgeSectionsOpen[e.section]=true;
+  var p=project(Math.max(0,e.z-playerZ),0.76);
   spawnDroplets(p.x,p.y-70,30,"#38bdf8");
-  for(var i=0;i<16;i++)particles.push({x:p.x+(Math.random()-0.5)*90,y:p.y-60+(Math.random()-0.5)*50,
-    vx:(Math.random()-0.5)*260,vy:-40-Math.random()*180,r:2.5+Math.random()*4,t:0,life:0.7,color:i%2?"#a16207":"#78716c",confetti:true});
-  shake=Math.max(shake,0.3);sfx("power");splash(0.12);
-  if(o.kind==="weapon")
-    toast("💥 Mauer zerstört! Stell dich "+(sideName==="left"?"links":"rechts")+" hin, sie kommt auf dich zu: "+WEAPONS[o.tier].icon+" "+WEAPONS[o.tier].name+" freischalten!",2200);
-  else
-    toast("💥 +33-Mauer zerstört! Stell dich rechts hin: +33 neue Würmer kommen auf dich zu!",1800);
-  addCombo(4);
+  for(var i=0;i<20;i++)particles.push({x:p.x+(Math.random()-0.5)*110,y:p.y-60+(Math.random()-0.5)*60,
+    vx:(Math.random()-0.5)*300,vy:-50-Math.random()*200,r:2.5+Math.random()*4.5,t:0,life:0.8,color:i%2?"#a16207":"#78716c",confetti:true});
+  shake=Math.max(shake,0.35);sfx("power");splash(0.12);addCombo(4);
+  addCoins(10+e.section*10);
+  toast("💥 Barriere kaputt! 🟨 Rechts +99 einsammeln!",2000);
 }
-function damageBridgeBarrier(dt){
-  /* Nächste Barriere in Spritz-Reichweite: gezielt (Finger oben) = viel Schaden,
-     auf der Spur davor laufen = Truppe spritzt von allein dagegen. */
-  var best=null,bestZ=1e9;
-  events.forEach(function(e){
-    if(e.type!=="bridgeBarrier"||e.done)return;
-    var z=e.z-playerZ;
-    if(z>4&&z<92&&z<bestZ){best=e;bestZ=z;}
-  });
-  if(!best)return null;
-  var sideName=null,mult=0;
-  if(aim.active){
-    if(Math.abs(aim.x-W/2)<roadHalfAtY(aim.y)*0.30)return null;   /* zielt auf die Mitte-Gegner */
-    sideName=aim.x<W/2?"left":"right";
-    var o0=best[sideName];
-    if(o0.open||o0.destroyed||o0.locked)return null;
-    var c=project(bestZ,sideName==="left"?-0.62:0.62);
-    var dx=aim.x-c.x,dy=aim.y-(c.y-80*c.s);
-    if(Math.sqrt(dx*dx+dy*dy)>Math.max(56,160*c.s))return null;  /* zielt woanders hin */
-    mult=aimQuality().mult;
-  }else{
-    if(Math.abs(playerX)<0.30)return null;                        /* Mitte = Gegner-Spur, keine Barriere */
-    sideName=playerX<0?"left":"right";
-    var o1=best[sideName];
-    if(o1.open||o1.destroyed||o1.locked)return null;
-    mult=0.9;
+function damageBridgeRiver(e,amt){
+  var b=wormsAlive(e);
+  damageEnemy(e,amt);
+  if(wormsAlive(e)<b){
+    addKills(b-wormsAlive(e));
+    if(Math.random()<0.55){
+      var p=project(Math.max(0,e.z-playerZ),0);
+      addFallen(p.x+(Math.random()-0.5)*Math.min(W*0.34,150),p.y-6,15,REDS[Math.floor(Math.random()*REDS.length)]);
+    }
+    if(Math.random()<0.35)sfx("pop");
   }
-  var o=best[sideName];
-  var rate=Math.max(6,count*power()*0.20)*mult*(doubleShot?1.6:1);
-  o.hp-=rate*dt;
-  if(Math.random()<0.6)splash(0.035);
-  if(o.hp<=0)destroyBridgeBarrier(best,sideName);
-  var p=project(bestZ,sideName==="left"?-0.62:0.62);
-  return {x:p.x,y:p.y-80*p.s,r:Math.max(46,120*p.s),event:best,side:sideName};
+  if(totalHP(e)<=0&&!e.done){
+    e.done=true;bridgeShotDown++;addCombo(2);
+    if(bridgeShotDown%10===0){
+      addCoins(10);
+      floatText(W/2,H*0.40,"🎯 "+bridgeShotDown+" rote Gruppen niedergemäht! 🪙 +10","#bbf7d0");
+      sfx("good");
+    }
+    updateHUD();
+  }
+}
+/* 🌉 Auto-Feuer wie auf den Fotos: Die Truppe mäht den roten Strom immer
+   automatisch. Zielst du nach rechts auf die Holz-Barriere (oder stehst
+   rechts davor), geht dein Ziel-Feuer in die Barriere und die Truppe
+   mäht den Strom nur noch mit Auto-Tempo weiter. */
+function bridgeCombat(dt){
+  var front=frontRiverEnemy(), crate=nearestBridgeCrate();
+  var aimCrate=aim.active&&crate&&aim.x>W*0.60;
+  var primaryCrate=!!crate&&(aimCrate||(!aim.active&&playerX>0.38));
+  var q=aimQuality();
+  var mult=aim.active?q.mult:0.85;
+  if(primaryCrate){
+    crate.hp-=bridgeDPS(mult)*0.65*dt;
+    if(front)damageBridgeRiver(front,bridgeDPS(0.85)*dt);
+    if(crate.hp<=0&&!crate.destroyed)destroyBridgeCrate(crate);
+  }else if(front){
+    damageBridgeRiver(front,bridgeDPS(mult)*dt);
+  }
+  if(aim.active&&(q.kind==="sweet"||q.kind==="hit"))
+    addCombo(dt*(q.kind==="sweet"?6:3));
+  if(front||crate){
+    splashTimer-=dt;
+    if(splashTimer<=0){splash(0.04);splashTimer=0.2;}
+  }
+  return {front:front,crate:crate,primaryCrate:primaryCrate};
 }
 function applyBridgeBarrier(e){
   var c=troopCenter();
-  if(Math.abs(playerX)<=0.30){
-    floatText(c.x,c.y-115,"Mitte: Gegner-Spur!","#fecaca");updateHUD();return;
-  }
-  var sideName=playerX<0?"left":"right",o=e[sideName];
-  if(o.kind==="plus"){
-    if(o.open||o.destroyed){
-      var v=o.value*(doubleStar?2:1);if(doubleStar)doubleStar=false;
-      count+=v;
-      floatText(c.x,c.y-115,"+"+fmt(v)+(v===1?" neuer Wurm 🪱":" neue Würmer 🪱"),o.value>=33?"#fde68a":"#bae6fd");
-      if(o.value>=33){sfx("good");spawnDroplets(c.x,c.y-50,22,"#facc15");}
-      else tone(700+Math.random()*250,0.08,"triangle",0.09,1050);
+  if(playerX<-0.38){
+    var v1=1*(doubleStar?2:1);if(doubleStar)doubleStar=false;
+    count+=v1;
+    floatText(c.x,c.y-115,"+"+v1+" neuer Wurm 🪱","#bae6fd");
+    tone(700+Math.random()*250,0.08,"triangle",0.09,1050);
+  }else if(playerX>0.38){
+    if(bridgeSectionsOpen[e.section]){
+      var v=99*(doubleStar?2:1);if(doubleStar)doubleStar=false;
+      count+=v;addCombo(2);
+      floatText(c.x,c.y-125,"+"+fmt(v)+" neue Würmer! 🟨","#fde68a");
+      sfx("good");spawnDroplets(c.x,c.y-50,26,"#facc15");
     }else{
-      crashBridgeBarrier("💥 +33-Mauer stand noch! Erst mit 💦 Wasserstrahl zerstören, dann rechts hinstellen.");
+      floatText(c.x,c.y-115,"🔒 +99 zu! Erst Holz-Barriere abschießen!","#fde68a");
+      sfx("bad");
     }
-  }else{ /* Waffen-Barriere */
-    if(o.destroyed){
-      if(o.tier>weaponIdx){
-        var oldIdx=weaponIdx;weaponIdx=o.tier;
-        if(weaponIdx>save.weapon){save.weapon=weaponIdx;markDirty();checkAchievements();}
-        showUpgradeBanner(oldIdx,weaponIdx);
-        toast("🔓 "+WEAPONS[weaponIdx].icon+" "+WEAPONS[weaponIdx].name+" freigeschaltet! Stufe "+(weaponIdx+1)+"/5 · Kraft ×"+fmtX(power()),2400);
-        floatText(c.x,c.y-125,WEAPONS[weaponIdx].icon+" Kraft ×"+fmtX(power()),"#bae6fd");
-        spawnDroplets(c.x,c.y-45,30,WEAPONS[weaponIdx].color);sfx("power");
-      }else{
-        count+=40;floatText(c.x,c.y-115,"+40 🪱 (Waffe schon stark)","#bbf7d0");sfx("good");
-      }
-    }else{
-      crashBridgeBarrier("💥 Waffen-Barriere stand noch! "+WEAPONS[o.tier].icon+" "+WEAPONS[o.tier].name+" nicht freigeschaltet – erst zerstören!");
-    }
+  }else{
+    floatText(c.x,c.y-115,"Mitte: roter Strom!","#fecaca");
   }
   updateHUD();
 }
-function crashBridgeBarrier(msg){
+function crashBridgeCrate(e){
   var c=troopCenter();
   if(shield){
     shield=false;toast("🛡️ Schild fängt den Barrieren-Knall ab!",1600);sfx("power");
-    floatText(c.x,c.y-115,"🛡️ kein Verlust!","#bae6fd");return;
+    floatText(c.x,c.y-115,"🛡️ kein Verlust!","#bae6fd");updateHUD();return;
   }
-  var loss=Math.min(22,Math.max(5,Math.round(count*0.07)));
+  var loss=Math.min(60,Math.max(8,Math.round(count*0.08)));
   count=Math.max(1,count-loss);resetCombo();shake=0.5;sfx("bad");
-  toast(msg+" −"+fmt(loss)+" Würmer",2400);
+  toast("💥 Holz-Barriere stand noch! −"+fmt(loss)+" Würmer und die +99-Spur bleibt zu.",2400);
   floatText(c.x,c.y-115,"💥 −"+fmt(loss)+" 🪱","#fecaca");
-  for(var i=0;i<3;i++)addFallen(c.x+(Math.random()-0.5)*110,c.y+28+Math.random()*34,28,GREENS[i%GREENS.length]);
+  for(var i=0;i<3;i++)addFallen(c.x+(Math.random()-0.5)*110,c.y+28+Math.random()*34,24,GREENS[i%GREENS.length]);
+  updateHUD();
 }
+/* 🟦🟨 Blöcke wie auf den Fotos: links blaue +1-Würfel, rechts gelbe
+   +99-Würfel, in Reihen bis zum Horizont. Rechts verschlossen (🔒),
+   solange die Holz-Barriere des Abschnitts steht. */
 function drawBridgeBarrier(e,zRel){
-  var p=project(zRel,0),ph=Math.max(24,215*p.s);
+  var p=project(zRel,0);
   var result={event:e};
-  [["left",-0.62],["right",0.62]].forEach(function(pair){
-    var o=e[pair[0]],cx=W/2+pair[1]*p.half,gw=p.half*0.68;
-    var cy=p.y-ph/2;
-    result[pair[0]]={x:cx,y:cy,r:Math.max(46,120*p.s),event:e,side:pair[0]};
+  [["left",-0.76],["right",0.76]].forEach(function(pair){
+    var o=e[pair[0]],sign=pair[1]<0?-1:1;
+    var cx=W/2+pair[1]*p.half,gw=Math.max(8,p.half*0.54),ph=Math.max(13,175*p.s);
+    var locked=pair[0]==="right"&&!bridgeSectionsOpen[e.section];
+    result[pair[0]]={x:cx,y:p.y-ph/2,r:Math.max(30,gw*0.55),event:e,side:pair[0]};
     ctx.save();
-    if(o.kind==="plus"){
-      var big=o.value>=33;
-      ctx.fillStyle=big?"rgba(250,204,21,.92)":"rgba(56,189,248,.90)";
-      ctx.strokeStyle=big?"#eab308":"#0284c7";ctx.lineWidth=Math.max(2,7*p.s);
-      roundRect(cx-gw/2,p.y-ph,gw,ph,Math.max(4,16*p.s));ctx.fill();ctx.stroke();
-      ctx.fillStyle="rgba(255,255,255,.22)";
-      for(var i=1;i<4;i++)ctx.fillRect(cx-gw/2+4,p.y-ph*i/4,gw-8,Math.max(1.5,4*p.s));
-      ctx.fillStyle=big?"#713f12":"#fff";ctx.textAlign="center";ctx.textBaseline="middle";
-      ctx.font="700 "+Math.max(14,60*p.s)+"px Fredoka, Nunito, sans-serif";
-      ctx.shadowColor="rgba(0,0,0,.35)";ctx.shadowBlur=4;ctx.shadowOffsetY=2;
-      ctx.fillText("+"+o.value,cx,p.y-ph*0.60);
-      ctx.shadowBlur=0;
-      ctx.font="900 "+Math.max(8,22*p.s)+"px Nunito, sans-serif";
-      ctx.fillText(big?"neue Würmer":"neuer Wurm",cx,p.y-ph*0.34,gw*0.94);
-    }else{
-      var w=WEAPONS[o.tier];
-      ctx.fillStyle="#fffdf4";ctx.strokeStyle=w.color;ctx.lineWidth=Math.max(2,7*p.s);
-      ctx.shadowColor="rgba(0,0,0,.35)";ctx.shadowBlur=10*p.s;ctx.shadowOffsetY=5*p.s;
-      roundRect(cx-gw/2,p.y-ph,gw,ph,Math.max(5,18*p.s));ctx.fill();ctx.stroke();
-      ctx.shadowColor="transparent";
-      drawWorm(cx,p.y-ph*0.66,Math.max(14,68*p.s),"#4ade80",{pistol:w.color,weaponTier:o.tier,lookUp:true});
-      ctx.fillStyle="#14532d";ctx.textAlign="center";ctx.textBaseline="middle";
-      ctx.font="700 "+Math.max(10,29*p.s)+"px Fredoka, Nunito, sans-serif";
-      ctx.fillText(w.icon+" "+w.name,cx,p.y-ph*0.30,gw*0.95);
-      ctx.font="900 "+Math.max(8,21*p.s)+"px Nunito, sans-serif";ctx.fillStyle="#475569";
-      ctx.fillText("Stufe "+(o.tier+1)+"/5 "+weaponStars(o.tier)+" · Kraft ×"+fmtX(w.power),cx,p.y-ph*0.16,gw*0.95);
+    var topDx=-sign*gw*0.10,topDy=-ph*0.16;
+    /* Oberseite */
+    ctx.fillStyle=o.value>=99?"#fde047":"#7dd3fc";
+    ctx.beginPath();
+    ctx.moveTo(cx-gw/2,p.y-ph);ctx.lineTo(cx-gw/2+topDx,p.y-ph+topDy);
+    ctx.lineTo(cx+gw/2+topDx,p.y-ph+topDy);ctx.lineTo(cx+gw/2,p.y-ph);
+    ctx.closePath();ctx.fill();
+    /* Innenseite */
+    ctx.fillStyle=o.value>=99?"#ca8a04":"#0369a1";
+    ctx.beginPath();
+    var ix=cx-sign*gw/2;
+    ctx.moveTo(ix,p.y-ph);ctx.lineTo(ix+topDx,p.y-ph+topDy);
+    ctx.lineTo(ix+topDx,p.y+topDy);ctx.lineTo(ix,p.y);
+    ctx.closePath();ctx.fill();
+    /* Vorderseite */
+    if(!locked&&o.value>=99){ctx.shadowColor="#facc15";ctx.shadowBlur=18*p.s;}
+    ctx.fillStyle=o.value>=99?"#facc15":"#38bdf8";
+    ctx.strokeStyle=o.value>=99?"#a16207":"#075985";ctx.lineWidth=Math.max(1.5,6*p.s);
+    roundRect(cx-gw/2,p.y-ph,gw,ph,Math.max(3,14*p.s));ctx.fill();ctx.stroke();
+    ctx.shadowBlur=0;
+    ctx.fillStyle="rgba(255,255,255,.20)";
+    ctx.fillRect(cx-gw/2+3,p.y-ph*0.72,gw-6,Math.max(1.5,5*p.s));
+    ctx.fillStyle=o.value>=99?"#713f12":"#fff";ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.font="700 "+Math.max(7,60*p.s)+"px Fredoka, Nunito, sans-serif";
+    ctx.shadowColor="rgba(0,0,0,.30)";ctx.shadowBlur=3;ctx.shadowOffsetY=2;
+    ctx.fillText("+"+o.value,cx,p.y-ph*0.58,gw*0.94);
+    ctx.shadowBlur=0;
+    if(p.s>0.16){
+      ctx.font="900 "+Math.max(8,21*p.s)+"px Nunito, sans-serif";
+      ctx.fillText(o.value>=99?"neue Würmer":"neuer Wurm",cx,p.y-ph*0.30,gw*0.94);
     }
-    if(o.locked){
-      ctx.fillStyle="rgba(30,41,59,.55)";
-      roundRect(cx-gw/2,p.y-ph,gw,ph,Math.max(4,16*p.s));ctx.fill();
-      ctx.font=Math.max(18,54*p.s)+"px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";
-      ctx.fillText("🔒",cx,cy);
-    }else if(!o.open&&!o.destroyed){
-      /* Holz-Barriere davor: Planken + Risse je nach Schaden + Lebensbalken */
-      var frac=Math.max(0,o.hp/o.maxHp);
-      ctx.save();
-      roundRect(cx-gw/2,p.y-ph,gw,ph,Math.max(4,16*p.s));ctx.clip();
-      for(var pl=0;pl<4;pl++){
-        var py=p.y-ph+ph*(0.14+pl*0.22);
-        ctx.fillStyle=pl%2?"#92600f":"#a8741a";
-        ctx.fillRect(cx-gw/2,py,gw,ph*0.15);
-        ctx.fillStyle="rgba(0,0,0,.25)";ctx.fillRect(cx-gw/2,py+ph*0.15,gw,Math.max(1,3*p.s));
+    if(locked){
+      ctx.fillStyle="rgba(30,41,59,.26)";
+      roundRect(cx-gw/2,p.y-ph,gw,ph,Math.max(3,14*p.s));ctx.fill();
+      if(p.s>0.13){
+        ctx.font=Math.max(14,44*p.s)+"px sans-serif";
+        ctx.fillText("🔒",cx,p.y-ph*0.16);
       }
-      ctx.strokeStyle="#6b4a08";ctx.lineWidth=Math.max(3,13*p.s);ctx.lineCap="round";
-      ctx.beginPath();ctx.moveTo(cx-gw/2,p.y-ph*0.08);ctx.lineTo(cx+gw/2,p.y-ph*0.92);ctx.stroke();
-      if(frac<0.66){ /* Risse */
-        ctx.strokeStyle="rgba(20,10,0,.75)";ctx.lineWidth=Math.max(1.5,4*p.s);
-        ctx.beginPath();ctx.moveTo(cx-gw*0.25,p.y-ph*0.95);
-        ctx.lineTo(cx-gw*0.08,p.y-ph*0.62);ctx.lineTo(cx-gw*0.28,p.y-ph*0.34);ctx.lineTo(cx-gw*0.05,p.y-ph*0.08);ctx.stroke();
-      }
-      if(frac<0.33){
-        ctx.beginPath();ctx.moveTo(cx+gw*0.32,p.y-ph*0.9);
-        ctx.lineTo(cx+gw*0.12,p.y-ph*0.55);ctx.lineTo(cx+gw*0.34,p.y-ph*0.2);ctx.stroke();
-      }
-      ctx.restore();
-      /* Beschriftung über den Planken, damit +33 / Waffenname lesbar bleibt */
-      ctx.textAlign="center";ctx.textBaseline="middle";
-      if(o.kind==="plus"){
-        ctx.fillStyle=o.value>=33?"#713f12":"#fff";
-        ctx.font="700 "+Math.max(14,60*p.s)+"px Fredoka, Nunito, sans-serif";
-        ctx.shadowColor="rgba(255,255,255,.65)";ctx.shadowBlur=6;
-        ctx.fillText("+"+o.value,cx,p.y-ph*0.60);
-        ctx.shadowBlur=0;
-        ctx.font="900 "+Math.max(8,22*p.s)+"px Nunito, sans-serif";
-        ctx.fillText(o.value>=33?"neue Würmer":"neuer Wurm",cx,p.y-ph*0.34,gw*0.94);
-      }else{
-        var w2=WEAPONS[o.tier];
-        ctx.fillStyle="rgba(255,253,244,.92)";
-        roundRect(cx-gw*0.46,p.y-ph*0.97,gw*0.92,ph*0.30,Math.max(4,12*p.s));ctx.fill();
-        ctx.fillStyle="#14532d";
-        ctx.font="700 "+Math.max(10,29*p.s)+"px Fredoka, Nunito, sans-serif";
-        ctx.fillText(w2.icon+" "+w2.name,cx,p.y-ph*0.86,gw*0.9);
-        ctx.font="900 "+Math.max(8,21*p.s)+"px Nunito, sans-serif";ctx.fillStyle="#475569";
-        ctx.fillText("Stufe "+(o.tier+1)+"/5 · Kraft ×"+fmtX(w2.power),cx,p.y-ph*0.72,gw*0.9);
-      }
-      /* Lebensbalken der Barriere */
-      var bw=gw*0.92,bx=cx-bw/2,by=p.y-ph-Math.max(12,30*p.s);
-      ctx.fillStyle="rgba(30,41,59,.85)";roundRect(bx-3,by-3,bw+6,Math.max(9,17*p.s),7);ctx.fill();
-      ctx.fillStyle=frac>0.5?"#f59e0b":frac>0.25?"#f97316":"#ef4444";
-      if(frac>0) {roundRect(bx,by,bw*frac,Math.max(5,11*p.s),5);ctx.fill();}
-      if(zRel<92)badge(cx,by-Math.max(13,26*p.s),
-        o.kind==="weapon"?"💦 Barriere zerstören = "+WEAPONS[o.tier].icon+" frei!":"💦 Barriere zerstören!",
-        "rgba(8,35,25,.9)","#bae6fd",Math.max(11,23*p.s));
-    }else if(o.destroyed&&!o.open){
-      ctx.fillStyle="rgba(22,163,74,.92)";ctx.textAlign="center";ctx.textBaseline="middle";
-      ctx.font="700 "+Math.max(12,30*p.s)+"px Fredoka, Nunito, sans-serif";
-      ctx.fillText("✅ frei! Hier hinstellen!",cx,p.y-ph*0.13,gw*0.96);
-      ctx.fillStyle="#78716c";
-      for(var dI=0;dI<4;dI++)ctx.fillRect(cx-gw/2+dI*gw/4+3,p.y-Math.max(4,10*p.s),gw/4-7,Math.max(3,8*p.s));
     }
     ctx.restore();
   });
   return result;
+}
+/* 🪵 Holz-Barriere vor der +99-Spur: große Lebenszahl wie die 300 auf
+   dem Foto, Planken, Kreuzbalken und Risse je nach Schaden. */
+function drawBridgeCrate(e,zRel){
+  var p=project(zRel,0);
+  var cx=W/2+0.76*p.half,gw=Math.max(10,p.half*0.58),ph=Math.max(14,195*p.s);
+  ctx.save();
+  if(e.destroyed){
+    ctx.fillStyle="#92600f";
+    for(var dI=0;dI<4;dI++){
+      ctx.save();ctx.translate(cx-gw/2+(dI+0.5)*gw/4,p.y-Math.max(3,9*p.s));
+      ctx.rotate((dI%2?1:-1)*0.16);
+      ctx.fillRect(-gw/9,-Math.max(2.5,7*p.s),gw/4.5,Math.max(4,13*p.s));
+      ctx.restore();
+    }
+    if(zRel<75)badge(cx,p.y-ph*0.55,"✅ +99 offen!","rgba(22,101,52,.94)","#fff",Math.max(12,25*p.s));
+    ctx.restore();
+    return {x:cx,y:p.y-ph/2,r:gw*0.55,event:e};
+  }
+  var frac=Math.max(0,e.hp/e.maxHp);
+  /* Korpus */
+  ctx.fillStyle="#b07d2b";ctx.strokeStyle="#6b4a08";ctx.lineWidth=Math.max(2,7*p.s);
+  ctx.shadowColor="rgba(0,0,0,.35)";ctx.shadowBlur=10*p.s;ctx.shadowOffsetY=5*p.s;
+  roundRect(cx-gw/2,p.y-ph,gw,ph,Math.max(3,12*p.s));ctx.fill();ctx.stroke();
+  ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+  ctx.save();
+  roundRect(cx-gw/2,p.y-ph,gw,ph,Math.max(3,12*p.s));ctx.clip();
+  for(var pl=0;pl<4;pl++){
+    var py=p.y-ph+ph*(0.06+pl*0.24);
+    ctx.fillStyle=pl%2?"#92600f":"#a8741a";
+    ctx.fillRect(cx-gw/2,py,gw,ph*0.19);
+    ctx.fillStyle="rgba(0,0,0,.28)";ctx.fillRect(cx-gw/2,py+ph*0.19,gw,Math.max(1,3*p.s));
+  }
+  ctx.strokeStyle="#6b4a08";ctx.lineWidth=Math.max(3,14*p.s);ctx.lineCap="round";
+  ctx.beginPath();ctx.moveTo(cx-gw/2,p.y-ph*0.06);ctx.lineTo(cx+gw/2,p.y-ph*0.94);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(cx+gw/2,p.y-ph*0.06);ctx.lineTo(cx-gw/2,p.y-ph*0.94);ctx.stroke();
+  if(frac<0.66){
+    ctx.strokeStyle="rgba(20,10,0,.8)";ctx.lineWidth=Math.max(1.5,4*p.s);
+    ctx.beginPath();ctx.moveTo(cx-gw*0.25,p.y-ph*0.96);
+    ctx.lineTo(cx-gw*0.08,p.y-ph*0.62);ctx.lineTo(cx-gw*0.28,p.y-ph*0.34);ctx.lineTo(cx-gw*0.05,p.y-ph*0.06);ctx.stroke();
+  }
+  if(frac<0.33){
+    ctx.beginPath();ctx.moveTo(cx+gw*0.32,p.y-ph*0.92);
+    ctx.lineTo(cx+gw*0.12,p.y-ph*0.55);ctx.lineTo(cx+gw*0.34,p.y-ph*0.18);ctx.stroke();
+  }
+  ctx.restore();
+  /* Große Lebenszahl wie auf dem Foto */
+  ctx.textAlign="center";ctx.textBaseline="middle";
+  ctx.font="700 "+Math.max(9,66*p.s)+"px Fredoka, Nunito, sans-serif";
+  ctx.lineWidth=Math.max(2,7*p.s);ctx.strokeStyle="rgba(69,26,3,.85)";
+  var hpTxt=fmt(Math.ceil(e.hp));
+  ctx.strokeText(hpTxt,cx,p.y-ph*0.52,gw*0.92);
+  ctx.fillStyle="#fff";ctx.fillText(hpTxt,cx,p.y-ph*0.52,gw*0.92);
+  if(p.s>0.17){
+    ctx.font="900 "+Math.max(8,20*p.s)+"px Nunito, sans-serif";
+    ctx.lineWidth=4;ctx.strokeText("🪵 HOLZ-BARRIERE",cx,p.y-ph*0.16,gw*0.94);
+    ctx.fillStyle="#fde68a";ctx.fillText("🪵 HOLZ-BARRIERE",cx,p.y-ph*0.16,gw*0.94);
+  }
+  /* Lebensbalken oben drauf */
+  var bw=gw*0.92,bx=cx-bw/2,by=p.y-ph-Math.max(10,26*p.s);
+  ctx.fillStyle="rgba(30,41,59,.88)";roundRect(bx-3,by-3,bw+6,Math.max(8,16*p.s),7);ctx.fill();
+  ctx.fillStyle=frac>0.5?"#f59e0b":frac>0.25?"#f97316":"#ef4444";
+  if(frac>0){roundRect(bx,by,bw*frac,Math.max(4,10*p.s),5);ctx.fill();}
+  if(e===nearestBridgeCrate())
+    badge(cx,by-Math.max(14,30*p.s),"💦 Barriere abschießen = 🟨 +99 frei!","rgba(8,35,25,.92)","#fde68a",Math.max(11,23*p.s));
+  ctx.restore();
+  return {x:cx,y:p.y-ph*0.52,r:Math.max(34,gw*0.58),event:e};
 }
 
 /* ---------- Ton (WebAudio, erst nach Antippen) ---------- */
@@ -1088,15 +1125,17 @@ function updateHUD(){
   el.weaponChip.style.borderColor=WEAPONS[weaponIdx].color;
   el.weaponChip.style.boxShadow="0 2px 6px rgba(0,0,0,.22),0 0 "+(weaponIdx*5)+"px "+WEAPONS[weaponIdx].color;
   el.strengthChip.textContent="💪 Stärke "+fmt(strength());
-  el.diffChip.textContent=(bridgeMode?"🌉 Brücke · ":"")+diff().icon+" "+diff().name+" · Tempo ×"+fmtX((bridgeMode?runSpeed()*0.78:runSpeed())/19);
+  el.diffChip.textContent=(bridgeMode?"🌉 Brücke · ":"")+diff().icon+" "+diff().name+" · Tempo ×"+fmtX(bridgeMode?bridgeSpeed()/14:runSpeed()/19);
   var fx=[];
-  if(bridgeMode)fx.push("🎯 Abwehr: "+bridgeShotDown+" abgeschossen · 💥 "+bridgeThrough+" durchgebrochen");
+  if(bridgeMode)fx.push("🎯 "+bridgeShotDown+" niedergemäht · 💥 "+bridgeThrough+" durch · 🟨 +99 "+(bridgeSectionsOpen.some(function(o){return o;})?"offen":"zu"));
   if(magnet>0)fx.push("🧲 Magnet ×"+magnet);
 
   if(doubleShot)fx.push("🔫 Doppelschuss");
   if(slowTimer>0)fx.push("⏳ Zeitlupe "+Math.ceil(slowTimer)+"s");
   el.effectChip.hidden=fx.length===0;
   el.effectChip.textContent=fx.join(" · ");
+  el.strengthChip.style.display=bridgeMode?"none":"";
+  el.recordChip.style.display=bridgeMode?"none":"";
   el.coinChip.textContent="🪙 "+fmt(save.coins);
   el.recordChip.textContent="🏆 "+diff().name+"-Rekord L"+curSave().level+" · "+fmt(curSave().worms)+" 🪱 · ⭐ "+totalStars();
   el.comboChip.hidden=combo<3;
@@ -1148,17 +1187,19 @@ function floatText(x,y,text,color){
 }
 
 /* ---------- Projektion (Brücke in die Ferne) ---------- */
-function horizonY(){return H*0.30;}
-function playerScreenY(){return H*0.80;}
+function horizonY(){return H*(bridgeMode?0.24:0.30);}
+function playerScreenY(){return H*(bridgeMode?0.82:0.80);}
 function project(zRel,laneX){
-  var s=16/(16+Math.max(0,zRel));                 // 1 = bei der Truppe, klein = fern
-  var y=horizonY()+(playerScreenY()-horizonY())*Math.pow(s,0.92);
-  var half=W*0.47*(bridgeMode?0.94:1)*Math.pow(s,0.72);
+  /* 🌉 Brücke: flachere Perspektive wie auf den Fotos – Strom und
+     Block-Reihen bleiben groß und füllen das Bild bis zum Horizont. */
+  var s=bridgeMode?26/(26+Math.max(0,zRel)):16/(16+Math.max(0,zRel));
+  var y=horizonY()+(playerScreenY()-horizonY())*Math.pow(s,bridgeMode?0.80:0.92);
+  var half=W*0.47*(bridgeMode?0.94:1)*Math.pow(s,bridgeMode?0.55:0.72);
   return {x:W/2+(laneX||0)*half,y:y,s:s,half:half};
 }
 function roadHalfAtY(y){
   var t=(y-horizonY())/(playerScreenY()-horizonY());
-  return W*0.47*(bridgeMode?0.94:1)*Math.pow(Math.max(0,Math.min(1.15,t)),0.78);
+  return W*0.47*(bridgeMode?0.94:1)*Math.pow(Math.max(0,Math.min(1.15,t)),bridgeMode?0.68:0.78);
 }
 
 /* ---------- Wurm zeichnen (eigene Grafik) ---------- */
@@ -1325,7 +1366,7 @@ function badge(x,y,text,bg,fg,size){
 function pseudo(n){var x=Math.sin(n*127.1)*43758.5453;return x-Math.floor(x);}
 function drawBackground(){
   var sky=ctx.createLinearGradient(0,0,0,horizonY()*1.5);
-  if(bridgeMode){sky.addColorStop(0,"#7fae9d");sky.addColorStop(0.6,"#a9c6b4");sky.addColorStop(1,"#cfdcc9");}
+  if(bridgeMode){sky.addColorStop(0,"#5f7f8c");sky.addColorStop(0.6,"#9db3ac");sky.addColorStop(1,"#cfc8b0");}
   else{sky.addColorStop(0,"#a8d8c8");sky.addColorStop(0.6,"#cfe9dc");sky.addColorStop(1,"#e8f3e4");}
   ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
   /* ferne Berge + Wald */
@@ -1359,7 +1400,8 @@ function drawRoad(){
   var top=project(110,0),bot=project(-14,0);
   /* Brückenbelag */
   var g=ctx.createLinearGradient(0,horizonY(),0,H);
-  g.addColorStop(0,"#8a8f7a");g.addColorStop(0.4,"#7c7f6e");g.addColorStop(1,"#5f6252");
+  if(bridgeMode){g.addColorStop(0,"#d8d0bd");g.addColorStop(0.4,"#c9c0aa");g.addColorStop(1,"#a99e86");}
+  else{g.addColorStop(0,"#8a8f7a");g.addColorStop(0.4,"#7c7f6e");g.addColorStop(1,"#5f6252");}
   ctx.fillStyle=g;
   ctx.beginPath();
   ctx.moveTo(W/2-top.half,horizonY());ctx.lineTo(W/2+top.half,horizonY());
@@ -1387,28 +1429,50 @@ function drawRoad(){
     }
   }
   if(bridgeMode){
-    /* 🔴 Mittelspur (Gegner) leicht rot + Spur-Linien links/rechts davon */
-    ctx.fillStyle="rgba(220,38,38,.10)";
-    ctx.beginPath();
-    ctx.moveTo(W/2-0.30*top.half,horizonY());ctx.lineTo(W/2+0.30*top.half,horizonY());
-    ctx.lineTo(W/2+0.30*bot.half,H);ctx.lineTo(W/2-0.30*bot.half,H);ctx.closePath();ctx.fill();
-    ctx.strokeStyle="rgba(255,255,255,.55)";ctx.lineWidth=3;ctx.setLineDash([16,20]);
+    /* 🟦🟨 Seitenstreifen unter den Block-Reihen wie auf den Fotos */
+    [[-0.98,-0.46,"rgba(56,189,248,.20)"],[0.46,0.98,"rgba(250,204,21,.24)"]].forEach(function(st){
+      ctx.fillStyle=st[2];
+      ctx.beginPath();
+      ctx.moveTo(W/2+st[0]*top.half,horizonY());ctx.lineTo(W/2+st[1]*top.half,horizonY());
+      ctx.lineTo(W/2+st[1]*bot.half,H);ctx.lineTo(W/2+st[0]*bot.half,H);ctx.closePath();ctx.fill();
+    });
+    /* 🔴 Roter Teppich: Der Strom füllt die Mitte vom Horizont bis zu
+       seiner Front. Mäht die Truppe ihn nieder, weicht die Front zurück. */
+    var frontEv=frontRiverEnemy(320),frontZ=frontEv?frontEv.z-playerZ:999;
+    if(frontZ>=999){
+      for(var bi=0;bi<events.length;bi++){
+        var be=events[bi];
+        if(be.type==="boss"&&!be.done&&totalHP(be)>0){frontZ=be.z-playerZ;break;}
+      }
+    }
+    if(frontZ<320){
+      var fp=project(Math.max(0,frontZ),0);
+      var rg=ctx.createLinearGradient(0,horizonY(),0,fp.y);
+      rg.addColorStop(0,"#991b1b");rg.addColorStop(0.55,"#dc2626");rg.addColorStop(1,"#ef4444");
+      ctx.fillStyle=rg;
+      ctx.beginPath();
+      ctx.moveTo(W/2-0.42*top.half,horizonY());ctx.lineTo(W/2+0.42*top.half,horizonY());
+      ctx.lineTo(fp.x+0.42*fp.half,fp.y+12*fp.s);ctx.lineTo(fp.x-0.42*fp.half,fp.y+12*fp.s);
+      ctx.closePath();ctx.fill();
+      /* Punkte-Textur auf dem Teppich (tausende kleine rote Würmer) */
+      ctx.fillStyle="rgba(127,29,29,.55)";
+      for(var rz=Math.max(4,frontZ);rz<300;rz+=13){
+        var rp=project(rz-(playerZ%13),0);
+        if(rp.y<horizonY()+2)continue;
+        for(var dc=-3;dc<=3;dc++){
+          var dx=dc*0.11*pseudo(rz*3+dc*7)+dc*0.10;
+          ctx.beginPath();
+          ctx.arc(rp.x+dx*rp.half,rp.y,Math.max(1,7*rp.s),0,Math.PI*2);ctx.fill();
+        }
+      }
+    }
+    ctx.strokeStyle="rgba(255,255,255,.65)";ctx.lineWidth=3;ctx.setLineDash([16,20]);
     ctx.lineDashOffset=playerZ*4;
-    [-0.30,0.30].forEach(function(lane){
+    [-0.44,0.44].forEach(function(lane){
       ctx.beginPath();
       ctx.moveTo(W/2+lane*top.half,horizonY());ctx.lineTo(W/2+lane*bot.half,H);ctx.stroke();
     });
     ctx.setLineDash([]);
-    /* Fließ-Pfeile in der Mittelspur: alles kommt auf die stehende
-       Truppe zu (Tore, Mauern und der rote Gegner-Strom). */
-    ctx.strokeStyle="rgba(255,255,255,.38)";ctx.lineCap="round";
-    for(var cz=104;cz>2;cz-=17){
-      var cp=project(cz-(playerZ%17),0),cw2=Math.max(7,54*cp.s);
-      ctx.lineWidth=Math.max(2,7*cp.s);
-      ctx.beginPath();
-      ctx.moveTo(cp.x-cw2,cp.y-cw2*0.42);ctx.lineTo(cp.x,cp.y+cw2*0.30);ctx.lineTo(cp.x+cw2,cp.y-cw2*0.42);
-      ctx.stroke();
-    }
   }else{
     /* Mittellinie */
     ctx.strokeStyle="rgba(255,255,255,.5)";ctx.lineWidth=3;ctx.setLineDash([16,20]);
@@ -1417,18 +1481,18 @@ function drawRoad(){
   }
   if(bridgeMode){ /* Stein-Brustwehr der breiten Brücke */
     [-1,1].forEach(function(side){
-      ctx.strokeStyle="#57534e";ctx.lineWidth=13;ctx.lineCap="round";
+      ctx.strokeStyle="#6e675c";ctx.lineWidth=19;ctx.lineCap="round";
       ctx.beginPath();
       ctx.moveTo(W/2+side*(project(110,0).half+7),horizonY()-4);
       ctx.lineTo(W/2+side*(project(-14,0).half+10),H-24);ctx.stroke();
-      ctx.strokeStyle="#a8a29e";ctx.lineWidth=5;
+      ctx.strokeStyle="#c9c2b2";ctx.lineWidth=7;
       ctx.beginPath();
       ctx.moveTo(W/2+side*(project(110,0).half+7),horizonY()-9);
       ctx.lineTo(W/2+side*(project(-14,0).half+10),H-34);ctx.stroke();
       for(var bz=104;bz>-8;bz-=13){
         var bp=project(bz-(playerZ%13),side);
         ctx.fillStyle="#78716c";
-        var bw2=Math.max(4,20*bp.s),bh=Math.max(6,58*bp.s);
+        var bw2=Math.max(5,26*bp.s),bh=Math.max(7,72*bp.s);
         ctx.fillRect(bp.x+(side>0?2:-bw2-2),bp.y-bh,bw2,bh);
         ctx.fillStyle="#a8a29e";ctx.fillRect(bp.x+(side>0?1:-bw2-3),bp.y-bh-3,bw2+2,Math.max(3,9*bp.s));
       }
@@ -1447,8 +1511,8 @@ function drawRoad(){
       ctx.beginPath();ctx.moveTo(pp.x,pp.y);ctx.lineTo(pp.x,pp.y-ph);ctx.stroke();
     }
   });
-  /* Bäume am Wegesrand */
-  for(var k=0;k<14;k++){
+  /* Bäume am Wegesrand (nicht auf der Steinbrücke) */
+  for(var k=0;k<(bridgeMode?0:14);k++){
     var wz=Math.floor(playerZ/26)*26+k*26;
     var zr=wz-playerZ;if(zr<2||zr>112)continue;
     [-1,1].forEach(function(side){
@@ -1500,8 +1564,8 @@ function cardLabel(o){
   return{title:"+"+o.value,sub:"Kämpfer-Würmer"};
 }
 function drawCardPair(e,zRel){
-  var p=project(zRel,0),ch=Math.max(26,(bridgeMode?200:230)*p.s),cw=Math.max(20,p.half*(bridgeMode?0.68:0.78));
-  var laneC=bridgeMode?0.62:0.5;
+  var p=project(zRel,0),ch=Math.max(26,(bridgeMode?200:230)*p.s),cw=Math.max(20,p.half*(bridgeMode?0.54:0.78));
+  var laneC=bridgeMode?0.70:0.5;
   [["left",-laneC],["right",laneC]].forEach(function(pair){
     var o=e[pair[0]],cx=W/2+pair[1]*p.half,cy=p.y-ch*0.62+Math.sin(time*3+pair[1]*4)*4*p.s;
     ctx.save();
@@ -1566,7 +1630,53 @@ function crowdPositions(n,cx,cy,size,spread){
   return pos;
 }
 function kindIcon(e){return e.kind==="tank"?"🦾 Panzer":e.kind==="helmet"?"🪖 Helm":e.kind==="shield"?"🛡️ Schild":"🔴";}
+function drawMiniRed(x,y,size,seed){
+  ctx.save();ctx.translate(x,y);
+  ctx.fillStyle="rgba(0,0,0,.20)";
+  ctx.beginPath();ctx.ellipse(0,size*0.52,size*0.5,size*0.15,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle=REDS[Math.abs(seed)%REDS.length];
+  ctx.strokeStyle="rgba(69,10,10,.35)";ctx.lineWidth=Math.max(0.7,size*0.05);
+  ctx.beginPath();ctx.ellipse(0,size*0.18,size*0.46,size*0.42,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+  ctx.beginPath();ctx.arc(0,-size*0.34,size*0.38,0,Math.PI*2);ctx.fill();ctx.stroke();
+  if(size>7){
+    [-1,1].forEach(function(d){
+      ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(d*size*0.15,-size*0.40,size*0.12,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle="#1e293b";ctx.beginPath();ctx.arc(d*size*0.15,-size*0.36,size*0.06,0,Math.PI*2);ctx.fill();
+    });
+  }
+  if(size>12){
+    ctx.strokeStyle="#450a0a";ctx.lineWidth=Math.max(1.2,size*0.07);ctx.lineCap="round";
+    ctx.beginPath();
+    ctx.moveTo(-size*0.26,-size*0.58);ctx.lineTo(-size*0.05,-size*0.48);
+    ctx.moveTo(size*0.26,-size*0.58);ctx.lineTo(size*0.05,-size*0.48);ctx.stroke();
+  }
+  ctx.restore();
+}
+/* 🔴 Eine Strom-Gruppe: dichte Reihen kleiner roter Würmer, die die
+   ganze Mittelspur füllen. Schaden frisst die vorderen Reihen weg. */
+function drawBridgeRiver(e,zRel){
+  var p=project(zRel,0);
+  var frac=Math.max(0,totalHP(e)/e.max);
+  var cols=zRel>150?5:9;
+  var rows=zRel>150?Math.max(2,Math.round(1+3*frac)):Math.max(2,Math.round(2+7*frac));
+  var width=p.half*0.82,spacing=width/(cols-1);
+  var size=Math.max(5,Math.min(26,spacing*1.08));
+  var rowOff=(zRel>150?4:9)-rows;
+  for(var row=rows-1;row>=0;row--){
+    for(var col=0;col<cols;col++){
+      var seed=e.seed+row*17+col*3;
+      var x=p.x+(col-(cols-1)/2)*spacing+(pseudo(seed)-0.5)*spacing*0.28;
+      var y=p.y-(row+rowOff)*size*0.52+Math.sin(time*9+col*1.3+row)*size*0.05;
+      drawMiniRed(x,y,size,seed);
+    }
+  }
+  if(e===frontRiverEnemy(112)&&totalHP(e)>0)
+    badge(p.x,p.y-(rows+rowOff)*size*0.52-size*0.9,"🔴 ❤️ "+fmt(Math.ceil(totalHP(e))),
+      "rgba(153,27,27,.94)","#fff",Math.max(12,24*p.s));
+  return {x:p.x,y:p.y-size*1.3,s:p.s,r:Math.max(38,width*0.52)};
+}
 function drawEnemyCrowd(e,zRel,isBoss){
+  if(e.bridgeMid)return drawBridgeRiver(e,zRel);
   var p=project(zRel,enemyLane(e));
   p={x:p.x,y:p.y-enemyJumpY(e,p.s),s:p.s,half:p.half};
   var hp=Math.ceil(totalHP(e)), worms=wormsAlive(e);
@@ -1640,10 +1750,10 @@ function troopCenter(){
 function drawTroop(){
   var c=troopCenter();
   var n=Math.max(0,Math.round(count));
-  var drawn=Math.min(n,bridgeMode?72:52);
-  var base=bridgeMode?Math.max(15,Math.min(24,W*0.052)):Math.max(24,Math.min(40,W*0.085));
+  var drawn=Math.min(n,bridgeMode?30:52);
+  var base=bridgeMode?Math.max(13,Math.min(19,W*0.045)):Math.max(24,Math.min(40,W*0.085));
   var cols=Math.max(3,Math.round(Math.sqrt(drawn)*(bridgeMode?1.9:1.7)));
-  if(bridgeMode)cols=Math.min(11,cols);
+  if(bridgeMode)cols=Math.min(9,cols);
   var pos=[];
   for(var i=1;i<drawn;i++){
     var row=Math.floor((i-1)/cols),col=(i-1)%cols;
@@ -1800,7 +1910,7 @@ function currentEnemy(){
   events.forEach(function(e){
     if(e.type==="scouts"&&!e.done&&totalHP(e)>0){
       var z=e.z-playerZ;
-      if(z>2&&z<(e.bridgeMid?100:55)&&z<bestZ){best=e;bestZ=z;}
+      if(z>2&&z<(e.bridgeMid?105:55)&&z<bestZ){best=e;bestZ=z;}
     }
   });
   return best;
@@ -1854,8 +1964,8 @@ function explodeItem(it){
     if(state==="battle"&&battle&&battle.target===e){count=Math.max(1,count);endBattle(true);}
     else if(e.type==="scouts"&&!e.done){
       e.done=true;
-      if(e.bridgeMid){bridgeShotDown++;count+=1;addCoins(2);
-        toast("🎯 Gegner-Gruppe mit "+(it.kind==="grenade"?"💣 Granate":"🪣 Eimer")+" abgeschossen! +1 Wurm",1300);}
+      if(e.bridgeMid){bridgeShotDown++;addCoins(5);
+        toast("🎯 Strom-Gruppe mit "+(it.kind==="grenade"?"💣 Granate":"🪣 Eimer")+" weggespült! 🪙 +5",1300);}
       else{count+=3;addCoins(5);
         toast("🎯 Späher mit "+(it.kind==="grenade"?"💣 Granate":"🪣 Eimer")+" umgespritzt! +3 Würmer",1500);}
       sfx("good");
@@ -1890,10 +2000,13 @@ function drawFlyingItems(){
 function startBattle(e){
   state="battle";battle={target:e,isBoss:e.type==="boss",phase:1,shotT:1.15};
   blitzTimer=0.4;
-  var msg=e.type==="boss"?"👑 BOSS! ❤️ "+fmt(Math.ceil(totalHP(e)))+" – 🎯 Kopf zielen, ⚠️ ausweichen!"
+  if(bridgeMode&&e.type==="boss")
+    events.forEach(function(ev){if(ev.bridgeMid)ev.done=true;}); /* Strom endet am König */
+  var msg=e.type==="boss"
+    ?(bridgeMode?"👑 ROTER KÖNIG! ❤️ ":"👑 BOSS! ❤️ ")+fmt(Math.ceil(totalHP(e)))+" – 🎯 Kopf zielen, ⚠️ ausweichen!"
     :kindIcon(e)+" Horde! ❤️ "+fmt(Math.ceil(totalHP(e)))+" – 🎯 Mitte zielen, ⚠️ ausweichen!";
   if(e.type==="boss"){bossStartCount=Math.max(1,count);bossHits=0;}
-  if(bridgeMode)msg+=" · 🎯 Abwehr: "+bridgeShotDown+" abgeschossen · 💥 "+bridgeThrough+" durchgebrochen";
+  if(bridgeMode)msg+=" · 🎯 "+bridgeShotDown+" Gruppen niedergemäht · 💥 "+bridgeThrough+" durchgebrochen";
   if(grenades>0||buckets>0)msg+=" · 💣×"+grenades+" 🪣×"+buckets+" rechts werfen!";
   if(doubleShot)msg="🔫 Doppelschuss! "+msg;
   toast(msg,2600);
@@ -1906,7 +2019,7 @@ function achHTML(){
 function endBattle(won){
   var e=battle.target,isBoss=battle.isBoss;
   battle=null;doubleShot=false;
-  if(!won){lose(isBoss?"Der Boss-Wurm war zu stark. Sammle vorher mehr Würmer und eine stärkere Wasserpistole!":"Die rote Horde war zu stark. Wähle die besseren Tore!");return;}
+  if(!won){lose(bridgeMode?"Der 👑 Rote König war zu stark. Zerstöre die Holz-Barrieren und sammle mehr 🟨 +99-Blöcke ein, bevor du ihm gegenüberstehst!":isBoss?"Der Boss-Wurm war zu stark. Sammle vorher mehr Würmer und eine stärkere Wasserpistole!":"Die rote Horde war zu stark. Wähle die besseren Tore!");return;}
   e.done=true;
   if(isBoss){
     spawnConfetti();sfx("win");
@@ -1937,7 +2050,7 @@ function endBattle(won){
       " Level "+(level+1)+" ist freigeschaltet und wird schneller!</p>"+
       '<p class="coinLine">🪙 +'+fmt(winCoins)+" Münzen für den Sieg"+(dailyBonus?" + 📅 "+dailyBonus+" Tages-Bonus":"")+
       " · in diesem Level verdient: "+fmt(runCoins)+" · Guthaben: "+fmt(save.coins)+"</p>"+
-      (bridgeMode?'<p>🌉 Abwehr geschafft: 🎯 '+bridgeShotDown+' Gegner-Gruppen abgeschossen · 💥 '+bridgeThrough+' durchgebrochen.</p>':"")+
+      (bridgeMode?'<p>🌉 Brücke gehalten: 🎯 '+bridgeShotDown+' rote Gruppen niedergemäht · 💥 '+bridgeThrough+' durchgebrochen.</p>':"")+
       achHTML()+
       '<p class="recordLine">🏆 '+diff().name+"-Rekord: Level "+cs.level+" · "+fmt(cs.worms)+" Würmer · "+cs.bosses+" Boss"+(cs.bosses===1?"":"e")+" · ⭐ "+totalStars()+" Sterne gesamt</p>"+
       '<button class="bigBtn" id="nextBtn">▶ Level '+(level+1)+" spielen ("+diff().icon+" "+diff().name+")</button>"+
@@ -1969,7 +2082,9 @@ function lose(msg){
   save.stats.losses++;checkAchievements();saveGame();updateHUD();
   showCard(
     "<h1>💦 Oh nein!</h1><p>"+msg+"</p>"+
-    "<p><b>Tipp:</b> Das größere Plus-Tor, ×2 bei vielen Würmern und die stärkere Wasserpistole machen deine Stärke (Würmer × Spritz-Kraft) am größten. Im 🛒 Shop gibt es Granaten, Eimer und Waffen-Upgrades für Münzen.</p>"+
+    (bridgeMode
+      ?"<p><b>Tipp wie auf den Fotos:</b> Nicht links die 🟦 +1-Blöcke nehmen! <b>Rechts die 🪵 Holz-Barriere abschießen</b> (Finger oben rechts halten), dann rechts stehen und die <b>🟨 +99-Blöcke</b> einsammeln. Zielen auf die Strom-Mitte mäht doppelt so schnell.</p>"
+      :"<p><b>Tipp:</b> Das größere Plus-Tor, ×2 bei vielen Würmern und die stärkere Wasserpistole machen deine Stärke (Würmer × Spritz-Kraft) am größten. Im 🛒 Shop gibt es Granaten, Eimer und Waffen-Upgrades für Münzen.</p>")+
     '<p class="coinLine">🪙 In diesem Level verdient: '+fmt(runCoins)+" Münzen · "+fmt(runKills)+" Gegner umgespritzt · Guthaben: "+fmt(save.coins)+"</p>"+
     achHTML()+
     '<p class="recordLine">🏆 '+diff().name+"-Rekord: Level "+curSave().level+" · "+fmt(curSave().worms)+" Würmer · ⭐ "+totalStars()+" Sterne</p>"+
@@ -2005,7 +2120,7 @@ function updateBattle(dt){
   /* 1+6: Gezielt spritzen – Trefferzone und Combo bestimmen den Schaden.
      Ohne Finger auf dem Ziel spritzt die Truppe nur schwach von allein. */
   var q=aimQuality();aim.mult=q.mult;aim.kind=q.kind;
-  var killRate=count*power()*0.10*q.mult*(1+comboBonus())*(doubleShot?1.9:1);
+  var killRate=count*power()*(bridgeMode?0.16:0.10)*q.mult*(1+comboBonus())*(doubleShot?1.9:1);
   var wormsBefore=wormsAlive(e);
   damageEnemy(e,killRate*dt);
   if(q.kind==="sweet")addCombo(dt*7);
@@ -2031,6 +2146,7 @@ function updateBattle(dt){
     var phaseMul=battle.isBoss?[1,1.18,1.42][battle.phase-1]:1;
     var atk=(battle.isBoss?0.062:0.05)*diff().loss*(1+Math.min(0.45,(level-1)*0.04))*(weaponIdx===3?0.7:1)*phaseMul*(enemyStun>0?0.3:1);
     var lossRate=wormsAlive(e)*atk;
+    if(bridgeMode)lossRate=Math.min(lossRate,count*0.022*diff().loss);
     var beforeC=Math.ceil(count);
     count-=lossRate*dt;
     if(Math.ceil(count)<beforeC&&Math.random()<0.7){
@@ -2054,43 +2170,27 @@ function updateBattle(dt){
   else if(count<=0){count=0;endBattle(false);}
 }
 function updateRun(dt){
-  /* 🌉 Brücke: Die eigenen Würmer bleiben stehen – die Brücke läuft wie
-     ein Förderband auf sie zu (+1-Tore, Mauern, Karten kommen heran).
-     Etwas langsamer als der normale Lauf, damit Zeit zum Abschießen ist. */
-  playerZ+=(bridgeMode?runSpeed()*0.78:runSpeed())*dt;
-  var barrierHit=bridgeMode?damageBridgeBarrier(dt):null;
-  /* 🌉 Fokus-Feuer: Nur die vorderste Strom-Gruppe wird beschossen (und
-     nur sie schießt zurück) – die nächsten fließen dahinter schon heran.
-     Wer stattdessen eine Mauer beschießt, lässt den Strom näher kommen. */
-  var focusEnemy=null,focusZ=1e9;
-  if(bridgeMode)events.forEach(function(ev){
-    if(ev.type==="scouts"&&ev.bridgeMid&&!ev.done&&totalHP(ev)>0){
-      var fz=ev.z-playerZ;
-      if(fz>2&&fz<100&&fz<focusZ){focusEnemy=ev;focusZ=fz;}
-    }
-  });
+  /* 🌉 Brücke wie auf den Fotos: Die kleine Truppe bleibt unten stehen
+     und schießt automatisch in den roten Strom. Die Steinbrücke mit
+     🟦 +1-Blöcken links, 🟨 +99-Blöcken rechts und den Holz-Barrieren
+     läuft auf sie zu – du wechselst nur die Spur und zielst. */
+  playerZ+=(bridgeMode?bridgeSpeed():runSpeed())*dt;
+  if(bridgeMode)bridgeCombat(dt);
   for(var i=0;i<events.length;i++){
     var e=events[i];if(e.done)continue;
     var zRel=e.z-playerZ;
     if(e.bridgeMid&&zRel>0&&zRel<112){
-      /* 🔴 Strom-Gegner marschieren zusätzlich selbst auf die stehende
-         Truppe zu – sie kommen schneller heran als Tore und Mauern. */
-      e.z-=(4.8+diffIdx*0.35+Math.min(1.6,(level-1)*0.12))*dt;
+      /* 🔴 Der Strom marschiert zusätzlich selbst heran. */
+      e.z-=(4+diffIdx*0.5+Math.min(1.2,(level-1)*0.1))*dt;
       zRel=e.z-playerZ;
     }
-    var shootRange=e.bridgeMid?100:55;
-    if(e.type==="scouts"&&zRel<shootRange&&zRel>2&&totalHP(e)>0&&(!e.bridgeMid||e===focusEnemy)){
-      /* Schon im Lauf schießen: oben halten und zielen (🎯 Mitte = ×2),
-         sonst zählt, wie gut du auf ihrer Spur bist. Sie schießen zurück!
-         🌉 Ohne Zielen spritzt die stehende Truppe nur schwach von allein –
-         der Strom bricht dann durch. Ständig zielen = Brücke halten! */
+    if(e.type==="scouts"&&!e.bridgeMid&&zRel<55&&zRel>2&&totalHP(e)>0){
+      /* Späher im normalen Lauf: oben halten und zielen (🎯 Mitte = ×2),
+         sonst zählt, wie gut du auf ihrer Spur bist. Sie schießen zurück! */
       var align=Math.max(0,1-Math.abs(playerX-enemyLane(e))/0.85);
       var q=aimQuality();
-      var aimMul=aim.active?q.mult:(e.bridgeMid?0.30+0.50*align:0.3+0.7*align);
-      var rate=e.bridgeMid
-        ?Math.min(360,count*power()*0.24*aimMul*(1+comboBonus())*(doubleShot?1.5:1))
-        :Math.min(22,count*power()*0.085*aimMul*(1+comboBonus())*(doubleShot?1.5:1));
-      if(e.bridgeMid&&barrierHit)rate*=aim.active?0:0.3;  /* Mauer oder Strom – nicht beides */
+      var aimMul=aim.active?q.mult:0.3+0.7*align;
+      var rate=Math.min(22,count*power()*0.085*aimMul*(1+comboBonus())*(doubleShot?1.5:1));
       if(rate>0&&aim.active&&(q.kind==="sweet"||q.kind==="hit"))addCombo(dt*(q.kind==="sweet"?6:3));
       if(enemyStun<=0)e.shotT-=dt;
       if(e.shotT<=0&&zRel<48){spawnEnemyShot(e,false,0);e.shotT=enemyShotInterval(false);}
@@ -2104,26 +2204,24 @@ function updateRun(dt){
       }
       if(wormsAlive(e)<b){
         var p=project(zRel,e.x);
-        addFallen(p.x+(Math.random()-0.5)*90,p.y-8,e.bridgeMid?19:26,REDS[Math.floor(Math.random()*REDS.length)]);
+        addFallen(p.x+(Math.random()-0.5)*90,p.y-8,26,REDS[Math.floor(Math.random()*REDS.length)]);
         sfx("pop");
       }
       if(totalHP(e)<=0){
         e.done=true;
-        if(e.bridgeMid){ /* Strom-Gruppe abgeschossen: kleine Belohnung, nächster kommt schon */
-          bridgeShotDown++;
-          count+=1;addCombo(3);addCoins(2);
-          var mp=project(zRel,0);
-          floatText(mp.x,mp.y-90,"🎯 +1 🪱 · 🪙 +2","#bbf7d0");sfx("pop");
-        }else{
-          count+=3;addCombo(5);addCoins(5);
-          toast("🎯 Späher umgespritzt! +3 Würmer · 🪙 +5 · 🔥 Combo steigt",1300);sfx("good");
-        }
+        count+=3;addCombo(5);addCoins(5);
+        toast("🎯 Späher umgespritzt! +3 Würmer · 🪙 +5 · 🔥 Combo steigt",1300);sfx("good");
         updateHUD();
       }
     }
     if(zRel<=0){
       if(e.type==="gate"){e.done=true;applyGate(playerX<0?e.left:e.right);}
       else if(e.type==="bridgeBarrier"){e.done=true;applyBridgeBarrier(e);}
+      else if(e.type==="bridgeCrate"){
+        e.done=true;
+        if(!e.destroyed&&playerX>0.38)crashBridgeCrate(e);
+        else if(!e.destroyed)floatText(troopCenter().x,troopCenter().y-115,"🔒 +99-Spur verpasst!","#fde68a");
+      }
       else if(e.type==="card"){e.done=true;applyCard(playerX<0?e.left:e.right);}
       else if(e.type==="power"){
         e.done=true;
@@ -2134,24 +2232,23 @@ function updateRun(dt){
       else if(e.type==="scouts"){
         e.done=true;
         if(e.bridgeMid&&totalHP(e)>0){
-          /* 🌉 Durchgebrochen! Egal auf welcher Spur die Truppe steht:
-             Die Strom-Gegner überrennen sie. Nur ständiges Abschießen
-             hält die Brücke – zu viele Durchbrüche = Niederlage. */
+          /* 🔴 Durchgebrochen: Die Gruppe überrennt die stehende Truppe.
+             Je mehr Leben sie noch hat, desto mehr Würmer kostet es. */
           bridgeThrough++;
-          var hitB=Math.min(60,Math.max(2,Math.round(wormsAlive(e)*0.30)));
+          var hitB=Math.max(2,Math.round(Math.min(count*0.10,totalHP(e)*0.08)));
           if(shield){
-            shield=false;toast("🛡️ Schild stoppt die durchgebrochenen Gegner!",1500);sfx("power");
+            shield=false;toast("🛡️ Schild stoppt die durchgebrochenen roten Würmer!",1500);sfx("power");
             updateHUD();
           }else if(hitB>=count){
             count=0;updateHUD();
-            lose("Die roten Gegner sind durchgebrochen und haben deine stehende Truppe überrannt! 🎯 "+bridgeShotDown+" Gruppen abgeschossen, 💥 "+bridgeThrough+" durchgebrochen. Halte den Finger oben und schieße den Strom ständig ab – Mitte/Kopf = VOLLTREFFER ×2.");
+            lose("Der rote Strom ist durchgebrochen und hat deine Truppe überrannt! 🎯 "+bridgeShotDown+" Gruppen niedergemäht, 💥 "+bridgeThrough+" durchgebrochen. Wie auf den Fotos: Holz-Barriere abschießen, rechts die 🟨 +99-Blöcke einsammeln – nur 🟦 +1 links reicht nicht!");
             return;
           }else{
             count-=hitB;resetCombo();shake=0.5;sfx("bad");
             var tc=troopCenter();
             floatText(tc.x,tc.y-125,"💥 −"+fmt(hitB)+" 🪱 durchgebrochen!","#fecaca");
-            for(var fi=0;fi<3;fi++)addFallen(tc.x+(Math.random()-0.5)*120,tc.y+28+Math.random()*34,28,GREENS[fi%GREENS.length]);
-            toast("💥 Durchgebrochen! −"+hitB+" Würmer – abschießen!",1600);
+            for(var fi=0;fi<3;fi++)addFallen(tc.x+(Math.random()-0.5)*120,tc.y+28+Math.random()*34,24,GREENS[fi%GREENS.length]);
+            toast("💥 Roter Strom durchgebrochen! −"+hitB+" Würmer – vorderste Gruppe niedermähen!",1600);
             updateHUD();
           }
         }else if(totalHP(e)>0&&Math.abs(playerX-enemyLane(e))<0.45){
@@ -2185,18 +2282,24 @@ function draw(){
   drawRoad();
 
   /* Ereignisse von fern nach nah */
-  var visible=events.filter(function(e){return !e.done&&(e.z-playerZ)>-6&&(e.z-playerZ)<112;})
-                    .sort(function(a,b){return b.z-a.z;});
-  var enemyTarget=null,scoutTarget=null,barrierDraw=null;
+  /* 🌉 Auf der Brücke sieht man Block-Reihen und Strom bis zum Horizont. */
+  var visible=events.filter(function(e){
+                      var z=e.z-playerZ;
+                      if(e.done||z<=-6)return false;
+                      if(!bridgeMode)return z<112;
+                      return e.bridgeMid?z<175:z<300;
+                    }).sort(function(a,b){return b.z-a.z;});
+  var enemyTarget=null,scoutTarget=null,crateTarget=null;
   visible.forEach(function(e){
     var zRel=Math.max(0,e.z-playerZ);
     if(e.type==="gate")drawGatePair(e,zRel);
-    else if(e.type==="bridgeBarrier"){var bd=drawBridgeBarrier(e,zRel);if(zRel<92)barrierDraw=bd;}
+    else if(e.type==="bridgeBarrier")drawBridgeBarrier(e,zRel);
+    else if(e.type==="bridgeCrate"){var cd=drawBridgeCrate(e,zRel);if(zRel<115&&!e.destroyed)crateTarget=cd;}
     else if(e.type==="card")drawCardPair(e,zRel);
     else if(e.type==="power")drawPower(e,zRel);
     else if(e.type==="scouts"){
       var t=drawEnemyCrowd(e,zRel,false);
-      if(state==="run"&&zRel<(e.bridgeMid?100:55)&&zRel>2&&totalHP(e)>0)scoutTarget=t;
+      if(state==="run"&&zRel<(e.bridgeMid?105:55)&&zRel>2&&totalHP(e)>0)scoutTarget=t;
     }
     else if(e.type==="horde")enemyTarget=drawEnemyCrowd(e,zRel,false);
     else if(e.type==="boss")enemyTarget=drawEnemyCrowd(e,zRel,true);
@@ -2214,20 +2317,10 @@ function draw(){
     }
   });
 
-  var barrierTarget=null;
-  if(barrierDraw){
-    var bSide=aim.active?(Math.abs(aim.x-W/2)<roadHalfAtY(aim.y)*0.30?null:(aim.x<W/2?"left":"right"))
-                        :(Math.abs(playerX)>=0.30?(playerX<0?"left":"right"):null);
-    if(bSide){
-      var bo=barrierDraw.event[bSide];
-      if(!bo.open&&!bo.destroyed&&!bo.locked)barrierTarget=barrierDraw[bSide];
-    }
-  }
-  if(aim.active&&barrierTarget&&scoutTarget){
-    var dB=Math.hypot(aim.x-barrierTarget.x,aim.y-barrierTarget.y);
-    var dS=Math.hypot(aim.x-scoutTarget.x,aim.y-scoutTarget.y);
-    lastTarget=dB<=dS?barrierTarget:scoutTarget;
-  }else lastTarget=enemyTarget||barrierTarget||scoutTarget||null;
+  /* Ziel: rechts zielen/stehen = Holz-Barriere, sonst Strom-Front */
+  if(bridgeMode&&crateTarget&&((aim.active&&aim.x>W*0.60)||(!aim.active&&playerX>0.38)))
+    lastTarget=crateTarget;
+  else lastTarget=enemyTarget||scoutTarget||crateTarget||null;
   drawProjectiles();
   var c=drawTroop();
 
@@ -2247,9 +2340,11 @@ function draw(){
       }
       ctx.restore();
     }
-  }else if(scoutTarget||barrierTarget){
-    var sprayT=(aim.active&&lastTarget)?lastTarget:(barrierTarget||scoutTarget);
-    sprayWater(c.x,c.y-30,aim.active?aim.x:sprayT.x,aim.active?aim.y:sprayT.y,aim.active?0.95:0.65);
+  }else if(scoutTarget||crateTarget){
+    var sprayT=lastTarget||scoutTarget||crateTarget;
+    /* 🌉 Auto-Feuer: Die Truppe schießt immer, Zielen verstärkt es. */
+    sprayWater(c.x,c.y-26,aim.active?aim.x:sprayT.x,aim.active?aim.y:sprayT.y,aim.active?1.05:0.85);
+    if(bridgeMode)sprayWater(c.x-34,c.y+4,sprayT.x-20,sprayT.y+12,0.55);
   }
   drawCrosshair();
   drawFlyingItems();
@@ -2334,10 +2429,10 @@ function menuHTML(){
   statsBarHTML()+
   '<div class="modeGrid">'+
   '<button class="modeBtn'+(!bridgeMode?' sel':'')+'" data-mode="normal">🪱 Normal<small>Tore, Horde, Boss</small></button>'+
-  '<button class="modeBtn bridge'+(bridgeMode?' sel':'')+'" data-mode="bridge">🌉 Brücke<small>stehen &amp; Gegner abwehren</small></button>'+
+  '<button class="modeBtn bridge'+(bridgeMode?' sel':'')+'" data-mode="bridge">🌉 Brücke<small>🔴 Strom abwehren · 🟨 +99 holen</small></button>'+
   '</div>'+
   (bridgeMode
-    ? '<p><b>🌉 Brücken-Modus:</b> <b>Deine Würmer bleiben stehen</b> – die Brücke kommt auf sie zu! Links <b>+1</b>-Tore, rechts <b>+33</b> hinter Mauern (💦 zerstören, dann durch), und <b>in der Mitte fließt ständig ein Strom roter Gegner</b> auf dich zu. <b>Schieße sie kontinuierlich ab</b> (Finger oben halten, Mitte = ×2), sonst brechen sie durch und überrennen deine Truppe! Dazu <b>Karten-Wahl +261</b>, Waffen-Mauern schalten <b>starke Waffen</b> frei (Start: 💧 Stufe 1), am Ende kommt der <b>❤️ 700-Boss</b> auf dich zu.</p>'
+    ? '<p><b>🌉 Brücken-Modus wie auf den Fotos:</b> Deine kleine Truppe steht unten und <b>schießt automatisch</b> in den <b>endlosen roten Strom</b> in der Mitte. Links kommen <b>🟦 +1-Blöcke</b> heran, rechts <b>🟨 +99-Blöcke</b> – aber die rechte Spur ist durch eine <b>🪵 Holz-Barriere (auf Mittel ❤️ 300)</b> versperrt: <b>Barriere abschießen</b> (rechts zielen oder rechts stehen), dann <b>rechts hinstellen und +99 einsammeln</b>! Nur +1 links reicht nicht, dann überrennt dich der Strom. Dazu <b>Karten-Wahl +261</b> und am Ende der <b>👑 Rote König</b>.</p>'
     : '<p>Sammle Würmer, spritze die Horde um, besiege den <b>Boss</b>! Fortschritt wird <b>gespeichert</b>.</p>')+
   '<div class="diffGrid">'+diffBtns+'</div>'+
   '<p id="diffDesc">'+diff().desc+'</p>'+
@@ -2358,7 +2453,7 @@ function menuHTML(){
   '<div><span class="ic">🪣</span><span><b>Items rechts werfen:</b> 💣 Granate −16 % Gegner-Leben (Fläche), 🪣 Eimer −26 % und Gegner rutschen 3 s. Nachschub als Power-up oder im 🛒 Shop. Tasten 1/2.</span></div>'+
   '<div><span class="ic">🪙</span><span><b>Münzen verdienen:</b> Gegner umspritzten, Horde und Boss besiegen, 📅 Tages-Level mit +100 Bonus. Ausgeben im Shop für Waffen-Upgrades, Granaten und Eimer.</span></div>'+
   '<div><span class="ic">⭐</span><span><b>Sterne:</b> Je mehr Würmer nach dem Boss übrig sind, desto mehr Sterne (bis ⭐⭐⭐) – gespeichert je Schwierigkeit auf der 🗺️ Level-Karte.</span></div>'+
-  '<div><span class="ic">🌉</span><span><b>Brücken-Modus (oben wählen):</b> <b>Deine Würmer bleiben stehen</b> – +1-Tore links, +33-Mauern rechts und der rote Gegner-Strom in der Mitte <b>kommen auf dich zu</b>. Nur die Spur wechselst du per Wischen. Mauern mit dem 💦 Wasserstrahl zerstören (oben halten und zielen, oder auf ihrer Spur stehen), dann durchlassen. <b>Gegner ständig abschießen:</b> Finger oben halten, vorderste Gruppe in der Mitte treffen (×2). Ohne Zielen spritzt die Truppe nur schwach – der Strom bricht durch und überrennt dich (💥 Abwehr-Zähler oben). Mauer <i>oder</i> Strom beschießen, nicht beides! <b>Waffen-Mauern links/rechts:</b> zerstören + durchlassen schaltet die starke Waffe frei (💦/🌊, später ❄️/⚡ – rechts stärker, aber härtere Mauer). Dazu Karten-Wahl mit <b>+261 Kämpfern</b> und am Ende der <b>❤️ 700-Boss</b>. Start immer mit 💧 Stufe 1.</span></div>'+
+  '<div><span class="ic">🌉</span><span><b>Brücken-Modus wie auf den Fotos:</b> Unten steht deine kleine Truppe und <b>schießt automatisch</b> nach oben, die Steinbrücke läuft auf sie zu. <b>Links 🟦 +1-Blöcke</b> (je ein Wurm), <b>rechts 🟨 +99-Blöcke</b>, aber davor steht eine <b>🪵 Holz-Barriere mit großer Lebenszahl (erste auf Mittel: 300)</b>. <b>In der Mitte</b> fließt ohne Lücke der <b>rote Strom</b> auf dich zu. So geht es: <b>Rechts zielen</b> (Finger oben rechts halten) oder rechts stehen, bis die Barriere kaputt ist – die Truppe mäht den Strom dabei automatisch weiter. Dann <b>rechts stehen bleiben</b> und die +99-Blöcke einsammeln. Zielen auf die Strom-Mitte = <b>VOLLTREFFER ×2</b> und mäht schneller. Bricht eine rote Gruppe durch, kostet das Würmer. Dazu <b>Karten-Wahl +261</b> oder 💦 Waffe und am Ende der <b>👑 Rote König</b>. Start immer mit 💧 Stufe 1.</span></div>'+
   '<div><span class="ic">🧲</span><span><b>Power-ups:</b> 🧲 Magnet · ⏳ Zeitlupe · 💣/🪣 Items · 💚 Heilung · 🔫 Doppelschuss · ⭐ Plus-Tor doppelt · 🛡️ Schild.</span></div>'+
   '</div></details>';
 }
@@ -2507,10 +2602,10 @@ function startLevel(){
   buildLevel();hideCard();state="run";paused=false;
   save.diff=diffIdx;saveGame();
   el.hint.style.opacity="1";hintTimer=6;
-  el.hint.textContent=bridgeMode?"🪱 Stehen · oben halten = abschießen"
+  el.hint.textContent=bridgeMode?"🟨 Rechts zielen → +99 sammeln"
                                 :"👆 Unten wischen = laufen · oben halten = 🎯 zielen";
   toast(isDaily?('📅 Tages-Level '+level+(dailyDone()?' · ✅ Bonus geholt':' · +100 🪙 Bonus!'))
-               :bridgeMode?('🌉 Deine Würmer bleiben stehen – Gegner ständig abschießen!')
+               :bridgeMode?('🪵 Barriere rechts!')
                :('🏃 Level '+level+' · '+diff().icon+' '+diff().name+' · Tempo ×'+fmtX(runSpeed()/19)),bridgeMode?3000:2000);
   updateHUD();
 }
@@ -2526,7 +2621,7 @@ wrap.addEventListener("pointerdown",function(ev){
   var pos=wrapPos(ev);
   /* 1: Finger oben halten = zielen. Unten wischen = laufen/ausweichen.
      Beides geht gleichzeitig mit zwei Fingern (plus ◀ ▶-Knöpfe). */
-  var enemyNear=state==="battle"||events.some(function(e){return !e.done&&((e.type==="scouts"&&(e.z-playerZ)>2&&(e.z-playerZ)<(e.bridgeMid?100:55))||(e.type==="bridgeBarrier"&&(e.z-playerZ)>4&&(e.z-playerZ)<92));});
+  var enemyNear=state==="battle"||events.some(function(e){return !e.done&&((e.type==="scouts"&&(e.z-playerZ)>2&&(e.z-playerZ)<(e.bridgeMid?105:55))||(e.type==="bridgeCrate"&&!e.destroyed&&(e.z-playerZ)>4&&(e.z-playerZ)<115));});
   if(pos.y<H*0.68&&enemyNear){
     aimId=ev.pointerId;aim.active=true;aim.x=pos.x;aim.y=pos.y;
   }else{
@@ -2589,7 +2684,7 @@ document.getElementById("helpBtn").addEventListener("click",function(){
     '<div><span class="ic">🪖</span><span><b>Gegner:</b> 🪖 Helm = mehr ❤️, 🛡️ Schild-Blase muss erst weg, 🦾 Panzer = sehr zäh. <b>Boss-Phase 2/3</b> bei 66 %/33 % Leben: springt, schießt schneller, Phase 3 dreifach + neue Blase. Auf ☠️ Extrem springen alle Gegner und es gibt nur 2 Power-ups.</span></div>'+
     '<div><span class="ic">🧲</span><span><b>Power-ups:</b> 🧲 Magnet (zieht 2 Power-ups heran), ⏳ Zeitlupe 6 s, 💣 Granate +1, 🪣 Eimer +1, 💚 Heilung +18 %, 🔫 Doppelschuss, ⭐ Plus-Tor doppelt.</span></div>'+
     '<div><span class="ic">🔥</span><span><b>Schwierigkeit</b> 🐢 Leicht · 🪱 Mittel · 🔥 Schwer · ☠️ Extrem: Tempo, Tor-Ausbeute, Gegner-Leben und Power-up-Anzahl ändern sich. Jedes Level wird zusätzlich schneller und härter – ändern geht im Menü nach Sieg/Niederlage.</span></div>'+
-    '<div><span class="ic">🌉</span><span><b>Brücken-Modus</b> (im Menü oben wählen, wie auf dem Bild): <b>Deine Würmer bleiben stehen</b> – die breite Steinbrücke läuft auf sie zu. Links kommen viele blaue <b>+1</b>-Tore heran (je ein neuer Wurm), rechts gelbe <b>+33</b>-Tore hinter Holz-Mauern, <b>in der Mitte fließt ständig ein Strom roter Gegner</b> auf deine Truppe zu (kleinere Würmer, dafür immer Nachschub, sie marschieren selbst heran). <b>Du musst die Gegner kontinuierlich abschießen:</b> Finger oben halten und die vorderste Gruppe in der Mitte treffen (VOLLTREFFER ×2). Ohne Zielen spritzt die Truppe nur schwach von allein – dann bricht der Strom durch, überrennt dich und kostet Würmer (💥 Abwehr-Zähler oben), bis keiner mehr übrig ist. <b>Mauern zerstören:</b> 💦 Wasserstrahl auf die Mauer zielen oder auf ihrer Spur stehen – aber solange du eine Mauer beschießt, kommt der Strom näher! Dann in die Spur stellen und das Tor auf dich zukommen lassen. Steht die Mauer noch, gibt es einen Knall und Würmer gehen verloren. <b>Waffen-Mauern links/rechts</b> schalten beim Zerstören + Hinstellen starke Waffen frei: erst 💦 Stufe 2 links / 🌊 Stufe 3 rechts, später ❄️ Stufe 4 / ⚡ Stufe 5. Nur eine Seite geht! Karten-Wahl mit <b>+261 Kämpfern</b>, am Ende kommt der <b>❤️ 700-Boss</b> auf dich zu. Start im Brücken-Modus immer mit 💧 Stufe 1, freigeschaltete Waffen bleiben gespeichert.</span></div>'+
+    '<div><span class="ic">🌉</span><span><b>Brücken-Modus wie auf den Fotos</b> (im Menü oben wählen): Deine kleine Truppe steht unten auf der breiten Steinbrücke und <b>schießt automatisch</b> nach oben, alles andere kommt auf sie zu. <b>Links</b> eine Reihe blauer <b>🟦 +1-Blöcke</b>, <b>rechts</b> eine Reihe gelber <b>🟨 +99-Blöcke</b> – aber die rechte Spur versperrt eine <b>🪵 Holz-Barriere mit großer Lebenszahl (auf Mittel erste: ❤️ 300, später 1.500 und 3.000)</b>. <b>In der Mitte</b> fließt ohne Lücke ein dichter <b>roter Strom</b> von ganz hinten auf dich zu und marschiert selbst heran; deine Truppe mäht die vorderste Gruppe automatisch nieder. <b>Der Trick wie auf den Fotos:</b> Finger oben <b>rechts</b> halten und die Holz-Barriere abschießen (oder rechts davor stehen) – den Strom mäht die Truppe dabei automatisch weiter, nur langsamer als mit deinem Ziel-Feuer. Ist die Barriere kaputt, <b>rechts stehen bleiben</b> und die +99-Blöcke einsammeln, dann wächst deine Truppe riesig. Nur links +1 nehmen reicht nicht: Der Strom wird immer stärker, bricht durch und überrennt dich (💥 Zähler oben). <b>Zielen auf die Strom-Mitte = VOLLTREFFER ×2.</b> Dazu eine <b>Karten-Wahl</b> (+261 Kämpfer oder 💦 Waffe Stufe 2) und am Ende der <b>👑 Rote König</b> (auf Mittel ❤️ 1.800) mit ⚠️ Gegenschüssen. Start immer mit 💧 Stufe 1.</span></div>'+
     '<div><span class="ic">🗺️</span><span><b>Fortschritt wird gespeichert:</b> 🗺️ Level-Karte mit ⭐ Sternen und freigeschalteten Leveln, 🏆 Rekord je Schwierigkeit, 📅 Tages-Level (jeden Tag neue Strecke, +100 🪙 Bonus), 🏅 Erfolge und 🛒 Münz-Shop (Waffen-Upgrade wird behalten, 💣 Granaten und 🪣 Eimer nachkaufen) – alles im Menü.</span></div>'+
     "</div>"+
     '<button class="bigBtn" id="closeHelp">▶ Weiter spielen</button>');
