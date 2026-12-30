@@ -8,13 +8,14 @@
 <title>Papierflieger-Wurf</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{margin:0;height:100%;overscroll-behavior:none}
+  html,body{margin:0;height:100%;height:100dvh;overscroll-behavior:none}
   body{
+    --reserve:calc(64px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
     font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;
-    background:#69b85c;color:#17324a;overflow:hidden;
-    padding-bottom:calc(64px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    background:linear-gradient(#6ec1f0,#cdeffd 55%,#8ed081);color:#17324a;overflow:hidden;
+    padding-bottom:var(--reserve);
   }
-  #wrap{position:relative;width:100%;height:100%;overflow:hidden;background:linear-gradient(#6ec1f0,#cdeffd 55%,#eaf9ff)}
+  #wrap{position:fixed;top:0;left:0;right:0;width:100%;height:calc(100dvh - var(--reserve));overflow:hidden;background:linear-gradient(#6ec1f0,#cdeffd 55%,#eaf9ff)}
   canvas#game{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
   canvas#game:active{cursor:grabbing}
   button{font-family:inherit;min-height:40px;border:0;border-radius:14px;cursor:pointer;font-weight:700}
@@ -28,15 +29,23 @@
   #status b{color:#ffe27a}
   #toast{position:absolute;top:114px;left:50%;transform:translate(-50%,-8px);z-index:20;background:rgba(23,50,74,.92);color:#fff;font-size:13px;font-weight:800;padding:7px 13px;border-radius:999px;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;max-width:88vw;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #toast.show{opacity:1;transform:translate(-50%,0)}
-  #aimInfo{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:5;background:rgba(255,255,255,.94);border-radius:999px;padding:8px 16px;font-weight:900;font-size:15px;box-shadow:0 3px 12px rgba(20,60,90,.25);pointer-events:none;white-space:nowrap}
-  #aimInfo small{display:block;text-align:center;font-weight:700;color:#5b7a90;font-size:11.5px}
-  .pitch{position:absolute;bottom:14px;z-index:6;width:64px;height:64px;border-radius:50%;background:rgba(255,255,255,.92);font-size:13px;line-height:1.15;box-shadow:0 3px 12px rgba(20,60,90,.3);display:none;flex-direction:column;align-items:center;justify-content:center;user-select:none;-webkit-user-select:none;touch-action:none}
-  .pitch span{font-size:22px;line-height:1}
-  .pitch.on{background:#ffd94d}
-  #pitchUp{right:14px}
-  #pitchDown{left:14px}
+  #aimInfo{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:5;width:min(94vw,620px);background:rgba(255,255,255,.96);border-radius:20px;padding:11px 14px;font-weight:900;font-size:17px;text-align:center;box-shadow:0 4px 16px rgba(20,60,90,.3);pointer-events:none}
+  #aimInfo small{display:block;text-align:center;font-weight:700;color:#5b7a90;font-size:12.5px;margin-top:2px}
+  #aimInfo .steps{display:flex;gap:8px}
+  #aimInfo .step{flex:1;min-width:0;font-size:14.5px;line-height:1.25;color:#17324a}
+  #aimInfo .step b{display:flex;align-items:center;justify-content:center;width:30px;height:30px;margin:0 auto 4px;border-radius:50%;background:#ffb703;color:#4a3200;font-size:17px}
+  #aimInfo .step small{font-size:12px;line-height:1.3}
+  .pitch{position:absolute;bottom:14px;z-index:6;width:76px;height:76px;border-radius:50%;background:rgba(255,255,255,.94);font-size:13.5px;line-height:1.12;box-shadow:0 3px 12px rgba(20,60,90,.3);display:none;flex-direction:column;align-items:center;justify-content:center;user-select:none;-webkit-user-select:none;touch-action:none}
+  .pitch span{font-size:24px;line-height:1}
+  .pitch small{font-size:10.5px;font-weight:800;color:#5b7a90;letter-spacing:.04em}
+  .pitch.on{background:#ffd94d;transform:scale(1.09)}
+  #pitchUp{right:12px}
+  #pitchDown{left:12px}
   body.flying .pitch{display:flex}
   body.flying #aimInfo{display:none}
+  #flightInfo{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:5;display:none;max-width:calc(100vw - 196px);background:rgba(23,50,74,.82);color:#fff;border-radius:16px;padding:7px 10px;text-align:center;font-weight:900;font-size:15px;line-height:1.25;box-shadow:0 3px 12px rgba(20,60,90,.3);pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #flightInfo small{display:block;font-size:11.5px;font-weight:700;color:#cdeffd;overflow:hidden;text-overflow:ellipsis}
+  body.flying #flightInfo{display:block}
   /* Panels */
   .overlay{position:absolute;inset:0;z-index:30;background:rgba(18,45,68,.45);display:none;align-items:center;justify-content:center;padding:14px}
   .overlay.open{display:flex}
@@ -86,6 +95,43 @@
     #status{font-size:12px;top:54px}
     .levelgrid{grid-template-columns:repeat(3,1fr)}
   }
+  /* Querformat (Handy seitlich): Spielfeld volle Höhe, kein Leerraum unten,
+     Dialoge kompakt, damit alle Knöpfe ohne Scrollen sichtbar sind */
+  @media (orientation:landscape) and (max-height:560px){
+    body{--reserve:0px;padding-bottom:0}
+    #wrap{height:100dvh}
+    .hud{padding:6px}
+    .pill{min-height:36px;padding:5px 10px;font-size:13px}
+    .iconbtn{width:38px;height:38px;min-height:38px;font-size:17px}
+    #status{top:48px;font-size:11.5px;padding:5px 9px;line-height:1.35}
+    #toast{top:96px}
+    #aimInfo{bottom:8px;padding:8px 12px;width:min(96vw,640px)}
+    #aimInfo .step{font-size:13px}
+    #aimInfo .step b{width:24px;height:24px;font-size:14px;margin-bottom:2px}
+    #aimInfo .step small{font-size:11px}
+    .pitch{width:64px;height:64px;bottom:10px;font-size:12px}
+    .pitch span{font-size:20px}
+    #flightInfo{bottom:10px;font-size:14.5px;padding:5px 12px}
+    .overlay{padding:8px}
+    .panel{max-width:660px;max-height:calc(100dvh - 16px);padding:12px 16px 10px;border-radius:18px}
+    .panel h2{font-size:19px}
+    .panel .sub{font-size:12.5px;margin-bottom:6px}
+    .panel .close{width:34px;height:34px}
+    .diffrow{margin:6px 0}
+    .diffrow button{padding:7px 4px}
+    .levelgrid{grid-template-columns:repeat(6,1fr);gap:6px}
+    .lvl{padding:6px 2px 4px;font-size:15px}
+    .bigbtn{padding:10px;margin-top:7px;font-size:15px}
+    .ghostbtn{padding:9px;margin-top:6px;font-size:14px}
+    .resultStars{font-size:30px;line-height:1}
+    .resultGrid{grid-template-columns:repeat(4,1fr);gap:6px;margin:7px 0 1px}
+    .resultGrid div{padding:6px 4px}
+    .resultGrid b{font-size:16px}
+    .shopitem{padding:8px 10px;margin:6px 0}
+    .shopitem .ic{font-size:24px}
+    .howto{font-size:13px;line-height:1.5}
+    .howto p{margin:6px 0}
+  }
 </style>
 <style id="nav-safe2">:root{--bottom-padding:64px !important}</style></head>
 <body>
@@ -105,10 +151,11 @@
 
   <div id="status"></div>
   <div id="toast"></div>
-  <div id="aimInfo">👆 Ziehen &amp; loslassen<small>zurückziehen = Winkel + Kraft, wie eine Schleuder</small></div>
+  <div id="aimInfo"></div>
+  <div id="flightInfo"></div>
 
-  <button class="pitch" id="pitchDown"><span>⬇️</span>Nase<br>runter</button>
-  <button class="pitch" id="pitchUp"><span>⬆️</span>Nase<br>hoch</button>
+  <button class="pitch" id="pitchDown"><span>⬇️</span>Nase<br>runter<small>HALTEN</small></button>
+  <button class="pitch" id="pitchUp"><span>⬆️</span>Nase<br>hoch<small>HALTEN</small></button>
 
   <!-- Level-Karte -->
   <div class="overlay" id="mapOverlay">
@@ -150,8 +197,9 @@
       <button class="close" data-close="helpOverlay">✕</button>
       <h2>✈️ So geht's</h2>
       <div class="howto">
-        <p><b>Werfen:</b> Finger auf den Bildschirm, <b>zurückziehen</b> (links/runter) und loslassen. Je weiter du ziehst, desto mehr Kraft. Die Punkte zeigen die Flugbahn.</p>
-        <p><b>Steuern:</b> Im Flug mit <b>Nase hoch ⬆️</b> steigen (bremst aber!) und <b>Nase runter ⬇️</b> Tempo holen. Zu steil hoch = Strömungsabriss, der Flieger kippt ab.</p>
+        <p><b>1 · Zurückziehen:</b> Finger auf den Bildschirm und wie eine Schleuder <b>links/runter ziehen</b>. Je weiter du ziehst, desto mehr Kraft. Die Punkte zeigen die Flugbahn.</p>
+        <p><b>2 · Loslassen:</b> Finger loslassen = werfen.</p>
+        <p><b>3 · Steuern – Knopf gedrückt HALTEN:</b> <b>Nase hoch ⬆️ halten</b> = der Flieger steigt sichtbar, wird dabei aber langsamer. <b>Nase runter ⬇️ halten</b> = er taucht ab und wird schneller. Je länger du hältst, desto stärker die Wirkung – unten in der Mitte siehst du Nasen-Winkel und Stärke. Zu lange hoch halten = Strömungsabriss, der Flieger kippt ab. Kurz halten, loslassen, gleiten lassen!</p>
         <p><b>Aufwind 🌡️:</b> In den schimmernden Säulen trägt dich warme Luft nach oben.</p>
         <p><b>Ventilatoren 🌀:</b> Blasen dich weiter – oder entgegen, je nach Richtung des Luftstroms.</p>
         <p><b>Münzen 🪙 &amp; Ringe ⭕:</b> Einsammeln für Sterne und die Werkstatt. Durch einen Ring gibt es Extra-Münzen.</p>
@@ -235,6 +283,14 @@ var plane = null;
 var cam = { x:-14, y:-2 };
 var aim = null;              // {sx,sy,cx,cy}
 var pitchInput = 0;          // -1 runter, +1 hoch
+var pitchHold = 0, lastPitchInput = 0; // Haltezeit: länger halten = stärker steuern
+function holdFactor(){ return 1 + clamp(pitchHold/0.9, 0, 1) * 0.6; }
+function aimHelpHTML(){
+  return '<div class="steps">' +
+    '<div class="step"><b>1</b>Zurückziehen<small>links/runter, wie eine Schleuder</small></div>' +
+    '<div class="step"><b>2</b>Loslassen<small>= werfen!</small></div>' +
+    '<div class="step"><b>3</b>Nase ⬆️⬇️ HALTEN<small>im Flug steuern, länger = stärker</small></div></div>';
+}
 var flight = null;           // {coins, rings, banked, t}
 var particles = [], floaters = [];
 var timeNow = 0, landTimer = 0, toastTimer = 0;
@@ -305,7 +361,7 @@ function genLevel(){
 function todayStr(){ var d = new Date(); return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate(); }
 
 function resetFlight(){
-  state = "aim"; aim = null; pitchInput = 0;
+  state = "aim"; aim = null; pitchInput = 0; pitchHold = 0; lastPitchInput = 0;
   plane = { x:0, y:14.5, vx:0, vy:0, pitch:0.12, spin:0 };
   flight = { coins:0, rings:0, banked:false, t:0, maxX:0 };
   particles = []; floaters = [];
@@ -313,7 +369,7 @@ function resetFlight(){
   if (lvl) lvl.rings.forEach(function(r){ r.got=false; });
   cam.x = -16; cam.y = -2;
   document.body.classList.remove("flying");
-  document.getElementById("aimInfo").innerHTML = "👆 Ziehen &amp; loslassen<small>zurückziehen = Winkel + Kraft, wie eine Schleuder</small>";
+  document.getElementById("aimInfo").innerHTML = aimHelpHTML();
   updateStatus();
 }
 
@@ -327,21 +383,37 @@ function windNow(){
 function stepPhysics(p, dt, collect){
   var speed = Math.hypot(p.vx, p.vy);
   var velAng = Math.atan2(p.vy, p.vx);
-  // Nase folgt Flugrichtung + Steuerung; bei wenig Tempo kippt sie ab (Stall)
-  var wantPitch = velAng + (collect ? pitchInput*0.38 : 0);
-  if (speed < 7) wantPitch = Math.min(wantPitch, -0.55);
-  p.pitch += clamp(wantPitch - p.pitch, -2.6*dt, 2.6*dt);
+  // Nase folgt Flugrichtung + Steuerung; bei wenig Tempo kippt sie ab (Stall).
+  // Großer, schneller Nasen-Ausschlag, damit man die Steuerung sofort sieht.
+  var wantPitch = velAng + (collect ? pitchInput*0.45 : 0);
+  if (speed < 5.5) wantPitch = Math.min(wantPitch, -0.55);
+  p.pitch += clamp(wantPitch - p.pitch, -6*dt, 6*dt);
   var aoa = p.pitch - velAng; // Anstellwinkel
   var g = 9.8 * (1 - up("paper")*0.055);
   var liftK = 0.024 * (1 + up("wing")*0.14);
-  var lift = Math.min(g*1.25, liftK * speed * speed) * clamp(1 + aoa*1.5, 0.15, 1.7);
+  var lift = Math.min(g*1.25, liftK * speed * speed) * clamp(1 + aoa*1.1, 0.2, 1.6);
   if (speed < 6) lift *= speed/6;
-  var dragK = 0.005 + Math.abs(aoa)*0.035 + (pitchInput!==0 && collect ? 0.004 : 0);
+  var dragK = 0.0045 + Math.abs(aoa)*0.010;
   var wind = windNow();
   var rvx = p.vx - wind, rvy = p.vy;
   var rs = Math.hypot(rvx, rvy);
   var ax = -dragK * rs * rvx;
   var ay = -g + lift - dragK * rs * rvy;
+  // Steuern: Kraft quer zur Flugrichtung dreht die Bahn sichtbar nach oben/unten.
+  // Länger halten = stärker (holdFactor), braucht aber Fahrtwind (airflow).
+  // Hoch kostet Tempo, runter bringt Tempo – so kann man nicht endlos steigen.
+  if (collect && pitchInput !== 0 && speed > 3) {
+    var holdF = holdFactor();
+    var airflow = clamp(speed/15, 0.3, 1.1);
+    var steer = pitchInput * 8.5 * holdF * airflow;
+    if (pitchInput > 0) steer *= clamp((1.0 - velAng)/0.45, 0, 1);   // nicht über ~57° hinaus
+    else steer *= clamp((velAng + 1.05)/0.45, 0, 1);                  // nicht steiler als ~-60°
+    ax += (-p.vy/speed) * steer;
+    ay += ( p.vx/speed) * steer;
+    var trade = pitchInput > 0 ? -1.9*holdF : 1.8*holdF;
+    ax += (p.vx/speed) * trade;
+    ay += (p.vy/speed) * trade;
+  }
   // Aufwind
   for (var i=0;i<lvl.thermals.length;i++){
     var th = lvl.thermals[i];
@@ -503,6 +575,10 @@ function resize(){
   canvas.width = Math.round(W*DPR); canvas.height = Math.round(H*DPR);
 }
 window.addEventListener("resize", resize);
+window.addEventListener("orientationchange", function(){
+  resize(); setTimeout(resize, 120); setTimeout(resize, 400);
+});
+if (window.visualViewport) window.visualViewport.addEventListener("resize", resize);
 function scale(){ var viewW = clamp(W/7.2, 44, 88); return Math.max(W/viewW, H/64); }
 function sx(x){ return (x - cam.x) * scale(); }
 function sy(y){ return H - (y - cam.y) * scale(); }
@@ -734,6 +810,9 @@ function loop(now){
   timeNow += dt;
   if (state === "fly"){
     flight.t += dt;
+    if (pitchInput !== 0 && pitchInput === lastPitchInput) pitchHold += dt;
+    else pitchHold = 0;
+    lastPitchInput = pitchInput;
     var steps = 3, sdt = dt/steps;
     for (var i=0;i<steps;i++) stepPhysics(plane, sdt, true);
     flight.maxX = Math.max(flight.maxX, plane.x);
@@ -768,6 +847,14 @@ function loop(now){
       land(null);
     }
     updateStatus();
+    // Winkel-Anzeige: Nasenwinkel, Tempo und Halte-Stärke
+    var noseDeg = Math.round(plane.pitch*180/Math.PI);
+    var spd = Math.round(Math.hypot(plane.vx, plane.vy));
+    var bars = pitchInput === 0 ? "○○○" : (pitchHold < 0.3 ? "●○○" : (pitchHold < 0.65 ? "●●○" : "●●●"));
+    $("flightInfo").innerHTML =
+      (pitchInput > 0 ? "⬆️ Nase hoch " : pitchInput < 0 ? "⬇️ Nase runter " : "✈️ Nase ") +
+      (noseDeg > 0 ? "+" : "") + noseDeg + "°" +
+      "<small>" + spd + " m/s · " + (pitchInput === 0 ? "⬆️⬇️ halten" : "Stärke " + bars) + "</small>";
   } else if (state === "landed"){
     landTimer -= dt;
     if (landTimer <= 0 && !$("resultOverlay").classList.contains("open")) showResult();
@@ -818,7 +905,7 @@ function endAim(e){
   if (!aim || state !== "aim") return;
   var a = aim; aim = null;
   if (a.power > 0.09) throwPlane(a.vx, a.vy);
-  else { plane.pitch = 0.12; $("aimInfo").innerHTML = "👆 Weiter zurückziehen!<small>zurückziehen = Winkel + Kraft, wie eine Schleuder</small>"; }
+  else { plane.pitch = 0.12; $("aimInfo").innerHTML = "👆 Weiter zurückziehen!<small>1 · weiter links/runter ziehen &nbsp; 2 · loslassen = werfen</small>"; }
 }
 canvas.addEventListener("pointerup", endAim);
 canvas.addEventListener("pointercancel", function(){ aim = null; });
@@ -827,12 +914,18 @@ canvas.addEventListener("contextmenu", function(e){ e.preventDefault(); });
 /* Nase hoch/runter */
 function bindPitch(id, val){
   var el = $(id);
-  function on(e){ e.preventDefault(); pitchInput = val; el.classList.add("on"); }
+  function on(e){
+    e.preventDefault();
+    pitchInput = val; pitchHold = 0; lastPitchInput = val;
+    el.classList.add("on");
+    // Finger darf leicht verrutschen, ohne dass die Steuerung abbricht:
+    try { el.setPointerCapture(e.pointerId); } catch(err) {}
+  }
   function off(e){ if (pitchInput === val) pitchInput = 0; el.classList.remove("on"); }
   el.addEventListener("pointerdown", on);
   el.addEventListener("pointerup", off);
-  el.addEventListener("pointerleave", off);
   el.addEventListener("pointercancel", off);
+  el.addEventListener("contextmenu", function(e){ e.preventDefault(); });
 }
 bindPitch("pitchUp", 1); bindPitch("pitchDown", -1);
 window.addEventListener("keydown", function(e){
