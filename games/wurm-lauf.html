@@ -538,7 +538,7 @@ function enemyJumping(e){
 function enemyLane(e){
   var base=e.type==="boss"||e.type==="horde"?0:(e.x||0);
   if(!enemyJumping(e)||state==="menu")return base;
-  var amp=e.type==="boss"?0.42:e.type==="horde"?0.30:0.34;
+  var amp=e.bridgeMid?0.15:e.type==="boss"?0.42:e.type==="horde"?0.30:0.34;
   var freq=e.type==="boss"?(battle&&battle.phase>=3?2.6:1.9):2.3;
   return Math.max(-0.72,Math.min(0.72,base+Math.sin(time*freq+(e.jumpPhase||0))*amp));
 }
@@ -772,8 +772,10 @@ function buildLevel(){
 
 
 /* ---------- 🌉 Brücken-Modus (wie auf dem Bild) ----------
-   Lange schmale Steinbrücke: links viele blaue +1-Tore (je ein neuer Wurm),
-   rechts gelbe +33-Tore hinter Barrieren, rote Gegner in der Mitte,
+   Breite Steinbrücke mit drei Spuren: links viele blaue +1-Tore (je ein
+   neuer Wurm), rechts gelbe +33-Tore hinter Barrieren, und in der Mitte
+   kommen KONTINUERLICH rote Gegner (alle 48 Einheiten eine neue Gruppe,
+   kleinere Würmer, damit alles auf die breitere Bahn passt),
    Karten-Wahl (+261 Kämpfer oder Waffe) und Waffen-Barrieren links/rechts:
    zerstören + durchlaufen schaltet die starke Waffe frei. Am Ende: 700er-Boss.
    Start immer mit 💧 Stufe 1, damit sich die Waffen-Barrieren lohnen. */
@@ -808,12 +810,10 @@ function buildBridgeLevel(){
   }
   var i;
   for(i=0;i<10;i++)pair(90+i*55);                 /* +1 links / +33 rechts, immer wieder */
-  mid(227,80);mid(392,120);mid(557,155);          /* rote Gegner in der Mitte */
   weaponPair(665,1,2,50,85);                      /* 💦 Stufe 2 links / 🌊 Stufe 3 rechts */
   var horde={type:"horde",z:775,done:false,jumpPhase:rnd()*6.28};
   enemySetup(horde,Math.round(240*df));events.push(horde);
   for(i=0;i<8;i++)pair(865+i*55);
-  mid(1005,170);mid(1170,210);
   var cardEv={type:"card",z:1335,done:false,
     left:{kind:"weapon"},
     right:{kind:"fighters",value:Math.round(261*d.gate*(1+(level-1)*0.08))}};
@@ -821,10 +821,15 @@ function buildBridgeLevel(){
   events.push(cardEv);                            /* Karten-Wahl wie auf dem Bild */
   weaponPair(1435,3,4,320,500);                   /* ❄️ Stufe 4 links / ⚡ Stufe 5 rechts */
   pair(1525);pair(1580);
+  /* 🔴 Gegner-Strom: von Anfang bis kurz vor den Boss kommt in der Mitte
+     immer die nächste rote Gruppe (Abstand 48 < Sicht-/Spritzweite, also
+     ist immer schon die nächste zu sehen). Leben wachsen langsam mit der
+     Strecke; jede Gruppe ist dafür kleiner als früher die Einzel-Horden. */
+  for(var mz=114;mz<1630;mz+=48){if(mz>755&&mz<820)continue; /* Horde-Kampf füllt die Mitte */mid(mz,24+mz*0.04);}
   var boss={type:"boss",z:1680,done:false,jumpPhase:rnd()*6.28};
   enemySetup(boss,Math.round(700*df));events.push(boss);   /* ❤️ 700 wie auf dem Bild */
   TRACK_END=boss.z;
-  [[180,-0.5,"shield"],[470,0.5,"heal"],[905,-0.5,"grenade"],[1215,0.5,"bucket"],[1490,-0.5,"star"]]
+  [[180,-0.62,"shield"],[470,0.62,"heal"],[905,-0.62,"grenade"],[1215,0.62,"bucket"],[1490,-0.62,"star"]]
     .forEach(function(s){events.push({type:"power",z:s[0],x:s[1],kind:s[2],done:false});});
   events.sort(function(a,b){return a.z-b.z;});
   updateHUD();
@@ -833,7 +838,7 @@ function bridgeBarrierSide(e,side){return side<0?e.left:e.right;}
 function destroyBridgeBarrier(e,sideName){
   var o=e[sideName];o.destroyed=true;o.hp=0;
   if(e.weaponPair){var other=sideName==="left"?"right":"left";e[other].locked=true;}
-  var p=project(Math.max(0,e.z-playerZ),sideName==="left"?-0.5:0.5);
+  var p=project(Math.max(0,e.z-playerZ),sideName==="left"?-0.62:0.62);
   spawnDroplets(p.x,p.y-70,30,"#38bdf8");
   for(var i=0;i<16;i++)particles.push({x:p.x+(Math.random()-0.5)*90,y:p.y-60+(Math.random()-0.5)*50,
     vx:(Math.random()-0.5)*260,vy:-40-Math.random()*180,r:2.5+Math.random()*4,t:0,life:0.7,color:i%2?"#a16207":"#78716c",confetti:true});
@@ -856,15 +861,16 @@ function damageBridgeBarrier(dt){
   if(!best)return null;
   var sideName=null,mult=0;
   if(aim.active){
+    if(Math.abs(aim.x-W/2)<roadHalfAtY(aim.y)*0.30)return null;   /* zielt auf die Mitte-Gegner */
     sideName=aim.x<W/2?"left":"right";
     var o0=best[sideName];
     if(o0.open||o0.destroyed||o0.locked)return null;
-    var c=project(bestZ,sideName==="left"?-0.5:0.5);
+    var c=project(bestZ,sideName==="left"?-0.62:0.62);
     var dx=aim.x-c.x,dy=aim.y-(c.y-80*c.s);
-    if(Math.sqrt(dx*dx+dy*dy)>Math.max(70,190*c.s))return null;  /* zielt woanders hin (Mitte-Gegner) */
+    if(Math.sqrt(dx*dx+dy*dy)>Math.max(56,160*c.s))return null;  /* zielt woanders hin */
     mult=aimQuality().mult;
   }else{
-    if(Math.abs(playerX)<0.18)return null;                        /* Mitte = keine Barriere */
+    if(Math.abs(playerX)<0.30)return null;                        /* Mitte = Gegner-Spur, keine Barriere */
     sideName=playerX<0?"left":"right";
     var o1=best[sideName];
     if(o1.open||o1.destroyed||o1.locked)return null;
@@ -875,13 +881,13 @@ function damageBridgeBarrier(dt){
   o.hp-=rate*dt;
   if(Math.random()<0.6)splash(0.035);
   if(o.hp<=0)destroyBridgeBarrier(best,sideName);
-  var p=project(bestZ,sideName==="left"?-0.5:0.5);
+  var p=project(bestZ,sideName==="left"?-0.62:0.62);
   return {x:p.x,y:p.y-80*p.s,r:Math.max(46,120*p.s),event:best,side:sideName};
 }
 function applyBridgeBarrier(e){
   var c=troopCenter();
-  if(Math.abs(playerX)<=0.20){
-    floatText(c.x,c.y-115,"Mitte: nichts gesammelt","#e2e8f0");updateHUD();return;
+  if(Math.abs(playerX)<=0.30){
+    floatText(c.x,c.y-115,"Mitte: Gegner-Spur!","#fecaca");updateHUD();return;
   }
   var sideName=playerX<0?"left":"right",o=e[sideName];
   if(o.kind==="plus"){
@@ -927,8 +933,8 @@ function crashBridgeBarrier(msg){
 function drawBridgeBarrier(e,zRel){
   var p=project(zRel,0),ph=Math.max(24,215*p.s);
   var result={event:e};
-  [["left",-0.5],["right",0.5]].forEach(function(pair){
-    var o=e[pair[0]],cx=W/2+pair[1]*p.half,gw=p.half*0.92;
+  [["left",-0.62],["right",0.62]].forEach(function(pair){
+    var o=e[pair[0]],cx=W/2+pair[1]*p.half,gw=p.half*0.68;
     var cy=p.y-ph/2;
     result[pair[0]]={x:cx,y:cy,r:Math.max(46,120*p.s),event:e,side:pair[0]};
     ctx.save();
@@ -940,7 +946,7 @@ function drawBridgeBarrier(e,zRel){
       ctx.fillStyle="rgba(255,255,255,.22)";
       for(var i=1;i<4;i++)ctx.fillRect(cx-gw/2+4,p.y-ph*i/4,gw-8,Math.max(1.5,4*p.s));
       ctx.fillStyle=big?"#713f12":"#fff";ctx.textAlign="center";ctx.textBaseline="middle";
-      ctx.font="700 "+Math.max(15,72*p.s)+"px Fredoka, Nunito, sans-serif";
+      ctx.font="700 "+Math.max(14,60*p.s)+"px Fredoka, Nunito, sans-serif";
       ctx.shadowColor="rgba(0,0,0,.35)";ctx.shadowBlur=4;ctx.shadowOffsetY=2;
       ctx.fillText("+"+o.value,cx,p.y-ph*0.60);
       ctx.shadowBlur=0;
@@ -952,9 +958,9 @@ function drawBridgeBarrier(e,zRel){
       ctx.shadowColor="rgba(0,0,0,.35)";ctx.shadowBlur=10*p.s;ctx.shadowOffsetY=5*p.s;
       roundRect(cx-gw/2,p.y-ph,gw,ph,Math.max(5,18*p.s));ctx.fill();ctx.stroke();
       ctx.shadowColor="transparent";
-      drawWorm(cx,p.y-ph*0.66,Math.max(17,92*p.s),"#4ade80",{pistol:w.color,weaponTier:o.tier,lookUp:true});
+      drawWorm(cx,p.y-ph*0.66,Math.max(14,68*p.s),"#4ade80",{pistol:w.color,weaponTier:o.tier,lookUp:true});
       ctx.fillStyle="#14532d";ctx.textAlign="center";ctx.textBaseline="middle";
-      ctx.font="700 "+Math.max(11,34*p.s)+"px Fredoka, Nunito, sans-serif";
+      ctx.font="700 "+Math.max(10,29*p.s)+"px Fredoka, Nunito, sans-serif";
       ctx.fillText(w.icon+" "+w.name,cx,p.y-ph*0.30,gw*0.95);
       ctx.font="900 "+Math.max(8,21*p.s)+"px Nunito, sans-serif";ctx.fillStyle="#475569";
       ctx.fillText("Stufe "+(o.tier+1)+"/5 "+weaponStars(o.tier)+" · Kraft ×"+fmtX(w.power),cx,p.y-ph*0.16,gw*0.95);
@@ -991,7 +997,7 @@ function drawBridgeBarrier(e,zRel){
       ctx.textAlign="center";ctx.textBaseline="middle";
       if(o.kind==="plus"){
         ctx.fillStyle=o.value>=33?"#713f12":"#fff";
-        ctx.font="700 "+Math.max(15,72*p.s)+"px Fredoka, Nunito, sans-serif";
+        ctx.font="700 "+Math.max(14,60*p.s)+"px Fredoka, Nunito, sans-serif";
         ctx.shadowColor="rgba(255,255,255,.65)";ctx.shadowBlur=6;
         ctx.fillText("+"+o.value,cx,p.y-ph*0.60);
         ctx.shadowBlur=0;
@@ -1002,7 +1008,7 @@ function drawBridgeBarrier(e,zRel){
         ctx.fillStyle="rgba(255,253,244,.92)";
         roundRect(cx-gw*0.46,p.y-ph*0.97,gw*0.92,ph*0.30,Math.max(4,12*p.s));ctx.fill();
         ctx.fillStyle="#14532d";
-        ctx.font="700 "+Math.max(11,34*p.s)+"px Fredoka, Nunito, sans-serif";
+        ctx.font="700 "+Math.max(10,29*p.s)+"px Fredoka, Nunito, sans-serif";
         ctx.fillText(w2.icon+" "+w2.name,cx,p.y-ph*0.86,gw*0.9);
         ctx.font="900 "+Math.max(8,21*p.s)+"px Nunito, sans-serif";ctx.fillStyle="#475569";
         ctx.fillText("Stufe "+(o.tier+1)+"/5 · Kraft ×"+fmtX(w2.power),cx,p.y-ph*0.72,gw*0.9);
@@ -1133,12 +1139,12 @@ function playerScreenY(){return H*0.80;}
 function project(zRel,laneX){
   var s=16/(16+Math.max(0,zRel));                 // 1 = bei der Truppe, klein = fern
   var y=horizonY()+(playerScreenY()-horizonY())*Math.pow(s,0.92);
-  var half=W*0.47*(bridgeMode?0.66:1)*Math.pow(s,0.72);
+  var half=W*0.47*(bridgeMode?0.94:1)*Math.pow(s,0.72);
   return {x:W/2+(laneX||0)*half,y:y,s:s,half:half};
 }
 function roadHalfAtY(y){
   var t=(y-horizonY())/(playerScreenY()-horizonY());
-  return W*0.47*(bridgeMode?0.66:1)*Math.pow(Math.max(0,Math.min(1.15,t)),0.78);
+  return W*0.47*(bridgeMode?0.94:1)*Math.pow(Math.max(0,Math.min(1.15,t)),0.78);
 }
 
 /* ---------- Wurm zeichnen (eigene Grafik) ---------- */
@@ -1366,11 +1372,26 @@ function drawRoad(){
       ctx.beginPath();ctx.moveTo(sx,p.y);ctx.lineTo(sx,p.y+Math.max(3,26*p.s));ctx.stroke();
     }
   }
-  /* Mittellinie */
-  ctx.strokeStyle="rgba(255,255,255,.5)";ctx.lineWidth=3;ctx.setLineDash([16,20]);
-  ctx.lineDashOffset=playerZ*4;
-  ctx.beginPath();ctx.moveTo(W/2,horizonY());ctx.lineTo(W/2,H);ctx.stroke();ctx.setLineDash([]);
-  if(bridgeMode){ /* Stein-Brustwehr der schmalen Brücke */
+  if(bridgeMode){
+    /* 🔴 Mittelspur (Gegner) leicht rot + Spur-Linien links/rechts davon */
+    ctx.fillStyle="rgba(220,38,38,.10)";
+    ctx.beginPath();
+    ctx.moveTo(W/2-0.30*top.half,horizonY());ctx.lineTo(W/2+0.30*top.half,horizonY());
+    ctx.lineTo(W/2+0.30*bot.half,H);ctx.lineTo(W/2-0.30*bot.half,H);ctx.closePath();ctx.fill();
+    ctx.strokeStyle="rgba(255,255,255,.55)";ctx.lineWidth=3;ctx.setLineDash([16,20]);
+    ctx.lineDashOffset=playerZ*4;
+    [-0.30,0.30].forEach(function(lane){
+      ctx.beginPath();
+      ctx.moveTo(W/2+lane*top.half,horizonY());ctx.lineTo(W/2+lane*bot.half,H);ctx.stroke();
+    });
+    ctx.setLineDash([]);
+  }else{
+    /* Mittellinie */
+    ctx.strokeStyle="rgba(255,255,255,.5)";ctx.lineWidth=3;ctx.setLineDash([16,20]);
+    ctx.lineDashOffset=playerZ*4;
+    ctx.beginPath();ctx.moveTo(W/2,horizonY());ctx.lineTo(W/2,H);ctx.stroke();ctx.setLineDash([]);
+  }
+  if(bridgeMode){ /* Stein-Brustwehr der breiten Brücke */
     [-1,1].forEach(function(side){
       ctx.strokeStyle="#57534e";ctx.lineWidth=13;ctx.lineCap="round";
       ctx.beginPath();
@@ -1455,8 +1476,9 @@ function cardLabel(o){
   return{title:"+"+o.value,sub:"Kämpfer-Würmer"};
 }
 function drawCardPair(e,zRel){
-  var p=project(zRel,0),ch=Math.max(26,230*p.s),cw=Math.max(20,p.half*0.78);
-  [["left",-0.5],["right",0.5]].forEach(function(pair){
+  var p=project(zRel,0),ch=Math.max(26,(bridgeMode?200:230)*p.s),cw=Math.max(20,p.half*(bridgeMode?0.68:0.78));
+  var laneC=bridgeMode?0.62:0.5;
+  [["left",-laneC],["right",laneC]].forEach(function(pair){
     var o=e[pair[0]],cx=W/2+pair[1]*p.half,cy=p.y-ch*0.62+Math.sin(time*3+pair[1]*4)*4*p.s;
     ctx.save();
     ctx.fillStyle="#fffdf4";ctx.strokeStyle=o.kind==="weapon"?"#0284c7":"#16a34a";
@@ -1466,10 +1488,10 @@ function drawCardPair(e,zRel){
     ctx.shadowColor="transparent";
     if(o.kind==="weapon"){
       var nextW=Math.min(WEAPONS.length-1,weaponIdx+1);
-      drawWorm(cx,cy-ch*0.10,Math.max(16,86*p.s),"#4ade80",{pistol:WEAPONS[nextW].color,weaponTier:nextW,lookUp:true});
+      drawWorm(cx,cy-ch*0.10,Math.max(13,(bridgeMode?64:86)*p.s),"#4ade80",{pistol:WEAPONS[nextW].color,weaponTier:nextW,lookUp:true});
     }else{
-      drawWorm(cx-cw*0.16,cy-ch*0.06,Math.max(13,64*p.s),"#22c55e",{pistol:"#38bdf8"});
-      drawWorm(cx+cw*0.18,cy-ch*0.14,Math.max(13,64*p.s),"#86efac",{pistol:"#38bdf8"});
+      drawWorm(cx-cw*0.16,cy-ch*0.06,Math.max(11,(bridgeMode?48:64)*p.s),"#22c55e",{pistol:"#38bdf8"});
+      drawWorm(cx+cw*0.18,cy-ch*0.14,Math.max(11,(bridgeMode?48:64)*p.s),"#86efac",{pistol:"#38bdf8"});
     }
     var lab=cardLabel(o);
     ctx.fillStyle="#14532d";ctx.textAlign="center";ctx.textBaseline="middle";
@@ -1526,7 +1548,7 @@ function drawEnemyCrowd(e,zRel,isBoss){
   var hp=Math.ceil(totalHP(e)), worms=wormsAlive(e);
   var frozen=weaponIdx===3&&state==="battle";
   if(isBoss){
-    var bs=Math.max(40,190*p.s),shakeX=battle&&battle.target===e?(Math.random()-0.5)*6:0;
+    var bs=Math.max(34,(bridgeMode?150:190)*p.s),shakeX=battle&&battle.target===e?(Math.random()-0.5)*6:0;
     var minions=Math.min(14,Math.max(0,Math.round(worms/12)));
     crowdPositions(minions,p.x,p.y,bs*0.30,1.15).forEach(function(pos){
       drawWorm(pos.x,pos.y,bs*0.30,REDS[pos.i%REDS.length],{angry:true,helmet:"#64748b",frozen:frozen,bob:Math.sin(time*7+pos.i)*2*p.s});
@@ -1558,10 +1580,11 @@ function drawEnemyCrowd(e,zRel,isBoss){
     ctx.restore();
     return {x:p.x,y:p.y-bs*0.72,s:p.s,r:bs*0.72};
   }
-  var drawn=Math.min(worms,44);
-  var size=Math.max(9,(e.type==="scouts"?74:e.kind==="tank"?102:88)*p.s);
+  var drawn=Math.min(worms,e.bridgeMid?36:44);
+  var size=Math.max(8,(bridgeMode?(e.type==="scouts"?54:e.kind==="tank"?76:64)
+                             :(e.type==="scouts"?74:e.kind==="tank"?102:88))*p.s);
   var colsCap=Math.max(3,Math.round(Math.sqrt(drawn)*1.5));
-  size=Math.min(size,(W*(bridgeMode?0.64:0.94))/(colsCap*(e.type==="scouts"?0.95:1.02)));
+  size=Math.min(size,(W*(e.bridgeMid?0.36:bridgeMode?0.52:0.94))/(colsCap*(e.type==="scouts"?0.95:1.02)));
   var pos=crowdPositions(drawn,p.x,p.y,size,e.type==="scouts"?0.95:1.02);
   if(e.shieldF>0&&drawn>0){
     var cols=Math.max(3,Math.round(Math.sqrt(drawn)*1.5));
@@ -1579,10 +1602,10 @@ function drawEnemyCrowd(e,zRel,isBoss){
   if(hp>0){
     var topY=p.y-Math.ceil(drawn/Math.max(3,Math.round(Math.sqrt(drawn)*1.5)))*size*0.62-size*1.2;
     badge(p.x,topY,kindIcon(e)+" ❤️ "+fmt(hp)+(e.shieldF>0?" · 🛡️ "+fmt(Math.ceil(e.shieldF)):""),
-      "rgba(153,27,27,.94)","#fff",Math.max(13,31*p.s));
+      "rgba(153,27,27,.94)","#fff",Math.max(12,(bridgeMode?25:31)*p.s));
   }
   var cols2=Math.max(3,Math.round(Math.sqrt(drawn)*1.5));
-  return {x:p.x,y:p.y-Math.ceil(drawn/cols2)*size*0.31-size*0.35,s:p.s,r:Math.max(52,cols2*size*0.56)};
+  return {x:p.x,y:p.y-Math.ceil(drawn/cols2)*size*0.31-size*0.35,s:p.s,r:Math.max(e.bridgeMid?40:52,cols2*size*0.56)};
 }
 
 /* ---------- Truppe ---------- */
@@ -1593,15 +1616,16 @@ function troopCenter(){
 function drawTroop(){
   var c=troopCenter();
   var n=Math.max(0,Math.round(count));
-  var drawn=Math.min(n,52);
-  var base=bridgeMode?Math.max(20,Math.min(33,W*0.07)):Math.max(24,Math.min(40,W*0.085));
-  var cols=Math.max(3,Math.round(Math.sqrt(drawn)*1.7));
+  var drawn=Math.min(n,bridgeMode?72:52);
+  var base=bridgeMode?Math.max(15,Math.min(24,W*0.052)):Math.max(24,Math.min(40,W*0.085));
+  var cols=Math.max(3,Math.round(Math.sqrt(drawn)*(bridgeMode?1.9:1.7)));
+  if(bridgeMode)cols=Math.min(11,cols);
   var pos=[];
   for(var i=1;i<drawn;i++){
     var row=Math.floor((i-1)/cols),col=(i-1)%cols;
     var inRow=Math.min(cols,drawn-1-row*cols);
     pos.push({
-      x:c.x+(col-(inRow-1)/2)*base*0.78+(pseudo(i*5.3)-0.5)*6,
+      x:c.x+(col-(inRow-1)/2)*base*(bridgeMode?0.72:0.78)+(pseudo(i*5.3)-0.5)*6,
       y:c.y+base*0.55+row*base*0.52,
       i:i
     });
@@ -1612,9 +1636,9 @@ function drawTroop(){
   });
   if(n>0){
     var runL=state==="run"?Math.abs(Math.sin(time*11))*5:Math.sin(time*3)*2;
-    drawWorm(c.x,c.y,base*1.28,"#22c55e",{bob:-runL,pistol:WEAPONS[weaponIdx].color,weaponTier:weaponIdx,lookUp:true,antenna:"#fde68a"});
+    drawWorm(c.x,c.y,base*(bridgeMode?1.14:1.28),"#22c55e",{bob:-runL,pistol:WEAPONS[weaponIdx].color,weaponTier:weaponIdx,lookUp:true,antenna:"#fde68a"});
     /* Anzahl + Waffen-Stufe direkt über dem Anführer */
-    badge(c.x,c.y-base*1.85,"🪱 "+fmt(n)+" · "+WEAPONS[weaponIdx].icon+" Stufe "+(weaponIdx+1)+" "+weaponStars(weaponIdx),
+    badge(c.x,c.y-base*(bridgeMode?1.65:1.85),"🪱 "+fmt(n)+" · "+WEAPONS[weaponIdx].icon+" Stufe "+(weaponIdx+1)+" "+weaponStars(weaponIdx),
       "rgba(22,101,52,.95)","#fff",Math.max(15,base*0.54));
     if(shield){
       ctx.save();ctx.strokeStyle="rgba(56,189,248,.85)";ctx.lineWidth=4;
@@ -2011,12 +2035,20 @@ function updateRun(dt){
       if(splashTimer<=0){splash(0.04);splashTimer=0.2;}
       if(wormsAlive(e)<b){
         var p=project(zRel,e.x);
-        addFallen(p.x+(Math.random()-0.5)*90,p.y-8,26,REDS[Math.floor(Math.random()*REDS.length)]);
+        addFallen(p.x+(Math.random()-0.5)*90,p.y-8,e.bridgeMid?19:26,REDS[Math.floor(Math.random()*REDS.length)]);
         sfx("pop");
       }
       if(totalHP(e)<=0){
-        e.done=true;count+=3;addCombo(5);addCoins(5);
-        toast("🎯 Späher umgespritzt! +3 Würmer · 🪙 +5 · 🔥 Combo steigt",1300);sfx("good");updateHUD();
+        e.done=true;
+        if(e.bridgeMid){ /* Strom-Gruppe: kleine Belohnung, nächster kommt schon */
+          count+=1;addCombo(3);addCoins(2);
+          var mp=project(zRel,0);
+          floatText(mp.x,mp.y-90,"🎯 +1 🪱 · 🪙 +2","#bbf7d0");sfx("pop");
+        }else{
+          count+=3;addCombo(5);addCoins(5);
+          toast("🎯 Späher umgespritzt! +3 Würmer · 🪙 +5 · 🔥 Combo steigt",1300);sfx("good");
+        }
+        updateHUD();
       }
     }
     if(zRel<=0){
@@ -2031,8 +2063,8 @@ function updateRun(dt){
       }
       else if(e.type==="scouts"){
         e.done=true;
-        if(totalHP(e)>0&&Math.abs(playerX-enemyLane(e))<(e.bridgeMid?0.34:0.45)){
-          var hit=e.bridgeMid?Math.min(Math.ceil(wormsAlive(e)*0.35),Math.max(4,Math.round(count*0.22))):Math.ceil(wormsAlive(e)*0.7);
+        if(totalHP(e)>0&&Math.abs(playerX-enemyLane(e))<(e.bridgeMid?0.30:0.45)){
+          var hit=e.bridgeMid?Math.min(Math.ceil(wormsAlive(e)*0.25),Math.max(3,Math.round(count*0.10))):Math.ceil(wormsAlive(e)*0.7);
           if(shield){shield=false;toast("🛡️ Schild schützt vor dem Zusammenstoß!");sfx("power");}
           else{
             count=Math.max(1,count-hit);resetCombo();shake=0.4;sfx("bad");
@@ -2093,7 +2125,8 @@ function draw(){
 
   var barrierTarget=null;
   if(barrierDraw){
-    var bSide=aim.active?(aim.x<W/2?"left":"right"):(Math.abs(playerX)>=0.18?(playerX<0?"left":"right"):null);
+    var bSide=aim.active?(Math.abs(aim.x-W/2)<roadHalfAtY(aim.y)*0.30?null:(aim.x<W/2?"left":"right"))
+                        :(Math.abs(playerX)>=0.30?(playerX<0?"left":"right"):null);
     if(bSide){
       var bo=barrierDraw.event[bSide];
       if(!bo.open&&!bo.destroyed&&!bo.locked)barrierTarget=barrierDraw[bSide];
@@ -2213,7 +2246,7 @@ function menuHTML(){
   '<button class="modeBtn bridge'+(bridgeMode?' sel':'')+'" data-mode="bridge">🌉 Brücke<small>wie auf dem Bild: +1 / +33</small></button>'+
   '</div>'+
   (bridgeMode
-    ? '<p><b>🌉 Brücken-Modus:</b> Lange schmale Brücke! Links <b>+1</b> neue Würmer, rechts <b>+33</b> hinter Barrieren – mit 💦 Wasserstrahl zerstören und durchlaufen. <b>Rote Gegner in der Mitte</b> umspritzen oder ausweichen, <b>Karten-Wahl +261</b>, Waffen-Barrieren links/rechts schalten <b>starke Waffen</b> frei (Start: 💧 Stufe 1). Am Ende wartet der <b>❤️ 700-Boss</b>!</p>'
+    ? '<p><b>🌉 Brücken-Modus:</b> Breite Brücke, drei Spuren! Links <b>+1</b> neue Würmer, rechts <b>+33</b> hinter Barrieren – mit 💦 Wasserstrahl zerstören und durchlaufen. <b>In der Mitte kommen ständig neue rote Gegner</b> – umspritzen oder auf die Seitenspuren ausweichen, <b>Karten-Wahl +261</b>, Waffen-Barrieren links/rechts schalten <b>starke Waffen</b> frei (Start: 💧 Stufe 1). Am Ende wartet der <b>❤️ 700-Boss</b>!</p>'
     : '<p>Sammle Würmer, spritze die Horde um, besiege den <b>Boss</b>! Fortschritt wird <b>gespeichert</b>.</p>')+
   '<div class="diffGrid">'+diffBtns+'</div>'+
   '<p id="diffDesc">'+diff().desc+'</p>'+
@@ -2234,7 +2267,7 @@ function menuHTML(){
   '<div><span class="ic">🪣</span><span><b>Items rechts werfen:</b> 💣 Granate −16 % Gegner-Leben (Fläche), 🪣 Eimer −26 % und Gegner rutschen 3 s. Nachschub als Power-up oder im 🛒 Shop. Tasten 1/2.</span></div>'+
   '<div><span class="ic">🪙</span><span><b>Münzen verdienen:</b> Gegner umspritzten, Horde und Boss besiegen, 📅 Tages-Level mit +100 Bonus. Ausgeben im Shop für Waffen-Upgrades, Granaten und Eimer.</span></div>'+
   '<div><span class="ic">⭐</span><span><b>Sterne:</b> Je mehr Würmer nach dem Boss übrig sind, desto mehr Sterne (bis ⭐⭐⭐) – gespeichert je Schwierigkeit auf der 🗺️ Level-Karte.</span></div>'+
-  '<div><span class="ic">🌉</span><span><b>Brücken-Modus (oben wählen):</b> links viele <b>+1</b>-Tore (je ein neuer Wurm), rechts <b>+33</b> hinter Holz-Barrieren. Barriere mit dem 💦 Wasserstrahl zerstören (oben halten und zielen, oder auf der Spur davor laufen), dann durchlaufen. <b>Mitte = rote Gegner</b> – umspritzen oder seitlich ausweichen. <b>Waffen-Barrieren links/rechts:</b> zerstören + durchlaufen schaltet die starke Waffe frei (💦/🌊, später ❄️/⚡ – rechts stärker, aber härtere Barriere). Dazu Karten-Wahl mit <b>+261 Kämpfern</b> und am Ende der <b>❤️ 700-Boss</b>. Start immer mit 💧 Stufe 1.</span></div>'+
+  '<div><span class="ic">🌉</span><span><b>Brücken-Modus (oben wählen):</b> links viele <b>+1</b>-Tore (je ein neuer Wurm), rechts <b>+33</b> hinter Holz-Barrieren. Barriere mit dem 💦 Wasserstrahl zerstören (oben halten und zielen, oder auf der Spur davor laufen), dann durchlaufen. <b>Mitte = ständig rote Gegner</b> – umspritzen oder seitlich auf die +1-/+33-Spuren ausweichen. <b>Waffen-Barrieren links/rechts:</b> zerstören + durchlaufen schaltet die starke Waffe frei (💦/🌊, später ❄️/⚡ – rechts stärker, aber härtere Barriere). Dazu Karten-Wahl mit <b>+261 Kämpfern</b> und am Ende der <b>❤️ 700-Boss</b>. Start immer mit 💧 Stufe 1.</span></div>'+
   '<div><span class="ic">🧲</span><span><b>Power-ups:</b> 🧲 Magnet · ⏳ Zeitlupe · 💣/🪣 Items · 💚 Heilung · 🔫 Doppelschuss · ⭐ Plus-Tor doppelt · 🛡️ Schild.</span></div>'+
   '</div></details>';
 }
@@ -2386,7 +2419,7 @@ function startLevel(){
   el.hint.textContent=bridgeMode?"👆 Wischen · oben halten = 💦 zielen"
                                 :"👆 Unten wischen = laufen · oben halten = 🎯 zielen";
   toast(isDaily?('📅 Tages-Level '+level+(dailyDone()?' · ✅ Bonus geholt':' · +100 🪙 Bonus!'))
-               :bridgeMode?('🌉 Brücke Level '+level+' · links +1 · rechts +33-Barriere 💦 zerstören · Mitte = rote Gegner!')
+               :bridgeMode?('🌉 Brücke Level '+level+' · links +1 · rechts +33-Barriere 💦 zerstören · Mitte = ständig rote Gegner!')
                :('🏃 Level '+level+' · '+diff().icon+' '+diff().name+' · Tempo ×'+fmtX(runSpeed()/19)),bridgeMode?3000:2000);
   updateHUD();
 }
@@ -2465,7 +2498,7 @@ document.getElementById("helpBtn").addEventListener("click",function(){
     '<div><span class="ic">🪖</span><span><b>Gegner:</b> 🪖 Helm = mehr ❤️, 🛡️ Schild-Blase muss erst weg, 🦾 Panzer = sehr zäh. <b>Boss-Phase 2/3</b> bei 66 %/33 % Leben: springt, schießt schneller, Phase 3 dreifach + neue Blase. Auf ☠️ Extrem springen alle Gegner und es gibt nur 2 Power-ups.</span></div>'+
     '<div><span class="ic">🧲</span><span><b>Power-ups:</b> 🧲 Magnet (zieht 2 Power-ups heran), ⏳ Zeitlupe 6 s, 💣 Granate +1, 🪣 Eimer +1, 💚 Heilung +18 %, 🔫 Doppelschuss, ⭐ Plus-Tor doppelt.</span></div>'+
     '<div><span class="ic">🔥</span><span><b>Schwierigkeit</b> 🐢 Leicht · 🪱 Mittel · 🔥 Schwer · ☠️ Extrem: Tempo, Tor-Ausbeute, Gegner-Leben und Power-up-Anzahl ändern sich. Jedes Level wird zusätzlich schneller und härter – ändern geht im Menü nach Sieg/Niederlage.</span></div>'+
-    '<div><span class="ic">🌉</span><span><b>Brücken-Modus</b> (im Menü oben wählen, wie auf dem Bild): lange schmale Steinbrücke, links viele blaue <b>+1</b>-Tore (je ein neuer Wurm), rechts gelbe <b>+33</b>-Tore hinter Holz-Barrieren, <b>rote Gegner in der Mitte</b>, Karten-Wahl mit <b>+261 Kämpfern</b> und am Ende der <b>❤️ 700-Boss</b>. <b>Barrieren zerstören:</b> Finger oben halten und den 💦 Wasserstrahl auf die Barriere zielen (Mitte = am meisten Schaden) oder auf ihrer Spur davor laufen – dann durch die zerstörte Barriere laufen. Steht sie noch, gibt es einen Knall und Würmer gehen verloren. <b>Waffen-Barrieren links/rechts</b> schalten beim Zerstören + Durchlaufen starke Waffen frei: erst 💦 Stufe 2 links / 🌊 Stufe 3 rechts, später ❄️ Stufe 4 / ⚡ Stufe 5. Nur eine Seite geht! Start im Brücken-Modus immer mit 💧 Stufe 1, freigeschaltete Waffen bleiben gespeichert.</span></div>'+
+    '<div><span class="ic">🌉</span><span><b>Brücken-Modus</b> (im Menü oben wählen, wie auf dem Bild): breite Steinbrücke mit drei Spuren, links viele blaue <b>+1</b>-Tore (je ein neuer Wurm), rechts gelbe <b>+33</b>-Tore hinter Holz-Barrieren, <b>in der Mitte kommen ständig neue rote Gegner</b> (kleinere Würmer, dafür immer Nachschub), Karten-Wahl mit <b>+261 Kämpfern</b> und am Ende der <b>❤️ 700-Boss</b>. <b>Barrieren zerstören:</b> Finger oben halten und den 💦 Wasserstrahl auf die Barriere zielen (Mitte = am meisten Schaden) oder auf ihrer Spur davor laufen – dann durch die zerstörte Barriere laufen. Steht sie noch, gibt es einen Knall und Würmer gehen verloren. <b>Waffen-Barrieren links/rechts</b> schalten beim Zerstören + Durchlaufen starke Waffen frei: erst 💦 Stufe 2 links / 🌊 Stufe 3 rechts, später ❄️ Stufe 4 / ⚡ Stufe 5. Nur eine Seite geht! Start im Brücken-Modus immer mit 💧 Stufe 1, freigeschaltete Waffen bleiben gespeichert.</span></div>'+
     '<div><span class="ic">🗺️</span><span><b>Fortschritt wird gespeichert:</b> 🗺️ Level-Karte mit ⭐ Sternen und freigeschalteten Leveln, 🏆 Rekord je Schwierigkeit, 📅 Tages-Level (jeden Tag neue Strecke, +100 🪙 Bonus), 🏅 Erfolge und 🛒 Münz-Shop (Waffen-Upgrade wird behalten, 💣 Granaten und 🪣 Eimer nachkaufen) – alles im Menü.</span></div>'+
     "</div>"+
     '<button class="bigBtn" id="closeHelp">▶ Weiter spielen</button>');
