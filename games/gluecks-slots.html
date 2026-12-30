@@ -98,6 +98,18 @@
   #soundBtn.muted .waves{ opacity:0; }
   #soundBtn.muted .slash{ opacity:1; }
   #soundBtn.muted .speaker-body{ opacity:.55; }
+  /* Bildschirm-an-Schalter (Wake Lock): an = goldene Sonne, aus = durchgestrichen */
+  #wakeBtn .rays{ opacity:1; transition:opacity .15s ease; }
+  #wakeBtn .slash{ opacity:0; transition:opacity .15s ease; }
+  #wakeBtn.on{
+    background:linear-gradient(180deg,#ffd95e,var(--gold2));
+    border-color:var(--gold); color:#5b3200;
+    box-shadow:0 0 12px 2px rgba(255,201,51,.55);
+  }
+  #wakeBtn:not(.on){ opacity:.75; }
+  #wakeBtn:not(.on) .rays{ opacity:0; }
+  #wakeBtn:not(.on) .slash{ opacity:1; }
+  #wakeBtn:not(.on) .sun-body{ opacity:.55; }
   .chipicon{ width:19px; height:19px; vertical-align:-4px; margin-right:4px; }
 
   /* Jackpot */
@@ -438,6 +450,15 @@
       </div>
       <div class="xpbar" aria-hidden="true"><div class="xpfill" id="xpFill"></div></div>
     </div>
+    <button class="iconbtn on" id="wakeBtn" aria-label="Bildschirm bleibt an – antippen zum Ausschalten" aria-pressed="true" title="Bildschirm bleibt an">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <circle class="sun-body" cx="12" cy="12" r="4.2" fill="currentColor"/>
+        <g class="rays" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M18.7 5.3l-1.8 1.8M7.1 16.9l-1.8 1.8"/>
+        </g>
+        <line class="slash" x1="3.5" y1="3.5" x2="20.5" y2="20.5" stroke="#ff4d8d" stroke-width="2.6" stroke-linecap="round"/>
+      </svg>
+    </button>
     <button class="iconbtn" id="soundBtn" aria-label="Ton ausschalten" aria-pressed="true">
       <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <path class="speaker-body" d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z" fill="currentColor"/>
@@ -529,6 +550,7 @@
     <p id="jackpotRule"></p>
     <p id="wheelRule"></p>
     <p id="dailyRule"></p>
+    <p>☀️ Die <b>goldene Sonne</b> oben hält den <b>Bildschirm an</b>, solange du spielst – er geht nicht von allein aus. Antippen schaltet das aus (Sonne durchgestrichen), nochmal antippen wieder an.</p>
     <p>🪙 Alles nur Spielmünzen – <b>kein echtes Geld</b> und keine Werbung. Wenn die Münzen leer sind, gibt es gratis Nachschub.</p>
     <p id="versionText" style="text-align:center;opacity:.85"></p>
     <button class="bigclose" id="helpClose">Alles klar! 👍</button>
@@ -574,7 +596,7 @@
 (function(){
   "use strict";
 
-  var APP_VERSION = "v3";
+  var APP_VERSION = "v4";
 
   /* ---------- Single Source of Truth: Symbole, Regeln, Beträge ----------
      Genau diese sieben Symbole liegen auf den Walzen – und nur diese
@@ -642,10 +664,12 @@
     jackpot:    typeof saved.jackpot === "number" ? saved.jackpot : JACKPOT_SEED,
     lastDaily:  saved.lastDaily || "",
     sound:      saved.sound !== false,
+    wakeLock:   saved.wakeLock !== false,   // Bildschirm bleibt an (Standard: an)
     wheelCount: typeof saved.wheelCount === "number" ? saved.wheelCount : 0,
     freispiele: typeof saved.freispiele === "number" ? saved.freispiele : 0,
     mode:       saved.mode === "classic" ? "classic" : "modern"
   };
+  var wakeSupported = "wakeLock" in navigator;
   // Klassisch = nur mittlere Reihe (Index 1), ganzer Einsatz auf dieser Linie.
   // Modern = alle 5 Linien, Einsatz wird auf 5 Linien aufgeteilt.
   function isClassic(){ return state.mode === "classic"; }
@@ -772,6 +796,16 @@
     soundBtn.setAttribute("aria-pressed", state.sound ? "true" : "false");
     soundBtn.setAttribute("aria-label", state.sound ? "Ton ausschalten" : "Ton einschalten");
     soundBtn.title = state.sound ? "Ton an" : "Ton aus";
+    var wakeBtn = $("wakeBtn");
+    var wakeOn = state.wakeLock && wakeSupported;
+    wakeBtn.classList.toggle("on", wakeOn);
+    wakeBtn.setAttribute("aria-pressed", wakeOn ? "true" : "false");
+    wakeBtn.setAttribute("aria-label", !wakeSupported ?
+      "Bildschirm-an geht auf diesem Gerät leider nicht" :
+      (state.wakeLock ? "Bildschirm bleibt an – antippen zum Ausschalten" :
+                        "Bildschirm geht wie gewohnt aus – antippen, damit er an bleibt"));
+    wakeBtn.title = !wakeSupported ? "Bildschirm-an geht hier leider nicht" :
+      (state.wakeLock ? "Bildschirm bleibt an" : "Bildschirm geht aus");
 
     var dailyReady = state.lastDaily !== todayStr();
     dailyBtn.classList.toggle("done", !dailyReady);
@@ -1282,6 +1316,56 @@
     setMessage(state.sound ? "Ton ist an." : "Ton ist aus (durchgestrichener Lautsprecher).");
   });
 
+  /* ---------- Bildschirm an (Wake Lock) mit Schalter ---------- */
+  var wakeSentinel = null;
+  var wakeRequesting = false;
+  function ensureWakeLock(tellUser){
+    if (!state.wakeLock || !wakeSupported || wakeSentinel || wakeRequesting) return;
+    if (document.visibilityState !== "visible") return;
+    wakeRequesting = true;
+    navigator.wakeLock.request("screen").then(function(sentinel){
+      wakeRequesting = false;
+      wakeSentinel = sentinel;
+      sentinel.addEventListener("release", function(){
+        if (wakeSentinel === sentinel) wakeSentinel = null;
+      });
+      // Inzwischen ausgeschaltet? Dann gleich wieder loslassen.
+      if (!state.wakeLock) releaseWakeLock();
+    }).catch(function(){
+      wakeRequesting = false;
+      if (tellUser) setMessage("☀️ Bildschirm-an geht auf diesem Gerät leider nicht.");
+    });
+  }
+  function releaseWakeLock(){
+    if (!wakeSentinel) return;
+    var sentinel = wakeSentinel;
+    wakeSentinel = null;
+    try { sentinel.release(); } catch(e){}
+  }
+  $("wakeBtn").addEventListener("click", function(){
+    if (!wakeSupported){
+      setMessage("☀️ Bildschirm-an geht auf diesem Gerät leider nicht.");
+      sndClick();
+      return;
+    }
+    state.wakeLock = !state.wakeLock;
+    renderAll(false);
+    sndClick();
+    if (state.wakeLock){
+      ensureWakeLock(true);
+      setMessage("☀️ <b>Bildschirm bleibt an</b>, solange du spielst.");
+    } else {
+      releaseWakeLock();
+      setMessage("🌙 Bildschirm geht wieder wie gewohnt aus.");
+    }
+  });
+  // Das System lässt den Wake Lock los, wenn die App in den Hintergrund geht –
+  // beim Zurückkommen (und bei der ersten Berührung) neu anfordern.
+  document.addEventListener("visibilitychange", function(){
+    if (document.visibilityState === "visible") ensureWakeLock(false);
+  });
+  document.addEventListener("pointerdown", function(){ ensureWakeLock(false); });
+
   /* ---------- Moduswahl Klassisch / Modern ---------- */
   function setMode(mode){
     if (state.mode === mode) return;
@@ -1593,7 +1677,7 @@
   $("resetConfirm").addEventListener("click", function(){
     stopAuto();
     state = { coins:START_COINS, betIndex:2, level:1, xp:0, jackpot:JACKPOT_SEED,
-              lastDaily:"", sound:state.sound, wheelCount:0, freispiele:0, mode:state.mode };
+              lastDaily:"", sound:state.sound, wakeLock:state.wakeLock, wheelCount:0, freispiele:0, mode:state.mode };
     clearWins(); showStartGrid(); setBreakdown([]);
     winEl.textContent = "0";
     $("resetConfirmBox").classList.remove("show");
@@ -1623,6 +1707,7 @@
   buildPaytable();
   showStartGrid();
   renderAll(false);
+  ensureWakeLock(false);
   if (state.lastDaily !== todayStr()){
     setMessage("🪙 <b>Tages-Bonus</b> wartet unten!");
   } else if (state.wheelCount >= WHEEL_EVERY){
