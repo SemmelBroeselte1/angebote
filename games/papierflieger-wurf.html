@@ -181,6 +181,7 @@
       <div class="levelgrid" id="levelGrid"></div>
       <button class="bigbtn" id="dailyBtn2">📅 Tages-Level spielen</button>
       <button class="ghostbtn" id="helpBtn">❓ So geht's</button>
+      <button class="ghostbtn" id="idealBtn">〰️ Ideale Flugbahn: An</button>
       <button class="ghostbtn" id="reloadBtn">🔄 Neu laden (Cache löschen)</button>
       <p class="versionLine" id="versionLine"></p>
     </div>
@@ -217,10 +218,12 @@
         <p><b>3 · Steuern – Knopf gedrückt HALTEN:</b> <b>Nase hoch ⬆️ halten</b> = der Flieger steigt sichtbar, wird dabei aber langsamer. <b>Nase runter ⬇️ halten</b> = er taucht ab und wird schneller. Je länger du hältst, desto stärker die Wirkung – unten in der Mitte siehst du Nasen-Winkel und Stärke. Zu lange hoch halten = Strömungsabriss, der Flieger kippt ab. Kurz halten, loslassen, gleiten lassen!</p>
         <p><b>Aufwind 🌡️:</b> In den schimmernden Säulen trägt dich warme Luft nach oben.</p>
         <p><b>Ventilatoren 🌀:</b> Blasen dich weiter – oder entgegen, je nach Richtung des Luftstroms.</p>
-        <p><b>Münzen 🪙 &amp; Ringe ⭕:</b> Einsammeln für Sterne und die Werkstatt. Durch einen Ring gibt es Extra-Münzen.</p>
+        <p><b>Münzen 🪙 &amp; Ringe ⭕:</b> Sie liegen genau auf der <b>gestrichelten idealen Flugbahn</b> – also auf dem Flug, der am weitesten kommt: mit <b>100% Kraft</b> im Winkel der Linie werfen und <b>Nase hoch ⬆️ halten, sobald der Flieger sinkt</b>. Dann sammelst du alles ein, ohne Weite zu verlieren. Durch einen Ring gibt es Extra-Münzen.</p>
+        <p><b>Ideale Flugbahn 〰️:</b> Die gestrichelte Hilfe-Linie kannst du hier ein- und ausschalten.</p>
         <p><b>Wind:</b> Oben links siehst du Stärke und Richtung. Gegenwind bremst, Rückenwind schiebt.</p>
         <p><b>Sterne:</b> ⭐ Ziel-Weite erreicht · ⭐ viele Münzen · ⭐ Ringe oder weit über das Ziel hinaus.</p>
       </div>
+      <button class="ghostbtn" id="idealBtn2">〰️ Ideale Flugbahn: An</button>
       <button class="bigbtn" data-close="helpOverlay">Los geht's!</button>
     </div>
   </div>
@@ -250,11 +253,11 @@
 "use strict";
 /* Bei jedem Update erhöhen – steht sichtbar am Neu-laden-Knopf,
    damit man erkennt, ob wirklich die neue Version geladen wurde. */
-var APP_VERSION = "v4";
+var APP_VERSION = "v5";
 /* ============ Speicher ============ */
 var SAVE_KEY = "papierflieger-wurf-v1";
 var save = { coins:0, upgrades:{paper:0,wing:0,arm:0,magnet:0}, stars:{}, best:0,
-             sound:true, diff:"leicht", level:1, ach:{}, totals:{flights:0,coins:0,rings:0,daily:0} };
+             sound:true, idealLine:true, diff:"leicht", level:1, ach:{}, totals:{flights:0,coins:0,rings:0,daily:0} };
 try {
   var raw = localStorage.getItem(SAVE_KEY);
   if (raw) { var p = JSON.parse(raw); for (var k in p) save[k] = p[k]; }
@@ -307,7 +310,7 @@ function aimHelpHTML(){
   return '<div class="steps">' +
     '<div class="step"><b>1</b>Zurückziehen<small>kurz links/runter – ⅓ Bildschirm = 100% Kraft</small></div>' +
     '<div class="step"><b>2</b>Loslassen<small>= werfen!</small></div>' +
-    '<div class="step"><b>3</b>Nase ⬆️⬇️ HALTEN<small>im Flug steuern, länger = stärker</small></div></div>';
+    '<div class="step"><b>3</b>Nase ⬆️ HALTEN<small>sobald er sinkt – so folgst du der Linie</small></div></div>';
 }
 var flight = null;           // {coins, rings, banked, t}
 var particles = [], floaters = [];
@@ -338,22 +341,10 @@ function genLevel(){
     hill: function(x){ return 2.2 + 1.7*Math.sin(x*0.04+p1) + 1.0*Math.sin(x*0.105+p2); },
     coins: [], rings: [], thermals: [], fans: [], obstacles: [], clouds: []
   };
-  // Münzen in Bögen
-  var cx = 18 + R()*10;
-  while (cx < span) {
-    var cy = 9 + R()*17, n = 5 + Math.floor(R()*4), arc = (R()-0.3)*5;
-    for (var i=0;i<n;i++){
-      var t = i/(n-1);
-      L.coins.push({ x: cx + i*2.1, y: cy + Math.sin(t*Math.PI)*arc, got:false, ox:0, oy:0 });
-    }
-    cx += 26 + R()*22;
-  }
-  // Ringe
-  var rx = 42 + R()*18;
-  while (rx < span - 20) {
-    L.rings.push({ x: rx, y: 10 + R()*15, r: 3.1, got:false });
-    rx += 48 + R()*30;
-  }
+  // Münzen & Ringe kommen erst unten dazu: Sie liegen exakt auf der
+  // simulierten idealen Flugbahn (siehe placeCollectibles), nicht mehr
+  // zufällig tief über dem Boden – sonst müsste man zum Sammeln abtauchen
+  // und würde die Weite verlieren.
   // Aufwinde
   for (var i=0;i<d.thermals;i++)
     L.thermals.push({ x: 30 + R()*(span-70), w: 7 + R()*4 });
@@ -373,8 +364,146 @@ function genLevel(){
   }
   for (var i=0;i<26;i++) L.clouds.push({ x: R()*span*1.2, y: 26+R()*26, s: 0.7+R()*1.3 });
   lvl = L;
+  placeCollectibles(R, seedStr + "|" + up("paper") + "," + up("wing") + "," + up("arm"));
   resetFlight();
   updateHUD();
+}
+
+/* ============ Ideale Flugbahn simulieren ============
+   Referenzflug mit genau derselben Physik wie im Spiel (stepPhysics),
+   inkl. Wind, Aufwinden, Ventilatoren und Hindernissen dieses Levels:
+   100% Kraft, bester Abwurfwinkel (Suche), und als einfache, lernbare
+   Steuerregel: „Nase hoch halten, sobald der Flieger sinkt.“
+   Münzen und Ringe liegen auf dieser Linie – wer ihr folgt, sammelt
+   ein, ohne Weite zu verlieren, weil die Linie selbst der weiteste
+   Flug dieser Steuerregel ist. */
+var refSim = false;
+var idealCache = {}; // Neustart desselben Levels: Linie nicht neu suchen
+function simulateIdeal(angle, powerScale){
+  var sp = maxThrow() * (powerScale || 1);
+  var p = { x:0, y:14.5, vx:Math.cos(angle)*sp, vy:Math.sin(angle)*sp, pitch:angle };
+  var pts = [{ x:p.x, y:p.y }];
+  var dt = 1/60, t = 0, hold = 0, lastSteer = 0, crashed = false, step = 0;
+  var xCap = lvl.target + 140;
+  refSim = true;
+  while (t < 50) {
+    var steer = p.vy < -2 ? 1 : 0;
+    if (steer !== 0 && steer === lastSteer) hold += dt; else hold = 0;
+    lastSteer = steer;
+    stepPhysics(p, dt, false, steer, hold);
+    t += dt; step++;
+    if (step % 4 === 0) {
+      var last = pts[pts.length-1], ddx = p.x-last.x, ddy = p.y-last.y;
+      if (ddx*ddx + ddy*ddy > 2.56) pts.push({ x:p.x, y:p.y });
+    }
+    if (p.y < 18 && obstacleHit(p)) { crashed = true; break; }
+    if (p.y < 9 && p.y <= groundH(p.x) + 0.35) break;
+    if (p.x < -20 || p.x > xCap) break;
+  }
+  refSim = false;
+  pts.push({ x:p.x, y:p.y });
+  // Weite über Ziel+120 bringt keine Extra-Punkte (keine Freak-Linien),
+  // ein Absturz ins Hindernis disqualifiziert die Linie praktisch.
+  var capped = Math.min(p.x, lvl.target + 120);
+  return { angle:angle, pts:pts, dist:p.x, crashed:crashed, end:{ x:p.x, y:p.y },
+           score: capped - (crashed ? 400 : 0) };
+}
+function findIdealLine(){
+  var cands = [], a, i;
+  for (a = 8; a <= 40; a += 4) cands.push(simulateIdeal(a * Math.PI/180));
+  cands.sort(function(x,y){ return y.score - x.score; });
+  var base = cands[0].angle * 180/Math.PI;
+  for (a = base - 3; a <= base + 3; a += 1.5)
+    if (Math.abs(a - base) > 0.1) cands.push(simulateIdeal(a * Math.PI/180));
+  cands.sort(function(x,y){ return y.score - x.score; });
+  // Robustheit: Die besten Kandidaten auch mit ±1,5° Winkel-Fehler und
+  // 96% Kraft fliegen – gewählt wird die Linie, die auch dann noch weit
+  // kommt (keine Linie, die nur an einer Aufwind-Kante entlangschrammt).
+  var best = null;
+  for (i = 0; i < Math.min(3, cands.length); i++) {
+    var c = cands[i], deg = 1.5 * Math.PI/180;
+    var robust = (c.score
+      + simulateIdeal(c.angle + deg).score
+      + simulateIdeal(c.angle - deg).score
+      + simulateIdeal(c.angle, 0.96).score) / 4;
+    if (!best || robust > best.robust) { c.robust = robust; best = c; }
+  }
+  return best;
+}
+function placeCollectibles(R, cacheKey){
+  var cached = idealCache[cacheKey];
+  if (cached) {
+    lvl.ideal = cached.ideal;
+    lvl.idealAngle = cached.idealAngle;
+    lvl.idealAngleExact = cached.idealAngleExact;
+    lvl.idealDist = cached.idealDist;
+    lvl.coins = cached.coins.map(function(c){ return { x:c.x, y:c.y, got:false, ox:0, oy:0 }; });
+    lvl.rings = cached.rings.map(function(r){ return { x:r.x, y:r.y, r:r.r, got:false }; });
+    cached.obstacleX.forEach(function(x, i){ if (lvl.obstacles[i]) lvl.obstacles[i].x = x; });
+    return;
+  }
+  var ideal = findIdealLine();
+  // Endet selbst die beste Linie in einem Hindernis, wird dieses Hindernis
+  // versetzt und neu simuliert – die ideale Flugbahn muss fliegbar sein.
+  for (var tries = 0; ideal.crashed && tries < 4; tries++) {
+    var blocker = null;
+    lvl.obstacles.forEach(function(o){
+      if (Math.abs(o.x - ideal.end.x) < o.w/2 + 2 && ideal.end.y < groundH(o.x) + o.h + 2) blocker = o;
+    });
+    if (!blocker) break;
+    blocker.x += 16;
+    ideal = findIdealLine();
+  }
+  // Linie für Münzen/Zeichnung bei Ziel+125 abschneiden
+  var pts = ideal.pts.filter(function(pt){ return pt.x <= lvl.target + 125; });
+  if (pts.length < 2) pts = ideal.pts;
+  ideal = { angle:ideal.angle, pts:pts, dist:ideal.dist, crashed:ideal.crashed };
+  lvl.ideal = ideal.pts;
+  lvl.idealAngle = Math.round(ideal.angle * 180/Math.PI);
+  lvl.idealAngleExact = ideal.angle * 180/Math.PI;
+  lvl.idealDist = Math.max(0, Math.floor(ideal.dist));
+  // Bogenlängen der Linie, damit Münzen gleichmäßig auf ihr sitzen
+  var cum = [0], i;
+  for (i=1;i<ideal.pts.length;i++)
+    cum.push(cum[i-1] + Math.hypot(ideal.pts[i].x-ideal.pts[i-1].x, ideal.pts[i].y-ideal.pts[i-1].y));
+  var total = cum[cum.length-1];
+  function at(s){
+    var j = 1;
+    while (j < cum.length-1 && cum[j] < s) j++;
+    var seg = cum[j] - cum[j-1] || 1, t = clamp((s - cum[j-1]) / seg, 0, 1);
+    return { x: lerp(ideal.pts[j-1].x, ideal.pts[j].x, t),
+             y: lerp(ideal.pts[j-1].y, ideal.pts[j].y, t) };
+  }
+  // Münz-Gruppen à 5 exakt auf der Linie, letzte Gruppe vor der Landung
+  var start = 14 + R()*6;
+  for (var s = start; s + 10 < total - 7; s += 28) {
+    for (var k=0;k<5;k++){
+      var pt = at(s + k*2.4);
+      if (pt.y > groundH(pt.x) + 2.2)
+        lvl.coins.push({ x:pt.x, y:pt.y, got:false, ox:0, oy:0 });
+    }
+  }
+  // Ringe ebenfalls mitten auf der Linie
+  for (var rs = 46 + R()*8; rs < total - 12; rs += 56) {
+    var rp = at(rs);
+    if (rp.y > groundH(rp.x) + 4)
+      lvl.rings.push({ x:rp.x, y:rp.y, r:3.1, got:false });
+  }
+  // Sicherheitsnetz für sehr kurze Referenzflüge (starker Gegenwind):
+  // mindestens eine Münz-Gruppe und ein Ring auf der Linie
+  if (!lvl.coins.length && total > 24)
+    for (var k2=0;k2<5;k2++){ var q = at(12 + k2*2.4); lvl.coins.push({ x:q.x, y:q.y, got:false, ox:0, oy:0 }); }
+  if (!lvl.rings.length && total > 40) {
+    var rp2 = at(total*0.55);
+    lvl.rings.push({ x:rp2.x, y:rp2.y, r:3.1, got:false });
+  }
+  idealCache[cacheKey] = {
+    ideal: lvl.ideal, idealAngle: lvl.idealAngle,
+    idealAngleExact: lvl.idealAngleExact, idealDist: lvl.idealDist,
+    coins: lvl.coins.map(function(c){ return { x:c.x, y:c.y }; }),
+    rings: lvl.rings.map(function(r){ return { x:r.x, y:r.y, r:r.r }; }),
+    obstacleX: lvl.obstacles.map(function(o){ return o.x; })
+  };
 }
 function todayStr(){ var d = new Date(); return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate(); }
 
@@ -397,15 +526,20 @@ function resetFlight(){
 function up(id){ return save.upgrades[id] || 0; }
 function maxThrow(){ return 23 + up("arm")*1.6; }
 function windNow(){
+  if (refSim) return lvl.wind; // Referenzflug: mittlerer Wind ohne Böen
   var d = DIFFS[mode.diff];
   return lvl.wind + (d.gust ? Math.sin(timeNow*0.7)*d.gust : 0);
 }
-function stepPhysics(p, dt, collect){
+/* collect=true: echter Flug mit Spieler-Steuerung.
+   Simulationen (Ziel-Vorschau, ideale Linie) geben simSteer/simHold mit,
+   damit sie exakt dieselbe Physik rechnen wie der echte Flug. */
+function stepPhysics(p, dt, collect, simSteer, simHold){
+  var steerIn = collect ? pitchInput : (simSteer || 0);
   var speed = Math.hypot(p.vx, p.vy);
   var velAng = Math.atan2(p.vy, p.vx);
   // Nase folgt Flugrichtung + Steuerung; bei wenig Tempo kippt sie ab (Stall).
   // Großer, schneller Nasen-Ausschlag, damit man die Steuerung sofort sieht.
-  var wantPitch = velAng + (collect ? pitchInput*0.45 : 0);
+  var wantPitch = velAng + steerIn*0.45;
   if (speed < 5.5) wantPitch = Math.min(wantPitch, -0.55);
   p.pitch += clamp(wantPitch - p.pitch, -6*dt, 6*dt);
   var aoa = p.pitch - velAng; // Anstellwinkel
@@ -422,15 +556,15 @@ function stepPhysics(p, dt, collect){
   // Steuern: Kraft quer zur Flugrichtung dreht die Bahn sichtbar nach oben/unten.
   // Länger halten = stärker (holdFactor), braucht aber Fahrtwind (airflow).
   // Hoch kostet Tempo, runter bringt Tempo – so kann man nicht endlos steigen.
-  if (collect && pitchInput !== 0 && speed > 3) {
-    var holdF = holdFactor();
+  if (steerIn !== 0 && speed > 3) {
+    var holdF = collect ? holdFactor() : 1 + clamp((simHold || 0)/0.9, 0, 1) * 0.6;
     var airflow = clamp(speed/15, 0.3, 1.1);
-    var steer = pitchInput * 8.5 * holdF * airflow;
-    if (pitchInput > 0) steer *= clamp((1.0 - velAng)/0.45, 0, 1);   // nicht über ~57° hinaus
+    var steer = steerIn * 8.5 * holdF * airflow;
+    if (steerIn > 0) steer *= clamp((1.0 - velAng)/0.45, 0, 1);   // nicht über ~57° hinaus
     else steer *= clamp((velAng + 1.05)/0.45, 0, 1);                  // nicht steiler als ~-60°
     ax += (-p.vy/speed) * steer;
     ay += ( p.vx/speed) * steer;
-    var trade = pitchInput > 0 ? -1.9*holdF : 1.8*holdF;
+    var trade = steerIn > 0 ? -1.9*holdF : 1.8*holdF;
     ax += (p.vx/speed) * trade;
     ay += (p.vy/speed) * trade;
   }
@@ -746,6 +880,33 @@ function draw(){
     ctx.font = "bold 12px sans-serif"; ctx.fillStyle = "#33536b";
     ctx.fillText(f.dir>0 ? "🌀 ➜" : "⬅ 🌀", x, gy+16);
   });
+  // Ideale Flugbahn (Hilfe-Option, ein-/ausschaltbar): gestrichelte Linie,
+  // auf der Münzen und Ringe liegen
+  if (save.idealLine !== false && lvl.ideal && lvl.ideal.length > 1){
+    ctx.save();
+    ctx.setLineDash([11, 9]);
+    ctx.lineJoin = "round"; ctx.lineCap = "round";
+    [ [6.5, "rgba(23,50,74,.45)"], [3.2, "rgba(255,255,255,.95)"] ].forEach(function(pass){
+      ctx.lineWidth = pass[0]; ctx.strokeStyle = pass[1];
+      ctx.beginPath();
+      lvl.ideal.forEach(function(pt, idx){
+        var X = sx(pt.x), Y = sy(pt.y);
+        if (idx === 0) ctx.moveTo(X, Y); else ctx.lineTo(X, Y);
+      });
+      ctx.stroke();
+    });
+    ctx.restore();
+    // Beschriftung am Anfang der Linie, solange sie im Bild ist
+    var lp = lvl.ideal[Math.min(10, lvl.ideal.length-1)];
+    if (sx(lp.x) > -40 && sx(lp.x) < W + 40 && state === "aim"){
+      ctx.font = "900 12.5px 'Trebuchet MS',sans-serif"; ctx.textAlign = "center";
+      ctx.lineWidth = 4; ctx.strokeStyle = "rgba(255,255,255,.9)";
+      var label = "〰️ ideale Flugbahn · " + lvl.idealAngle + "° · 100% Kraft";
+      ctx.strokeText(label, clamp(sx(lp.x), 118, W-118), sy(lp.y) - 34);
+      ctx.fillStyle = "#17557f";
+      ctx.fillText(label, clamp(sx(lp.x), 118, W-118), sy(lp.y) - 34);
+    }
+  }
   // Ringe
   lvl.rings.forEach(function(r){
     if (r.got) return;
@@ -867,7 +1028,7 @@ function loop(now){
       var dx = plane.x - (c.x+c.ox), dy = plane.y - (c.y+c.oy);
       var d = Math.hypot(dx, dy);
       if (up("magnet") > 0 && d < magnetR && d > 0.01){ c.ox += dx/d*dt*13; c.oy += dy/d*dt*13; }
-      if (d < 2.3){
+      if (d < 3.0){ // großzügig, damit kleine Abweichungen von der Linie noch sammeln
         c.got = true; flight.coins++;
         floater(c.x+c.ox, c.y+c.oy+1.4, "+1 🪙"); sndCoin(); updateStatus();
       }
@@ -1052,6 +1213,9 @@ function renderShop(){
         save.coins -= COSTS[lvlUp];
         save.upgrades[u.id] = lvlUp + 1;
         persist(); updateHUD(); renderShop(); checkAllAch(0);
+        // Neue Werte = neue ideale Flugbahn: Münzen/Ringe gleich wieder
+        // auf die (jetzt weitere) Linie legen, solange nicht geflogen wird
+        if (state === "aim") genLevel();
         toast(u.icon + " " + u.name + " Stufe " + (lvlUp+1) + "!");
         beep(880, 0.25, "triangle", 0.13, 1320);
       });
@@ -1102,6 +1266,20 @@ function playDaily(){
 $("dailyBtn").addEventListener("click", playDaily);
 $("dailyBtn2").addEventListener("click", playDaily);
 $("helpBtn").addEventListener("click", function(){ closeOverlay("mapOverlay"); openOverlay("helpOverlay"); });
+/* Hilfe-Option: ideale Flugbahn als gestrichelte Linie ein-/ausschalten */
+function renderIdealBtns(){
+  var txt = "〰️ Ideale Flugbahn: " + (save.idealLine !== false ? "An ✅" : "Aus");
+  $("idealBtn").textContent = txt;
+  $("idealBtn2").textContent = txt;
+}
+function toggleIdeal(){
+  save.idealLine = save.idealLine === false ? true : false;
+  persist(); renderIdealBtns();
+  toast(save.idealLine ? "〰️ Ideale Flugbahn an!" : "〰️ Ideale Flugbahn aus");
+}
+$("idealBtn").addEventListener("click", toggleIdeal);
+$("idealBtn2").addEventListener("click", toggleIdeal);
+renderIdealBtns();
 /* ============ Neu laden: Cache löschen + Service Worker + Cache-Buster ============
    Ein einfaches location.reload() holt oft die alte Version aus dem
    Browser-/PWA-Cache. Deshalb: erst alle Caches löschen, Service Worker
