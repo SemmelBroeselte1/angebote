@@ -1,0 +1,1038 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>Stapel-Turm</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  :root{
+    --bg:#0d3b4c; --bg2:#082936; --panel:#ffffff; --ink:#173042; --muted:#5d7282;
+    --teal:#0e7c86; --teal-d:#0a5d66; --orange:#ff8a1e; --orange-d:#e56f00;
+    --gold:#ffc21c; --red:#e64545; --green:#2fb457; --line:#dbe7ec;
+    --navi:64px;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{--bg:#06222e;--bg2:#04161f;--panel:#12303f;--ink:#eef7fa;--muted:#a8c2cd;--line:#245062}
+  }
+  html,body{margin:0;padding:0}
+  body{
+    font-family:"Nunito",system-ui,sans-serif;color:var(--ink);
+    background:linear-gradient(180deg,var(--bg),var(--bg2));
+    /* Navi-Abstand: Platz für die Handy-Navigationsleiste unten */
+    padding-bottom:calc(max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)) + var(--navi));
+    min-height:100dvh;
+  }
+  button{font-family:inherit;cursor:pointer;border:none;min-height:44px}
+  button:active{transform:translateY(1px) scale(.985)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .app{
+    max-width:560px;margin:0 auto;padding:8px 10px 6px;
+    height:calc(100dvh - max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)) - var(--navi));
+    min-height:520px;display:flex;flex-direction:column;gap:7px;
+  }
+  /* ---------- HUD ---------- */
+  .hud{display:flex;align-items:center;gap:6px}
+  .pill{
+    display:inline-flex;align-items:center;gap:5px;background:var(--panel);color:var(--ink);
+    border-radius:999px;padding:6px 12px;font-weight:900;font-size:15px;min-height:40px;
+    box-shadow:0 2px 0 rgba(0,0,0,.18);
+  }
+  .pill small{color:var(--muted);font-weight:800}
+  #coinPill{cursor:pointer}
+  .spacer{flex:1}
+  .iconBtn{
+    width:44px;height:44px;border-radius:14px;background:var(--panel);color:var(--ink);
+    font-size:20px;box-shadow:0 2px 0 rgba(0,0,0,.18);display:grid;place-items:center;padding:0;
+  }
+  .levelBar{
+    background:var(--panel);border-radius:16px;padding:7px 12px 9px;
+    box-shadow:0 2px 0 rgba(0,0,0,.18);
+  }
+  .levelTop{display:flex;align-items:baseline;gap:8px}
+  .levelName{font-family:"Fredoka",sans-serif;font-weight:700;font-size:18px;letter-spacing:.2px;white-space:nowrap}
+  .levelGoal{color:var(--muted);font-weight:800;font-size:13px}
+  #windLabel{margin-left:auto;font-weight:900;font-size:14px;white-space:nowrap}
+  .progress{height:10px;background:var(--line);border-radius:99px;margin-top:6px;overflow:hidden}
+  .progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--green),#7ed957);border-radius:99px;transition:width .35s}
+  .diffRow{display:flex;gap:5px}
+  .diffRow button{
+    flex:1;border-radius:12px;background:rgba(255,255,255,.16);color:#dff3f7;
+    font-weight:900;font-size:13.5px;min-height:38px;padding:4px 2px;
+  }
+  .diffRow button.on{background:var(--gold);color:#5a3c00;box-shadow:0 2px 0 rgba(0,0,0,.25)}
+  /* ---------- Spielfeld ---------- */
+  .stage{
+    position:relative;flex:1;min-height:270px;border-radius:20px;overflow:hidden;
+    box-shadow:0 6px 22px rgba(0,0,0,.35), inset 0 0 0 2px rgba(255,255,255,.25);
+    background:#8fd8f2;touch-action:none;user-select:none;-webkit-user-select:none;
+  }
+  canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .hint{
+    position:absolute;left:50%;bottom:76px;transform:translateX(-50%);width:max-content;max-width:90%;
+    background:rgba(10,45,60,.82);color:#fff;font-weight:900;font-size:14px;text-align:center;
+    padding:7px 14px;border-radius:999px;pointer-events:none;transition:opacity .3s;
+  }
+  .gustWarn{
+    position:absolute;top:10px;left:50%;transform:translateX(-50%) scale(.9);opacity:0;
+    background:var(--red);color:#fff;font-family:"Fredoka",sans-serif;font-weight:700;font-size:17px;
+    padding:7px 18px;border-radius:999px;pointer-events:none;transition:.18s;white-space:nowrap;
+    box-shadow:0 4px 14px rgba(0,0,0,.3);
+  }
+  .gustWarn.show{opacity:1;transform:translateX(-50%) scale(1)}
+  .toast{
+    position:absolute;top:52px;left:50%;transform:translateX(-50%) translateY(-8px);opacity:0;
+    background:rgba(10,45,60,.9);color:#ffe9a8;font-weight:900;font-size:14.5px;text-align:center;
+    padding:8px 16px;border-radius:14px;pointer-events:none;transition:.25s;max-width:92%;z-index:5;
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  /* ---------- Steuerung ---------- */
+  .powerRow{display:flex;gap:6px}
+  .power{
+    flex:1;background:var(--panel);color:var(--ink);border-radius:14px;font-weight:900;font-size:14px;
+    padding:5px 4px;box-shadow:0 2px 0 rgba(0,0,0,.18);border:3px solid transparent;line-height:1.15;
+  }
+  .power small{display:block;color:var(--muted);font-size:11.5px;font-weight:800}
+  .power.armed{border-color:var(--orange);background:#fff3e2;color:#7a4400}
+  @media (prefers-color-scheme:dark){.power.armed{background:#4a3410;color:#ffe2b0}}
+  .power .cnt{background:var(--teal);color:#fff;border-radius:99px;padding:0 7px;font-size:12.5px}
+  .power.armed .cnt{background:var(--orange-d)}
+  #dropBtn{
+    width:100%;min-height:62px;border-radius:18px;color:#fff;
+    font-family:"Fredoka",sans-serif;font-weight:700;font-size:25px;letter-spacing:.5px;
+    background:linear-gradient(180deg,#ffa53d,var(--orange) 55%,var(--orange-d));
+    box-shadow:0 5px 0 #b55600,0 10px 20px rgba(0,0,0,.3);
+  }
+  #dropBtn:active{box-shadow:0 2px 0 #b55600}
+  #dropBtn:disabled{filter:grayscale(.5)}
+  .menuRow{display:flex;gap:6px}
+  .menuRow button{
+    flex:1;background:rgba(255,255,255,.16);color:#eaf7fa;border-radius:14px;position:relative;
+    font-weight:900;font-size:12.5px;min-height:48px;padding:4px 2px;line-height:1.2;
+  }
+  .menuRow button .ic{display:block;font-size:19px}
+  .menuRow button .dot{
+    position:absolute;top:3px;right:3px;background:var(--red);color:#fff;border-radius:99px;
+    font-size:10px;padding:1px 6px;line-height:1.3;
+  }
+  /* ---------- Overlays / Panels ---------- */
+  .overlay{
+    position:fixed;inset:0;background:rgba(4,26,36,.62);z-index:40;display:none;
+    align-items:flex-end;justify-content:center;padding:10px;
+    padding-bottom:calc(max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)) + var(--navi) + 6px);
+  }
+  .overlay.open{display:flex}
+  .sheet{
+    background:var(--panel);color:var(--ink);width:100%;max-width:520px;max-height:min(100%,calc(100dvh - var(--navi) - 46px));
+    border-radius:22px;padding:16px 16px 18px;overflow-y:auto;overscroll-behavior:contain;
+    box-shadow:0 18px 44px rgba(0,0,0,.45);animation:up .22s ease-out;
+  }
+  @keyframes up{from{transform:translateY(26px);opacity:.4}to{transform:none;opacity:1}}
+  .sheet h2{font-family:"Fredoka",sans-serif;font-size:24px;margin:0 0 4px}
+  .sheet .sub{color:var(--muted);font-weight:800;margin:0 0 12px;font-size:14.5px}
+  .sheetHead{display:flex;align-items:flex-start;gap:8px}
+  .sheetHead .x{margin-left:auto}
+  .bigBtn{
+    width:100%;min-height:54px;border-radius:16px;background:var(--teal);color:#fff;
+    font-family:"Fredoka",sans-serif;font-weight:700;font-size:19px;margin-top:9px;
+    box-shadow:0 4px 0 var(--teal-d);
+  }
+  .bigBtn.alt{background:var(--orange);box-shadow:0 4px 0 var(--orange-d)}
+  .bigBtn.ghost{background:transparent;color:var(--teal);box-shadow:inset 0 0 0 2.5px var(--teal)}
+  @media (prefers-color-scheme:dark){.bigBtn.ghost{color:#7fd6de;box-shadow:inset 0 0 0 2.5px #2b7a85}}
+  .stars{font-size:52px;text-align:center;letter-spacing:8px;line-height:1.15}
+  .stars .off{filter:grayscale(1);opacity:.3}
+  .stars span{display:inline-block;animation:pop .45s backwards}
+  .stars span:nth-child(2){animation-delay:.18s}.stars span:nth-child(3){animation-delay:.36s}
+  @keyframes pop{from{transform:scale(.2) rotate(-30deg)}to{transform:scale(1)}}
+  .statGrid{display:flex;gap:7px;margin:10px 0 2px}
+  .statGrid>div{flex:1;background:var(--line);border-radius:14px;padding:9px 4px;text-align:center}
+  .statGrid b{display:block;font-size:19px}
+  .statGrid small{color:var(--muted);font-weight:800;font-size:11.5px}
+  /* Levelkarte */
+  .zoneTitle{font-family:"Fredoka",sans-serif;font-weight:700;margin:14px 0 7px;font-size:16px}
+  .levelGrid{display:grid;grid-template-columns:repeat(6,1fr);gap:7px}
+  .lvl{
+    aspect-ratio:.92;border-radius:15px;background:linear-gradient(180deg,#17a2b0,var(--teal));
+    color:#fff;font-family:"Fredoka",sans-serif;font-weight:700;font-size:19px;padding:3px 0;
+    box-shadow:0 3px 0 var(--teal-d);line-height:1.1;
+  }
+  .lvl small{display:block;font-size:11px;letter-spacing:1px}
+  .lvl.locked{background:var(--line);color:var(--muted);box-shadow:none}
+  .lvl.cur{outline:3px solid var(--orange);outline-offset:1px}
+  .lvl.dailyDone{background:linear-gradient(180deg,#37c463,var(--green));box-shadow:0 3px 0 #1e7d3c}
+  /* Shop */
+  .shopItem{
+    display:flex;align-items:center;gap:12px;border:2px solid var(--line);
+    border-radius:17px;padding:11px 12px;margin-bottom:9px;
+  }
+  .shopItem .ic{font-size:34px}
+  .shopItem .tx{flex:1;min-width:0}
+  .shopItem .tx b{font-size:16.5px}
+  .shopItem .tx p{margin:2px 0 0;color:var(--muted);font-weight:700;font-size:13.5px;line-height:1.35}
+  .shopItem .own{color:var(--teal);font-weight:900;font-size:13px}
+  @media (prefers-color-scheme:dark){.shopItem .own{color:#7fd6de}}
+  .buyBtn{
+    background:var(--gold);color:#5a3c00;border-radius:14px;font-weight:900;font-size:15.5px;
+    padding:8px 14px;min-height:48px;box-shadow:0 3px 0 #c78f00;white-space:nowrap;
+  }
+  /* Erfolge */
+  .achGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .ach{border:2px solid var(--line);border-radius:16px;padding:10px;display:flex;gap:9px;align-items:flex-start}
+  .ach .ic{font-size:27px}
+  .ach b{font-size:14.5px;display:block;line-height:1.2}
+  .ach p{margin:2px 0 0;color:var(--muted);font-size:12.5px;font-weight:700;line-height:1.3}
+  .ach.locked{opacity:.5}.ach.locked .ic{filter:grayscale(1)}
+  .ach.got{border-color:var(--gold);background:rgba(255,194,28,.13)}
+  @media (max-width:380px){
+    .levelName{font-size:16px}.pill{font-size:13.5px;padding:5px 9px}
+    #dropBtn{font-size:22px;min-height:56px}.achGrid{grid-template-columns:1fr}
+    .menuRow button{font-size:11.5px}
+  }
+  @media (max-height:620px){
+    .app{min-height:0}.stage{min-height:200px}
+    #dropBtn{min-height:52px}.menuRow button{min-height:42px}
+  }
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<style id="nav-safe2">:root{--bottom-padding:64px !important}</style></head>
+<body>
+<div class="app">
+  <div class="hud">
+    <button class="pill" id="coinPill" aria-label="Münzen – Shop öffnen">🪙 <span id="coinVal">0</span></button>
+    <span class="pill" aria-label="Herzen">❤️ <span id="heartVal">3</span></span>
+    <span class="pill">🏗️ <span id="heightVal">0</span><small id="heightGoal">/ 8</small></span>
+    <span class="spacer"></span>
+    <button class="iconBtn" id="soundBtn" aria-label="Ton an oder aus">🔊</button>
+    <button class="iconBtn" id="pauseBtn" aria-label="Pause">⏸️</button>
+  </div>
+
+  <div class="levelBar">
+    <div class="levelTop">
+      <span class="levelName" id="levelName">Level 1</span>
+      <span class="levelGoal" id="levelGoal">Baue 8 Stockwerke</span>
+      <span id="windLabel">🍃 Wind: ruhig</span>
+    </div>
+    <div class="progress"><i id="progressFill"></i></div>
+  </div>
+
+  <div class="diffRow" id="diffRow" role="group" aria-label="Schwierigkeit"></div>
+
+  <div class="stage" id="stage">
+    <canvas id="game"></canvas>
+    <div class="gustWarn" id="gustWarn">💨 Böe kommt!</div>
+    <div class="toast" id="toast"></div>
+    <div class="hint" id="hint">👆 Tippe aufs Feld, wenn der Block über dem Turm schwingt!</div>
+  </div>
+
+  <div class="powerRow">
+    <button class="power" id="magnetBtn">🧲 Magnet <span class="cnt" id="magnetCnt">0</span><small>exakt in die Mitte</small></button>
+    <button class="power" id="shieldBtn">🛡️ Schild <span class="cnt" id="shieldCnt">0</span><small>5× ohne Wind</small></button>
+    <button class="power" id="wideBtn">📏 Breit <span class="cnt" id="wideCnt">0</span><small>extra breit</small></button>
+  </div>
+
+  <button id="dropBtn">⬇️ ABWERFEN</button>
+
+  <div class="menuRow">
+    <button id="levelsBtn"><span class="ic">🗺️</span>Level</button>
+    <button id="dailyBtn"><span class="ic">📅</span>Tages-Level<span class="dot" id="dailyDot" hidden>neu</span></button>
+    <button id="shopBtn"><span class="ic">🛒</span>Shop</button>
+    <button id="achBtn"><span class="ic">🏆</span>Erfolge</button>
+    <button id="soundBtn2"><span class="ic" id="soundIc2">🔊</span><span id="soundTx2">Ton an</span></button>
+  </div>
+</div>
+
+<!-- Levelkarte -->
+<div class="overlay" id="levelsOv"><div class="sheet">
+  <div class="sheetHead"><div><h2>🗺️ Levelkarte</h2><p class="sub" id="levelsSub"></p></div>
+  <button class="iconBtn x" data-close aria-label="Schließen">✕</button></div>
+  <div id="levelMap"></div>
+</div></div>
+
+<!-- Shop -->
+<div class="overlay" id="shopOv"><div class="sheet">
+  <div class="sheetHead"><div><h2>🛒 Shop</h2><p class="sub">Münzen verdienst du für jeden gesetzten Block – perfekt gibt extra!</p></div>
+  <button class="iconBtn x" data-close aria-label="Schließen">✕</button></div>
+  <p class="sub" style="font-size:17px;color:var(--ink)">🪙 <b id="shopCoins">0</b> Münzen</p>
+  <div id="shopList"></div>
+</div></div>
+
+<!-- Erfolge -->
+<div class="overlay" id="achOv"><div class="sheet">
+  <div class="sheetHead"><div><h2>🏆 Erfolge</h2><p class="sub" id="achSub"></p></div>
+  <button class="iconBtn x" data-close aria-label="Schließen">✕</button></div>
+  <div class="achGrid" id="achGrid"></div>
+</div></div>
+
+<!-- Ergebnis / Pause -->
+<div class="overlay" id="resultOv"><div class="sheet" id="resultSheet"></div></div>
+
+<script>
+"use strict";
+/* ================= Stapel-Turm mit Wind ================= */
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const lerp=(a,b,t)=>a+(b-a)*t;
+
+/* ---------- Spielstand (localStorage) ---------- */
+const SAVE_KEY="stapel-turm-v1";
+let save={
+  coins:30, unlocked:1, stars:{}, dailyStars:{}, dailyDone:"",
+  inv:{magnet:1,shield:0,wide:0,heart:0},
+  difficulty:"mittel", sound:true, bestHeight:0,
+  stats:{blocks:0,perfects:0,coinsEarned:0,magnetUsed:0,dailyWins:0,extremWins:0,wins:0},
+  achievements:{}
+};
+try{
+  const raw=localStorage.getItem(SAVE_KEY);
+  if(raw){const p=JSON.parse(raw);
+    save=Object.assign(save,p);
+    save.inv=Object.assign({magnet:1,shield:0,wide:0,heart:0},p.inv||{});
+    save.stats=Object.assign({blocks:0,perfects:0,coinsEarned:0,magnetUsed:0,dailyWins:0,extremWins:0,wins:0},p.stats||{});
+    save.stars=p.stars||{}; save.dailyStars=p.dailyStars||{}; save.achievements=p.achievements||{};
+  }
+}catch(e){}
+function persist(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(save));}catch(e){}}
+
+/* ---------- Level & Schwierigkeit ---------- */
+const ZONES=[
+  {name:"🌿 Grüne Wiese",sky:["#7fd4f7","#d8f4ff"],hill:"#5cb85c",hill2:"#3f9e4d"},
+  {name:"🏙️ Stadt",sky:["#8ec9ee","#ffe9c9"],hill:"#7d94a6",hill2:"#5d7689"},
+  {name:"⛰️ Berge",sky:["#6fb7e8","#e3f2ff"],hill:"#6b8f71",hill2:"#4c7055"},
+  {name:"☁️ Über den Wolken",sky:["#5b8fe0","#cfe6ff"],hill:"#a9c8e8",hill2:"#86aed8"}
+];
+const TOTAL_LEVELS=24;
+function levelDef(n){ // n = 1..24
+  const zone=Math.floor((n-1)/6);
+  return{
+    id:n, daily:false, zone,
+    name:"Level "+n,
+    target:7+Math.floor((n-1)*0.55),                 // 7 … 19 Stockwerke
+    startW:Math.max(118,178-(n-1)*3),                // schmalerer Startblock
+    swing:1.05+(n-1)*0.045,                          // Pendel-Tempo
+    wind:0.25+zone*0.45+((n-1)%6)*0.09,              // Windstärke
+    gustEvery:Math.max(5.5,11-zone*1.4-((n-1)%6)*0.4)
+  };
+}
+function todayStr(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+function dailyDef(){
+  const s=todayStr();let h=2166136261;
+  for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}
+  const rnd=()=>{h=Math.imul(h^h>>>15,2246822519);h^=h>>>13;return (h>>>0)/4294967296;};
+  const zone=Math.floor(rnd()*4);
+  return{
+    id:"daily",daily:true,zone,
+    name:"📅 Tages-Level",
+    target:10+Math.floor(rnd()*5),
+    startW:140+Math.floor(rnd()*30),
+    swing:1.25+rnd()*0.45,
+    wind:0.8+rnd()*1.1,
+    gustEvery:6.5+rnd()*3,
+    reward:100
+  };
+}
+const DIFFS={
+  leicht:{label:"🟢 Leicht",speed:.78,wind:.55,hearts:4,coins:1,extra:0},
+  mittel:{label:"🟡 Mittel",speed:1,wind:1,hearts:3,coins:1.5,extra:0},
+  schwer:{label:"🟠 Schwer",speed:1.24,wind:1.45,hearts:3,coins:2,extra:2},
+  extrem:{label:"🔴 Extrem",speed:1.48,wind:1.9,hearts:2,coins:3,extra:4}
+};
+
+/* ---------- Erfolge ---------- */
+const ACHIEVEMENTS=[
+  {id:"first",ic:"🏗️",name:"Erster Turm",desc:"Schließe dein erstes Level ab.",test:s=>s.stats.wins>=1},
+  {id:"perfect10",ic:"🎯",name:"Zielsicher",desc:"10 perfekte Landungen insgesamt.",test:s=>s.stats.perfects>=10},
+  {id:"perfect50",ic:"💎",name:"Präzisions-Meister",desc:"50 perfekte Landungen insgesamt.",test:s=>s.stats.perfects>=50},
+  {id:"height15",ic:"🗼",name:"Hoch hinaus",desc:"Baue einen Turm mit 15 Stockwerken.",test:s=>s.bestHeight>=15},
+  {id:"height25",ic:"🚀",name:"Wolkenkratzer",desc:"Baue einen Turm mit 25 Stockwerken.",test:s=>s.bestHeight>=25},
+  {id:"blocks100",ic:"🧱",name:"Baumeister",desc:"Setze 100 Blöcke insgesamt.",test:s=>s.stats.blocks>=100},
+  {id:"coins500",ic:"🪙",name:"Münzsammler",desc:"Verdiene 500 Münzen insgesamt.",test:s=>s.stats.coinsEarned>=500},
+  {id:"magnet5",ic:"🧲",name:"Magnet-Meister",desc:"Benutze 5 Magnet-Blöcke.",test:s=>s.stats.magnetUsed>=5},
+  {id:"daily",ic:"📅",name:"Tagesheld",desc:"Schaffe ein Tages-Level.",test:s=>s.stats.dailyWins>=1},
+  {id:"stars3",ic:"⭐",name:"Drei Sterne",desc:"Hole 3 Sterne in einem Level.",test:s=>Object.values(s.stars).some(v=>v>=3)||Object.values(s.dailyStars).some(v=>v>=3)},
+  {id:"level12",ic:"⛰️",name:"Bergsteiger",desc:"Schalte Level 12 frei.",test:s=>s.unlocked>=12},
+  {id:"extrem",ic:"🌪️",name:"Sturmfest",desc:"Schaffe ein Level auf Extrem.",test:s=>s.stats.extremWins>=1}
+];
+function checkAchievements(){
+  let fresh=[];
+  for(const a of ACHIEVEMENTS){
+    if(!save.achievements[a.id]&&a.test(save)){save.achievements[a.id]=Date.now();fresh.push(a);}
+  }
+  if(fresh.length){persist();showToast("🏆 Erfolg: "+fresh.map(a=>a.ic+" "+a.name).join(" · "));sfx("ach");}
+}
+
+/* ---------- Ton (Web Audio, abschaltbar) ---------- */
+let AC=null;
+function audio(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}}if(AC&&AC.state==="suspended")AC.resume();return AC;}
+function tone(f,t0,dur,type,vol,slideTo){
+  if(!save.sound)return;const ac=audio();if(!ac)return;
+  const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+t0;
+  o.type=type||"sine";o.frequency.setValueAtTime(f,t);
+  if(slideTo)o.frequency.exponentialRampToValueAtTime(slideTo,t+dur);
+  g.gain.setValueAtTime(vol||.16,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);
+  o.connect(g).connect(ac.destination);o.start(t);o.stop(t+dur+.02);
+}
+function noiseBurst(dur,vol,fc){
+  if(!save.sound)return;const ac=audio();if(!ac)return;
+  const n=Math.floor(ac.sampleRate*dur),buf=ac.createBuffer(1,n,ac.sampleRate),d=buf.getChannelData(0);
+  for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n);
+  const src=ac.createBufferSource();src.buffer=buf;
+  const f=ac.createBiquadFilter();f.type="bandpass";f.frequency.value=fc||700;
+  const g=ac.createGain();g.gain.value=vol;
+  src.connect(f).connect(g).connect(ac.destination);src.start();
+}
+function sfx(kind){
+  if(!save.sound)return;
+  if(kind==="drop")tone(700,0,.28,"sine",.07,240);
+  else if(kind==="place"){tone(120,0,.16,"sine",.3,60);noiseBurst(.09,.14,300);}
+  else if(kind==="perfect"){tone(660,0,.12,"triangle",.18);tone(880,.09,.14,"triangle",.18);tone(1320,.18,.2,"triangle",.16);}
+  else if(kind==="coin"){tone(1180,0,.09,"square",.07);tone(1560,.07,.14,"square",.07);}
+  else if(kind==="miss"){tone(300,0,.35,"sawtooth",.1,90);}
+  else if(kind==="gust")noiseBurst(1.6,.16,520);
+  else if(kind==="warn"){tone(520,0,.14,"square",.08);tone(520,.2,.14,"square",.08);}
+  else if(kind==="magnet"){tone(420,0,.3,"sine",.12,980);}
+  else if(kind==="buy"){tone(880,0,.1,"triangle",.16);tone(1174,.09,.16,"triangle",.16);}
+  else if(kind==="ach"){tone(784,0,.14,"triangle",.16);tone(988,.12,.14,"triangle",.16);tone(1318,.24,.26,"triangle",.16);}
+  else if(kind==="win"){[523,659,784,1046,1318].forEach((f,i)=>tone(f,i*.13,.3,"triangle",.18));}
+  else if(kind==="lose"){[392,330,262,196].forEach((f,i)=>tone(f,i*.17,.3,"triangle",.16));}
+}
+
+/* ---------- Spielzustand ---------- */
+const W=420,BLOCK_H=32,FOUND_W=196,CX=W/2;
+let H=560,GROUND_Y=H-64; // Welthöhe passt sich ans Spielfeld an
+const BLOCK_COLORS=["#ff6b6b","#ffa53d","#ffd93d","#6bcb77","#4d96ff","#9b5de5","#f15bb5","#00bbf9"];
+let run=null,particles=[],floaters=[],debris=[],clouds=[],leaves=[];
+for(let i=0;i<7;i++)clouds.push({x:Math.random()*W,y:26+Math.random()*230,s:.6+Math.random()*1.1,v:4+Math.random()*7});
+
+function newRun(def){
+  const diff=DIFFS[save.difficulty];
+  run={
+    def,diff,target:def.target+diff.extra,
+    blocks:[],hearts:diff.hearts+(save.inv.heart>0?0:0),
+    mode:"swing",time:0,cam:0,camTarget:0,
+    curW:def.startW,swingPhase:Math.random()*6.28,
+    falling:null,perfects:0,misses:0,combo:0,coinsEarned:0,
+    magnetArmed:false,shieldLeft:0,wideArmed:false,
+    wind:{phase:"calm",t:2.5+Math.random()*2,dir:1,strength:0},
+    sway:0,balance:0,won:false,endless:false,over:false,started:false,
+    colorIdx:Math.floor(Math.random()*BLOCK_COLORS.length)
+  };
+  particles=[];floaters=[];debris=[];leaves=[];
+  $("hint").style.opacity=1;
+  updateHUD();
+}
+function support(){
+  if(!run.blocks.length)return{x:CX-FOUND_W/2,w:FOUND_W,topY:GROUND_Y};
+  const b=run.blocks[run.blocks.length-1];
+  return{x:b.x,w:b.w,topY:GROUND_Y-run.blocks.length*BLOCK_H};
+}
+function towerTopY(){return GROUND_Y-run.blocks.length*BLOCK_H;}
+function swingPos(){
+  const sup=support(),center=sup.x+sup.w/2;
+  const amp=128,ang=Math.sin(run.swingPhase)*0.62;
+  const windPush=run.wind.phase==="gust"&&run.shieldLeft<=0?run.wind.dir*run.wind.strength*16:0;
+  const pivotX=clamp(center+windPush,70,W-70);
+  const rope=104;
+  const bx=pivotX+Math.sin(ang)*rope*1.55;
+  // Kran hängt immer oben am Bildschirm (Welt-Y minus Kamera)
+  const topScreen=towerTopY()+run.cam;
+  const blockScreen=clamp(topScreen-178,98,150);
+  const by=-run.cam+blockScreen+Math.cos(ang)*10;
+  return{x:bx-run.curW/2,cx:bx,y:by,pivotX,pivotY:-run.cam+blockScreen-72,ang};
+}
+function earnCoins(n){
+  n=Math.round(n);if(n<=0)return;
+  save.coins+=n;save.stats.coinsEarned+=n;run.coinsEarned+=n;persist();
+}
+function floater(x,y,text,color){floaters.push({x,y,text,color:color||"#fff",t:0});}
+function burst(x,y,color,n,spread){
+  for(let i=0;i<(n||14);i++)particles.push({
+    x,y,vx:(Math.random()-.5)*(spread||260),vy:-Math.random()*230-30,
+    g:520,t:0,life:.55+Math.random()*.5,r:2.5+Math.random()*3.5,color
+  });
+}
+let toastTimer=null;
+function showToast(msg,ms){
+  const t=$("toast");t.textContent=msg;t.classList.add("show");
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("show"),ms||2600);
+}
+
+/* ---------- Abwerfen & Landen ---------- */
+function drop(){
+  if(!run||run.mode!=="swing"||anyOverlayOpen())return;
+  audio();
+  const p=swingPos();
+  const vel=Math.cos(run.swingPhase)*run.def.swing*run.diff.speed*118;
+  run.falling={
+    x:p.x,y:p.y,w:run.curW,vx:vel*.55,vy:30,
+    magnet:run.magnetArmed,color:BLOCK_COLORS[run.colorIdx%BLOCK_COLORS.length]
+  };
+  if(run.magnetArmed){
+    save.inv.magnet=Math.max(0,save.inv.magnet-1);
+    save.stats.magnetUsed++;run.magnetArmed=false;sfx("magnet");persist();
+  }
+  if(run.shieldLeft>0)run.shieldLeft--;
+  run.mode="falling";run.started=true;
+  $("hint").style.opacity=0;
+  sfx("drop");updateHUD();
+}
+function landBlock(){
+  const f=run.falling,sup=support();
+  const left=Math.max(f.x,sup.x),right=Math.min(f.x+f.w,sup.x+sup.w);
+  const overlap=right-left,supCenter=sup.x+sup.w/2,fCenter=f.x+f.w/2;
+  const offset=fCenter-supCenter;
+  run.falling=null;
+  if(overlap<26){ // daneben / zu wenig Auflage
+    debris.push({x:f.x,y:sup.topY-BLOCK_H,w:f.w,vx:f.vx+ (offset>0?90:-90),vy:-40,rot:0,vr:(offset>0?1:-1)*2.4,color:f.color,magnet:f.magnet});
+    run.misses++;run.combo=0;run.hearts--;
+    sfx("miss");burst(clamp(fCenter,20,W-20),sup.topY,"#ff8a8a",12);
+    floater(CX,sup.topY-70,overlap<=0?"Daneben! 💨":"Zu wenig Auflage!","#ffb3b3");
+    if(run.hearts<=0){gameOver();return;}
+    run.curW=sup.w===FOUND_W?run.def.startW:sup.w;
+    nextBlock();updateHUD();return;
+  }
+  const perfect=Math.abs(offset)<=7||f.magnet;
+  let placed;
+  if(perfect){
+    const grow=run.combo>=2?8:0;
+    const w=Math.min(FOUND_W,sup.w===FOUND_W?f.w:sup.w+grow);
+    placed={x:supCenter-w/2,w,color:f.color,magnet:f.magnet};
+    run.perfects++;run.combo++;save.stats.perfects++;
+    const bonus=(10+run.combo*3)*run.diff.coins;
+    earnCoins(bonus);
+    floater(supCenter,sup.topY-BLOCK_H-16,(f.magnet?"🧲 Magnet sitzt! ":"🎯 Perfekt! ")+"+"+Math.round(bonus)+" 🪙","#ffe066");
+    burst(supCenter,sup.topY-BLOCK_H,"#ffd93d",22,320);
+    sfx("perfect");setTimeout(()=>sfx("coin"),140);
+  }else{
+    placed={x:left,w:overlap,color:f.color,magnet:f.magnet};
+    run.combo=0;
+    const cutW=f.w-overlap;
+    if(cutW>3){
+      const cutX=f.x<left?f.x:right;
+      debris.push({x:cutX,y:sup.topY-BLOCK_H,w:cutW,vx:(f.x<left?-70:70),vy:-30,rot:0,vr:(f.x<left?-1:1)*2,color:f.color,magnet:false});
+    }
+    const gain=5*run.diff.coins;earnCoins(gain);
+    floater(placed.x+placed.w/2,sup.topY-BLOCK_H-16,"+"+Math.round(gain)+" 🪙","#ffffff");
+    burst(placed.x+placed.w/2,sup.topY-BLOCK_H,"#ffffff",10,200);
+    sfx("place");
+  }
+  run.blocks.push(placed);
+  save.stats.blocks++;
+  save.bestHeight=Math.max(save.bestHeight,run.blocks.length);
+  persist();checkAchievements();
+  run.camTarget=Math.max(0,run.blocks.length*BLOCK_H-(GROUND_Y-238));
+  if(!run.endless&&run.blocks.length>=run.target){winLevel();return;}
+  nextBlock();updateHUD();
+}
+function nextBlock(){
+  const top=run.blocks[run.blocks.length-1];
+  run.curW=top?top.w:run.def.startW;
+  run.wideArmed=false; // Breite wurde schon auf den abgeworfenen Block angewendet
+  run.colorIdx++;
+  run.swingPhase=Math.asin(clamp((Math.random()<.5?-1:1)*.85,-1,1));
+  run.mode="swing";
+}
+function winLevel(){
+  run.mode="done";run.won=true;save.stats.wins++;
+  let stars=1;
+  if(run.misses===0)stars++;
+  if(run.perfects>=Math.ceil(run.target/3))stars++;
+  const def=run.def;
+  let reward=(30+stars*20)*run.diff.coins;
+  if(def.daily){
+    if(save.dailyDone!==todayStr()){reward+=def.reward;save.stats.dailyWins++;}
+    save.dailyDone=todayStr();
+    save.dailyStars[todayStr()]=Math.max(save.dailyStars[todayStr()]||0,stars);
+  }else{
+    save.stars[def.id]=Math.max(save.stars[def.id]||0,stars);
+    if(def.id>=save.unlocked&&def.id<TOTAL_LEVELS)save.unlocked=def.id+1;
+    else if(def.id===TOTAL_LEVELS)save.unlocked=TOTAL_LEVELS;
+  }
+  if(save.difficulty==="extrem")save.stats.extremWins++;
+  earnCoins(reward);persist();checkAchievements();
+  sfx("win");
+  for(let i=0;i<5;i++)setTimeout(()=>burst(60+Math.random()*(W-120),towerTopY()-40-Math.random()*120,BLOCK_COLORS[i%BLOCK_COLORS.length],26,360),i*160);
+  updateHUD();
+  setTimeout(()=>showResult(true,stars,Math.round(reward)),650);
+}
+function gameOver(){
+  run.mode="done";run.over=true;sfx("lose");persist();updateHUD();
+  setTimeout(()=>showResult(false,0,0),700);
+}
+
+/* ---------- Wind / Böen ---------- */
+function updateWind(dt){
+  const w=run.wind;w.t-=dt;
+  const shielded=run.shieldLeft>0;
+  if(w.phase==="calm"&&w.t<=0){
+    w.phase="warn";w.t=1.25;w.dir=Math.random()<.5?-1:1;
+    w.strength=run.def.wind*run.diff.wind*(0.75+Math.random()*0.6);
+    if(!shielded&&w.strength>0.25){
+      $("gustWarn").textContent="💨 Böe von "+(w.dir<0?"rechts":"links")+" kommt! "+(w.dir<0?"⬅️":"➡️");
+      $("gustWarn").classList.add("show");sfx("warn");
+    }
+  }else if(w.phase==="warn"&&w.t<=0){
+    w.phase="gust";w.t=2.3;
+    $("gustWarn").classList.remove("show");
+    if(!shielded&&w.strength>0.25)sfx("gust");
+    // Balance-Test: wackeliger Turm + starke Böe -> oberster Block rutscht
+    if(!shielded&&run.blocks.length>=4&&Math.abs(run.balance)>46&&w.strength>0.9){
+      const top=run.blocks[run.blocks.length-1];
+      if(!top.magnet){
+        top.x+=w.dir*9;
+        floater(CX,towerTopY()-60,"🌪️ Der Turm wackelt! Oberster Block rutscht!","#ffb3b3");
+        showToast("🌪️ Böe + schiefer Turm: Block gerutscht! Magnet-Blöcke halten fest. 🧲");
+      }else{
+        floater(CX,towerTopY()-60,"🧲 Magnet hält den Turm fest!","#a8f0ff");
+      }
+    }
+  }else if(w.phase==="gust"){
+    if(!shielded&&w.strength>0.25&&Math.random()<dt*22)
+      leaves.push({x:w.dir>0?-12:W+12,y:-run.cam+60+Math.random()*(H-220),vx:w.dir*(190+w.strength*130),vy:Math.sin(run.time*7+Math.random()*6)*46,r:Math.random()*6.28});
+    if(w.t<=0){w.phase="calm";w.t=run.def.gustEvery*(0.75+Math.random()*0.6);w.strength=0;}
+  }
+  // Wind-Anzeige
+  const lbl=$("windLabel");
+  let txt;
+  if(shielded)txt="🛡️ Wind: abgeschirmt ("+run.shieldLeft+")";
+  else if(w.phase==="warn"&&w.strength>0.25)txt="⚠️ Böe "+(w.dir<0?"⬅️":"➡️");
+  else if(w.phase==="gust"&&w.strength>0.25)txt="💨 Wind "+(w.dir<0?"⬅️⬅️":"➡️➡️")+" "+windWord(w.strength);
+  else txt="🍃 Wind: "+windWord(run.def.wind*run.diff.wind);
+  if(lbl.textContent!==txt)lbl.textContent=txt;
+}
+function windWord(s){return s<0.3?"ruhig":s<0.85?"leicht":s<1.4?"frisch":s<2.1?"stark":"Sturm!";}
+
+/* ---------- Update ---------- */
+function update(dt){
+  run.time+=dt;
+  run.cam=lerp(run.cam,run.camTarget,1-Math.pow(0.0018,dt));
+  // Balance: Schwerpunkt der Blöcke gegenüber Fundament-Mitte
+  if(run.blocks.length){
+    let sum=0,weight=0;
+    run.blocks.forEach((b,i)=>{const wt=b.magnet?0.35:1;sum+=(b.x+b.w/2-CX)*wt*(1+i*0.12);weight+=wt*(1+i*0.12);});
+    run.balance=sum/Math.max(1,weight);
+  }else run.balance=0;
+  const gustPush=run.wind.phase==="gust"&&run.shieldLeft<=0?run.wind.dir*run.wind.strength*0.011:0;
+  const swayAmp=0.0016+Math.abs(run.balance)*0.00016+run.blocks.length*0.00012;
+  run.sway=Math.sin(run.time*1.7)*swayAmp+gustPush*(0.7+run.blocks.length*0.05);
+
+  updateWind(dt);
+  if(run.mode==="swing"){
+    run.swingPhase+=dt*run.def.swing*run.diff.speed*1.9;
+  }else if(run.mode==="falling"&&run.falling){
+    const f=run.falling,sup=support();
+    f.vy+=1500*dt;
+    if(f.magnet){
+      const targetX=sup.x+sup.w/2-f.w/2;
+      f.vx=lerp(f.vx,(targetX-f.x)*7,1-Math.pow(0.0001,dt));
+      if(Math.random()<dt*30)particles.push({x:f.x+Math.random()*f.w,y:f.y+BLOCK_H,vx:0,vy:120,g:0,t:0,life:.3,r:2.4,color:"#a8f0ff"});
+    }else if(run.wind.phase==="gust"&&run.shieldLeft<=0){
+      f.vx+=run.wind.dir*run.wind.strength*210*dt;
+    }
+    f.vx*=Math.pow(0.35,dt); // Luftwiderstand
+    f.x+=f.vx*dt;f.y+=f.vy*dt;
+    if(f.y+BLOCK_H>=sup.topY){f.y=sup.topY-BLOCK_H;landBlock();}
+    else if(f.y>H+80){run.falling=null;run.misses++;run.hearts--;run.combo=0;
+      if(run.hearts<=0)gameOver();else{nextBlock();updateHUD();}}
+  }
+  // Wolken & Blätter
+  const windVx=run.wind.phase==="gust"?run.wind.dir*run.wind.strength*46:6;
+  for(const c of clouds){c.x+=(c.v+windVx)*dt;if(c.x>W+90)c.x=-90;if(c.x<-100)c.x=W+80;}
+  leaves=leaves.filter(l=>{l.x+=l.vx*dt;l.y+=l.vy*dt+Math.sin(run.time*9+l.r)*36*dt;l.r+=dt*7;return l.x>-30&&l.x<W+30;});
+  particles=particles.filter(p=>{p.t+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=p.g*dt;return p.t<p.life;});
+  floaters=floaters.filter(f=>{f.t+=dt;f.y-=42*dt;return f.t<1.5;});
+  debris=debris.filter(d=>{d.vy+=1400*dt;d.x+=d.vx*dt;d.y+=d.vy*dt;d.rot+=d.vr*dt;return d.y<H+120;});
+}
+
+/* ---------- Zeichnen ---------- */
+const canvas=$("game"),ctx=canvas.getContext("2d");
+let view={w:0,h:0,scale:1,ox:0,oy:0};
+function resize(){
+  const r=$("stage").getBoundingClientRect(),dpr=Math.min(2,window.devicePixelRatio||1);
+  canvas.width=Math.round(r.width*dpr);canvas.height=Math.round(r.height*dpr);
+  view.w=r.width;view.h=r.height;
+  const oldGround=GROUND_Y;
+  H=clamp(Math.round(W*r.height/Math.max(1,r.width)),400,720);
+  GROUND_Y=H-64;
+  if(run&&run.falling)run.falling.y+=GROUND_Y-oldGround;
+  view.scale=r.width/W;
+  view.ox=0;view.oy=(r.height-H*view.scale)/2;
+  view.dpr=dpr;
+}
+window.addEventListener("resize",resize);
+
+function roundRect(x,y,w,h,r){
+  r=Math.min(r,w/2,h/2);ctx.beginPath();
+  ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();
+}
+function drawBlock(x,y,w,color,magnet,alpha){
+  ctx.save();if(alpha!==undefined)ctx.globalAlpha=alpha;
+  ctx.fillStyle="rgba(0,0,0,.16)";roundRect(x+3,y+4,w,BLOCK_H,7);ctx.fill();
+  const g=ctx.createLinearGradient(x,y,x,y+BLOCK_H);
+  g.addColorStop(0,shade(color,26));g.addColorStop(.5,color);g.addColorStop(1,shade(color,-24));
+  ctx.fillStyle=magnet?"#8fa8bd":g;
+  if(magnet){const mg=ctx.createLinearGradient(x,y,x,y+BLOCK_H);mg.addColorStop(0,"#cfdde8");mg.addColorStop(.5,"#8fa8bd");mg.addColorStop(1,"#647d92");ctx.fillStyle=mg;}
+  roundRect(x,y,w,BLOCK_H,7);ctx.fill();
+  ctx.strokeStyle="rgba(0,0,0,.28)";ctx.lineWidth=2;ctx.stroke();
+  ctx.fillStyle="rgba(255,255,255,.5)";roundRect(x+4,y+3,w-8,7,4);ctx.fill();
+  // Fenster
+  const cols=Math.max(1,Math.floor((w-18)/30));
+  for(let i=0;i<cols;i++){
+    const wx=x+w/2-(cols*30-10)/2+i*30;
+    ctx.fillStyle=magnet?"#eaf6ff":"rgba(255,246,190,.92)";
+    roundRect(wx,y+13,19,14,3);ctx.fill();
+    ctx.strokeStyle="rgba(0,0,0,.2)";ctx.lineWidth=1.4;ctx.stroke();
+  }
+  if(magnet){
+    ctx.font="19px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.fillText("🧲",x+w/2,y+BLOCK_H/2+1);
+  }
+  ctx.restore();
+}
+function shade(hex,amt){
+  const n=parseInt(hex.slice(1),16);
+  const r=clamp((n>>16)+amt,0,255),g=clamp((n>>8&255)+amt,0,255),b=clamp((n&255)+amt,0,255);
+  return "rgb("+r+","+g+","+b+")";
+}
+function draw(){
+  const zone=ZONES[run.def.zone];
+  ctx.setTransform(view.dpr,0,0,view.dpr,0,0);
+  const sky=ctx.createLinearGradient(0,0,0,view.h);
+  sky.addColorStop(0,zone.sky[0]);sky.addColorStop(1,zone.sky[1]);
+  ctx.fillStyle=sky;ctx.fillRect(0,0,view.w,view.h);
+  ctx.translate(view.ox,view.oy);ctx.scale(view.scale,view.scale);
+  // Sonne
+  ctx.fillStyle="#fff3a6";ctx.beginPath();ctx.arc(W-58,58,30,0,6.29);ctx.fill();
+  ctx.fillStyle="#ffe066";ctx.beginPath();ctx.arc(W-58,58,23,0,6.29);ctx.fill();
+  // Wolken
+  ctx.fillStyle="rgba(255,255,255,.92)";
+  for(const c of clouds){
+    ctx.beginPath();
+    ctx.ellipse(c.x,c.y,34*c.s,15*c.s,0,0,6.29);
+    ctx.ellipse(c.x-22*c.s,c.y+5*c.s,22*c.s,11*c.s,0,0,6.29);
+    ctx.ellipse(c.x+24*c.s,c.y+5*c.s,24*c.s,12*c.s,0,0,6.29);
+    ctx.fill();
+  }
+  ctx.save();ctx.translate(0,run.cam);
+  // Hügel + Boden
+  ctx.fillStyle=zone.hill2;
+  ctx.beginPath();ctx.ellipse(30,GROUND_Y+66,230,86,0,Math.PI,0);ctx.fill();
+  ctx.beginPath();ctx.ellipse(W-10,GROUND_Y+72,250,96,0,Math.PI,0);ctx.fill();
+  ctx.fillStyle=zone.hill;ctx.fillRect(-60,GROUND_Y+34,W+120,H-GROUND_Y);
+  ctx.fillStyle="rgba(255,255,255,.25)";ctx.fillRect(-60,GROUND_Y+34,W+120,6);
+  // Ziel-Linie
+  if(!run.endless&&GROUND_Y-run.target*BLOCK_H+run.cam>34){
+    const goalY=GROUND_Y-run.target*BLOCK_H;
+    ctx.save();ctx.setLineDash([9,8]);ctx.strokeStyle="rgba(230,69,69,.85)";ctx.lineWidth=3;
+    ctx.beginPath();ctx.moveTo(14,goalY);ctx.lineTo(W-14,goalY);ctx.stroke();ctx.restore();
+    ctx.font="800 14px Nunito,sans-serif";ctx.textAlign="right";ctx.fillStyle="#c22f2f";
+    ctx.fillText("🏁 Ziel: "+run.target,W-16,goalY-7);
+  }
+  // Fundament
+  const fx=CX-FOUND_W/2;
+  ctx.fillStyle="#7c8b99";roundRect(fx-14,GROUND_Y,FOUND_W+28,20,6);ctx.fill();
+  ctx.fillStyle="#95a7b5";roundRect(fx-14,GROUND_Y,FOUND_W+28,8,5);ctx.fill();
+  ctx.fillStyle="#5d6d7a";roundRect(fx+6,GROUND_Y+20,FOUND_W-12,16,5);ctx.fill();
+  ctx.strokeStyle="rgba(0,0,0,.25)";ctx.lineWidth=2;
+  for(let i=1;i<5;i++){ctx.beginPath();ctx.moveTo(fx-14+i*(FOUND_W+28)/5,GROUND_Y+2);ctx.lineTo(fx-14+i*(FOUND_W+28)/5,GROUND_Y+18);ctx.stroke();}
+  // Turm (mit Schwanken um das Fundament)
+  ctx.save();
+  ctx.translate(CX,GROUND_Y);ctx.rotate(run.sway);ctx.translate(-CX,-GROUND_Y);
+  run.blocks.forEach((b,i)=>{
+    drawBlock(b.x,GROUND_Y-(i+1)*BLOCK_H,b.w,b.color,b.magnet);
+  });
+  // Fahne auf der Spitze bei Sieg
+  if(run.won&&run.blocks.length){
+    const top=run.blocks[run.blocks.length-1],ty=towerTopY();
+    ctx.strokeStyle="#6b4a2b";ctx.lineWidth=4;
+    ctx.beginPath();ctx.moveTo(top.x+top.w/2,ty);ctx.lineTo(top.x+top.w/2,ty-46);ctx.stroke();
+    ctx.fillStyle="#e64545";ctx.beginPath();
+    const wave=Math.sin(run.time*8)*4;
+    ctx.moveTo(top.x+top.w/2,ty-46);ctx.lineTo(top.x+top.w/2+36,ty-38+wave);ctx.lineTo(top.x+top.w/2,ty-28);ctx.closePath();ctx.fill();
+  }
+  ctx.restore();
+  // Trümmer
+  for(const d of debris){
+    ctx.save();ctx.translate(d.x+d.w/2,d.y+BLOCK_H/2);ctx.rotate(d.rot);
+    drawBlock(-d.w/2,-BLOCK_H/2,d.w,d.color,d.magnet);ctx.restore();
+  }
+  // Kran + schwingender Block
+  if(run.mode==="swing"){
+    const p=swingPos();
+    const craneY=p.pivotY;
+    ctx.fillStyle="#f4a259";ctx.fillRect(-10,craneY-13,W+20,13);
+    ctx.fillStyle="#d97e36";
+    for(let x=0;x<W;x+=34)ctx.fillRect(x,craneY-13,16,13);
+    ctx.fillStyle="#8a4b12";roundRect(p.pivotX-17,craneY-4,34,20,5);ctx.fill();
+    ctx.strokeStyle="#3d4a55";ctx.lineWidth=3;
+    ctx.beginPath();ctx.moveTo(p.pivotX,craneY+14);ctx.lineTo(p.cx,p.y);ctx.stroke();
+    // Ziel-Hilfe: gestrichelte Linie zum Turm
+    ctx.save();ctx.setLineDash([5,9]);ctx.strokeStyle=run.magnetArmed?"rgba(0,150,200,.75)":"rgba(255,255,255,.55)";ctx.lineWidth=2.5;
+    ctx.beginPath();ctx.moveTo(p.cx,p.y+BLOCK_H+4);ctx.lineTo(p.cx,towerTopY());ctx.stroke();ctx.restore();
+    drawBlock(p.x,p.y,run.curW,BLOCK_COLORS[run.colorIdx%BLOCK_COLORS.length],run.magnetArmed);
+    if(run.magnetArmed){
+      ctx.font="800 14px Nunito,sans-serif";ctx.textAlign="center";ctx.fillStyle="#0077a8";
+      ctx.fillText("🧲 Magnet aktiv",p.cx,p.y-12);
+    }
+  }
+  // Fallender Block
+  if(run.falling){
+    const f=run.falling;
+    if(f.magnet){
+      const sup=support();
+      ctx.save();ctx.strokeStyle="rgba(0,170,220,.65)";ctx.lineWidth=3;ctx.setLineDash([4,7]);
+      ctx.beginPath();ctx.moveTo(f.x+f.w/2,f.y+BLOCK_H);ctx.lineTo(sup.x+sup.w/2,sup.topY);ctx.stroke();ctx.restore();
+    }
+    drawBlock(f.x,f.y,f.w,f.color,f.magnet);
+  }
+  // Partikel, Blätter, Texte
+  for(const p of particles){
+    ctx.globalAlpha=1-p.t/p.life;ctx.fillStyle=p.color;
+    ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,6.29);ctx.fill();
+  }
+  ctx.globalAlpha=1;
+  ctx.font="16px sans-serif";ctx.textAlign="center";
+  for(const l of leaves){ctx.save();ctx.translate(l.x,l.y);ctx.rotate(l.r);ctx.fillText("🍃",0,0);ctx.restore();}
+  ctx.font="900 19px Nunito,sans-serif";
+  for(const f of floaters){
+    ctx.globalAlpha=clamp(1.6-f.t,0,1);
+    ctx.lineWidth=4;ctx.strokeStyle="rgba(10,45,60,.75)";
+    ctx.strokeText(f.text,f.x,f.y);ctx.fillStyle=f.color;ctx.fillText(f.text,f.x,f.y);
+  }
+  ctx.globalAlpha=1;
+  ctx.restore(); // Kamera-Transform zurück: Balance-Anzeige bleibt am Bildschirm
+  // Balance-Anzeige
+  if(run.blocks.length>=3&&run.mode!=="done"){
+    const bx=CX,by=H-28,bw=180;
+    ctx.fillStyle="rgba(10,45,60,.55)";roundRect(bx-bw/2,by,bw,13,7);ctx.fill();
+    const grad=ctx.createLinearGradient(bx-bw/2,0,bx+bw/2,0);
+    grad.addColorStop(0,"#e64545");grad.addColorStop(.5,"#2fb457");grad.addColorStop(1,"#e64545");
+    ctx.fillStyle=grad;roundRect(bx-bw/2+2,by+2,bw-4,9,5);ctx.fill();
+    const px=bx+clamp(run.balance,-85,85);
+    ctx.fillStyle="#fff";ctx.strokeStyle="#173042";ctx.lineWidth=2;
+    ctx.beginPath();ctx.arc(px,by+6.5,8,0,6.29);ctx.fill();ctx.stroke();
+    ctx.font="800 11.5px Nunito,sans-serif";ctx.textAlign="center";ctx.fillStyle="rgba(10,45,60,.85)";
+    ctx.fillText("⚖️ Balance",bx,by-6);
+  }
+}
+
+/* ---------- HUD & Panels ---------- */
+function anyOverlayOpen(){return !!document.querySelector(".overlay.open");}
+function openOv(id){$(id).classList.add("open");}
+function closeOv(el){el.classList.remove("open");}
+document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>closeOv(b.closest(".overlay"))));
+document.querySelectorAll(".overlay").forEach(ov=>ov.addEventListener("pointerdown",e=>{if(e.target===ov)closeOv(ov);}));
+
+function updateHUD(){
+  $("coinVal").textContent=save.coins;
+  $("heartVal").textContent=run?run.hearts:DIFFS[save.difficulty].hearts;
+  $("heightVal").textContent=run?run.blocks.length:0;
+  $("heightGoal").textContent=run?(run.endless?" ∞":"/ "+run.target):"";
+  $("levelName").textContent=run?run.def.name:"Stapel-Turm";
+  $("levelGoal").textContent=run?(run.endless?"Endlos – wie hoch schaffst du es?":run.target+" Stockwerke · "+ZONES[run.def.zone].name.split(" ")[0]):"";
+  $("progressFill").style.width=run?(run.endless?100:clamp(run.blocks.length/run.target*100,0,100))+"%":"0%";
+  $("magnetCnt").textContent=save.inv.magnet;
+  $("shieldCnt").textContent=save.inv.shield;
+  $("wideCnt").textContent=save.inv.wide;
+  $("magnetBtn").classList.toggle("armed",!!(run&&run.magnetArmed));
+  $("shieldBtn").classList.toggle("armed",!!(run&&run.shieldLeft>0));
+  $("wideBtn").classList.toggle("armed",!!(run&&run.wideArmed));
+  $("dropBtn").disabled=!run||run.mode!=="swing";
+  $("dailyDot").hidden=save.dailyDone===todayStr();
+  const snd=save.sound;
+  $("soundBtn").textContent=snd?"🔊":"🔇";
+  $("soundIc2").textContent=snd?"🔊":"🔇";
+  $("soundTx2").textContent=snd?"Ton an":"Ton aus";
+  document.querySelectorAll("#diffRow button").forEach(b=>b.classList.toggle("on",b.dataset.diff===save.difficulty));
+}
+/* Schwierigkeit */
+for(const key of Object.keys(DIFFS)){
+  const b=document.createElement("button");
+  b.textContent=DIFFS[key].label;b.dataset.diff=key;
+  b.addEventListener("click",()=>{
+    if(save.difficulty===key)return;
+    save.difficulty=key;persist();
+    showToast(DIFFS[key].label+": "+DIFFS[key].hearts+" ❤️ · Münzen ×"+String(DIFFS[key].coins).replace(".",","));
+    startLevel(run&&run.def.daily?"daily":(run?run.def.id:1));
+  });
+  $("diffRow").appendChild(b);
+}
+function startLevel(id){
+  document.querySelectorAll(".overlay.open").forEach(closeOv);
+  newRun(id==="daily"?dailyDef():levelDef(clamp(id,1,TOTAL_LEVELS)));
+  if(save.inv.heart>0){run.hearts+=save.inv.heart;showToast("❤️ +"+save.inv.heart+" Extra-Herz aus dem Shop!");save.inv.heart=0;persist();}
+  updateHUD();
+}
+/* Levelkarte */
+function renderLevelMap(){
+  const totalStars=Object.values(save.stars).reduce((a,b)=>a+b,0);
+  $("levelsSub").textContent="⭐ "+totalStars+" / "+(TOTAL_LEVELS*3)+" Sterne · Rekordhöhe: "+save.bestHeight+" Stockwerke";
+  let html="";
+  for(let z=0;z<4;z++){
+    html+='<div class="zoneTitle">'+ZONES[z].name+"</div><div class=\"levelGrid\">";
+    for(let i=1;i<=6;i++){
+      const n=z*6+i,locked=n>save.unlocked,st=save.stars[n]||0;
+      html+='<button class="lvl'+(locked?" locked":"")+(run&&!run.def.daily&&run.def.id===n?" cur":"")+'" data-lvl="'+n+'" '+(locked?"disabled":"")+">"+
+        (locked?"🔒":n)+"<small>"+(locked?"":("★".repeat(st)+"☆".repeat(3-st)))+"</small></button>";
+    }
+    html+="</div>";
+  }
+  const dDone=save.dailyDone===todayStr(),dStars=save.dailyStars[todayStr()]||0;
+  html+='<button class="bigBtn alt'+(dDone?"":"")+'" id="mapDaily">📅 Tages-Level '+
+    (dDone?"· geschafft "+"★".repeat(dStars)+"☆".repeat(3-dStars):"· +100 🪙 Bonus")+"</button>";
+  $("levelMap").innerHTML=html;
+  $("levelMap").querySelectorAll("[data-lvl]").forEach(b=>b.addEventListener("click",()=>startLevel(+b.dataset.lvl)));
+  $("mapDaily").addEventListener("click",()=>startLevel("daily"));
+}
+/* Shop */
+const SHOP=[
+  {id:"magnet",ic:"🧲",name:"Magnet-Block",price:30,desc:"Der nächste Block zieht sich beim Fallen exakt in die Mitte – Wind egal, immer perfekt!"},
+  {id:"shield",ic:"🛡️",name:"Wind-Schild",price:40,desc:"Die nächsten 5 Abwürfe sind komplett windgeschützt. Keine Böen, kein Wackeln."},
+  {id:"wide",ic:"📏",name:"Breiter Block",price:45,desc:"Dein nächster Block wird extra breit – viel leichter zu treffen und stabiler."},
+  {id:"heart",ic:"❤️",name:"Extra-Herz",price:60,desc:"Ein zusätzliches Herz für dieses Level (oder das nächste, wenn du gerade nicht spielst)."}
+];
+function renderShop(){
+  $("shopCoins").textContent=save.coins;
+  $("shopList").innerHTML=SHOP.map(it=>
+    '<div class="shopItem"><div class="ic">'+it.ic+'</div><div class="tx"><b>'+it.name+'</b> '+
+    '<span class="own">· du hast: '+save.inv[it.id]+'</span><p>'+it.desc+'</p></div>'+
+    '<button class="buyBtn" data-buy="'+it.id+'" '+(save.coins<it.price?"disabled":"")+">🪙 "+it.price+"</button></div>"
+  ).join("");
+  $("shopList").querySelectorAll("[data-buy]").forEach(b=>b.addEventListener("click",()=>{
+    const it=SHOP.find(s=>s.id===b.dataset.buy);
+    if(save.coins<it.price)return;
+    save.coins-=it.price;
+    if(it.id==="heart"&&run&&run.mode!=="done"){run.hearts++;showToast("❤️ Extra-Herz! Jetzt "+run.hearts+" Herzen.");}
+    else{save.inv[it.id]++;showToast(it.ic+" "+it.name+" gekauft!");}
+    persist();sfx("buy");renderShop();updateHUD();
+  }));
+}
+/* Erfolge */
+function renderAchievements(){
+  const got=ACHIEVEMENTS.filter(a=>save.achievements[a.id]).length;
+  $("achSub").textContent=got+" von "+ACHIEVEMENTS.length+" Erfolgen · "+save.stats.blocks+" Blöcke gesetzt · "+save.stats.perfects+"× perfekt";
+  $("achGrid").innerHTML=ACHIEVEMENTS.map(a=>{
+    const has=!!save.achievements[a.id];
+    return '<div class="ach '+(has?"got":"locked")+'"><div class="ic">'+(has?a.ic:"🔒")+'</div><div><b>'+a.name+"</b><p>"+a.desc+"</p></div></div>";
+  }).join("");
+}
+/* Ergebnis / Pause */
+function showResult(won,stars,reward){
+  const def=run.def;
+  let html="";
+  if(won){
+    html+="<h2 style='text-align:center'>🎉 "+(def.daily?"Tages-Level geschafft!":"Level "+def.id+" geschafft!")+"</h2>"+
+      '<div class="stars">'+[1,2,3].map(i=>'<span class="'+(i<=stars?"":"off")+'">⭐</span>').join("")+"</div>"+
+      '<p class="sub" style="text-align:center">'+
+      (stars===3?"Perfekt gebaut – kein Fehlwurf! 🏆":stars===2?"Stark! Für 3 Sterne: kein Fehlwurf + viele 🎯.":"Geschafft! Weniger Fehlwürfe = mehr Sterne.")+"</p>";
+  }else{
+    html+="<h2 style='text-align:center'>💨 Der Turm ist gefallen!</h2>"+
+      '<p class="sub" style="text-align:center">'+(run.endless?"Endlos-Rekordversuch beendet.":"Keine Herzen mehr – der Wind war stärker.")+"</p>";
+  }
+  html+='<div class="statGrid">'+
+    "<div><b>🏗️ "+run.blocks.length+"</b><small>Stockwerke</small></div>"+
+    "<div><b>🎯 "+run.perfects+"</b><small>perfekt</small></div>"+
+    "<div><b>🪙 +"+run.coinsEarned+"</b><small>Münzen</small></div>"+
+    "<div><b>🗼 "+save.bestHeight+"</b><small>Rekord</small></div></div>";
+  if(won&&!def.daily&&def.id<TOTAL_LEVELS)
+    html+='<button class="bigBtn alt" id="resNext">▶️ Nächstes Level ('+(def.id+1)+")</button>";
+  if(won)html+='<button class="bigBtn" id="resEndless">♾️ Weiter stapeln (Endlos)</button>';
+  html+='<button class="bigBtn '+(won?"ghost":"alt")+'" id="resRetry">🔄 '+(won?"Nochmal":"Nochmal versuchen")+"</button>"+
+        '<button class="bigBtn ghost" id="resMap">🗺️ Levelkarte</button>';
+  $("resultSheet").innerHTML=html;
+  openOv("resultOv");
+  const next=$("resNext");if(next)next.addEventListener("click",()=>startLevel(def.id+1));
+  const endless=$("resEndless");
+  if(endless)endless.addEventListener("click",()=>{
+    closeOv($("resultOv"));run.endless=true;run.mode="swing";run.hearts=Math.max(run.hearts,2);
+    nextBlock();showToast("♾️ Endlos-Modus: Wie hoch wird dein Turm?");updateHUD();
+  });
+  $("resRetry").addEventListener("click",()=>startLevel(def.daily?"daily":def.id));
+  $("resMap").addEventListener("click",()=>{closeOv($("resultOv"));renderLevelMap();openOv("levelsOv");});
+}
+function showPause(){
+  $("resultSheet").innerHTML=
+    "<h2>⏸️ Pause</h2><p class='sub'>"+run.def.name+" · "+run.blocks.length+" von "+run.target+" Stockwerken · "+DIFFS[save.difficulty].label+"</p>"+
+    '<button class="bigBtn alt" id="pResume">▶️ Weiter spielen</button>'+
+    '<button class="bigBtn" id="pRestart">🔄 Level neu starten</button>'+
+    '<button class="bigBtn ghost" id="pSound">'+(save.sound?"🔇 Ton aus":"🔊 Ton an")+"</button>"+
+    '<button class="bigBtn ghost" id="pMap">🗺️ Levelkarte</button>';
+  openOv("resultOv");
+  $("pResume").addEventListener("click",()=>closeOv($("resultOv")));
+  $("pRestart").addEventListener("click",()=>startLevel(run.def.daily?"daily":run.def.id));
+  $("pSound").addEventListener("click",()=>{toggleSound();showPause();});
+  $("pMap").addEventListener("click",()=>{closeOv($("resultOv"));renderLevelMap();openOv("levelsOv");});
+}
+
+/* ---------- Eingaben ---------- */
+$("stage").addEventListener("pointerdown",e=>{e.preventDefault();drop();});
+$("dropBtn").addEventListener("click",drop);
+document.addEventListener("keydown",e=>{
+  if(e.code==="Space"||e.code==="ArrowDown"){e.preventDefault();drop();}
+  if(e.code==="Escape")document.querySelectorAll(".overlay.open").forEach(closeOv);
+});
+function toggleSound(){
+  save.sound=!save.sound;persist();updateHUD();
+  showToast(save.sound?"🔊 Ton an":"🔇 Ton aus");
+  if(save.sound)sfx("coin");
+}
+$("soundBtn").addEventListener("click",toggleSound);
+$("soundBtn2").addEventListener("click",toggleSound);
+$("pauseBtn").addEventListener("click",()=>{if(run&&run.mode!=="done")showPause();});
+$("levelsBtn").addEventListener("click",()=>{renderLevelMap();openOv("levelsOv");});
+$("dailyBtn").addEventListener("click",()=>{
+  if(save.dailyDone===todayStr())showToast("📅 Tages-Level heute schon geschafft – du kannst es nochmal spielen!");
+  startLevel("daily");
+});
+$("shopBtn").addEventListener("click",()=>{renderShop();openOv("shopOv");});
+$("coinPill").addEventListener("click",()=>{renderShop();openOv("shopOv");});
+$("achBtn").addEventListener("click",()=>{renderAchievements();openOv("achOv");});
+$("magnetBtn").addEventListener("click",()=>{
+  if(!run||run.mode!=="swing")return;
+  if(run.magnetArmed){run.magnetArmed=false;showToast("🧲 Magnet wieder aus.");}
+  else if(save.inv.magnet>0){run.magnetArmed=true;sfx("magnet");showToast("🧲 Magnet-Block bereit – er zieht sich in die Mitte!");}
+  else{showToast("🧲 Kein Magnet-Block! Im Shop für 30 🪙.");renderShop();openOv("shopOv");}
+  updateHUD();
+});
+$("shieldBtn").addEventListener("click",()=>{
+  if(!run||run.mode==="done")return;
+  if(run.shieldLeft>0){showToast("🛡️ Schild aktiv: noch "+run.shieldLeft+" Abwürfe windfrei.");return;}
+  if(save.inv.shield>0){
+    save.inv.shield--;run.shieldLeft=5;persist();
+    $("gustWarn").classList.remove("show");
+    showToast("🛡️ Wind-Schild aktiv: 5 Abwürfe ohne Wind!");sfx("magnet");
+  }else{showToast("🛡️ Kein Wind-Schild! Im Shop für 40 🪙.");renderShop();openOv("shopOv");}
+  updateHUD();
+});
+$("wideBtn").addEventListener("click",()=>{
+  if(!run||run.mode!=="swing")return;
+  if(run.wideArmed){showToast("📏 Breiter Block ist schon bereit.");return;}
+  if(save.inv.wide>0){
+    save.inv.wide--;persist();
+    run.curW=Math.min(FOUND_W+26,run.curW+38);run.wideArmed=true;
+    showToast("📏 Extra breiter Block bereit!");sfx("magnet");
+  }else{showToast("📏 Kein breiter Block! Im Shop für 45 🪙.");renderShop();openOv("shopOv");}
+  updateHUD();
+});
+
+/* ---------- Start & Schleife ---------- */
+newRun(levelDef(clamp(save.unlocked,1,TOTAL_LEVELS)));
+if(save.inv.heart>0){run.hearts+=save.inv.heart;save.inv.heart=0;persist();}
+resize();updateHUD();
+requestAnimationFrame(()=>{resize();});
+let last=performance.now();
+function frame(now){
+  const dt=clamp((now-last)/1000,0,0.05);last=now;
+  if(run&&!anyOverlayOpen()){update(dt);if(run.mode==="swing"||run.mode==="falling")$("dropBtn").disabled=run.mode!=="swing";}
+  draw();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
