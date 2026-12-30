@@ -1,5 +1,5 @@
-const CACHE = "angebote-v196";
-const ASSETS = ['games/burg-wuermer.html','games/becher-wuermer.html','games/wurm-rettung.html','games/suessigkeiten-tausch.html','games/blasen-werfer.html','games/sandwurm-orbit.html','games/gluecks-slots.html','games/wallachen.html','games/schafkopf.html','games/wurm-lauf.html',
+const CACHE = "angebote-v197";
+const ASSETS = ['games/burg-wuermer.html','games/becher-wuermer.html','games/wurm-rettung.html','games/suessigkeiten-tausch.html','games/blasen-werfer.html','games/sandwurm-orbit.html','games/gluecks-slots.html','games/wallachen.html','games/schafkopf.html','games/wurm-lauf.html','games/farb-sortierer.html',
   "./",
   "./index.html",
   "./supermarkt.html", "./games.html", "./info.html", "./rezepte.html", "./landkreis.html",

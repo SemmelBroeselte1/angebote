@@ -1,0 +1,1147 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Farb-Sortierer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    color-scheme: light dark;
+    --bg1:#dff3f7; --bg2:#bfe6f2; --bg3:#eafaf3;
+    --panel:rgba(255,255,255,.78); --panel-solid:#ffffff;
+    --ink:#12333f; --muted:#4c6b76;
+    --accent:#0e8a7b; --accent-ink:#ffffff;
+    --accent-soft:#d3f0e9;
+    --line:rgba(18,51,63,.14);
+    --glass-border:rgba(38,92,110,.55);
+    --glass-bg:rgba(255,255,255,.34);
+    --shadow:0 10px 24px rgba(16,70,90,.16);
+    --danger:#d64545;
+    --gold:#f5a623;
+    --toolbar-bg:rgba(255,255,255,.88);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg1:#0a2233; --bg2:#0d2f42; --bg3:#0a2e2a;
+      --panel:rgba(16,48,66,.78); --panel-solid:#12394e;
+      --ink:#eaf6fa; --muted:#a8c6d2;
+      --accent:#1db39b; --accent-ink:#06231d;
+      --accent-soft:#14463e;
+      --line:rgba(234,246,250,.16);
+      --glass-border:rgba(190,228,240,.6);
+      --glass-bg:rgba(255,255,255,.08);
+      --shadow:0 12px 28px rgba(0,0,0,.38);
+      --toolbar-bg:rgba(13,42,58,.92);
+    }
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:"Nunito",system-ui,-apple-system,"Segoe UI",sans-serif;
+    color:var(--ink);
+    background:
+      radial-gradient(560px 380px at 12% -6%, var(--bg3) 0%, transparent 60%),
+      radial-gradient(640px 460px at 108% 8%, var(--bg2) 0%, transparent 62%),
+      linear-gradient(165deg, var(--bg1), var(--bg2));
+    min-height:100dvh;
+  }
+  button{font-family:inherit; cursor:pointer; color:inherit}
+  button:focus-visible{outline:3px solid var(--accent); outline-offset:2px}
+
+  .app{
+    max-width:920px; margin:0 auto;
+    min-height:100dvh;
+    display:flex; flex-direction:column;
+    padding:14px 14px calc(76px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    gap:10px;
+  }
+
+  /* ---------- Kopfbereich ---------- */
+  .toprow{display:flex; gap:10px; align-items:stretch}
+  .segmented{
+    flex:1; display:grid; grid-template-columns:repeat(4,1fr); gap:4px;
+    background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:4px;
+    box-shadow:var(--shadow); backdrop-filter:blur(6px);
+  }
+  .segmented button{
+    border:0; background:transparent; border-radius:12px; min-height:44px;
+    font-family:"Baloo 2",sans-serif; font-weight:700; font-size:15px; color:var(--muted);
+    padding:4px 2px; line-height:1.05;
+  }
+  .segmented button small{display:block; font-family:"Nunito",sans-serif; font-size:10.5px; font-weight:800; opacity:.85}
+  .segmented button[aria-pressed="true"]{background:var(--accent); color:var(--accent-ink); box-shadow:0 4px 12px rgba(14,138,123,.35)}
+  .levelbtn{
+    border:1px solid var(--line); background:var(--panel); border-radius:16px; box-shadow:var(--shadow);
+    min-height:52px; padding:6px 14px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0;
+    font-family:"Baloo 2",sans-serif; font-weight:800; font-size:17px; line-height:1.05; backdrop-filter:blur(6px);
+  }
+  .levelbtn small{font-family:"Nunito",sans-serif; font-size:10.5px; font-weight:800; color:var(--muted); letter-spacing:.04em; text-transform:uppercase}
+  .levelbtn .starsum{color:var(--gold); font-size:12px; font-weight:900}
+
+  .stats{
+    display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center; justify-content:space-between;
+    font-weight:800; font-size:14px; color:var(--muted); padding:0 4px;
+  }
+  .stats b{color:var(--ink); font-size:16px}
+  .stats .done-dots{display:inline-flex; gap:4px; vertical-align:middle; margin-left:4px}
+  .stats .done-dots i{width:11px;height:11px;border-radius:50%;border:2px solid var(--glass-border); display:inline-block}
+  .stats .done-dots i.full{background:var(--accent); border-color:var(--accent)}
+
+  .message{
+    min-height:40px; text-align:center; font-weight:800; font-size:15px; color:var(--muted);
+    display:flex; align-items:center; justify-content:center; padding:0 8px;
+  }
+  .message.warn{color:var(--danger)}
+  .message.good{color:var(--accent)}
+
+  /* ---------- Spielfeld ---------- */
+  .board-wrap{flex:1; display:flex; align-items:center; justify-content:center; width:100%}
+  .board{
+    display:grid; gap:18px 10px; width:100%; justify-items:center; align-items:end;
+  }
+  .bottle{
+    position:relative; border:0; background:transparent; padding:0;
+    width:100%; max-width:92px;
+    transition:transform .22s ease;
+    touch-action:manipulation; user-select:none; -webkit-user-select:none;
+  }
+  @media (min-width:700px){ .bottle{max-width:112px} }
+  .board.rows-2 .bottle{height:clamp(156px,27dvh,218px)}
+  .board.rows-3 .bottle{height:clamp(114px,18dvh,156px)}
+  .board.rows-1 .bottle{height:clamp(176px,32dvh,240px)}
+  .bottle .rim{
+    position:absolute; top:0; left:50%; transform:translateX(-50%);
+    width:74%; height:15px; border:3px solid var(--glass-border); border-bottom:0;
+    border-radius:7px 7px 0 0; background:var(--glass-bg); z-index:3;
+  }
+  .bottle .cork{
+    position:absolute; top:-7px; left:50%; transform:translateX(-50%) scale(0);
+    width:52%; height:20px; z-index:4; border-radius:5px 5px 3px 3px;
+    background:linear-gradient(180deg,#d9a05b,#b57a35);
+    border:2px solid rgba(90,55,15,.45);
+    transition:transform .3s cubic-bezier(.34,1.56,.64,1);
+  }
+  .bottle.done .cork{transform:translateX(-50%) scale(1)}
+  .bottle .glass{
+    position:absolute; top:12px; bottom:0; left:7%; right:7%;
+    border:3px solid var(--glass-border);
+    border-radius:12px 12px 26px 26px;
+    background:var(--glass-bg);
+    overflow:hidden;
+    box-shadow:inset 0 -14px 22px rgba(30,90,110,.14), 0 10px 16px rgba(16,70,90,.16);
+  }
+  .bottle .liquid{
+    position:absolute; left:0; right:0; bottom:0;
+    display:flex; flex-direction:column-reverse;
+    transition:height .34s ease;
+  }
+  .bottle .seg{
+    flex:1 1 0; position:relative; display:flex; align-items:center; justify-content:center;
+    color:rgba(255,255,255,.85); font-size:15px; font-weight:900; line-height:1;
+    text-shadow:0 1px 2px rgba(0,0,0,.28);
+  }
+  .bottle .seg.top::after{
+    content:""; position:absolute; top:0; left:4%; right:4%; height:9px;
+    border-radius:50%; background:rgba(255,255,255,.42);
+  }
+  .bottle .shine{
+    position:absolute; top:8px; bottom:14px; left:11%; width:13%;
+    border-radius:99px; background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,.06));
+    z-index:2; pointer-events:none;
+  }
+  .bottle .badge{
+    position:absolute; top:-8px; right:-4px; z-index:5;
+    width:28px; height:28px; border-radius:50%;
+    display:none; align-items:center; justify-content:center;
+    font-weight:900; font-size:15px; color:#fff; background:var(--accent);
+    border:2.5px solid var(--panel-solid); box-shadow:0 4px 10px rgba(0,0,0,.22);
+  }
+  .bottle.done .badge{display:flex}
+  .bottle .hintbadge{
+    position:absolute; top:-10px; left:-4px; z-index:5;
+    width:28px; height:28px; border-radius:50%;
+    display:none; align-items:center; justify-content:center;
+    font-weight:900; font-size:15px; color:#5a3b00; background:#ffd23e;
+    border:2.5px solid var(--panel-solid); box-shadow:0 4px 10px rgba(0,0,0,.22);
+  }
+  .bottle.hint-src .hintbadge,.bottle.hint-dst .hintbadge{display:flex}
+  .bottle.selected{transform:translateY(-16px)}
+  .bottle.selected .glass{border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft), 0 18px 22px rgba(16,70,90,.24)}
+  .bottle.hint-src .glass,.bottle.hint-dst .glass{border-color:#f5a623; animation:hintpulse .7s ease-in-out infinite alternate}
+  @keyframes hintpulse{from{box-shadow:0 0 0 2px rgba(245,166,35,.25)}to{box-shadow:0 0 0 6px rgba(245,166,35,.55)}}
+  .bottle.shake{animation:shake .34s ease}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}55%{transform:translateX(6px)}80%{transform:translateX(-3px)}}
+  .bottle.landed{animation:landed .32s ease}
+  @keyframes landed{0%{transform:translateY(-10px)}55%{transform:translateY(2px)}100%{transform:translateY(0)}}
+  .bottle.pouring{z-index:20; transition:transform .38s cubic-bezier(.45,.05,.35,1)}
+  .bottle:active{transform:translateY(-4px) scale(.985)}
+  .bottle.selected:active{transform:translateY(-16px) scale(.985)}
+
+  .stream{
+    position:fixed; width:7px; border-radius:99px; z-index:30; pointer-events:none;
+    transform-origin:top center; animation:streamin .16s ease both;
+    box-shadow:0 0 0 1.5px rgba(255,255,255,.35);
+  }
+  @keyframes streamin{from{transform:scaleY(0);opacity:0}to{transform:scaleY(1);opacity:1}}
+
+  /* Farben */
+  .c0{background:linear-gradient(180deg,#f0564f,#d92b2b)}   /* Rot */
+  .c1{background:linear-gradient(180deg,#ffa03d,#ef7d12)}   /* Orange */
+  .c2{background:linear-gradient(180deg,#ffd93e,#f0b90b)}   /* Gelb */
+  .c3{background:linear-gradient(180deg,#51cf66,#2b9e44)}   /* Grün */
+  .c4{background:linear-gradient(180deg,#2dd4bf,#0d9488)}   /* Türkis */
+  .c5{background:linear-gradient(180deg,#4dabf7,#1c6fd9)}   /* Blau */
+  .c6{background:linear-gradient(180deg,#9775fa,#6d3fd4)}   /* Lila */
+  .c7{background:linear-gradient(180deg,#f783ac,#e14e8a)}   /* Rosa */
+  .c8{background:linear-gradient(180deg,#b07a45,#7d4e21)}   /* Braun */
+  .c9{background:linear-gradient(180deg,#8fa3b3,#54687a)}   /* Grau-Blau */
+
+  /* ---------- Werkzeugleiste ---------- */
+  .toolbar{
+    display:grid; grid-template-columns:repeat(5,1fr); gap:8px;
+    background:var(--toolbar-bg); border:1px solid var(--line); border-radius:20px;
+    padding:8px; box-shadow:var(--shadow); backdrop-filter:blur(8px);
+  }
+  .toolbar button{
+    border:0; background:transparent; border-radius:14px; min-height:56px;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+    font-weight:900; font-size:11.5px; color:var(--ink); padding:5px 2px; line-height:1.1;
+  }
+  .toolbar button svg{width:24px;height:24px;stroke:var(--accent);fill:none;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
+  .toolbar button:active{background:var(--accent-soft)}
+  .toolbar button:disabled{opacity:.36; cursor:default}
+  .toolbar button .count{color:var(--muted); font-size:10px}
+  .toolbar button.off svg{stroke:var(--muted)}
+  .toolbar button .slash{display:none}
+  .toolbar button.off .slash{display:block}
+  .toolbar button.off .waves{display:none}
+
+  /* ---------- Overlays ---------- */
+  .overlay{
+    position:fixed; inset:0; z-index:50; display:none;
+    background:rgba(6,30,42,.55); backdrop-filter:blur(4px);
+    align-items:flex-end; justify-content:center;
+  }
+  .overlay.open{display:flex}
+  .sheet{
+    background:var(--panel-solid); color:var(--ink);
+    width:100%; max-width:680px; max-height:92dvh; overflow-y:auto;
+    border-radius:26px 26px 0 0; padding:20px 18px calc(28px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    box-shadow:0 -14px 40px rgba(0,0,0,.3);
+    animation:sheetup .28s cubic-bezier(.3,1.2,.5,1) both;
+  }
+  @keyframes sheetup{from{transform:translateY(46px);opacity:0}to{transform:translateY(0);opacity:1}}
+  @media (min-width:700px){
+    .overlay{align-items:center; padding:22px}
+    .sheet{border-radius:26px}
+  }
+  .sheet h2{font-family:"Baloo 2",sans-serif; font-size:26px; margin:0 0 4px; line-height:1.1}
+  .sheet .sub{color:var(--muted); font-weight:800; margin:0 0 14px; font-size:14px}
+  .sheet .close-x{
+    float:right; border:0; background:var(--accent-soft); color:var(--ink);
+    width:42px; height:42px; border-radius:50%; font-size:19px; font-weight:900; line-height:1;
+  }
+  .sheet .segmented{box-shadow:none; margin-bottom:14px}
+  .levelgrid{display:grid; grid-template-columns:repeat(auto-fill,minmax(64px,1fr)); gap:9px}
+  .levelgrid button{
+    border:2px solid var(--line); background:var(--panel); border-radius:16px; min-height:62px;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; padding:5px 2px;
+    font-family:"Baloo 2",sans-serif; font-weight:800; font-size:18px; line-height:1.05;
+  }
+  .levelgrid button .st{font-size:12px; letter-spacing:1px; color:var(--gold); min-height:15px}
+  .levelgrid button .st .off{color:var(--line)}
+  .levelgrid button.current{border-color:var(--accent); background:var(--accent-soft)}
+  .levelgrid button:active{transform:scale(.96)}
+
+  .win-sheet{text-align:center; position:relative; overflow:hidden}
+  .win-stars{font-size:56px; letter-spacing:8px; line-height:1.15; color:var(--gold); text-shadow:0 4px 14px rgba(245,166,35,.4)}
+  .win-stars .off{color:var(--line); text-shadow:none}
+  .win-stars span{display:inline-block; animation:starpop .55s cubic-bezier(.34,1.8,.64,1) both}
+  .win-stars span:nth-child(2){animation-delay:.16s}
+  .win-stars span:nth-child(3){animation-delay:.32s}
+  @keyframes starpop{from{transform:scale(0) rotate(-40deg)}to{transform:scale(1) rotate(0)}}
+  .win-stats{font-weight:900; color:var(--muted); margin:6px 0 18px; font-size:16px}
+  .win-stats b{color:var(--ink)}
+  .btnrow{display:flex; flex-direction:column; gap:10px}
+  .btn{
+    border:0; border-radius:16px; min-height:56px; padding:10px 18px;
+    font-family:"Baloo 2",sans-serif; font-weight:800; font-size:18px;
+    background:var(--accent); color:var(--accent-ink); box-shadow:0 8px 18px rgba(14,138,123,.32);
+  }
+  .btn:active{transform:scale(.98)}
+  .btn.ghost{background:var(--accent-soft); color:var(--ink); box-shadow:none}
+  .drop{
+    position:absolute; top:-16px; width:11px; height:15px; border-radius:50% 50% 60% 60%/70% 70% 45% 45%;
+    animation:dropfall linear both; pointer-events:none;
+  }
+  @keyframes dropfall{to{transform:translateY(560px) rotate(24deg); opacity:.15}}
+
+  .mixing{
+    position:fixed; inset:0; z-index:60; display:none; align-items:center; justify-content:center;
+    background:rgba(6,30,42,.45); backdrop-filter:blur(3px);
+  }
+  .mixing.open{display:flex}
+  .mixing .card{
+    background:var(--panel-solid); border-radius:22px; padding:24px 30px; text-align:center;
+    font-family:"Baloo 2",sans-serif; font-weight:800; font-size:20px; box-shadow:var(--shadow);
+  }
+  .mixing .bubbles{display:flex; gap:7px; justify-content:center; margin-bottom:12px}
+  .mixing .bubbles i{width:15px;height:15px;border-radius:50%;animation:bob .7s ease-in-out infinite alternate}
+  .mixing .bubbles i:nth-child(2){animation-delay:.14s}
+  .mixing .bubbles i:nth-child(3){animation-delay:.28s}
+  .mixing .bubbles i:nth-child(4){animation-delay:.42s}
+  @keyframes bob{from{transform:translateY(4px)}to{transform:translateY(-7px)}}
+
+  @media (max-width:430px){
+    .segmented button{font-size:13.5px}
+    .levelbtn{padding:6px 10px; font-size:15px}
+    .toolbar button{font-size:10.5px}
+    .board{gap:14px 7px}
+  }
+  @media (prefers-reduced-motion: reduce){
+    .bottle,.bottle .liquid,.sheet,.win-stars span,.mixing .bubbles i{transition:none; animation:none}
+    .bottle.hint-src .glass,.bottle.hint-dst .glass{animation:none; box-shadow:0 0 0 4px rgba(245,166,35,.6)}
+    .drop{display:none}
+  }
+</style>
+<style id="nav-safe2">:root{--bottom-padding:64px !important}</style></head>
+<body>
+<main class="app">
+  <div class="toprow">
+    <div class="segmented" id="diffSeg" role="group" aria-label="Schwierigkeit"></div>
+    <button class="levelbtn" id="levelBtn" aria-haspopup="dialog">
+      <small>Level</small>
+      <span id="levelBtnNum">1</span>
+      <span class="starsum" id="starSum"></span>
+    </button>
+  </div>
+
+  <div class="stats">
+    <span>Züge <b id="movesVal">0</b> <span id="parVal"></span></span>
+    <span>Fertig <b id="doneVal">0/4</b><span class="done-dots" id="doneDots" aria-hidden="true"></span></span>
+  </div>
+
+  <div class="message" id="message" role="status" aria-live="polite">Flasche antippen, dann Ziel-Flasche antippen.</div>
+
+  <div class="board-wrap">
+    <div class="board rows-2" id="board" aria-label="Spielfeld mit Flaschen"></div>
+  </div>
+
+  <nav class="toolbar" aria-label="Spielaktionen">
+    <button id="undoBtn" aria-label="Zug rückgängig machen">
+      <svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h9a7 7 0 0 1 0 14h-3"/></svg>
+      <span style="white-space:nowrap">Rückgängig</span>
+    </button>
+    <button id="hintBtn" aria-label="Tipp anzeigen">
+      <svg viewBox="0 0 24 24"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.8.7 1 1.5 1 2.5h6c0-1 .2-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>
+      Tipp <span class="count" id="hintCount"></span>
+    </button>
+    <button id="extraBtn" aria-label="Extra-Flasche hinzufügen, einmal pro Level">
+      <svg viewBox="0 0 24 24"><path d="M10 3h4"/><path d="M10.5 3v4.2c0 .6-.2 1.1-.6 1.5-.5.6-.9 1.4-.9 2.3v7a3 3 0 0 0 3 3 3 3 0 0 0 3-3v-7c0-.9-.4-1.7-.9-2.3-.4-.4-.6-.9-.6-1.5V3"/><path d="M12 12v6"/><path d="M9 15h6"/></svg>
+      Extra-Flasche <span class="count" id="extraCount">1×</span>
+    </button>
+    <button id="restartBtn" aria-label="Level neu starten">
+      <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 3v5h-5"/></svg>
+      Neustart
+    </button>
+    <button id="soundBtn" aria-label="Ton an- oder ausschalten" aria-pressed="true">
+      <svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6l-5 4H4z"/><path class="waves" d="M16.5 9.5a4 4 0 0 1 0 5"/><path class="waves" d="M19 7a7.5 7.5 0 0 1 0 10"/><path class="slash" d="M16 9.5l6 5"/><path class="slash" d="M22 9.5l-6 5"/></svg>
+      <span id="soundLabel">Ton an</span>
+    </button>
+  </nav>
+</main>
+
+<!-- Level-Auswahl -->
+<div class="overlay" id="levelOverlay" role="dialog" aria-modal="true" aria-label="Level-Auswahl">
+  <div class="sheet">
+    <button class="close-x" id="levelClose" aria-label="Level-Auswahl schließen">✕</button>
+    <h2>Level-Auswahl</h2>
+    <p class="sub" id="levelSub"></p>
+    <div class="segmented" id="sheetDiffSeg" role="group" aria-label="Schwierigkeit in der Level-Auswahl"></div>
+    <div class="levelgrid" id="levelGrid"></div>
+  </div>
+</div>
+
+<!-- Gewinn -->
+<div class="overlay" id="winOverlay" role="dialog" aria-modal="true" aria-label="Level geschafft">
+  <div class="sheet win-sheet" id="winSheet">
+    <h2 id="winTitle">Geschafft!</h2>
+    <div class="win-stars" id="winStars" aria-label=""></div>
+    <p class="win-stats" id="winStats"></p>
+    <div class="btnrow">
+      <button class="btn" id="nextBtn">Nächstes Level →</button>
+      <button class="btn ghost" id="againBtn">Nochmal spielen</button>
+      <button class="btn ghost" id="winLevelsBtn">Level-Auswahl</button>
+    </div>
+  </div>
+</div>
+
+<div class="mixing" id="mixing" aria-hidden="true">
+  <div class="card">
+    <div class="bubbles"><i class="c0"></i><i class="c2"></i><i class="c3"></i><i class="c5"></i></div>
+    Farben werden gemischt …
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* ================= Konstanten ================= */
+var CAP = 4;
+var LEVELS_PER_DIFF = 60;
+var DIFFS = [
+  {id:"leicht",  name:"Leicht",  colors:4,  minPar:9},
+  {id:"mittel",  name:"Mittel",  colors:6,  minPar:15},
+  {id:"schwer",  name:"Schwer",  colors:8,  minPar:20},
+  {id:"extrem",  name:"Extrem",  colors:10, minPar:25}
+];
+var COLOR_NAMES = ["Rot","Orange","Gelb","Grün","Türkis","Blau","Lila","Rosa","Braun","Grau"];
+var COLOR_SYMBOLS = ["●","▲","■","◆","♥","★","✿","☀","☾","✚"];
+var COLOR_HEX = ["#e03131","#f07d12","#f0b90b","#2b9e44","#0d9488","#1c6fd9","#6d3fd4","#e14e8a","#7d4e21","#54687a"];
+var STORE_KEY = "farb-sortierer-v1";
+var reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ================= Speicher ================= */
+var store = loadStore();
+function defaultStore(){
+  return {stars:{}, best:{}, lastLevel:{}, difficulty:"leicht", sound:true, current:null};
+}
+function loadStore(){
+  try{
+    var raw = localStorage.getItem(STORE_KEY);
+    if(!raw) return defaultStore();
+    var s = JSON.parse(raw);
+    var d = defaultStore();
+    for(var k in d){ if(s[k] !== undefined) d[k] = s[k]; }
+    return d;
+  }catch(e){ return defaultStore(); }
+}
+function saveStore(){
+  try{ localStorage.setItem(STORE_KEY, JSON.stringify(store)); }catch(e){}
+}
+function starsFor(diffId, level){
+  var m = store.stars[diffId];
+  return (m && m[level]) || 0;
+}
+function totalStars(){
+  var t = 0;
+  for(var d in store.stars){ for(var l in store.stars[d]) t += store.stars[d][l]; }
+  return t;
+}
+function solvedCount(diffId){
+  var m = store.stars[diffId] || {}, n = 0;
+  for(var l in m){ if(m[l] > 0) n++; }
+  return n;
+}
+
+/* ================= Zufall (deterministisch je Level) ================= */
+function hashSeed(a,b,c){
+  var h = 2166136261;
+  var s = a + ":" + b + ":" + c;
+  for(var i=0;i<s.length;i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+function mulberry32(seed){
+  var a = seed >>> 0;
+  return function(){
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    var t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+/* ================= Solver (A*) =================
+   Flasche = String, Zeichen '0'..'9' = Farbe, unten zuerst.
+   Heuristik: Farb-Abschnitte über die Flaschenzahl hinaus;
+   jeder Zug senkt sie um höchstens 1 -> optimaler Weg (Ziel-Züge). */
+function isDoneBottle(b){
+  return b.length === CAP && b[0]===b[1] && b[1]===b[2] && b[2]===b[3];
+}
+function isSolved(bottles){
+  for(var i=0;i<bottles.length;i++){
+    var b = bottles[i];
+    if(b.length && !isDoneBottle(b)) return false;
+  }
+  return true;
+}
+function heuristic(bottles){
+  var h = 0;
+  for(var i=0;i<bottles.length;i++){
+    var b = bottles[i];
+    for(var j=1;j<b.length;j++){ if(b[j] !== b[j-1]) h++; }
+  }
+  return h;
+}
+function topRun(b){
+  var c = b[b.length-1], r = 1;
+  for(var i=b.length-2;i>=0 && b[i]===c;i--) r++;
+  return r;
+}
+function solve(bottles, nodeLimit){
+  if(isSolved(bottles)) return {path:[], exhausted:true};
+  var states=[bottles], gs=[0], fs=[heuristic(bottles)], parent=[-1], moveFrom=[null];
+  var seen = {};
+  seen[bottles.slice().sort().join("|")] = 0;
+  var heap=[0];
+  function less(a,b){ return fs[a] < fs[b] || (fs[a]===fs[b] && gs[a] > gs[b]); }
+  function hpush(v){
+    heap.push(v);
+    var i = heap.length-1;
+    while(i>0){ var p=(i-1)>>1; if(!less(heap[i],heap[p])) break;
+      var t=heap[i]; heap[i]=heap[p]; heap[p]=t; i=p; }
+  }
+  function hpop(){
+    var top=heap[0], last=heap.pop();
+    if(heap.length){
+      heap[0]=last; var i=0;
+      for(;;){
+        var l=2*i+1, r=l+1, m=i;
+        if(l<heap.length && less(heap[l],heap[m])) m=l;
+        if(r<heap.length && less(heap[r],heap[m])) m=r;
+        if(m===i) break;
+        var t=heap[i]; heap[i]=heap[m]; heap[m]=t; i=m;
+      }
+    }
+    return top;
+  }
+  var expanded = 0;
+  while(heap.length){
+    var idx = hpop();
+    var cur = states[idx];
+    expanded++;
+    if(expanded > nodeLimit) return {path:null, exhausted:false};
+    if(isSolved(cur)){
+      var path=[], c=idx;
+      while(parent[c] >= 0){ path.unshift(moveFrom[c]); c = parent[c]; }
+      return {path:path, exhausted:true};
+    }
+    /* Flaschen-Merkmale einmal berechnen */
+    var n = cur.length, tops=[], runs=[], singles=[], dones=[], firstEmpty=-1;
+    for(var i=0;i<n;i++){
+      var b = cur[i];
+      if(!b.length){ tops.push(""); runs.push(0); singles.push(false); dones.push(false);
+        if(firstEmpty<0) firstEmpty=i; continue; }
+      var run = topRun(b);
+      tops.push(b[b.length-1]); runs.push(run);
+      singles.push(run === b.length); dones.push(isDoneBottle(b));
+    }
+    for(var s=0;s<n;s++){
+      var src = cur[s];
+      if(!src.length || dones[s]) continue;
+      var color = tops[s], runS = runs[s];
+      for(var d=0;d<n;d++){
+        if(d===s) continue;
+        var dst = cur[d];
+        if(dst.length >= CAP) continue;
+        if(dst.length){
+          if(tops[d] !== color) continue;
+        }else{
+          if(singles[s]) continue;          /* einfarbige Flasche in leere: sinnlos */
+          if(d !== firstEmpty) continue;    /* leere Flaschen sind gleich */
+        }
+        var amt = Math.min(runS, CAP - dst.length);
+        var nb = cur.slice();
+        nb[s] = src.slice(0, src.length - amt);
+        nb[d] = dst + color.repeat(amt);
+        var g = gs[idx] + 1;
+        var key = nb.slice().sort().join("|");
+        if(seen[key] !== undefined && seen[key] <= g) continue;
+        seen[key] = g;
+        states.push(nb); gs.push(g); fs.push(g + heuristic(nb));
+        parent.push(idx); moveFrom.push([s,d]);
+        hpush(states.length-1);
+      }
+    }
+  }
+  return {path:null, exhausted:true};
+}
+
+/* ================= Level erzeugen (garantiert lösbar) ================= */
+function generateLevel(diff, level){
+  var n = diff.colors, best = null;
+  for(var attempt=0; attempt<40; attempt++){
+    var rng = mulberry32(hashSeed(diff.id, level, attempt));
+    var units = [];
+    for(var c=0;c<n;c++) for(var k=0;k<CAP;k++) units.push(String(c));
+    for(var i=units.length-1;i>0;i--){
+      var j = Math.floor(rng()*(i+1));
+      var t=units[i]; units[i]=units[j]; units[j]=t;
+    }
+    var bottles = [];
+    for(var b=0;b<n;b++) bottles.push(units.slice(b*CAP, b*CAP+CAP).join(""));
+    bottles.push(""); bottles.push("");
+    var alreadyDone = bottles.some(isDoneBottle);
+    if(alreadyDone && attempt < 12) continue;
+    var sol = solve(bottles, 450000);
+    if(!sol.path) continue;
+    var cand = {bottles:bottles, par:sol.path.length};
+    if(!best || cand.par > best.par) best = cand;
+    if(cand.par >= diff.minPar && !alreadyDone) return cand;
+    if(attempt >= 14 && best) return best;
+  }
+  return best;
+}
+
+/* ================= Spielzustand ================= */
+var game = null; /* {diffId, level, bottles, initial, par, moves, history, extraUsed, hints, selected, hintMove, won} */
+var busy = false;
+
+function diffById(id){
+  for(var i=0;i<DIFFS.length;i++) if(DIFFS[i].id===id) return DIFFS[i];
+  return DIFFS[0];
+}
+function persistCurrent(){
+  if(!game) return;
+  store.difficulty = game.diffId;
+  store.lastLevel[game.diffId] = game.level;
+  store.current = game.won ? null : {
+    diffId:game.diffId, level:game.level, bottles:game.bottles, initial:game.initial,
+    par:game.par, moves:game.moves, history:game.history,
+    extraUsed:game.extraUsed, hints:game.hints
+  };
+  saveStore();
+}
+function validSavedCurrent(c){
+  if(!c || !Array.isArray(c.bottles) || !Array.isArray(c.initial)) return false;
+  var diff = diffById(c.diffId);
+  if(c.bottles.length < diff.colors+2 || c.bottles.length > diff.colors+3) return false;
+  var counts = {};
+  for(var i=0;i<c.bottles.length;i++){
+    var b = c.bottles[i];
+    if(typeof b !== "string" || b.length > CAP) return false;
+    for(var j=0;j<b.length;j++){
+      var ch = b[j];
+      if(ch < "0" || ch > "9" || +ch >= diff.colors) return false;
+      counts[ch] = (counts[ch]||0)+1;
+    }
+  }
+  for(var cIdx=0;cIdx<diff.colors;cIdx++) if(counts[String(cIdx)] !== CAP) return false;
+  return c.level >= 1 && c.level <= LEVELS_PER_DIFF;
+}
+
+/* ================= DOM ================= */
+var $ = function(id){ return document.getElementById(id); };
+var boardEl=$("board"), msgEl=$("message"), mixingEl=$("mixing");
+
+function setMessage(text, kind){
+  msgEl.textContent = text;
+  msgEl.className = "message" + (kind ? " " + kind : "");
+}
+function defaultMessage(){
+  setMessage("Flasche antippen, dann Ziel-Flasche antippen.");
+}
+
+function buildSegmented(el, activeId, onPick){
+  el.innerHTML = "";
+  DIFFS.forEach(function(d){
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.setAttribute("aria-pressed", d.id===activeId ? "true" : "false");
+    btn.innerHTML = d.name + "<small>" + d.colors + " Farben</small>";
+    btn.addEventListener("click", function(){ onPick(d.id); });
+    el.appendChild(btn);
+  });
+}
+
+function columnsFor(count){
+  var w = window.innerWidth;
+  if(w >= 700) return Math.ceil(count/2);
+  if(count <= 6) return 3;
+  if(count <= 8) return 4;
+  if(count <= 10) return 5;
+  return 4; /* 12-13 Flaschen: 4 Spalten, 3 Reihen, dafür breiter */
+}
+
+function bottleLabel(b, idx){
+  if(!b.length) return "Flasche " + (idx+1) + ": leer";
+  var names = b.split("").map(function(ch){ return COLOR_NAMES[+ch]; });
+  var label = "Flasche " + (idx+1) + ": " + names.join(", ") + " von unten";
+  if(isDoneBottle(b)) label += ", fertig";
+  return label;
+}
+
+function render(){
+  if(!game) return;
+  var diff = diffById(game.diffId);
+  buildSegmented($("diffSeg"), game.diffId, function(id){
+    if(id === game.diffId) return;
+    startLevel(id, store.lastLevel[id] || 1);
+  });
+  $("levelBtnNum").textContent = game.level;
+  var ts = totalStars();
+  $("starSum").textContent = ts ? "★ " + ts : "";
+  $("movesVal").textContent = game.moves;
+  $("parVal").textContent = "/ Ziel " + game.par;
+  var done = game.bottles.filter(isDoneBottle).length;
+  $("doneVal").textContent = done + "/" + diff.colors;
+  var dots = "";
+  for(var i=0;i<diff.colors;i++) dots += '<i class="' + (i<done?"full":"") + '"></i>';
+  $("doneDots").innerHTML = dots;
+
+  $("undoBtn").disabled = !game.history.length || busy;
+  $("extraBtn").disabled = game.extraUsed || busy;
+  $("extraCount").textContent = game.extraUsed ? "verbraucht" : "1×";
+  $("hintCount").textContent = game.hints ? "(" + game.hints + ")" : "";
+  $("hintBtn").disabled = busy;
+  $("restartBtn").disabled = busy;
+  updateSoundBtn();
+
+  var count = game.bottles.length;
+  var cols = columnsFor(count);
+  var rows = Math.ceil(count/cols);
+  boardEl.className = "board rows-" + Math.min(rows,3);
+  boardEl.style.gridTemplateColumns = "repeat(" + cols + ", 1fr)";
+  boardEl.style.maxWidth = (cols * 172) + "px";
+  boardEl.innerHTML = "";
+
+  game.bottles.forEach(function(b, idx){
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "bottle";
+    btn.dataset.idx = idx;
+    if(isDoneBottle(b)) btn.classList.add("done");
+    if(game.selected === idx) btn.classList.add("selected");
+    if(game.hintMove){
+      if(game.hintMove[0] === idx){ btn.classList.add("hint-src"); }
+      if(game.hintMove[1] === idx){ btn.classList.add("hint-dst"); }
+    }
+    btn.setAttribute("aria-label", bottleLabel(b, idx));
+    btn.setAttribute("aria-pressed", game.selected===idx ? "true" : "false");
+
+    var segs = "";
+    for(var s=0;s<b.length;s++){
+      var isTop = s === b.length-1;
+      segs += '<span class="seg c' + b[s] + (isTop?" top":"") + '">' + COLOR_SYMBOLS[+b[s]] + "</span>";
+    }
+    var hintNum = "";
+    if(game.hintMove && game.hintMove[0]===idx) hintNum = "1";
+    if(game.hintMove && game.hintMove[1]===idx) hintNum = "2";
+    btn.innerHTML =
+      '<span class="cork"></span><span class="rim"></span>' +
+      '<span class="glass"><span class="liquid" style="height:' + (b.length/CAP*100) + '%">' + segs + '</span>' +
+      '<span class="shine"></span></span>' +
+      '<span class="badge" aria-hidden="true">✓</span>' +
+      '<span class="hintbadge" aria-hidden="true">' + hintNum + "</span>";
+    btn.addEventListener("click", function(){ onBottleTap(idx); });
+    boardEl.appendChild(btn);
+  });
+}
+
+function bottleEl(idx){
+  return boardEl.querySelector('[data-idx="' + idx + '"]');
+}
+
+/* ================= Ton ================= */
+var audioCtx = null;
+function ensureAudio(){
+  if(!store.sound) return null;
+  try{
+    if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if(audioCtx.state === "suspended") audioCtx.resume();
+    return audioCtx;
+  }catch(e){ return null; }
+}
+function tone(freq, dur, type, vol, delay, slideTo){
+  var ctx = ensureAudio(); if(!ctx) return;
+  var t = ctx.currentTime + (delay||0);
+  var osc = ctx.createOscillator(), gain = ctx.createGain();
+  osc.type = type || "sine";
+  osc.frequency.setValueAtTime(freq, t);
+  if(slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t+dur);
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.exponentialRampToValueAtTime(vol||0.16, t+0.015);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+  osc.connect(gain); gain.connect(ctx.destination);
+  osc.start(t); osc.stop(t+dur+0.05);
+}
+function sndSelect(){ tone(620, .09, "sine", .10, 0, 840); }
+function sndDeselect(){ tone(520, .08, "sine", .07, 0, 380); }
+function sndPour(){
+  tone(420, .34, "sine", .13, 0, 190);
+  tone(880, .10, "sine", .05, .10, 620);
+  tone(990, .09, "sine", .045, .20, 700);
+}
+function sndError(){ tone(170, .18, "triangle", .13, 0, 130); }
+function sndDone(){ tone(784,.14,"sine",.14); tone(1047,.2,"sine",.14,.1); }
+function sndWin(){
+  [523,659,784,1047,1319].forEach(function(f,i){ tone(f,.26,"sine",.15,i*.11); });
+}
+function updateSoundBtn(){
+  var btn = $("soundBtn");
+  btn.classList.toggle("off", !store.sound);
+  btn.setAttribute("aria-pressed", store.sound ? "true" : "false");
+  $("soundLabel").textContent = store.sound ? "Ton an" : "Ton aus";
+}
+
+/* ================= Spielablauf ================= */
+function startLevel(diffId, level){
+  if(busy) return;
+  busy = true;
+  mixingEl.classList.add("open");
+  setTimeout(function(){
+    var diff = diffById(diffId);
+    var gen = generateLevel(diff, level);
+    mixingEl.classList.remove("open");
+    busy = false;
+    if(!gen){ setMessage("Level konnte nicht gemischt werden. Bitte nochmal versuchen.", "warn"); return; }
+    game = {
+      diffId:diffId, level:level, bottles:gen.bottles.slice(), initial:gen.bottles.slice(),
+      par:gen.par, moves:0, history:[], extraUsed:false, hints:0,
+      selected:-1, hintMove:null, won:false
+    };
+    persistCurrent();
+    defaultMessage();
+    render();
+  }, 40);
+}
+
+function restartLevel(){
+  if(!game || busy) return;
+  game.bottles = game.initial.slice();
+  game.moves = 0; game.history = []; game.extraUsed = false; game.hints = 0;
+  game.selected = -1; game.hintMove = null; game.won = false;
+  persistCurrent();
+  setMessage("Neu gestartet – viel Glück!");
+  render();
+}
+
+function pourAmount(src, dst){
+  if(!src.length || dst.length >= CAP) return 0;
+  var color = src[src.length-1];
+  if(dst.length && dst[dst.length-1] !== color) return 0;
+  return Math.min(topRun(src), CAP - dst.length);
+}
+function hasMeaningfulMove(bottles){
+  for(var s=0;s<bottles.length;s++){
+    var src = bottles[s];
+    if(!src.length || isDoneBottle(src)) continue;
+    var single = topRun(src) === src.length;
+    for(var d=0;d<bottles.length;d++){
+      if(d===s) continue;
+      if(!bottles[d].length && single) continue;
+      if(pourAmount(src, bottles[d]) > 0) return true;
+    }
+  }
+  return false;
+}
+
+function onBottleTap(idx){
+  if(!game || busy || game.won) return;
+  ensureAudio();
+  var b = game.bottles[idx];
+
+  if(game.selected === -1){
+    if(!b.length){ setMessage("Diese Flasche ist leer – erst eine volle antippen."); return; }
+    if(isDoneBottle(b)){ setMessage(COLOR_NAMES[+b[0]] + " ist schon fertig sortiert. ✓", "good"); return; }
+    game.selected = idx;
+    game.hintMove = null;
+    sndSelect();
+    render();
+    return;
+  }
+  if(game.selected === idx){
+    game.selected = -1;
+    sndDeselect();
+    render();
+    return;
+  }
+  var srcIdx = game.selected;
+  var src = game.bottles[srcIdx];
+  var amt = pourAmount(src, b);
+  if(amt === 0){
+    sndError();
+    var el = bottleEl(idx);
+    if(el && !reducedMotion){ el.classList.remove("shake"); void el.offsetWidth; el.classList.add("shake"); }
+    if(b.length >= CAP) setMessage("Diese Flasche ist schon voll.", "warn");
+    else setMessage("Passt nicht: Oben muss " + COLOR_NAMES[+src[src.length-1]] +
+      " sein – oder die Flasche leer.", "warn");
+    /* Auswahl auf die angetippte Flasche wechseln, wenn sie etwas enthält */
+    if(b.length && !isDoneBottle(b)){ game.selected = idx; render(); }
+    return;
+  }
+  doPour(srcIdx, idx, amt);
+}
+
+function doPour(srcIdx, dstIdx, amt){
+  var src = game.bottles[srcIdx], dst = game.bottles[dstIdx];
+  var color = src[src.length-1];
+  var wasDone = game.bottles.filter(isDoneBottle).length;
+
+  function apply(){
+    game.history.push(game.bottles.slice());
+    game.bottles[srcIdx] = src.slice(0, src.length-amt);
+    game.bottles[dstIdx] = dst + color.repeat(amt);
+    game.moves++;
+    game.selected = -1;
+    game.hintMove = null;
+    busy = false;
+    persistCurrent();
+    render();
+    var el = bottleEl(srcIdx);
+    if(el && !reducedMotion) el.classList.add("landed");
+    var nowDone = game.bottles.filter(isDoneBottle).length;
+    if(isSolved(game.bottles)){ onWin(); return; }
+    if(nowDone > wasDone){
+      sndDone();
+      setMessage(COLOR_NAMES[+color] + " fertig! Noch " +
+        (diffById(game.diffId).colors - nowDone) + " Farbe(n).", "good");
+    }else if(!hasMeaningfulMove(game.bottles)){
+      setMessage("Festgefahren – Rückgängig oder Extra-Flasche hilft.", "warn");
+    }else{
+      defaultMessage();
+    }
+  }
+
+  sndPour();
+  if(reducedMotion){ apply(); return; }
+
+  busy = true;
+  render();
+  var srcEl = bottleEl(srcIdx), dstEl = bottleEl(dstIdx);
+  if(!srcEl || !dstEl){ apply(); return; }
+  var sr = srcEl.getBoundingClientRect(), dr = dstEl.getBoundingClientRect();
+  var dir = dr.left + dr.width/2 >= sr.left + sr.width/2 ? 1 : -1;
+  /* Flaschenmund (oben Mitte, 52° gekippt, 0.88 skaliert) über die Ziel-Öffnung bringen */
+  var dx = (dr.left + dr.width/2) - (sr.left + sr.width/2) - dir * sr.height * 0.347;
+  var dy = (dr.top - 30) - (sr.top + sr.height/2) + sr.height * 0.271;
+  srcEl.classList.add("pouring");
+  srcEl.style.transform = "translate(" + dx + "px," + dy + "px) rotate(" + (dir*52) + "deg) scale(0.88)";
+
+  setTimeout(function(){
+    var stream = document.createElement("div");
+    stream.className = "stream";
+    stream.style.background = COLOR_HEX[+color];
+    var topY = dr.top - 30;
+    stream.style.left = (dr.left + dr.width/2 - 3.5) + "px";
+    stream.style.top = topY + "px";
+    stream.style.height = "46px";
+    document.body.appendChild(stream);
+    setTimeout(function(){ stream.remove(); }, 300);
+  }, 300);
+
+  setTimeout(apply, 640);
+}
+
+function onWin(){
+  game.won = true;
+  var stars = 1;
+  if(game.moves <= game.par + 9) stars = 2;
+  if(game.moves <= game.par + 2 && !game.extraUsed) stars = 3;
+  if(game.extraUsed && stars > 2) stars = 2;
+  if(!store.stars[game.diffId]) store.stars[game.diffId] = {};
+  if(!store.best[game.diffId]) store.best[game.diffId] = {};
+  if(stars > (store.stars[game.diffId][game.level] || 0))
+    store.stars[game.diffId][game.level] = stars;
+  var prevBest = store.best[game.diffId][game.level];
+  if(!prevBest || game.moves < prevBest) store.best[game.diffId][game.level] = game.moves;
+  persistCurrent();
+  render();
+  sndWin();
+  setMessage("Alle Farben sortiert – Level " + game.level + " geschafft!", "good");
+
+  var diff = diffById(game.diffId);
+  $("winTitle").textContent = stars===3 ? "Perfekt sortiert!" : "Geschafft!";
+  var starsHtml = "";
+  for(var i=1;i<=3;i++)
+    starsHtml += '<span class="' + (i<=stars?"":"off") + '">★</span>';
+  $("winStars").innerHTML = starsHtml;
+  $("winStars").setAttribute("aria-label", stars + " von 3 Sternen");
+  $("winStats").innerHTML =
+    diff.name + " · Level " + game.level + "<br>Züge: <b>" + game.moves +
+    "</b> · Ziel: <b>" + game.par + "</b>" +
+    (game.extraUsed ? "<br>Mit Extra-Flasche" : "") +
+    (game.hints ? "<br>Tipps benutzt: <b>" + game.hints + "</b>" : "");
+  var isLast = game.level >= LEVELS_PER_DIFF;
+  var diffIdx = DIFFS.indexOf(diff);
+  $("nextBtn").textContent = isLast
+    ? (diffIdx < DIFFS.length-1 ? "Weiter: " + DIFFS[diffIdx+1].name + " →" : "Nochmal von vorn →")
+    : "Nächstes Level →";
+
+  /* Farb-Tropfen */
+  var sheet = $("winSheet");
+  sheet.querySelectorAll(".drop").forEach(function(d){ d.remove(); });
+  if(!reducedMotion){
+    for(var k=0;k<26;k++){
+      var drop = document.createElement("span");
+      drop.className = "drop";
+      drop.style.left = (Math.random()*96) + "%";
+      drop.style.background = COLOR_HEX[k % diff.colors];
+      drop.style.animationDuration = (1.1 + Math.random()*1.1) + "s";
+      drop.style.animationDelay = (Math.random()*0.5) + "s";
+      sheet.appendChild(drop);
+    }
+  }
+  setTimeout(function(){ $("winOverlay").classList.add("open"); }, 550);
+}
+
+/* ================= Aktionen ================= */
+$("undoBtn").addEventListener("click", function(){
+  if(!game || busy || !game.history.length) return;
+  game.bottles = game.history.pop();
+  game.moves = Math.max(0, game.moves-1);
+  game.selected = -1; game.hintMove = null; game.won = false;
+  persistCurrent();
+  sndDeselect();
+  defaultMessage();
+  render();
+});
+
+$("hintBtn").addEventListener("click", function(){
+  if(!game || busy || game.won) return;
+  ensureAudio();
+  busy = true;
+  setMessage("Tipp wird gesucht …");
+  render();
+  setTimeout(function(){
+    var sol = solve(game.bottles, 350000);
+    busy = false;
+    if(sol.path && sol.path.length){
+      game.hints++;
+      game.hintMove = sol.path[0];
+      game.selected = -1;
+      persistCurrent();
+      var s = sol.path[0][0], d = sol.path[0][1];
+      var color = game.bottles[s][game.bottles[s].length-1];
+      setMessage("Tipp: " + COLOR_NAMES[+color] + " von Flasche " + (s+1) +
+        " in Flasche " + (d+1) + " schütten. (" + sol.path.length + " Züge bis zum Ziel)", "good");
+      tone(880,.12,"sine",.1); tone(1175,.16,"sine",.1,.1);
+    }else if(sol.exhausted){
+      setMessage("Von hier geht es nicht mehr weiter – Rückgängig oder Extra-Flasche hilft.", "warn");
+      sndError();
+    }else{
+      setMessage("Kein Tipp gefunden – versuch einen anderen Zug oder Rückgängig.", "warn");
+      sndError();
+    }
+    render();
+  }, 40);
+});
+
+$("extraBtn").addEventListener("click", function(){
+  if(!game || busy || game.extraUsed || game.won) return;
+  game.bottles.push("");
+  game.extraUsed = true;
+  game.selected = -1; game.hintMove = null;
+  persistCurrent();
+  tone(660,.12,"sine",.12); tone(990,.18,"sine",.12,.1);
+  setMessage("Extra-Flasche dazugestellt. Dafür gibt es höchstens 2 Sterne.");
+  render();
+  var el = bottleEl(game.bottles.length-1);
+  if(el && !reducedMotion) el.classList.add("landed");
+});
+
+$("restartBtn").addEventListener("click", function(){
+  ensureAudio(); sndDeselect(); restartLevel();
+});
+
+$("soundBtn").addEventListener("click", function(){
+  store.sound = !store.sound;
+  saveStore();
+  updateSoundBtn();
+  if(store.sound) sndSelect();
+});
+
+/* ================= Level-Auswahl ================= */
+var sheetDiffId = store.difficulty || "leicht";
+function openLevelSheet(){
+  sheetDiffId = game ? game.diffId : sheetDiffId;
+  renderLevelSheet();
+  $("levelOverlay").classList.add("open");
+}
+function renderLevelSheet(){
+  var diff = diffById(sheetDiffId);
+  buildSegmented($("sheetDiffSeg"), sheetDiffId, function(id){
+    sheetDiffId = id; renderLevelSheet();
+  });
+  var done = solvedCount(sheetDiffId);
+  var starSum = 0, m = store.stars[sheetDiffId] || {};
+  for(var l in m) starSum += m[l];
+  $("levelSub").textContent = diff.name + " (" + diff.colors + " Farben): " +
+    done + " von " + LEVELS_PER_DIFF + " Leveln geschafft · ★ " + starSum +
+    " von " + (LEVELS_PER_DIFF*3);
+  var grid = $("levelGrid");
+  grid.innerHTML = "";
+  for(var level=1; level<=LEVELS_PER_DIFF; level++){
+    (function(level){
+      var st = starsFor(sheetDiffId, level);
+      var btn = document.createElement("button");
+      btn.type = "button";
+      if(game && game.diffId===sheetDiffId && game.level===level) btn.classList.add("current");
+      var starsHtml = "";
+      for(var i=1;i<=3;i++) starsHtml += i<=st ? "★" : '<span class="off">★</span>';
+      btn.innerHTML = level + '<span class="st">' + starsHtml + "</span>";
+      btn.setAttribute("aria-label", "Level " + level + (st ? ", " + st + " Sterne" : ", noch nicht geschafft"));
+      btn.addEventListener("click", function(){
+        $("levelOverlay").classList.remove("open");
+        $("winOverlay").classList.remove("open");
+        if(game && game.diffId===sheetDiffId && game.level===level && !game.won) return;
+        startLevel(sheetDiffId, level);
+      });
+      grid.appendChild(btn);
+    })(level);
+  }
+}
+$("levelBtn").addEventListener("click", openLevelSheet);
+$("levelClose").addEventListener("click", function(){ $("levelOverlay").classList.remove("open"); });
+$("levelOverlay").addEventListener("click", function(e){
+  if(e.target === this) this.classList.remove("open");
+});
+
+/* ================= Gewinn-Buttons ================= */
+$("nextBtn").addEventListener("click", function(){
+  $("winOverlay").classList.remove("open");
+  var diff = diffById(game.diffId);
+  if(game.level < LEVELS_PER_DIFF){ startLevel(game.diffId, game.level+1); return; }
+  var idx = DIFFS.indexOf(diff);
+  if(idx < DIFFS.length-1) startLevel(DIFFS[idx+1].id, 1);
+  else startLevel(game.diffId, 1);
+});
+$("againBtn").addEventListener("click", function(){
+  $("winOverlay").classList.remove("open");
+  restartLevel();
+});
+$("winLevelsBtn").addEventListener("click", function(){
+  $("winOverlay").classList.remove("open");
+  openLevelSheet();
+});
+$("winOverlay").addEventListener("click", function(e){
+  if(e.target === this) this.classList.remove("open");
+});
+
+/* ================= Start ================= */
+var resizeTimer = null;
+window.addEventListener("resize", function(){
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(function(){ if(game && !busy) render(); }, 160);
+});
+
+(function init(){
+  updateSoundBtn();
+  var c = store.current;
+  if(validSavedCurrent(c)){
+    game = {
+      diffId:c.diffId, level:c.level, bottles:c.bottles.slice(), initial:c.initial.slice(),
+      par:c.par || 0, moves:c.moves || 0, history:Array.isArray(c.history) ? c.history : [],
+      extraUsed:!!c.extraUsed, hints:c.hints || 0, selected:-1, hintMove:null, won:false
+    };
+    if(!game.par){
+      var sol = solve(game.initial, 450000);
+      game.par = sol.path ? sol.path.length : 0;
+    }
+    if(game.moves > 0) setMessage("Weiter geht's – dein Spielstand war gespeichert.");
+    render();
+  }else{
+    var diffId = diffById(store.difficulty).id;
+    startLevel(diffId, store.lastLevel[diffId] || 1);
+  }
+})();
+})();
+</script>
+</body>
+</html>
