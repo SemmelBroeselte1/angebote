@@ -25,7 +25,14 @@
   .iconbtn{pointer-events:auto;width:42px;height:42px;min-height:42px;border-radius:50%;background:rgba(255,255,255,.94);font-size:19px;box-shadow:0 2px 8px rgba(20,60,90,.2);display:flex;align-items:center;justify-content:center;padding:0}
   .iconbtn:active{transform:scale(.94)}
   #levelPill{cursor:pointer}
-  #status{position:absolute;top:56px;left:8px;z-index:5;background:rgba(23,50,74,.72);color:#fff;border-radius:12px;padding:6px 10px;font-size:13px;font-weight:700;line-height:1.45;pointer-events:none}
+  #status{position:absolute;top:56px;left:8px;z-index:5;background:rgba(23,50,74,.72);color:#fff;border-radius:12px;padding:6px 10px;font-size:13px;font-weight:700;line-height:1.45;pointer-events:none;max-width:calc(100vw - 172px)}
+  /* Immer sichtbarer Neu-laden-Knopf: löscht Cache + Service Worker und
+     lädt mit Cache-Buster, damit wirklich die neue Version kommt */
+  #hardReloadBtn{position:absolute;top:56px;right:8px;z-index:6;background:#ffb703;color:#4a3200;border-radius:999px;padding:8px 13px;font-size:14px;font-weight:900;box-shadow:0 3px 12px rgba(20,60,90,.35);display:flex;align-items:center;gap:6px;min-height:42px}
+  #hardReloadBtn:active{transform:scale(.95)}
+  #hardReloadBtn:disabled{opacity:.75}
+  #hardReloadBtn .ver{font-size:11px;font-weight:800;background:rgba(255,255,255,.55);border-radius:999px;padding:2px 7px}
+  .versionLine{text-align:center;color:#5b7a90;font-size:12px;font-weight:700;margin:8px 0 0}
   #status b{color:#ffe27a}
   #toast{position:absolute;top:114px;left:50%;transform:translate(-50%,-8px);z-index:20;background:rgba(23,50,74,.92);color:#fff;font-size:13px;font-weight:800;padding:7px 13px;border-radius:999px;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;max-width:88vw;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #toast.show{opacity:1;transform:translate(-50%,0)}
@@ -104,6 +111,7 @@
     .pill{min-height:36px;padding:5px 10px;font-size:13px}
     .iconbtn{width:38px;height:38px;min-height:38px;font-size:17px}
     #status{top:48px;font-size:11.5px;padding:5px 9px;line-height:1.35}
+    #hardReloadBtn{top:48px;min-height:38px;padding:6px 11px;font-size:13px}
     #toast{top:96px}
     #aimInfo{bottom:8px;padding:8px 12px;width:min(96vw,640px)}
     #aimInfo .step{font-size:13px}
@@ -149,6 +157,8 @@
     <button class="iconbtn" id="restartBtn" title="Neu werfen">↺</button>
   </div>
 
+  <button id="hardReloadBtn" title="Cache löschen und neueste Version laden">🔄 Neu laden <span class="ver" id="versionLabel"></span></button>
+
   <div id="status"></div>
   <div id="toast"></div>
   <div id="aimInfo"></div>
@@ -167,7 +177,8 @@
       <div class="levelgrid" id="levelGrid"></div>
       <button class="bigbtn" id="dailyBtn2">📅 Tages-Level spielen</button>
       <button class="ghostbtn" id="helpBtn">❓ So geht's</button>
-      <button class="ghostbtn" id="reloadBtn">🔄 Neu laden</button>
+      <button class="ghostbtn" id="reloadBtn">🔄 Neu laden (Cache löschen)</button>
+      <p class="versionLine" id="versionLine"></p>
     </div>
   </div>
 
@@ -233,6 +244,9 @@
 
 <script>
 "use strict";
+/* Bei jedem Update erhöhen – steht sichtbar am Neu-laden-Knopf,
+   damit man erkennt, ob wirklich die neue Version geladen wurde. */
+var APP_VERSION = "v3";
 /* ============ Speicher ============ */
 var SAVE_KEY = "papierflieger-wurf-v1";
 var save = { coins:0, upgrades:{paper:0,wing:0,arm:0,magnet:0}, stars:{}, best:0,
@@ -1052,7 +1066,60 @@ function playDaily(){
 $("dailyBtn").addEventListener("click", playDaily);
 $("dailyBtn2").addEventListener("click", playDaily);
 $("helpBtn").addEventListener("click", function(){ closeOverlay("mapOverlay"); openOverlay("helpOverlay"); });
-$("reloadBtn").addEventListener("click", function(){ location.reload(); });
+/* ============ Neu laden: Cache löschen + Service Worker + Cache-Buster ============
+   Ein einfaches location.reload() holt oft die alte Version aus dem
+   Browser-/PWA-Cache. Deshalb: erst alle Caches löschen, Service Worker
+   aktualisieren und abmelden, dann mit Zeitstempel in der Adresse neu
+   laden – so kann kein Cache die alte Version ausliefern. Der Spielstand
+   (localStorage) bleibt dabei erhalten. */
+var reloading = false;
+function hardReload(){
+  if (reloading) return;
+  reloading = true;
+  persist();
+  var btn = $("hardReloadBtn");
+  btn.disabled = true;
+  btn.innerHTML = "⏳ Lädt neueste Version…";
+  var rb = $("reloadBtn");
+  if (rb) { rb.disabled = true; rb.textContent = "⏳ Lädt neueste Version…"; }
+  toast("🔄 Cache wird gelöscht – neue Version lädt…");
+  var jobs = [];
+  try {
+    if (window.caches && caches.keys) {
+      jobs.push(caches.keys().then(function(names){
+        return Promise.all(names.map(function(n){ return caches.delete(n); }));
+      }).catch(function(){}));
+    }
+  } catch(e) {}
+  try {
+    if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+      jobs.push(navigator.serviceWorker.getRegistrations().then(function(regs){
+        return Promise.all(regs.map(function(reg){
+          var upd = reg.update ? reg.update().catch(function(){}) : Promise.resolve();
+          return upd.then(function(){ return reg.unregister().catch(function(){}); });
+        }));
+      }).catch(function(){}));
+    }
+  } catch(e) {}
+  var go = function(){
+    try {
+      var url = new URL(location.href);
+      url.searchParams.set("neu", String(Date.now()));
+      location.replace(url.toString());
+    } catch(e) {
+      location.reload();
+    }
+    // Falls die Navigation hängen bleibt: normal neu laden
+    setTimeout(function(){ try { location.reload(); } catch(e) {} }, 2500);
+  };
+  // Nicht ewig auf Cache/SW warten – spätestens nach 1,8 s neu laden
+  var done = false;
+  var finish = function(){ if (!done) { done = true; go(); } };
+  Promise.all(jobs).then(finish, finish);
+  setTimeout(finish, 1800);
+}
+$("hardReloadBtn").addEventListener("click", hardReload);
+$("reloadBtn").addEventListener("click", hardReload);
 $("rAgain").addEventListener("click", restart);
 $("rMap").addEventListener("click", function(){ closeOverlay("resultOverlay"); mapDiff = mode.diff; renderMap(); openOverlay("mapOverlay"); resetFlight(); });
 $("rNext").addEventListener("click", function(){
@@ -1061,11 +1128,19 @@ $("rNext").addEventListener("click", function(){
 });
 
 /* ============ Start ============ */
+$("versionLabel").textContent = APP_VERSION;
+$("versionLine").textContent = "Papierflieger-Wurf " + APP_VERSION + " · 🔄 lädt immer die neueste Version";
 resize();
 genLevel();
 updateHUD();
 requestAnimationFrame(loop);
-setTimeout(function(){ toast("✈️ Ziehen, zielen, loslassen! Ziel: " + lvl.target + " m"); }, 400);
+var freshLoad = false;
+try { freshLoad = new URLSearchParams(location.search).has("neu"); } catch(e) {}
+setTimeout(function(){
+  toast(freshLoad
+    ? "✅ Neueste Version " + APP_VERSION + " geladen!"
+    : "✈️ Ziehen, zielen, loslassen! Ziel: " + lvl.target + " m");
+}, 400);
 </script>
 </body>
 </html>
