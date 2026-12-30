@@ -1,0 +1,1242 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Wurm-Bus-Out</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    color-scheme: light dark;
+    --bg:#dff3e4; --bg2:#bfe8d2; --card:#ffffff; --card2:#f2fbf5;
+    --ink:#17352a; --muted:#52705f; --line:#c4e2cf;
+    --accent:#1d9d63; --accent-ink:#ffffff; --warn:#e5484d; --gold:#f5b301;
+    --asphalt:#3d4756; --asphalt2:#46526280; --lotline:#ffffff55;
+    --shadow:0 6px 18px rgba(23,53,42,.14);
+    --nav: max(64px, env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0e2019; --bg2:#123126; --card:#1a2f26; --card2:#213a2f;
+      --ink:#e8f6ee; --muted:#a7c8b4; --line:#2e4d3d;
+      --accent:#2fbf7d; --accent-ink:#08251a; --warn:#ff6b6f; --gold:#ffc93c;
+      --asphalt:#2b333f; --lotline:#ffffff40;
+      --shadow:0 6px 18px rgba(0,0,0,.4);
+    }
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:"Nunito",system-ui,-apple-system,"Segoe UI",sans-serif;
+    background:linear-gradient(180deg,var(--bg),var(--bg2));
+    color:var(--ink); min-height:100dvh;
+  }
+  main{
+    max-width:680px; margin:0 auto; padding:10px 10px calc(var(--nav) + 14px);
+    display:flex; flex-direction:column; gap:8px;
+  }
+  @media (min-width:760px){ main{padding-top:18px;} :root{--nav:max(14px, env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));} }
+  h1,h2{font-family:"Baloo 2","Nunito",system-ui,sans-serif; margin:0;}
+  button{font-family:inherit; cursor:pointer; min-height:44px;}
+  button:disabled{opacity:.45; cursor:default;}
+
+  /* ---------- Kopfzeile ---------- */
+  .topbar{display:flex; align-items:center; gap:8px; flex-wrap:wrap;}
+  .topbar h1{font-size:22px; line-height:1.1; flex:1 1 auto; min-width:140px;}
+  .topbar h1 .diff{color:var(--accent);}
+  .pill{
+    background:var(--card); border:2px solid var(--line); border-radius:999px;
+    padding:5px 12px; font-weight:900; font-size:14px; box-shadow:var(--shadow);
+    display:inline-flex; align-items:center; gap:5px; min-height:36px;
+  }
+  .pill .star{color:var(--gold);}
+  .iconbtn{
+    background:var(--card); border:2px solid var(--line); border-radius:999px;
+    width:44px; height:44px; font-size:19px; box-shadow:var(--shadow); color:var(--ink);
+    display:inline-flex; align-items:center; justify-content:center; padding:0;
+  }
+  .stats{display:flex; gap:5px; flex-wrap:nowrap; font-size:12.5px; font-weight:800; color:var(--muted); overflow:hidden;}
+  .stats span{background:var(--card2); border:1.5px solid var(--line); border-radius:999px; padding:3px 9px; white-space:nowrap;}
+
+  /* ---------- Karten ---------- */
+  .card{
+    background:var(--card); border:2px solid var(--line); border-radius:18px;
+    box-shadow:var(--shadow); padding:8px 10px;
+  }
+  .cardhead{display:flex; align-items:baseline; gap:8px; margin-bottom:4px;}
+  .cardhead h2{font-size:15px;}
+  .cardhead .hint{font-size:12.5px; font-weight:800; color:var(--muted); margin-left:auto; text-align:right;}
+
+  /* Warteschlange */
+  .queue{display:flex; flex-wrap:wrap; gap:1px 3px; align-items:flex-end; min-height:31px;}
+  .queue .worm{width:36px; height:31px; position:relative; flex:0 0 auto;}
+  .queue .worm svg{width:100%; height:100%; display:block; overflow:visible;}
+  .queue .worm.front::after{
+    content:""; position:absolute; inset:-3px -2px; border:2.5px dashed var(--accent);
+    border-radius:12px; pointer-events:none;
+  }
+  .queue .more{
+    align-self:center; font-weight:900; font-size:14px; color:var(--muted);
+    background:var(--card2); border:1.5px solid var(--line); border-radius:999px; padding:4px 10px;
+  }
+  .queue .empty{font-weight:800; color:var(--muted); font-size:14px; padding:8px 2px;}
+
+  /* Haltestelle + Warteplätze */
+  .bays{display:grid; gap:8px;}
+  .bay{
+    border:2.5px dashed var(--line); border-radius:14px; height:88px;
+    display:flex; align-items:center; justify-content:center; color:var(--muted);
+    font-weight:900; font-size:13px; background:var(--card2); position:relative; padding:4px;
+  }
+  .bay.filled{border-style:solid; background:var(--card);}
+  .bay.pop{animation:pop .35s ease;}
+  @keyframes pop{0%{transform:scale(.96);}55%{transform:scale(1.03);}100%{transform:scale(1);}}
+  .stationbus{width:100%; max-width:210px;}
+  .stationbus .roof{height:10px; display:flex; align-items:flex-end; justify-content:center;}
+  .stationbus .roof svg{width:34px; height:24px; overflow:visible;}
+  .stationbus .body{
+    border-radius:12px 16px 8px 8px; padding:5px 7px 3px; color:#fff;
+    box-shadow:inset 0 -6px 0 rgba(0,0,0,.18), inset 0 3px 0 rgba(255,255,255,.35);
+  }
+  .stationbus .seats{display:grid; gap:3px;}
+  .stationbus .seat{
+    height:23px; border-radius:6px; background:rgba(255,255,255,.85);
+    display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:900; color:#333;
+    overflow:hidden;
+  }
+  .stationbus .seat.taken{background:#fff;}
+  .stationbus.double .seat{height:16.5px;}
+  .stationbus .seat svg{width:130%; height:130%;}
+  .stationbus .meta{display:flex; justify-content:space-between; align-items:center; font-size:11.5px; font-weight:900; padding:2px 2px 0;}
+  .stationbus .wheels{display:flex; justify-content:space-between; padding:0 14px; margin-top:-3px;}
+  .stationbus .wheels i{width:13px;height:13px;border-radius:50%;background:#22272f;border:3px solid #98a2b3;display:block;}
+  .waitingrow{display:flex; align-items:center; gap:8px; margin-top:6px; flex-wrap:wrap;}
+  .waitingrow .wlabel{font-weight:900; font-size:13.5px;}
+  .spots{display:flex; gap:6px; flex-wrap:wrap;}
+  .spot{
+    width:43px; height:37px; border-radius:12px; border:2.5px dashed var(--line);
+    display:flex; align-items:center; justify-content:center; background:var(--card2);
+  }
+  .spot.full{border-style:solid; border-color:var(--warn);}
+  .spot svg{width:38px; height:32px; overflow:visible;}
+  .waitingrow .whint{font-size:12px; font-weight:800; color:var(--muted);}
+
+  /* ---------- Parkplatz ---------- */
+  .lotwrap{display:flex; justify-content:center;}
+  .lot{
+    position:relative; width:min(100%, calc((100dvh - 552px) * var(--cols) / var(--rows)), 580px);
+    min-width:min(100%, 248px);
+    aspect-ratio: var(--cols) / var(--rows);
+    background:
+      repeating-linear-gradient(90deg, transparent 0, transparent calc(100%/var(--cols) - 2px), var(--lotline) calc(100%/var(--cols) - 2px), var(--lotline) calc(100%/var(--cols))),
+      repeating-linear-gradient(0deg, transparent 0, transparent calc(100%/var(--rows) - 2px), var(--lotline) calc(100%/var(--rows) - 2px), var(--lotline) calc(100%/var(--rows))),
+      var(--asphalt);
+    border:6px solid #6fbf73; border-radius:20px; box-shadow:var(--shadow);
+    container-type:inline-size; overflow:hidden; touch-action:manipulation;
+  }
+  @media (prefers-color-scheme: dark){ .lot{border-color:#2e7d4f;} }
+  .obstacle{position:absolute; display:flex; align-items:center; justify-content:center; pointer-events:none;}
+  .obstacle svg{width:72%; height:72%;}
+  .bus{
+    position:absolute; border:0; background:transparent; padding:3px; min-height:0;
+    transition:transform .55s cubic-bezier(.4,.7,.3,1), opacity .55s ease;
+    z-index:2;
+  }
+  .bus .inner{
+    width:100%; height:100%; border-radius:12px; color:#fff; position:relative;
+    display:flex; align-items:stretch; overflow:hidden;
+    box-shadow:inset 0 -5px 0 rgba(0,0,0,.22), inset 0 3px 0 rgba(255,255,255,.35), 0 3px 6px rgba(0,0,0,.35);
+  }
+  .bus:active .inner{filter:brightness(1.12);}
+  .bus .cab{
+    flex:0 0 26%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px;
+    background:rgba(0,0,0,.16);
+  }
+  .bus .shield{width:72%; height:34%; min-height:8px; background:#cfeef7; border-radius:5px; box-shadow:inset 0 0 0 2px rgba(0,0,0,.15);}
+  .bus .arrow{font-size:4.6cqw; line-height:1; font-weight:900; text-shadow:0 1px 2px rgba(0,0,0,.4);}
+  .bus .mid{flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; padding:2px; min-width:0;}
+  .bus .windows{display:flex; gap:2.5px; justify-content:center; flex-wrap:wrap; max-width:100%;}
+  .bus .windows i{width:3.4cqw; height:3.4cqw; min-width:7px; min-height:7px; background:#eaf7fb; border-radius:2.5px; display:block; box-shadow:inset 0 0 0 1.5px rgba(0,0,0,.12);}
+  .bus .bname{font-family:"Baloo 2",sans-serif; font-weight:800; font-size:3.9cqw; line-height:1; text-shadow:0 1px 2px rgba(0,0,0,.35); white-space:nowrap;}
+  .bus .seatsbadge{
+    position:absolute; right:3px; bottom:3px; background:rgba(0,0,0,.38); color:#fff;
+    border-radius:999px; font-size:3.1cqw; font-weight:900; padding:1px 6px; line-height:1.35;
+    white-space:nowrap;
+  }
+  .bus.dir-E .seatsbadge{left:3px; right:auto;}
+  .bus.vert .seatsbadge{left:50%; right:auto; transform:translateX(-50%);}
+  .bus.dir-S .seatsbadge{top:3px; bottom:auto;}
+  .bus.vert .inner{flex-direction:column;}
+  .bus.vert .cab{flex:0 0 24%; flex-direction:row;}
+  .bus.vert .shield{width:52%; height:66%;}
+  .bus.vert .windows{flex-direction:column; align-items:center;}
+  .bus.vert .mid{padding-bottom:19px;}
+  .bus.rev .inner{flex-direction:row-reverse;}
+  .bus.vert.rev .inner{flex-direction:column-reverse;}
+  .bus.double .inner{box-shadow:inset 0 -5px 0 rgba(0,0,0,.22), inset 0 3px 0 rgba(255,255,255,.35), inset 0 0 0 3px rgba(255,255,255,.55), 0 3px 6px rgba(0,0,0,.35);}
+  .bus.tip .inner{outline:4px solid var(--gold); outline-offset:1px; animation:tipPulse .7s ease-in-out infinite alternate;}
+  @keyframes tipPulse{from{outline-color:var(--gold);}to{outline-color:#fff3c4;}}
+  .bus.blocker .inner{outline:4px solid var(--warn); outline-offset:1px;}
+  .bus.shake{animation:shake .4s ease;}
+  @keyframes shake{0%,100%{transform:translateX(0);}25%{transform:translateX(-5px);}55%{transform:translateX(5px);}80%{transform:translateX(-3px);}}
+  .bus.leaving{z-index:30; pointer-events:none;}
+
+  /* ---------- Steuerung ---------- */
+  .controls{display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px;}
+  .ctl{
+    border-radius:16px; border:2px solid var(--line); background:var(--card); color:var(--ink);
+    font-weight:900; font-size:16px; padding:10px 6px; box-shadow:var(--shadow);
+    display:flex; align-items:center; justify-content:center; gap:6px;
+  }
+  .ctl.primary{background:var(--accent); border-color:var(--accent); color:var(--accent-ink);}
+  .ctl.attention{outline:3px solid var(--warn); animation:tipPulse .7s ease-in-out infinite alternate;}
+  .stuckbar{
+    display:none; background:#fdecec; color:#8f1d22; border:2px solid var(--warn);
+    border-radius:14px; padding:8px 12px; font-weight:900; font-size:14.5px; text-align:center;
+  }
+  @media (prefers-color-scheme: dark){ .stuckbar{background:#3d1a1c; color:#ffb3b5;} }
+  .stuckbar.show{display:block;}
+
+  details.help{background:var(--card); border:2px solid var(--line); border-radius:16px; padding:6px 14px; box-shadow:var(--shadow);}
+  details.help summary{font-weight:900; cursor:pointer; padding:8px 0; min-height:36px;}
+  details.help ul{margin:4px 0 10px; padding-left:20px; font-weight:700; font-size:14.5px; line-height:1.55;}
+  details.help li{margin:3px 0;}
+
+  /* kleine Hinweis-Zeile im Layout: verdeckt nie Weg, Titel oder Buttons */
+  .toastbar{min-height:29px; display:flex; align-items:center; justify-content:center;}
+  .toast{
+    background:var(--ink); color:var(--bg); font-weight:900; font-size:12.5px;
+    padding:4px 13px; border-radius:999px; box-shadow:var(--shadow);
+    opacity:0; pointer-events:none; transition:opacity .25s ease;
+    max-width:100%; text-align:center; line-height:1.3;
+  }
+  .toast.show{opacity:1;}
+
+  /* ---------- Overlays ---------- */
+  .overlay{
+    position:fixed; inset:0; z-index:70; background:rgba(10,25,18,.55);
+    display:none; align-items:center; justify-content:center; padding:16px;
+    padding-bottom:calc(var(--nav) + 10px);
+  }
+  .overlay.show{display:flex;}
+  .sheet{
+    background:var(--card); color:var(--ink); border-radius:22px; box-shadow:0 18px 44px rgba(0,0,0,.35);
+    width:min(100%, 480px); max-height:100%; overflow:auto; padding:18px;
+  }
+  .sheet h2{font-size:24px; margin-bottom:6px;}
+  .sheet .sub{font-weight:800; color:var(--muted); font-size:14.5px; margin:0 0 12px; line-height:1.45;}
+  .difftabs{display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:12px;}
+  .difftabs button{
+    border-radius:12px; border:2px solid var(--line); background:var(--card2); color:var(--ink);
+    font-weight:900; font-size:14.5px; padding:8px 2px;
+  }
+  .difftabs button.active{background:var(--accent); border-color:var(--accent); color:var(--accent-ink);}
+  .levelgrid{display:grid; grid-template-columns:repeat(4,1fr); gap:8px;}
+  .levelbtn{
+    border-radius:14px; border:2px solid var(--line); background:var(--card2); color:var(--ink);
+    font-family:"Baloo 2",sans-serif; font-weight:800; font-size:19px; padding:7px 2px 5px;
+    display:flex; flex-direction:column; align-items:center; gap:1px; min-height:58px;
+  }
+  .levelbtn .lstars{font-size:12px; letter-spacing:1px; color:var(--gold); line-height:1; font-family:"Nunito",sans-serif;}
+  .levelbtn .lstars .off{color:var(--line);}
+  .levelbtn.current{border-color:var(--accent); outline:2px solid var(--accent);}
+  .sheet .row{display:flex; gap:8px; margin-top:14px; flex-wrap:wrap;}
+  .sheet .row .ctl{flex:1 1 120px;}
+  .winstars{font-size:52px; text-align:center; letter-spacing:6px; color:var(--gold); line-height:1.15;}
+  .winstars .off{color:var(--line);}
+  .winstars span{display:inline-block; animation:starpop .5s ease both;}
+  .winstars span:nth-child(2){animation-delay:.15s;} .winstars span:nth-child(3){animation-delay:.3s;}
+  @keyframes starpop{0%{transform:scale(.2) rotate(-30deg); opacity:0;}70%{transform:scale(1.25);}100%{transform:scale(1); opacity:1;}}
+  .winstats{display:flex; gap:6px; flex-wrap:wrap; justify-content:center; margin:10px 0 2px;}
+  .winstats span{background:var(--card2); border:1.5px solid var(--line); border-radius:999px; padding:4px 12px; font-weight:900; font-size:14px;}
+
+  @media (max-width:560px){
+    main{gap:6px; padding-left:8px; padding-right:8px;}
+    .topbar h1{font-size:20px;}
+    .iconbtn{width:40px; height:40px; font-size:17px;}
+    .pill{min-height:34px; padding:4px 10px;}
+    .card{padding:7px 9px; border-radius:16px;}
+    .cardhead .hint{display:none;}
+    .waitingrow .whint{display:none;}
+    .bay{height:84px;}
+    .ctl{font-size:15px; padding:9px 4px;}
+  }
+  @media (prefers-reduced-motion: reduce){
+    .bus{transition:none;} .bus.tip .inner,.ctl.attention{animation:none;}
+    .winstars span{animation:none;} .bay.pop{animation:none;} .bus.shake{animation:none;}
+  }
+</style>
+<style id="nav-safe2">:root{--bottom-padding:64px !important}</style></head>
+<body>
+<main>
+  <div class="topbar">
+    <h1 id="title">Level 1 · <span class="diff">Leicht</span></h1>
+    <span class="pill" title="Gesammelte Sterne"><span class="star">★</span><span id="totalStars">0</span></span>
+    <button class="iconbtn" id="soundBtn" aria-label="Ton an- oder ausschalten">🔇</button>
+    <button class="iconbtn" id="levelsBtn" aria-label="Levelauswahl öffnen">🗺️</button>
+  </div>
+  <div class="stats" id="stats"></div>
+  <div class="toastbar"><div class="toast" id="toast" role="status" aria-live="polite"></div></div>
+
+  <section class="card" aria-label="Warteschlange der Würmer">
+    <div class="cardhead"><h2>🐛 Warteschlange</h2><span class="hint">vorne = links</span></div>
+    <div class="queue" id="queue"></div>
+  </section>
+
+  <section class="card" aria-label="Haltestelle und Warteplätze">
+    <div class="cardhead"><h2>🚏 Haltestelle</h2><span class="hint" id="bayHint"></span></div>
+    <div class="bays" id="bays"></div>
+    <div class="waitingrow">
+      <span class="wlabel">Warteplätze</span>
+      <div class="spots" id="spots"></div>
+      <span class="whint">Wer nicht in einen Bus passt, wartet hier.</span>
+    </div>
+  </section>
+
+  <div class="lotwrap">
+    <div class="lot" id="lot" aria-label="Parkplatz mit Bussen"></div>
+  </div>
+
+  <div class="stuckbar" id="stuckbar"></div>
+
+  <div class="controls">
+    <button class="ctl primary" id="tipBtn">💡 Tipp</button>
+    <button class="ctl" id="undoBtn">↩ Rückgängig</button>
+    <button class="ctl" id="restartBtn">↻ Neustart</button>
+  </div>
+
+  <details class="help">
+    <summary>So geht's</summary>
+    <ul>
+      <li><b>Bus antippen:</b> Er fährt zur Haltestelle, wenn vor ihm frei ist und ein Weg zum Rand führt. Steht ein Bus im Weg, wackelt er und der Blocker leuchtet rot.</li>
+      <li><b>Einsteigen:</b> Würmer steigen nur in den Bus mit ihrer Farbe (und ihrem Zeichen). Der vorderste Wurm der Schlange ist zuerst dran.</li>
+      <li><b>Warteplätze:</b> Passt der vorderste Wurm in keinen Bus an der Haltestelle, setzt er sich auf einen Warteplatz, damit die Schlange weitergeht. Sind alle Warteplätze und Haltestellen voll, gibt es Stau – dann hilft <b>Rückgängig</b>.</li>
+      <li><b>Volle Busse</b> fahren los und machen die Haltestelle frei. Ziel: Alle Würmer sind weggefahren.</li>
+      <li><b>Doppeldecker</b> (weißer Rahmen) haben 7 Plätze. <b>👑 VIP-Wurm</b> (gold) steigt in jeden Bus aufs Dach und gibt +100 Punkte.</li>
+      <li><b>Hindernisse</b> (Hütchen, Baum, Schranke) versperren den Weg – drum herum fahren!</li>
+      <li><b>Sterne:</b> ★★★ ohne Tipp/Rückgängig und höchstens 1× gegen einen Blocker getippt. ★★ mit wenigen Hilfen. ★ geschafft ist geschafft!</li>
+      <li>Jedes Level ist garantiert lösbar. Der <b>Tipp</b> rechnet eine echte Lösung aus und markiert den nächsten Bus.</li>
+    </ul>
+  </details>
+</main>
+
+<div class="overlay" id="levelsOverlay" role="dialog" aria-modal="true" aria-label="Levelauswahl">
+  <div class="sheet">
+    <h2>🗺️ Levelauswahl</h2>
+    <p class="sub" id="levelsSub"></p>
+    <div class="difftabs" id="diffTabs"></div>
+    <div class="levelgrid" id="levelGrid"></div>
+    <div class="row"><button class="ctl" id="levelsClose">Schließen</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="winOverlay" role="dialog" aria-modal="true" aria-label="Level geschafft">
+  <div class="sheet">
+    <h2 style="text-align:center">🎉 Alle Würmer weggefahren!</h2>
+    <div class="winstars" id="winStars"></div>
+    <div class="winstats" id="winStats"></div>
+    <p class="sub" id="winSub" style="text-align:center"></p>
+    <div class="row">
+      <button class="ctl" id="winLevels">🗺️ Level</button>
+      <button class="ctl" id="winAgain">↻ Nochmal</button>
+      <button class="ctl primary" id="winNext">Weiter ▶</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/*PURE START*/
+/* ================= Spiellogik (ohne DOM, testbar) ================= */
+var COLORS = [
+  {name:"Rot",    main:"#e5484d", dark:"#b02a2e", sym:"♥"},
+  {name:"Blau",   main:"#2f7de1", dark:"#1c5cb0", sym:"●"},
+  {name:"Grün",   main:"#2fae5f", dark:"#1e7d42", sym:"▲"},
+  {name:"Gelb",   main:"#f2b705", dark:"#c78f00", sym:"★"},
+  {name:"Lila",   main:"#8b5cf6", dark:"#6a3fd4", sym:"◆"},
+  {name:"Rosa",   main:"#ec5fa8", dark:"#c73d85", sym:"✿"},
+  {name:"Türkis", main:"#12b5a5", dark:"#0a8578", sym:"■"}
+];
+var VIP = 99;
+var DIRS = {E:{dx:1,dy:0,arrow:"▶"}, W:{dx:-1,dy:0,arrow:"◀"}, S:{dx:0,dy:1,arrow:"▼"}, N:{dx:0,dy:-1,arrow:"▲"}};
+var TYPES = {
+  mini:   {cap:3, len:2, label:"Minibus"},
+  normal: {cap:4, len:2, label:"Bus"},
+  lang:   {cap:5, len:3, label:"Langbus"},
+  double: {cap:7, len:3, label:"Doppeldecker"}
+};
+var DIFFS = {
+  leicht: {label:"Leicht", cols:5, rows:5, bays:3, wait:5, colors:3,
+           buses:function(l){return 5+Math.floor((l-1)/3);},
+           obstacles:function(l){return l<2?0:(l>=9?2:1);},
+           doubleFrom:5, vipFrom:2, lookahead:2, chunkMax:3},
+  mittel: {label:"Mittel", cols:6, rows:6, bays:3, wait:5, colors:4,
+           buses:function(l){return 7+Math.floor((l-1)/3);},
+           obstacles:function(l){return 2;},
+           doubleFrom:3, vipFrom:1, lookahead:3, chunkMax:3},
+  schwer: {label:"Schwer", cols:6, rows:7, bays:function(l){return l<=6?3:2;}, wait:4, colors:5,
+           buses:function(l){return 9+Math.floor((l-1)/4);},
+           obstacles:function(l){return l>8?3:2;},
+           doubleFrom:2, vipFrom:1, lookahead:3, chunkMax:2},
+  extrem: {label:"Extrem", cols:7, rows:7, bays:2, wait:4, colors:function(l){return l>8?7:6;},
+           buses:function(l){return 11+Math.floor((l-1)/4);},
+           obstacles:function(l){return 3;},
+           doubleFrom:1, vipFrom:1, lookahead:4, chunkMax:2}
+};
+var DIFF_ORDER = ["leicht","mittel","schwer","extrem"];
+var LEVELS_PER_DIFF = 12;
+
+function hashSeed(str){
+  var h = 2166136261;
+  for (var i=0;i<str.length;i++){ h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+function mulberry32(seed){
+  var a = seed >>> 0;
+  return function(){
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    var t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function shuffle(rng, arr){
+  for (var i=arr.length-1;i>0;i--){ var j=Math.floor(rng()*(i+1)); var t=arr[i]; arr[i]=arr[j]; arr[j]=t; }
+  return arr;
+}
+function busCells(b){
+  var d = DIRS[b.dir], cells = [];
+  for (var i=0;i<b.len;i++) cells.push({x:b.x + d.dx*i, y:b.y + d.dy*i});
+  return cells;
+}
+function frontCell(b){
+  var d = DIRS[b.dir];
+  return {x:b.x + d.dx*b.len, y:b.y + d.dy*b.len};
+}
+/* Weg vom Bus zum Rand: erster Schritt geradeaus muss frei sein, danach darf er lenken. */
+function findRoute(cols, rows, buses, obstacles, status, bus){
+  var occ = {};
+  obstacles.forEach(function(o){ occ[o.x+","+o.y] = "X"; });
+  buses.forEach(function(b){
+    if (b.id === bus.id) return;
+    if (status[b.id] !== "parked") return;
+    busCells(b).forEach(function(c){ occ[c.x+","+c.y] = b.id; });
+  });
+  var f = frontCell(bus);
+  if (f.x<0||f.y<0||f.x>=cols||f.y>=rows) return [{x:f.x,y:f.y}];
+  if (occ[f.x+","+f.y] !== undefined) return null;
+  var prev = {}, seen = {}, queue = [f];
+  seen[f.x+","+f.y] = true;
+  while (queue.length){
+    var cur = queue.shift();
+    if (cur.x===0||cur.y===0||cur.x===cols-1||cur.y===rows-1){
+      var path = [cur], k = cur.x+","+cur.y;
+      while (prev[k]){ cur = prev[k]; path.unshift(cur); k = cur.x+","+cur.y; }
+      var last = path[path.length-1];
+      var out = {x:last.x, y:last.y};
+      if (last.x===0) out.x=-1; else if (last.x===cols-1) out.x=cols;
+      else if (last.y===0) out.y=-1; else out.y=rows;
+      path.push(out);
+      return path;
+    }
+    var steps = [[1,0],[-1,0],[0,1],[0,-1]];
+    for (var s=0;s<4;s++){
+      var nx=cur.x+steps[s][0], ny=cur.y+steps[s][1], nk=nx+","+ny;
+      if (nx<0||ny<0||nx>=cols||ny>=rows) continue;
+      if (seen[nk] || occ[nk] !== undefined) continue;
+      seen[nk]=true; prev[nk]=cur; queue.push({x:nx,y:ny});
+    }
+  }
+  return null;
+}
+function initState(L){
+  var S = {status:{}, filled:{}, station:[], waiting:[], queue:L.queue.slice(),
+           vipDone:false, vipBus:null, score:0};
+  L.buses.forEach(function(b){ S.status[b.id]="parked"; S.filled[b.id]=0; });
+  for (var i=0;i<L.bays;i++) S.station.push(null);
+  return S;
+}
+function cloneState(S){ return JSON.parse(JSON.stringify(S)); }
+function stationBuses(L,S){ return S.station.filter(function(id){return id!==null;}); }
+function isWin(L,S){
+  return S.queue.length===0 && S.waiting.length===0 &&
+    L.buses.every(function(b){ return S.status[b.id]==="gone"; });
+}
+/* Ein Einsteige-Schritt. Gibt Aktionsbeschreibung oder null (nichts geht mehr) zurück. */
+function stepState(L,S){
+  var atStation = stationBuses(L,S);
+  if (!atStation.length) return null;
+  function busById(id){ return L.byId[id]; }
+  function bestBusFor(color, needSpace){
+    var best=null;
+    atStation.forEach(function(id){
+      var b=busById(id);
+      if (color!==null && b.color!==color) return;
+      if (needSpace && S.filled[id]>=b.cap) return;
+      if (!best || S.filled[id]>S.filled[best]) best=id;
+    });
+    return best;
+  }
+  /* 1. VIP steigt in jeden Bus (Dachplatz, kein Sitzplatz) */
+  if (!S.vipDone){
+    var wi = S.waiting.indexOf(VIP);
+    if (wi>=0 || S.queue[0]===VIP){
+      var vb = bestBusFor(null,false);
+      if (wi>=0) S.waiting.splice(wi,1); else S.queue.shift();
+      S.vipDone=true; S.vipBus=vb; S.score+=100;
+      return {type:"vip", busId:vb};
+    }
+  }
+  /* 2. Voller Bus fährt los */
+  for (var i=0;i<S.station.length;i++){
+    var id=S.station[i];
+    if (id!==null && S.filled[id]>=busById(id).cap){
+      S.station[i]=null; S.status[id]="gone"; S.score+=50;
+      var rescue=false;
+      if (!S.vipDone){
+        var others = L.buses.some(function(b){ return b.id!==id && S.status[b.id]!=="gone"; });
+        if (!others){
+          var qi=S.queue.indexOf(VIP); if (qi>=0) S.queue.splice(qi,1);
+          var wj=S.waiting.indexOf(VIP); if (wj>=0) S.waiting.splice(wj,1);
+          S.vipDone=true; S.vipBus=id; S.score+=100; rescue=true;
+        }
+      }
+      return {type:"depart", busId:id, vipRescue:rescue};
+    }
+  }
+  /* 3. Wartender Wurm steigt ein */
+  for (var w=0;w<S.waiting.length;w++){
+    var wb = bestBusFor(S.waiting[w], true);
+    if (wb!==null){
+      var code=S.waiting.splice(w,1)[0];
+      S.filled[wb]++; S.score+=10;
+      return {type:"board", busId:wb, code:code, from:"waiting"};
+    }
+  }
+  /* 4. Vorderster Wurm steigt ein */
+  if (S.queue.length){
+    var qb = bestBusFor(S.queue[0], true);
+    if (qb!==null){
+      var qcode=S.queue.shift();
+      S.filled[qb]++; S.score+=10;
+      return {type:"board", busId:qb, code:qcode, from:"queue"};
+    }
+    /* 5. Vorderster Wurm setzt sich auf einen Warteplatz */
+    if (S.waiting.length < L.wait){
+      var wcode=S.queue.shift();
+      S.waiting.push(wcode);
+      return {type:"waiting", code:wcode};
+    }
+  }
+  return null;
+}
+function processState(L,S,track){
+  var guard=0;
+  while (guard++<600){
+    var a=stepState(L,S);
+    if (!a) break;
+    if (track && S.waiting.length>track.peak) track.peak=S.waiting.length;
+  }
+}
+/* Vorgesehene Reihenfolge durchspielen = Lösbarkeits-Beweis */
+function simulateOrder(L, order){
+  var S=initState(L), track={peak:0}, idx=0, guard=0;
+  while (guard++<200){
+    processState(L,S,track);
+    if (isWin(L,S)) return {win:true, peak:track.peak};
+    if (idx>=order.length) return {win:false, peak:track.peak};
+    var bay=S.station.indexOf(null);
+    if (bay<0) return {win:false, peak:track.peak};
+    var bus=L.byId[order[idx]];
+    if (!findRoute(L.cols,L.rows,L.buses,L.obstacles,S.status,bus)) return {win:false, peak:track.peak};
+    S.status[bus.id]="station"; S.station[bay]=bus.id; idx++;
+  }
+  return {win:false, peak:track.peak};
+}
+/* Solver für Tipp + Sackgassen-Erkennung */
+function solve(L,S0,nodeCap){
+  var nodes=0, dead={}, UNKNOWN={unknown:true};
+  function key(S){
+    var parked=[], station=[];
+    L.buses.forEach(function(b){ if (S.status[b.id]==="parked") parked.push(b.id); });
+    S.station.forEach(function(id){ station.push(id===null?"-":id+":"+S.filled[id]); });
+    return parked.join(",")+"|"+station.join(",")+"|"+S.waiting.join(",")+"|"+S.queue.length;
+  }
+  function dfs(S){
+    if (++nodes>nodeCap) throw UNKNOWN;
+    processState(L,S,null);
+    if (isWin(L,S)) return [];
+    var k=key(S);
+    if (dead[k]) return null;
+    var bay=S.station.indexOf(null);
+    if (bay<0){ dead[k]=true; return null; }
+    var cands=[];
+    L.buses.forEach(function(b){
+      if (S.status[b.id]!=="parked") return;
+      if (!findRoute(L.cols,L.rows,L.buses,L.obstacles,S.status,b)) return;
+      var score=0;
+      S.waiting.forEach(function(c){ if (c===b.color) score+=3; });
+      if (S.queue[0]===b.color) score+=4;
+      for (var i=0;i<Math.min(6,S.queue.length);i++) if (S.queue[i]===b.color) score+=1;
+      if (b.type==="double") score+=1;
+      cands.push({id:b.id, score:score});
+    });
+    if (!cands.length){ dead[k]=true; return null; }
+    cands.sort(function(a,b){return b.score-a.score;});
+    for (var i=0;i<cands.length;i++){
+      var next=cloneState(S);
+      next.status[cands[i].id]="station";
+      next.station[next.station.indexOf(null)]=cands[i].id;
+      var rest=dfs(next);
+      if (rest) return [cands[i].id].concat(rest);
+    }
+    dead[k]=true;
+    return null;
+  }
+  try{
+    var path=dfs(cloneState(S0));
+    if (path) return {status:"solved", move:path.length?path[0]:null, path:path, nodes:nodes};
+    return {status:"dead", move:null, nodes:nodes};
+  }catch(e){
+    if (e===UNKNOWN) return {status:"unknown", move:null, nodes:nodes};
+    throw e;
+  }
+}
+/* Level erzeugen – garantiert lösbar:
+   Busse werden in der vorgesehenen Ausfahr-Reihenfolge gesetzt. Ein neuer Bus
+   darf keinem früheren Bus den Weg zum Rand verbauen (wird geprüft), also kann
+   jeder Bus in dieser Reihenfolge raus. Die Wurm-Schlange wird erst akzeptiert,
+   wenn die Simulation dieser Reihenfolge gewinnt. */
+function generateLevel(diffKey, levelNum){
+  var P=DIFFS[diffKey];
+  var cols=P.cols, rows=P.rows;
+  var nBuses=P.buses(levelNum);
+  var nColors=(typeof P.colors==="function")?P.colors(levelNum):P.colors;
+  var nObstacles=P.obstacles(levelNum);
+  var rng=mulberry32(hashSeed("wurm-bus-out:"+diffKey+":"+levelNum));
+  var dirKeys=["E","W","S","N"];
+
+  for (var restart=0; restart<400; restart++){
+    /* Farben ausgewogen verteilen, gleiche Farbe selten direkt nacheinander */
+    var colorList=[];
+    for (var i=0;i<nBuses;i++) colorList.push(i%nColors);
+    var bestColors=null, bestAdj=1e9;
+    for (var t=0;t<24;t++){
+      var cand=shuffle(rng, colorList.slice()), adj=0;
+      for (var a=1;a<cand.length;a++) if (cand[a]===cand[a-1]) adj++;
+      if (adj<bestAdj){ bestAdj=adj; bestColors=cand; if (adj===0) break; }
+    }
+    /* Typen: ab bestimmtem Level genau ein Doppeldecker */
+    var typeList=[];
+    for (var j=0;j<nBuses;j++){
+      var r=rng();
+      typeList.push(r<0.22?"mini":(r<0.78?"normal":"lang"));
+    }
+    if (levelNum>=P.doubleFrom && nBuses>=6){
+      typeList[Math.floor(rng()*nBuses)]="double";
+      if (levelNum>=9 && nBuses>=10 && rng()<0.6){
+        var di=Math.floor(rng()*nBuses);
+        if (typeList[di]!=="double") typeList[di]="double";
+      }
+    }
+    var buses=[], occupied={}, failed=false;
+    for (var bi=0; bi<nBuses && !failed; bi++){
+      var type=typeList[bi], len=TYPES[type].len, best=null, bestScore=-1e9;
+      for (var attempt=0; attempt<90; attempt++){
+        var dir=dirKeys[Math.floor(rng()*4)], d=DIRS[dir];
+        var x=Math.floor(rng()*cols), y=Math.floor(rng()*rows);
+        var tailX=x+d.dx*(len-1), tailY=y+d.dy*(len-1);
+        if (tailX<0||tailY<0||tailX>=cols||tailY>=rows) continue;
+        var candBus={id:bi,color:bestColors[bi],type:type,cap:TYPES[type].cap,len:len,x:x,y:y,dir:dir};
+        var cells=busCells(candBus), overlap=false;
+        for (var c=0;c<cells.length;c++) if (occupied[cells[c].x+","+cells[c].y]!==undefined) overlap=true;
+        if (overlap) continue;
+        /* Darf keinem früheren Bus den Weg verbauen */
+        var allBuses=buses.concat([candBus]), ok=true;
+        for (var e=0;e<buses.length;e++){
+          var status={};
+          allBuses.forEach(function(b){ status[b.id]=(b.id<e)?"gone":"parked"; });
+          if (!findRoute(cols,rows,allBuses,[],status,buses[e])){ ok=false; break; }
+        }
+        if (!ok) continue;
+        var f=frontCell(candBus), score=rng()*1.5;
+        var frontOutside=(f.x<0||f.y<0||f.x>=cols||f.y>=rows);
+        if (bi===0){ if (frontOutside) score+=4; }
+        else{
+          if (frontOutside) score-=1.5;
+          if (occupied[f.x+","+f.y]!==undefined) score+=2.2; /* anfangs blockiert = Rätsel, aber Auswahl lassen */
+        }
+        buses.forEach(function(b){
+          var bf=frontCell(b);
+          cells.forEach(function(cell){ if (cell.x===bf.x&&cell.y===bf.y) score+=1.8; });
+        });
+        if (score>bestScore){ bestScore=score; best=candBus; }
+      }
+      if (!best){ failed=true; break; }
+      buses.push(best);
+      busCells(best).forEach(function(cell){ occupied[cell.x+","+cell.y]=best.id; });
+    }
+    if (failed) continue;
+
+    /* Hindernisse auf freie Felder, ohne eine Lösung zu verbauen */
+    var obstacles=[], obstacleKinds=["cone","tree","barrier"];
+    for (var oi=0; oi<nObstacles; oi++){
+      var placed=false;
+      for (var oa=0; oa<120 && !placed; oa++){
+        var ox=Math.floor(rng()*cols), oy=Math.floor(rng()*rows);
+        if (occupied[ox+","+oy]!==undefined) continue;
+        if (obstacles.some(function(o){return o.x===ox&&o.y===oy;})) continue;
+        var trial=obstacles.concat([{x:ox,y:oy,kind:obstacleKinds[Math.floor(rng()*3)]}]);
+        var okAll=true;
+        for (var e2=0;e2<buses.length;e2++){
+          var st={};
+          buses.forEach(function(b){ st[b.id]=(b.id<e2)?"gone":"parked"; });
+          if (!findRoute(cols,rows,buses,trial,st,buses[e2])){ okAll=false; break; }
+        }
+        if (okAll){ obstacles=trial; placed=true; }
+      }
+    }
+
+    var L={diff:diffKey, level:levelNum, cols:cols, rows:rows,
+           bays:(typeof P.bays==="function")?P.bays(levelNum):P.bays, wait:P.wait,
+           buses:buses, obstacles:obstacles, queue:[], byId:{}};
+    buses.forEach(function(b){ L.byId[b.id]=b; });
+    var order=buses.map(function(b){return b.id;});
+
+    /* Wurm-Schlange: Gruppen in Ausfahr-Reihenfolge, leicht vermischt.
+       Nur akzeptieren, wenn die Simulation gewinnt. */
+    function buildQueue(mix){
+      var groups=buses.map(function(b){
+        var g=[]; for (var k=0;k<b.cap;k++) g.push(b.color); return g;
+      });
+      var result=[];
+      if (!mix){
+        groups.forEach(function(g){ result=result.concat(g); });
+      }else{
+        var left=groups.map(function(g){return g.slice();});
+        while (true){
+          var avail=[];
+          for (var gi=0;gi<left.length && avail.length<P.lookahead;gi++)
+            if (left[gi].length) avail.push(gi);
+          if (!avail.length) break;
+          /* frühere Gruppen bevorzugen: Mischung bleibt lösbar, aber nicht trivial */
+          var weights=[4,2.5,1.5,1], wSum=0, pick=avail[0];
+          avail.forEach(function(_,ai){ wSum+=weights[ai]||1; });
+          var roll=rng()*wSum;
+          for (var ai2=0;ai2<avail.length;ai2++){ roll-=(weights[ai2]||1); if (roll<=0){ pick=avail[ai2]; break; } }
+          var chunk=1+Math.floor(rng()*P.chunkMax);
+          for (var ci=0;ci<chunk && left[pick].length;ci++) result.push(left[pick].shift());
+        }
+      }
+      if (levelNum>=P.vipFrom && result.length>10){
+        var pos=Math.floor(result.length*(0.25+rng()*0.4));
+        result.splice(pos,0,VIP);
+      }
+      return result;
+    }
+    var peakTarget=(diffKey==="leicht")?P.wait-2:(diffKey==="mittel")?P.wait-1:P.wait;
+    var bestQueue=null, bestQueueScore=-1e9;
+    for (var q=0;q<70;q++){
+      var queue=buildQueue(true);
+      L.queue=queue;
+      var sim=simulateOrder(L,order);
+      if (!sim.win) continue;
+      var transitions=0;
+      for (var ti=1;ti<queue.length;ti++) if (queue[ti]!==queue[ti-1]) transitions++;
+      var qScore=-Math.abs(sim.peak-peakTarget)*3+transitions*0.15;
+      if (qScore>bestQueueScore){ bestQueueScore=qScore; bestQueue=queue; }
+      if (sim.peak===peakTarget && q>14) break;
+    }
+    if (!bestQueue){
+      L.queue=buildQueue(false);
+      if (!simulateOrder(L,order).win) continue; /* sollte nie passieren */
+      bestQueue=L.queue;
+    }
+    L.queue=bestQueue;
+    L.intendedOrder=order;
+    return L;
+  }
+  throw new Error("Level konnte nicht erzeugt werden: "+diffKey+" "+levelNum);
+}
+/*PURE END*/
+
+/* ================= UI ================= */
+var $=function(id){return document.getElementById(id);};
+var STORE_KEY="wurm-bus-out-v1";
+var store={unlocked:{leicht:1}, stars:{}, sound:false, diff:"leicht", level:1};
+try{
+  var saved=JSON.parse(localStorage.getItem(STORE_KEY)||"null");
+  if (saved && typeof saved==="object") store=Object.assign(store,saved);
+}catch(e){}
+function saveStore(){ try{ localStorage.setItem(STORE_KEY,JSON.stringify(store)); }catch(e){} }
+
+var diff=DIFF_ORDER.indexOf(store.diff)>=0?store.diff:"leicht";
+var level=Math.min(LEVELS_PER_DIFF,Math.max(1,store.level||1));
+var L=null, S=null, undoStack=[], stats=null, busy=false, token=0;
+var tipBusId=null, blockerId=null, shakeBusId=null, popBay=-1, stuckMsg="";
+var reducedMotion=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+function waitMs(ms){ return new Promise(function(res){ setTimeout(res, reducedMotion?Math.min(ms,70):ms); }); }
+
+/* ---------- Ton (standardmäßig aus) ---------- */
+var audioCtx=null;
+function beep(freq,dur,type,delay){
+  if (!store.sound) return;
+  try{
+    if (!audioCtx) audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+    if (audioCtx.state==="suspended") audioCtx.resume();
+    var t0=audioCtx.currentTime+(delay||0);
+    var osc=audioCtx.createOscillator(), gain=audioCtx.createGain();
+    osc.type=type||"sine"; osc.frequency.value=freq;
+    gain.gain.setValueAtTime(0.0001,t0);
+    gain.gain.exponentialRampToValueAtTime(0.16,t0+0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001,t0+dur);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(t0); osc.stop(t0+dur+0.05);
+  }catch(e){}
+}
+function soundFor(action){
+  if (!action) return;
+  if (action.type==="board") beep(620+((S.filled[action.busId]||0)*45),0.12,"sine");
+  else if (action.type==="waiting") beep(430,0.1,"triangle");
+  else if (action.type==="vip"){ beep(880,0.14,"sine"); beep(1175,0.18,"sine",0.1); }
+  else if (action.type==="depart"){ beep(523,0.14,"triangle"); beep(784,0.2,"triangle",0.11); }
+}
+
+/* ---------- kleines Popup ---------- */
+var toastTimer=null;
+function toast(msg,ms){
+  var el=$("toast"); el.textContent=msg; el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(function(){ el.classList.remove("show"); }, ms||2400);
+}
+
+/* ---------- Zeichnungen ---------- */
+function wormSVG(code){
+  var isVip=(code===VIP);
+  var col=isVip?{main:"#f5b301",dark:"#c78f00",sym:"👑"}:COLORS[code];
+  var crown=isVip?'<polygon points="24,2 28,9 32,3 36,9 40,2 40,13 24,13" fill="#ffd94d" stroke="#c78f00" stroke-width="1.4"/>':"";
+  return '<svg viewBox="0 0 48 40" aria-hidden="true">'+crown+
+    '<ellipse cx="10" cy="30" rx="8" ry="7" fill="'+col.dark+'"/>'+
+    '<ellipse cx="20" cy="28" rx="9" ry="8.5" fill="'+col.main+'"/>'+
+    '<circle cx="32" cy="24" r="11" fill="'+col.main+'"/>'+
+    '<circle cx="28.5" cy="21" r="2.6" fill="#fff"/><circle cx="36" cy="21" r="2.6" fill="#fff"/>'+
+    '<circle cx="29" cy="21.5" r="1.3" fill="#222"/><circle cx="36.5" cy="21.5" r="1.3" fill="#222"/>'+
+    '<path d="M28 28 Q32.5 31.5 37 28" stroke="#222" stroke-width="1.8" fill="none" stroke-linecap="round"/>'+
+    '<circle cx="24.5" cy="26" r="2.2" fill="#ffb3c1" opacity=".85"/>'+
+    (isVip?"":'<text x="17" y="32" font-size="9" font-weight="900" fill="#fff" text-anchor="middle">'+col.sym+'</text>')+
+    '</svg>';
+}
+function obstacleSVG(kind){
+  if (kind==="tree") return '<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="21" y="30" width="6" height="13" rx="2" fill="#7a4a21"/><circle cx="24" cy="18" r="14" fill="#2e9e57"/><circle cx="14" cy="26" r="9" fill="#35b364"/><circle cx="34" cy="26" r="9" fill="#27894b"/></svg>';
+  if (kind==="barrier") return '<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="4" y="16" width="40" height="11" rx="3" fill="#fff"/><path d="M8 27 L16 16 h7 L15 27 Z M23 27 L31 16 h7 L30 27 Z" fill="#e5484d"/><rect x="8" y="27" width="5" height="14" fill="#555"/><rect x="35" y="27" width="5" height="14" fill="#555"/></svg>';
+  return '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 5 L37 40 H11 Z" fill="#f2762e"/><path d="M18.5 24 h11 l2.4 7 H16.1 Z" fill="#fff"/><rect x="7" y="40" width="34" height="5" rx="2" fill="#d95d1e"/></svg>';
+}
+
+/* ---------- Rendern ---------- */
+function totalStars(){
+  var sum=0; Object.keys(store.stars).forEach(function(k){ sum+=store.stars[k]; }); return sum;
+}
+function renderHeader(){
+  $("title").innerHTML="Level "+level+" · <span class='diff'>"+DIFFS[diff].label+"</span>";
+  $("totalStars").textContent=totalStars();
+  $("soundBtn").textContent=store.sound?"🔊":"🔇";
+  var remaining=S.queue.length+S.waiting.length;
+  var gone=L.buses.filter(function(b){return S.status[b.id]==="gone";}).length;
+  $("stats").innerHTML=
+    "<span title='Punkte'>⭐ "+S.score+"</span>"+
+    "<span title='Busse weggefahren'>🚌 "+gone+"/"+L.buses.length+" weg</span>"+
+    "<span title='Würmer übrig'>🐛 "+remaining+" übrig</span>"+
+    "<span title='Züge'>👆 "+stats.moves+" Züge</span>";
+  $("bayHint").textContent=L.bays+" Plätze · volle Busse fahren los";
+}
+function renderQueue(){
+  var el=$("queue"); el.innerHTML="";
+  if (!S.queue.length){
+    el.innerHTML='<span class="empty">Alle Würmer sind eingestiegen oder warten. 🎉</span>';
+    return;
+  }
+  var show=Math.min(S.queue.length, window.innerWidth<560?12:15);
+  for (var i=0;i<show;i++){
+    var code=S.queue[i];
+    var div=document.createElement("div");
+    div.className="worm"+(i===0?" front":"");
+    div.title=(code===VIP)?"VIP-Wurm":COLORS[code].name+"er Wurm";
+    div.innerHTML=wormSVG(code);
+    el.appendChild(div);
+  }
+  if (S.queue.length>show){
+    var more=document.createElement("span");
+    more.className="more"; more.textContent="+"+(S.queue.length-show)+" dahinter";
+    el.appendChild(more);
+  }
+}
+function renderStation(){
+  var baysEl=$("bays");
+  baysEl.style.gridTemplateColumns="repeat("+L.bays+",1fr)";
+  baysEl.innerHTML="";
+  S.station.forEach(function(id,idx){
+    var bay=document.createElement("div");
+    bay.className="bay"+(id!==null?" filled":"")+(idx===popBay?" pop":"");
+    if (id===null){ bay.textContent="frei"; }
+    else{
+      var b=L.byId[id], col=COLORS[b.color];
+      var cols=b.type==="double"?4:Math.min(b.cap,5);
+      var seats="";
+      for (var i=0;i<b.cap;i++){
+        seats+='<div class="seat'+(i<S.filled[id]?" taken":"")+'">'+
+          (i<S.filled[id]?wormSVG(b.color):col.sym)+"</div>";
+      }
+      bay.innerHTML='<div class="stationbus'+(b.type==="double"?" double":"")+'">'+
+        '<div class="roof">'+(S.vipBus===id&&S.vipDone?wormSVG(VIP):"")+'</div>'+
+        '<div class="body" style="background:'+col.main+'">'+
+          '<div class="seats" style="grid-template-columns:repeat('+cols+',1fr)">'+seats+"</div>"+
+          '<div class="meta"><span>'+col.sym+" "+col.name+(b.type==="double"?" · Doppeldecker":"")+'</span><span>'+S.filled[id]+"/"+b.cap+"</span></div>"+
+        "</div>"+
+        '<div class="wheels"><i></i><i></i></div></div>';
+    }
+    baysEl.appendChild(bay);
+  });
+  var spots=$("spots"); spots.innerHTML="";
+  for (var i=0;i<L.wait;i++){
+    var spot=document.createElement("div");
+    spot.className="spot"+(i<S.waiting.length?" full":"");
+    if (i<S.waiting.length){
+      spot.innerHTML=wormSVG(S.waiting[i]);
+      spot.title=(S.waiting[i]===VIP)?"VIP-Wurm wartet":COLORS[S.waiting[i]].name+"er Wurm wartet";
+    }
+    spots.appendChild(spot);
+  }
+}
+function renderLot(){
+  var lot=$("lot");
+  lot.style.setProperty("--cols",L.cols);
+  lot.style.setProperty("--rows",L.rows);
+  lot.innerHTML="";
+  L.obstacles.forEach(function(o){
+    var div=document.createElement("div");
+    div.className="obstacle";
+    div.style.left=(o.x/L.cols*100)+"%"; div.style.top=(o.y/L.rows*100)+"%";
+    div.style.width=(100/L.cols)+"%"; div.style.height=(100/L.rows)+"%";
+    div.innerHTML=obstacleSVG(o.kind);
+    lot.appendChild(div);
+  });
+  L.buses.forEach(function(b){
+    if (S.status[b.id]!=="parked") return;
+    var col=COLORS[b.color], vert=(b.dir==="N"||b.dir==="S"), rev=(b.dir==="E"||b.dir==="S");
+    var w=vert?1:b.len, h=vert?b.len:1;
+    var cells=busCells(b);
+    var minX=Math.min.apply(null,cells.map(function(c){return c.x;}));
+    var minY=Math.min.apply(null,cells.map(function(c){return c.y;}));
+    var btn=document.createElement("button");
+    btn.className="bus dir-"+b.dir+(vert?" vert":"")+(rev?" rev":"")+(b.type==="double"?" double":"")+
+      (b.id===tipBusId?" tip":"")+(b.id===blockerId?" blocker":"")+(b.id===shakeBusId?" shake":"");
+    btn.style.left=(minX/L.cols*100)+"%"; btn.style.top=(minY/L.rows*100)+"%";
+    btn.style.width=(w/L.cols*100)+"%"; btn.style.height=(h/L.rows*100)+"%";
+    btn.dataset.busId=b.id;
+    btn.setAttribute("aria-label",col.name+"er "+TYPES[b.type].label+", "+b.cap+" Plätze, fährt nach "+
+      ({E:"rechts",W:"links",S:"unten",N:"oben"})[b.dir]);
+    var wins="";
+    var nWin=b.type==="double"?8:(b.len===3?5:4);
+    for (var i=0;i<nWin;i++) wins+="<i></i>";
+    btn.innerHTML='<span class="inner" style="background:'+col.main+'">'+
+      '<span class="cab"><span class="shield"></span><span class="arrow">'+DIRS[b.dir].arrow+"</span></span>"+
+      '<span class="mid"><span class="windows">'+wins+'</span><span class="bname">'+col.sym+" "+col.name+"</span></span>"+
+      '<span class="seatsbadge">'+b.cap+" Plätze</span></span>";
+    btn.addEventListener("click",function(){ sendBus(b.id); });
+    lot.appendChild(btn);
+  });
+}
+function renderControls(){
+  $("undoBtn").disabled=busy||!undoStack.length;
+  $("tipBtn").disabled=busy;
+  $("restartBtn").disabled=busy;
+  $("undoBtn").classList.toggle("attention",!!stuckMsg&&undoStack.length>0);
+  var bar=$("stuckbar");
+  bar.textContent=stuckMsg;
+  bar.classList.toggle("show",!!stuckMsg);
+}
+function renderAll(){
+  renderHeader(); renderQueue(); renderStation(); renderLot(); renderControls();
+}
+
+/* ---------- Spielablauf ---------- */
+function startLevel(d,l,announce){
+  token++; busy=false;
+  diff=d; level=l;
+  store.diff=d; store.level=l; saveStore();
+  L=generateLevel(diff,level);
+  S=initState(L);
+  undoStack=[]; stats={moves:0,blocked:0,tips:0,undos:0};
+  tipBusId=null; blockerId=null; shakeBusId=null; popBay=-1; stuckMsg="";
+  $("winOverlay").classList.remove("show");
+  $("levelsOverlay").classList.remove("show");
+  renderAll();
+  if (announce){
+    var parts=[L.buses.length+" Busse"];
+    if (L.buses.some(function(b){return b.type==="double";})) parts.push("Doppeldecker");
+    if (L.queue.indexOf(VIP)>=0) parts.push("👑 VIP-Wurm");
+    if (L.obstacles.length) parts.push(L.obstacles.length+(L.obstacles.length===1?" Hindernis":" Hindernisse"));
+    toast("Level "+level+" · "+DIFFS[diff].label+": "+parts.join(" · "),3000);
+  }
+}
+function snapshot(){ return {S:cloneState(S), stats:JSON.parse(JSON.stringify(stats))}; }
+
+async function processAnimated(myToken){
+  var guard=0;
+  while (guard++<300){
+    var action=stepState(L,S);
+    if (!action) break;
+    popBay=(action.busId!==undefined)?S.station.indexOf(action.busId):-1;
+    if (action.type==="depart") popBay=-1;
+    renderAll();
+    soundFor(action);
+    if (action.type==="vip") toast("👑 VIP-Wurm steigt aufs Dach! +100",2000);
+    else if (action.type==="depart") toast("🚌 "+COLORS[L.byId[action.busId].color].name+"er Bus voll – los geht's! +50",1600);
+    await waitMs(action.type==="depart"?380:210);
+    if (myToken!==token) return false;
+  }
+  popBay=-1;
+  return true;
+}
+async function sendBus(id){
+  if (busy||!L||S.status[id]!=="parked") return;
+  var bus=L.byId[id];
+  if (S.station.indexOf(null)<0){
+    toast("🚏 Alle Haltestellen sind besetzt! Erst muss ein Bus voll werden.",2600);
+    beep(180,0.16,"sawtooth");
+    return;
+  }
+  var route=findRoute(L.cols,L.rows,L.buses,L.obstacles,S.status,bus);
+  if (!route){
+    stats.blocked++;
+    shakeBusId=id;
+    var f=frontCell(bus), blocker=null;
+    L.buses.forEach(function(b){
+      if (S.status[b.id]!=="parked"||b.id===id) return;
+      busCells(b).forEach(function(c){ if (c.x===f.x&&c.y===f.y) blocker=b; });
+    });
+    var obstacleThere=L.obstacles.some(function(o){return o.x===f.x&&o.y===f.y;});
+    blockerId=blocker?blocker.id:null;
+    renderAll();
+    beep(160,0.18,"sawtooth");
+    toast(blocker?("🚧 Weg versperrt! Erst den "+COLORS[blocker.color].name.toLowerCase()+"en Bus davor rausfahren.")
+      :(obstacleThere?"🚧 Da steht ein Hindernis im Weg – dieser Bus kommt so nicht raus."
+      :"🚧 Kein Weg zum Rand frei – erst andere Busse rausfahren."),2600);
+    setTimeout(function(){ shakeBusId=null; blockerId=null; if(!busy) renderLot(); },1400);
+    return;
+  }
+  undoStack.push(snapshot());
+  stats.moves++;
+  tipBusId=null; blockerId=null; stuckMsg="";
+  busy=true; renderControls();
+  var myToken=token;
+  /* Ausfahr-Animation entlang der Route */
+  var lot=$("lot"), cell=lot.clientWidth/L.cols;
+  var el=lot.querySelector('[data-bus-id="'+id+'"]');
+  if (el && route.length){
+    var end=route[route.length-1];
+    var dx=(end.x-bus.x)*cell, dy=(end.y-bus.y)*cell;
+    el.classList.add("leaving");
+    requestAnimationFrame(function(){
+      el.style.transform="translate("+dx+"px,"+dy+"px) scale(.94)";
+      el.style.opacity="0.15";
+    });
+    beep(340,0.2,"triangle");
+    await waitMs(580);
+    if (myToken!==token) return;
+  }
+  S.status[id]="station";
+  S.station[S.station.indexOf(null)]=id;
+  renderAll();
+  beep(520,0.12,"triangle");
+  await waitMs(180);
+  if (myToken!==token) return;
+  var ok=await processAnimated(myToken);
+  if (!ok||myToken!==token) return;
+  busy=false;
+  renderAll();
+  checkEnd();
+}
+function checkEnd(){
+  if (isWin(L,S)){ onWin(); return; }
+  var bayFree=S.station.indexOf(null)>=0;
+  var anyExitable=L.buses.some(function(b){
+    return S.status[b.id]==="parked"&&findRoute(L.cols,L.rows,L.buses,L.obstacles,S.status,b);
+  });
+  if (!bayFree||!anyExitable){
+    stuckMsg="🚧 Stau! So geht es nicht weiter – mit „Rückgängig“ einen Schritt zurück oder neu starten.";
+    renderControls();
+    return;
+  }
+  /* Sackgasse früh erkennen, wenn der Solver sie beweisen kann */
+  var parked=L.buses.filter(function(b){return S.status[b.id]==="parked";}).length;
+  if (parked<=11){
+    var myToken=token;
+    setTimeout(function(){
+      if (myToken!==token||busy||isWin(L,S)) return;
+      var res=solve(L,S,9000);
+      if (res.status==="dead"){
+        stuckMsg="🚧 Sackgasse: Von hier kommt nicht jeder Wurm in seinen Bus. „Rückgängig“ hilft!";
+        renderControls();
+      }
+    },30);
+  }
+}
+function starsFor(){
+  var faults=stats.tips+stats.undos;
+  if (faults===0&&stats.blocked<=1) return 3;
+  if (faults<=2&&stats.blocked<=4) return 2;
+  return 1;
+}
+function onWin(){
+  var stars=starsFor();
+  var key=diff+"-"+level;
+  if (!store.stars[key]||store.stars[key]<stars) store.stars[key]=stars;
+  var unlocked=store.unlocked[diff]||1;
+  if (level<LEVELS_PER_DIFF) store.unlocked[diff]=Math.max(unlocked,level+1);
+  else{
+    store.unlocked[diff]=LEVELS_PER_DIFF;
+    var nextDiff=DIFF_ORDER[DIFF_ORDER.indexOf(diff)+1];
+    if (nextDiff) store.unlocked[nextDiff]=Math.max(store.unlocked[nextDiff]||0,1);
+  }
+  saveStore();
+  renderHeader();
+  var starHtml="";
+  for (var i=1;i<=3;i++) starHtml+='<span class="'+(i<=stars?"":"off")+'">★</span>';
+  $("winStars").innerHTML=starHtml;
+  $("winStats").innerHTML="<span>⭐ "+S.score+" Punkte</span><span>👆 "+stats.moves+" Züge</span>"+
+    "<span>💡 "+stats.tips+" Tipps</span><span>↩ "+stats.undos+"× zurück</span>";
+  $("winSub").textContent=stars===3?"Perfekt gefahren – ganz ohne Hilfe!":
+    stars===2?"Stark! Für ★★★: ohne Tipp und Rückgängig schaffen.":
+    "Geschafft! Mit weniger Tipps gibt es mehr Sterne.";
+  var isLast=(level>=LEVELS_PER_DIFF&&diff===DIFF_ORDER[DIFF_ORDER.length-1]);
+  $("winNext").textContent=isLast?"🗺️ Alle Level":"Weiter ▶";
+  beep(659,0.16,"sine"); beep(784,0.16,"sine",0.14); beep(1047,0.28,"sine",0.28);
+  setTimeout(function(){ $("winOverlay").classList.add("show"); },350);
+}
+
+/* ---------- Steuerung ---------- */
+$("tipBtn").addEventListener("click",function(){
+  if (busy) return;
+  var res=solve(L,S,30000);
+  if (res.status==="solved"&&res.move!==null){
+    stats.tips++;
+    tipBusId=res.move; stuckMsg="";
+    var b=L.byId[res.move];
+    renderAll();
+    beep(990,0.12,"sine");
+    toast("💡 Tipp: Den "+COLORS[b.color].name.toLowerCase()+"en "+TYPES[b.type].label+" ("+b.cap+" Plätze) rausfahren.",3000);
+    setTimeout(function(){ if (tipBusId===res.move){ tipBusId=null; if(!busy) renderLot(); } },6000);
+  }else if (res.status==="dead"){
+    stuckMsg="🚧 Sackgasse: Von hier geht es nicht mehr auf. „Rückgängig“ hilft!";
+    renderControls();
+    toast("💡 Kein Weg mehr – einen Schritt zurück!",2600);
+  }else{
+    /* Solver braucht zu lange: bester sichtbarer Zug als Hilfe */
+    var best=null,bestScore=-1;
+    L.buses.forEach(function(b){
+      if (S.status[b.id]!=="parked") return;
+      if (!findRoute(L.cols,L.rows,L.buses,L.obstacles,S.status,b)) return;
+      var score=0;
+      S.waiting.forEach(function(c){ if (c===b.color) score+=3; });
+      if (S.queue[0]===b.color) score+=4;
+      if (score>bestScore){ bestScore=score; best=b; }
+    });
+    if (best&&S.station.indexOf(null)>=0){
+      stats.tips++; tipBusId=best.id; renderAll();
+      toast("💡 Tipp: Den "+COLORS[best.color].name.toLowerCase()+"en Bus rausfahren.",3000);
+      setTimeout(function(){ if (tipBusId===best.id){ tipBusId=null; if(!busy) renderLot(); } },6000);
+    }else toast("💡 Gerade kein Bus frei – schau dir die Haltestelle an.",2600);
+  }
+});
+$("undoBtn").addEventListener("click",function(){
+  if (busy||!undoStack.length) return;
+  var snap=undoStack.pop();
+  S=snap.S; stats=snap.stats; stats.undos++;
+  tipBusId=null; blockerId=null; stuckMsg="";
+  renderAll();
+  beep(440,0.1,"triangle");
+  toast("↩ Einen Schritt zurück.",1500);
+});
+$("restartBtn").addEventListener("click",function(){
+  if (busy) return;
+  startLevel(diff,level,false);
+  toast("↻ Level "+level+" neu gestartet.",1800);
+});
+$("soundBtn").addEventListener("click",function(){
+  store.sound=!store.sound; saveStore(); renderHeader();
+  if (store.sound){ beep(784,0.14,"sine"); toast("🔊 Ton an.",1500); }
+  else toast("🔇 Ton aus.",1500);
+});
+
+/* ---------- Levelauswahl ---------- */
+var selectDiff=diff;
+function renderLevelSelect(){
+  $("levelsSub").textContent="Sterne gesamt: ★ "+totalStars()+" · Neue Level schalten sich frei, wenn du das vorherige schaffst.";
+  var tabs=$("diffTabs"); tabs.innerHTML="";
+  DIFF_ORDER.forEach(function(d){
+    var btn=document.createElement("button");
+    btn.textContent=DIFFS[d].label;
+    btn.className=(d===selectDiff)?"active":"";
+    btn.addEventListener("click",function(){ selectDiff=d; renderLevelSelect(); });
+    tabs.appendChild(btn);
+  });
+  var grid=$("levelGrid"); grid.innerHTML="";
+  var unlocked=store.unlocked[selectDiff]||0;
+  for (var l=1;l<=LEVELS_PER_DIFF;l++){
+    (function(lvl){
+      var btn=document.createElement("button");
+      var locked=lvl>unlocked;
+      btn.className="levelbtn"+((selectDiff===diff&&lvl===level)?" current":"");
+      btn.disabled=locked;
+      var st=store.stars[selectDiff+"-"+lvl]||0;
+      var stars="";
+      for (var i=1;i<=3;i++) stars+='<span class="'+(i<=st?"":"off")+'">★</span>';
+      btn.innerHTML=(locked?"🔒":lvl)+'<span class="lstars">'+stars+"</span>";
+      btn.setAttribute("aria-label",DIFFS[selectDiff].label+" Level "+lvl+(locked?", noch gesperrt":", "+st+" Sterne"));
+      btn.addEventListener("click",function(){ startLevel(selectDiff,lvl,true); });
+      grid.appendChild(btn);
+    })(l);
+  }
+}
+$("levelsBtn").addEventListener("click",function(){
+  selectDiff=diff; renderLevelSelect();
+  $("levelsOverlay").classList.add("show");
+});
+$("levelsClose").addEventListener("click",function(){ $("levelsOverlay").classList.remove("show"); });
+$("levelsOverlay").addEventListener("click",function(e){ if (e.target===this) this.classList.remove("show"); });
+
+/* ---------- Gewinn-Buttons ---------- */
+$("winAgain").addEventListener("click",function(){ startLevel(diff,level,false); });
+$("winLevels").addEventListener("click",function(){
+  $("winOverlay").classList.remove("show");
+  selectDiff=diff; renderLevelSelect();
+  $("levelsOverlay").classList.add("show");
+});
+$("winNext").addEventListener("click",function(){
+  if (level<LEVELS_PER_DIFF) startLevel(diff,level+1,true);
+  else{
+    var nd=DIFF_ORDER[DIFF_ORDER.indexOf(diff)+1];
+    if (nd) startLevel(nd,1,true);
+    else{ $("winOverlay").classList.remove("show"); selectDiff=diff; renderLevelSelect(); $("levelsOverlay").classList.add("show"); }
+  }
+});
+
+/* Start: gespeichertes Level, aber nur wenn freigeschaltet */
+if (level>(store.unlocked[diff]||1)) level=store.unlocked[diff]||1;
+startLevel(diff,level,false);
+setTimeout(function(){
+  toast("🚌 Bus antippen, wenn der Weg frei ist!",3400);
+},400);
+
+/* Für Tests im Audit */
+window.WurmBusOut={generateLevel:generateLevel,simulateOrder:simulateOrder,solve:solve,
+  initState:initState,findRoute:findRoute,DIFFS:DIFFS,DIFF_ORDER:DIFF_ORDER,
+  getState:function(){return {diff:diff,level:level,L:L,S:S,stats:stats,busy:busy};},
+  startLevel:startLevel,sendBus:sendBus};
+</script>
+</body>
+</html>
