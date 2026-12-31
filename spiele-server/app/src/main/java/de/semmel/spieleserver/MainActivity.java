@@ -14,6 +14,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
+import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -135,10 +136,18 @@ public class MainActivity extends Activity {
     }
 
     private void refresh() {
+        // Solange der Server läuft, Bildschirm wach halten (sonst stoppt
+        // auf manchen Handys das Spiel, wenn das Display ausgeht).
+        if (ServerService.running) {
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        } else {
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        }
         if (ServerService.running) {
             status.setText("✅ Server läuft\n\n" + ServerService.address
                     + "\n\nRaum-Code: " + ServerService.roomCode
-                    + "\nSpieler in Lobby: " + ServerService.playerCount);
+                    + "\nSpieler in Lobby: " + ServerService.playerCount
+                    + "\n☀️ Bildschirm bleibt an, solange der Server läuft");
             toggle.setText("⏹ Server stoppen");
             String content = ServerService.address + "/?code=" + ServerService.roomCode;
             if (!content.equals(qrContent)) {

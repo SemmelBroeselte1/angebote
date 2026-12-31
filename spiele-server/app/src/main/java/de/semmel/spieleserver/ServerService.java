@@ -9,6 +9,8 @@ import android.content.pm.ServiceInfo;
 import android.os.Build;
 import android.os.IBinder;
 import android.os.PowerManager;
+import android.net.wifi.WifiManager;
+import android.content.Context;
 
 import java.net.Inet4Address;
 import java.net.InetAddress;
@@ -24,6 +26,8 @@ public class ServerService extends Service {
 
     private GameHttpServer server;
     private PowerManager.WakeLock wakeLock;
+    private PowerManager.WakeLock screenWakeLock;
+    private WifiManager.WifiLock wifiLock;
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
@@ -38,7 +42,28 @@ public class ServerService extends Service {
             running = true;
             PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
             wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "SpieleServer:server");
-            wakeLock.acquire(4 * 60 * 60 * 1000L);
+            wakeLock.setReferenceCounted(false);
+            wakeLock.acquire();
+            // Bildschirm wach halten, solange der Server läuft: geht das
+            // Display am Host-Handy aus, stoppt sonst das Spiel.
+            // (Deprecated-Konstanten, wirken aber weiterhin; zusätzlich
+            // setzt die MainActivity FLAG_KEEP_SCREEN_ON.)
+            screenWakeLock = pm.newWakeLock(
+                    PowerManager.SCREEN_BRIGHT_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP,
+                    "SpieleServer:screen");
+            screenWakeLock.setReferenceCounted(false);
+            screenWakeLock.acquire();
+            // WLAN wach halten, damit die Verbindung nicht einschläft.
+            try {
+                WifiManager wm = (WifiManager) getApplicationContext()
+                        .getSystemService(Context.WIFI_SERVICE);
+                int mode = Build.VERSION.SDK_INT >= 29
+                        ? WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+                        : WifiManager.WIFI_MODE_FULL;
+                wifiLock = wm.createWifiLock(mode, "SpieleServer:wifi");
+                wifiLock.setReferenceCounted(false);
+                wifiLock.acquire();
+            } catch (Exception ignored) {}
             startForegroundWithNotification();
             new Thread(() -> {
                 while (running) {
@@ -90,6 +115,8 @@ public class ServerService extends Service {
         running = false;
         if (server != null) server.stop();
         if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
+        if (screenWakeLock != null && screenWakeLock.isHeld()) screenWakeLock.release();
+        if (wifiLock != null && wifiLock.isHeld()) wifiLock.release();
         super.onDestroy();
     }
 
