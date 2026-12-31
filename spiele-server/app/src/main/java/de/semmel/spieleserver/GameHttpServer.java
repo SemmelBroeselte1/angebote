@@ -1,6 +1,8 @@
 package de.semmel.spieleserver;
 
+import android.content.Context;
 import java.io.BufferedReader;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.ServerSocket;
@@ -17,6 +19,7 @@ public class GameHttpServer {
     private ServerSocket socket;
     private ExecutorService pool;
     private volatile boolean running;
+    public Context context;
 
     public void start() throws Exception {
         socket = new ServerSocket(PORT);
@@ -72,6 +75,11 @@ public class GameHttpServer {
                 out = "{}";
             } else if ("/".equals(route) || "/index.html".equals(route)) {
                 out = LobbyPage.HTML;
+                type = "text/html; charset=utf-8";
+            } else if ("/game/wuermer-duell.html".equals(route)) {
+                // Spiel direkt vom Host-Handy: gleiche HTTP-Herkunft wie die Lobby,
+                // dadurch darf es die /api-Routen aufrufen (kein Mixed Content).
+                out = assetText("wuermer-duell.html");
                 type = "text/html; charset=utf-8";
             } else if ("/api/state".equals(route)) {
                 state.touch(query(path, "id"));
@@ -129,6 +137,14 @@ public class GameHttpServer {
             os.write(bytes);
             os.flush();
         } catch (Exception ignored) {
+        }
+    }
+
+    private String assetText(String name) {
+        try (InputStream is = context.getAssets().open(name)) {
+            return new String(is.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            return "<!doctype html><meta charset=utf-8><p>Spiel fehlt in der App.</p>";
         }
     }
 

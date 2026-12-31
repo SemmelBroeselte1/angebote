@@ -50,7 +50,7 @@ public class ServerState {
         e.game = game == null ? this.game : game;
         e.type = type == null ? "event" : type;
         e.data = data == null ? "{}" : data;
-        if (e.data.length() > 20000) e.data = e.data.substring(0, 20000);
+        if (e.data.length() > 80000) e.data = e.data.substring(0, 80000);
         events.add(e);
         while (events.size() > 500) events.remove(0);
         return e;

@@ -328,7 +328,7 @@
       <button id="followBtn" aria-label="Kamera zum Wurm" title="Zum Wurm">🎯</button>
     </div>
     <div id="camHint" aria-live="polite"></div>
-    <button id="verBadge" title="Version v7 – tippen zum Neu laden (Update holen)" aria-label="Version v7, neu laden und Update holen">v7 🔄 Neu laden</button>
+    <button id="verBadge" title="Version v8 – tippen zum Neu laden (Update holen)" aria-label="Version v8, neu laden und Update holen">v8 🔄 Neu laden</button>
 
     <div class="padrow">
       <div class="cluster move-cluster">
@@ -366,7 +366,7 @@
 
     <div class="overlay" id="overlay">
       <div class="card">
-        <h1 id="ovTitle">🪱 Würmer-Duell <span style="font-size:.45em;opacity:.65">v7</span></h1>
+        <h1 id="ovTitle">🪱 Würmer-Duell <span style="font-size:.45em;opacity:.65">v8</span></h1>
         <p id="ovText">Dein Wurm-Team gegen die Gegner-Würmer! Zielen, Kraft aufladen, losschießen – und zwischendurch Power-up-Kisten einsammeln. Wer zuletzt noch krabbelt, gewinnt.</p>
         <div class="group-label">Schwierigkeit</div>
         <div class="choices" id="diffChoices">
@@ -391,8 +391,8 @@
           <button class="choice" data-theme="nebel">🌫️ Nebel</button>
         </div>
         <button class="bigbtn" id="startBtn">▶ Spiel starten</button>
-        <button class="reloadbtn" id="menuReloadBtn">🔄 Neu laden – Update holen (v7)</button>
-        <p class="hint">🔄 <b>Update holen:</b> Knopf oben rechts, im Menü oder „v7 🔄 Neu laden“ unten antippen – lädt am Cache vorbei neu. 📱 <b>Zoomen &amp; schieben:</b> zwei Finger aufs Feld oder ＋/－ rechts, 👁️ zeigt das ganze Feld, 🎯 springt zum Wurm. Ziehen <b>beim Wurm</b> zielt, Ziehen sonst schiebt die Kamera. Neu in <b>v7</b>: Knöpfe kleiner &amp; leicht durchsichtig, Waffen oben einklappbar – „Waffen ▾“ antippen, Waffe wählen, klappt von selbst zu. In <b>v5</b> kam dazu: 🛡️ Schild, 🧲 Magnet-Schuss, 🌀 Teleport, 🕳️ Tunnel graben, mehr 🎁 Kisten, 🌧️ wechselndes Wetter, ❄️🔥⚡ Elementregen über dem Wurm und 🏆 Turnier-Modus. Werkzeug über die Waffen-Leiste wählen, dann roten Knopf halten &amp; loslassen. Achte auf Wind &amp; Wetter – und plumps nicht ins Wasser! 💦</p>
+        <button class="reloadbtn" id="menuReloadBtn">🔄 Neu laden – Update holen (v8)</button>
+        <p class="hint">🔄 <b>Update holen:</b> Knopf oben rechts, im Menü oder „v8 🔄 Neu laden“ unten antippen – lädt am Cache vorbei neu. 📱 <b>Zoomen &amp; schieben:</b> zwei Finger aufs Feld oder ＋/－ rechts, 👁️ zeigt das ganze Feld, 🎯 springt zum Wurm. Ziehen <b>beim Wurm</b> zielt, Ziehen sonst schiebt die Kamera. Neu in <b>v8</b>: Knöpfe kleiner &amp; leicht durchsichtig, Waffen oben einklappbar – „Waffen ▾“ antippen, Waffe wählen, klappt von selbst zu. In <b>v5</b> kam dazu: 🛡️ Schild, 🧲 Magnet-Schuss, 🌀 Teleport, 🕳️ Tunnel graben, mehr 🎁 Kisten, 🌧️ wechselndes Wetter, ❄️🔥⚡ Elementregen über dem Wurm und 🏆 Turnier-Modus. Werkzeug über die Waffen-Leiste wählen, dann roten Knopf halten &amp; loslassen. Achte auf Wind &amp; Wetter – und plumps nicht ins Wasser! 💦</p>
       </div>
     </div>
   </div>
@@ -598,6 +598,166 @@ var G=null;
 var selDiff='mittel',selTheme='zufall',selMode='einzel';
 var tourney={active:false,wins:[0,0],round:1,target:2,nextPending:false};
 var soundOn=true,audioCtx=null;
+/* ---------- Multiplayer über Spiele-Server (Lobby) ---------- */
+var MP={on:false,team:-1,leader:false,id:'',name:'',players:[],lastSeq:0,started:false,
+  syncTimer:0,lastSent:'',applying:false,session:''};
+(function(){
+  var q=new URLSearchParams(location.search);
+  if(q.get('mp')==='1'&&q.get('playerId')){
+    MP.on=true;MP.id=q.get('playerId');MP.name=q.get('player')||'Spieler';
+  }
+})();
+function mpMyTurn(){return !MP.on||(MP.started&&G&&G.turn===MP.team);}
+function mpApi(path,body){
+  return fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})
+    .then(function(r){return r.json();});
+}
+function mpSend(type,data){
+  if(!MP.on)return Promise.resolve();
+  data.session=MP.session;
+  return mpApi('/api/event',{id:MP.id,game:'wuermer-duell',type:type,data:JSON.stringify(data)}).catch(function(){});
+}
+function mpSnapshot(){
+  return {
+    themeKey:G.themeKey,diffKey:G.diffKey,terrain:G.terrain.map(function(v){return Math.round(v);}),
+    worms:G.worms.map(function(w){var o={};for(var k in w)o[k]=w[k];o.x=Math.round(w.x*10)/10;o.y=Math.round(w.y*10)/10;return o;}),
+    obstacles:G.obstacles,crates:G.crates.map(function(c){return{x:c.x,y:c.y,vy:c.vy,type:c.type.id,landed:c.landed,sway:c.sway};}),
+    fires:G.fires,turn:G.turn,activeIdx:G.worms.indexOf(G.active),state:G.state,wind:G.wind,
+    weaponIdx:G.weaponIdx,ammo:G.ammo.map(function(a){var o={};for(var k in a)o[k]=(a[k]===Infinity?-1:a[k]);return o;}),
+    moveLeft:Math.round(G.moveLeft),moveMax:G.moveMax,turnCount:G.turnCount,
+    weather:G.weather.id,weatherTurns:G.weatherTurns,over:G.over,winner:G.winner,
+    lastActive:lastActive.map(function(w){return w?G.worms.indexOf(w):-1;}),
+    deco:G.deco,clouds:G.clouds,stars:G.stars
+  };
+}
+function mpApply(snap){
+  MP.applying=true;
+  var keepParticles=G?G.particles:[];
+  G={
+    themeKey:snap.themeKey,theme:THEMES[snap.themeKey],
+    diff:{label:DIFF[snap.diffKey].label,enemyHp:DIFF[snap.diffKey].enemyHp,err:DIFF[snap.diffKey].err,dmgMul:DIFF[snap.diffKey].dmgMul},
+    diffKey:snap.diffKey,terrain:snap.terrain.slice(),worms:snap.worms,projectiles:[],particles:keepParticles,
+    texts:[],crates:snap.crates.map(function(c){return{x:c.x,y:c.y,vy:c.vy,landed:c.landed,sway:c.sway,
+      type:CRATE_TYPES.filter(function(t){return t.id===c.type;})[0]||CRATE_TYPES[0]};}),
+    obstacles:snap.obstacles,fires:snap.fires||[],bolts:[],clouds:snap.clouds||[],stars:snap.stars||[],deco:snap.deco||[],
+    turn:snap.turn,active:null,state:snap.state,wind:snap.wind,weaponIdx:snap.weaponIdx||0,
+    ammo:snap.ammo.map(function(a){var o={};for(var k in a)o[k]=(a[k]===-1?Infinity:a[k]);return o;}),
+    moveLeft:snap.moveLeft,moveMax:snap.moveMax,power:0,charging:false,shake:0,
+    turnCount:snap.turnCount,settleTimer:0,aiTimer:0,aiPlan:null,message:'',msgTimer:0,
+    time:0,over:snap.over,winner:snap.winner,
+    weather:WEATHERS.filter(function(w){return w.id===snap.weather;})[0]||WEATHERS[0],
+    weatherTurns:snap.weatherTurns,flash:0,rain:null
+  };
+  G.active=G.worms[snap.activeIdx]||null;
+  lastActive=snap.lastActive.map(function(i){return i>=0?G.worms[i]:null;});
+  MP.started=true;
+  $('overlay').hidden=!G.over;
+  if(G.over)mpShowOver();
+  $('themePill').textContent=G.theme.name+' · 👥 '+MP.players.map(function(p){return p.name;}).slice(0,2).join(' vs ');
+  buildWeaponButtons();setWeaponsOpen(false);
+  mpTurnMessage();updateHud();updateControls();
+  overviewMode=false;freePan=false;syncCamButtons();updateCamera(0,true);
+  MP.applying=false;
+}
+function mpTurnMessage(){
+  if(!MP.on||!G||G.over)return;
+  var who=MP.players[G.turn]?MP.players[G.turn].name:('Team '+(G.turn+1));
+  if(G.turn===MP.team)setMessage('⭐ Du bist dran, '+MP.name+'! ('+G.active.name+')');
+  else setMessage('⏳ '+who+' ist dran … ('+G.active.name+')');
+}
+function mpShowOver(){
+  var winName=MP.players[G.winner]?MP.players[G.winner].name:('Team '+(G.winner+1));
+  $('ovTitle').textContent=G.winner===MP.team?'🏆 Du hast gewonnen!':'💪 '+winName+' gewinnt';
+  $('ovText').textContent='Endstand 🔵 '+aliveWorms(0).reduce(function(s,w){return s+w.hp;},0)
+    +' ❤️ · 🔴 '+aliveWorms(1).reduce(function(s,w){return s+w.hp;},0)+' ❤️';
+  $('startBtn').textContent=MP.leader?'🎲 Neues Duell starten':'⏳ Warte auf neues Duell …';
+  $('startBtn').disabled=!MP.leader;
+}
+function mpBroadcastSync(force){
+  if(!MP.on||!MP.started||MP.applying||!mpMyTurn())return;
+  var snap=mpSnapshot(),txt=JSON.stringify(snap);
+  if(!force&&txt===MP.lastSent)return;
+  MP.lastSent=txt;
+  mpSend('wd-sync',{snap:snap});
+}
+function mpStartNew(){
+  MP.session='s'+Date.now();
+  tourney={active:false,wins:[0,0],round:1,target:2,nextPending:false};
+  lastActive=[null,null];
+  selDiff='mittel';selTheme='zufall';
+  newGame();
+  MP.started=true;
+  $('overlay').hidden=true;
+  mpTurnMessage();updateControls();
+  mpSend('wd-init',{snap:mpSnapshot()});
+  MP.lastSent=JSON.stringify(mpSnapshot());
+}
+function mpHandleEvent(ev){
+  if(ev.playerId===MP.id)return;
+  var d=ev.data||{};
+  if(ev.type==='wd-init'){MP.session=d.session||MP.session;mpApply(d.snap);}
+  else if(ev.type==='wd-sync'){
+    if(d.session&&MP.session&&d.session!==MP.session)return;
+    if(G&&(G.state==='projectile'||G.state==='settling'))return; // eigenen Schuss zu Ende sehen
+    mpApply(d.snap);
+  }
+  else if(ev.type==='wd-fire'){
+    if(d.session&&MP.session&&d.session!==MP.session)return;
+    mpApply(d.snap);
+    var weapon=WEAPONS.filter(function(w){return w.id===d.weapon;})[0];
+    if(weapon&&G.active)fire(G.active,weapon,d.power);
+  }
+}
+var mpBootDone=false;
+function mpPoll(){
+  if(!MP.on)return;
+  mpApi('/api/state?id='+encodeURIComponent(MP.id)).then(function(s){
+    if(!s.ok)return;
+    MP.players=s.players||[];
+    var idx=-1;
+    MP.players.forEach(function(p,i){if(p.id===MP.id)idx=i;});
+    if(idx<0){$('ovTitle').textContent='⚠️ Verbindung weg';$('ovText').textContent='Bitte über die Lobby neu beitreten.';$('overlay').hidden=false;return;}
+    MP.team=idx<2?idx:-1;MP.leader=(idx===0);
+    if(!MP.started){
+      $('overlay').hidden=false;
+      $('startBtn').disabled=true;
+      if(MP.players.length<2){
+        $('ovTitle').textContent='👥 Würmer-Duell Multiplayer';
+        $('ovText').textContent='Du bist '+MP.name+' (🔵 Team 1). Warte auf den 2. Spieler – er scannt den QR-Code und tritt in der Lobby bei.';
+        $('startBtn').textContent='⏳ Warte auf 2. Spieler …';
+      }else if(MP.leader){
+        $('ovText').textContent='Beide da! Duell startet …';
+        mpStartNew();
+      }else{
+        $('ovTitle').textContent='👥 Würmer-Duell Multiplayer';
+        $('ovText').textContent='Du bist '+MP.name+' (🔴 Team 2) gegen '+MP.players[0].name+'. Das Duell startet gleich …';
+        $('startBtn').textContent='⏳ Startet …';
+      }
+    }
+  }).catch(function(){});
+  mpApi('/api/events?since='+MP.lastSeq).then(function(e){
+    var evs=(e.events||[]).filter(function(ev){return ev.game==='wuermer-duell';});
+    (e.events||[]).forEach(function(ev){MP.lastSeq=Math.max(MP.lastSeq,ev.seq);});
+    if(!mpBootDone){
+      mpBootDone=true;
+      // Beim (Neu-)Laden nur den letzten Stand übernehmen, keine alten Schüsse abspielen
+      var lastSnap=-1;
+      evs.forEach(function(ev,i){if(ev.type==='wd-init'||ev.type==='wd-sync')lastSnap=i;});
+      if(lastSnap>=0){
+        var ev=evs[lastSnap];
+        if(ev.playerId!==MP.id||MP.started===false){
+          MP.session=(ev.data||{}).session||MP.session;
+          if((ev.data||{}).snap)mpApply(ev.data.snap);
+        }
+        // Schuss danach noch abspielen
+        for(var i=lastSnap+1;i<evs.length;i++)if(evs[i].type==='wd-fire')mpHandleEvent(evs[i]);
+      }
+      return;
+    }
+    evs.forEach(mpHandleEvent);
+  }).catch(function(){});
+}
+
 
 function rand(a,b){return a+Math.random()*(b-a);}
 function irand(a,b){return Math.floor(rand(a,b+1));}
@@ -715,11 +875,11 @@ function newGame(){
     themeKey:themeKey,theme:THEMES[themeKey],diff:diff,diffKey:selDiff,
     terrain:genTerrain(),worms:[],projectiles:[],particles:[],texts:[],crates:[],obstacles:[],fires:[],bolts:[],
     clouds:[],stars:[],deco:[],turn:0,active:null,state:'aim',wind:0,
-    weaponIdx:0,ammo:{},moveLeft:0,moveMax:130,power:0,charging:false,
+    weaponIdx:0,ammo:[{},{}],moveLeft:0,moveMax:130,power:0,charging:false,
     shake:0,turnCount:0,settleTimer:0,aiTimer:0,aiPlan:null,message:'',msgTimer:0,
     time:0,over:false,winner:null,weather:WEATHERS[0],weatherTurns:3,flash:0,rain:null
   };
-  WEAPONS.forEach(function(w){G.ammo[w.id]=w.ammo;});
+  WEAPONS.forEach(function(w){G.ammo[0][w.id]=w.ammo;G.ammo[1][w.id]=w.ammo;});
   G.obstacles=genObstacles(G.terrain);
   var i;
   for(i=0;i<14;i++) G.clouds.push({x:rand(0,W),y:i<8?rand(10,130):rand(-280,-20),s:rand(0.6,1.5),v:rand(2,7)});
@@ -830,7 +990,11 @@ function startTurn(team){
     var near=foes.reduce(function(a,b){return Math.abs(b.x-w.x)<Math.abs(a.x-w.x)?b:a;});
     w.facing=near.x>=w.x?1:-1;
   }
-  if(team===0){
+  if(MP.on){
+    G.state='aim';
+    mpTurnMessage();
+    if(w.frozen)showCamHint('❄️ '+w.name+' eingefroren: nicht laufen, max. 65% Kraft',2600);
+  }else if(team===0){
     G.state='aim';
     setMessage('⭐ '+w.name+' ist dran!'+(w.frozen?' ❄️ Eingefroren: nicht laufen, max. 65% Kraft':''));
   }else{
@@ -875,6 +1039,8 @@ function checkWin(){
       $('startBtn').textContent='▶ Runde '+tourney.round+' starten';
       updateTourneyPill();
     }
+  }else if(MP.on){
+    mpShowOver();
   }else{
     $('ovTitle').textContent=p>0?'🏆 Du hast gewonnen!':'💪 Die Gegner gewinnen';
     $('ovText').textContent=p>0
@@ -900,17 +1066,17 @@ function applyCrate(worm,crate){
   else if(t==='schild'){worm.shield=true;}
   else if(t==='turbo'){worm.turbo=true;if(worm===G.active){G.moveMax=210;G.moveLeft+=80;}}
   else if(t==='doppel'){worm.double=true;}
-  else if(t==='munition'){WEAPONS.forEach(function(w){if(G.ammo[w.id]!==Infinity)G.ammo[w.id]+=1;});buildWeaponButtons();}
+  else if(t==='munition'){WEAPONS.forEach(function(w){if(G.ammo[worm.team][w.id]!==Infinity)G.ammo[worm.team][w.id]+=1;});buildWeaponButtons();}
   else if(t==='fluegel'){worm.wings=true;}
   else if(t==='zielhilfe'){worm.scope=true;}
   else if(t==='pilz'){worm.big=true;worm.hp=Math.min(worm.maxHp+20,worm.hp+20);}
   else if(t==='magnet'){worm.magnet=true;}
   else if(t==='teleport'){
-    if(worm.team===0){G.ammo.teleport=(G.ammo.teleport||0)+1;buildWeaponButtons();}
+    if(!MP.on||worm.team===MP.team){G.ammo[worm.team].teleport=(G.ammo[worm.team].teleport||0)+1;buildWeaponButtons();}
     else worm.teleportCharge++;
   }
   else if(t==='tunnel'){
-    if(worm.team===0){G.ammo.tunnel=(G.ammo.tunnel||0)+1;buildWeaponButtons();}
+    if(!MP.on||worm.team===MP.team){G.ammo[worm.team].tunnel=(G.ammo[worm.team].tunnel||0)+1;buildWeaponButtons();}
     else worm.tunnelCharge++;
   }
   addText(worm.x,worm.y-42,crate.type.icon+' '+crate.type.label,'#17233f');
@@ -935,7 +1101,7 @@ function muzzle(w){
   return {x:w.x+w.facing*9+Math.cos(a)*w.facing*30,y:w.y-8-Math.sin(a)*30};
 }
 function consumeTool(worm,weapon){
-  if(worm.team===0&&G.ammo[weapon.id]!==Infinity){G.ammo[weapon.id]--;}
+  if(G.ammo[worm.team][weapon.id]!==Infinity){G.ammo[worm.team][weapon.id]--;}
   G.weaponIdx=0;buildWeaponButtons();updateHud();updateControls();
 }
 function teleportWormTo(worm,x){
@@ -1011,7 +1177,10 @@ function useTool(worm,weapon,power){
 }
 function fire(worm,weapon,power){
   setWeaponsOpen(false);
-  if(weapon.tool){useTool(worm,weapon,power);return;}
+  if(MP.on&&!MP.applying&&worm.team===MP.team&&!weapon.tool){
+    mpSend('wd-fire',{weapon:weapon.id,power:Math.round(power),snap:mpSnapshot()});
+  }
+  if(weapon.tool){useTool(worm,weapon,power);if(MP.on&&worm.team===MP.team)mpBroadcastSync(true);return;}
   if(worm.frozen)power=Math.min(power,65);
   var a=worm.angle*Math.PI/180;
   var speed=(150+power*4.6)*weapon.speed;
@@ -1024,7 +1193,7 @@ function fire(worm,weapon,power){
   });
   worm.double=false;worm.big=false;worm.scope=false;worm.wings=false;worm.frozen=false;worm.magnet=false;
   freePan=false;syncCamButtons();
-  if(worm.team===0&&G.ammo[weapon.id]!==Infinity){G.ammo[weapon.id]--;buildWeaponButtons();}
+  if(G.ammo[worm.team][weapon.id]!==Infinity){G.ammo[worm.team][weapon.id]--;buildWeaponButtons();}
   G.state='projectile';G.power=0;G.charging=false;
   beep(300,0.22,'square',0.07,900);
   burst(m.x,m.y,8,['#ffffff','#ffd93b'],70);
@@ -1311,7 +1480,7 @@ function update(dt){
   if(G.shake>0)G.shake=Math.max(0,G.shake-dt*26);
 
   // held keys / buttons
-  if(G.state==='aim'&&G.active&&G.active.team===0){
+  if(G.state==='aim'&&G.active&&(MP.on?G.active.team===MP.team:G.active.team===0)){
     var moveSpeed=G.weather.id==='schnee'?68:G.weather.id==='regen'?80:95;
     if(held.left) moveWorm(G.active,-moveSpeed*dt);
     if(held.right) moveWorm(G.active,moveSpeed*dt);
@@ -1324,8 +1493,13 @@ function update(dt){
     }
   }
 
+  // Multiplayer: Position/Zielen laufend an den anderen schicken
+  if(MP.on&&MP.started&&G.state==='aim'&&mpMyTurn()){
+    MP.syncTimer-=dt;
+    if(MP.syncTimer<=0){MP.syncTimer=0.35;mpBroadcastSync(false);}
+  }
   // AI
-  if(G.state==='ai'){
+  if(G.state==='ai'&&!MP.on){
     G.aiTimer-=dt;
     if(!G.aiPlan&&G.aiTimer<0.55) planAi();
     if(G.aiPlan){
@@ -1471,6 +1645,10 @@ function update(dt){
   });
   G.texts=G.texts.filter(function(t){t.life-=dt;t.y-=34*dt;return t.life>0;});
 
+  if(G.state==='waitSync'){
+    G.settleTimer-=dt;
+    if(G.settleTimer<=0){if(!checkWin())startTurn(1-G.turn);}
+  }
   // end of shot -> next turn
   if(G.state==='projectile'&&G.projectiles.length===0&&!anyFalling()&&!G.rain){
     G.state='settling';G.settleTimer=0.85;
@@ -1479,7 +1657,17 @@ function update(dt){
     else{
       G.settleTimer-=dt;
       if(G.settleTimer<=0){
-        if(!checkWin()) startTurn(1-G.turn);
+        if(MP.on){
+          // Nur der Schütze rechnet den nächsten Zug aus und schickt den Stand;
+          // der andere übernimmt ihn per wd-sync (kein doppeltes Weiterzählen).
+          if(G.turn===MP.team){
+            if(!checkWin())startTurn(1-G.turn);
+            mpBroadcastSync(true);
+          }else{
+            G.state='waitSync';G.settleTimer=2.5;
+            setMessage('⏳ Stand wird synchronisiert …');
+          }
+        }else if(!checkWin()) startTurn(1-G.turn);
       }
     }
   }
@@ -2428,7 +2616,7 @@ function drawProjectile(p){
 /* ---------- HUD / DOM ---------- */
 function updateWeaponToggle(){
   var btn=$('weaponToggle');if(!btn||!G)return;
-  var w=currentWeapon(),ammo=G.ammo[w.id];
+  var w=currentWeapon(),ammo=G.ammo[MP.on&&MP.team>=0?MP.team:G.turn][w.id];
   btn.textContent=w.icon+' '+w.name+' '+(ammo===Infinity?'∞':ammo+'×')+' · Waffen '+(weaponsOpen?'▴':'▾');
   btn.setAttribute('aria-expanded',weaponsOpen?'true':'false');
   btn.setAttribute('aria-label','Waffe: '+w.name+'. Waffen '+(weaponsOpen?'zuklappen':'aufklappen'));
@@ -2445,19 +2633,19 @@ function buildWeaponButtons(){
   WEAPONS.forEach(function(w,i){
     var b=document.createElement('button');
     b.className='weapon'+(i===G.weaponIdx?' sel':'');
-    var ammo=G.ammo[w.id];
+    var ammo=G.ammo[MP.on&&MP.team>=0?MP.team:G.turn][w.id];
     b.title=w.name;
     b.innerHTML='<span class="wicon">'+w.icon+'</span><span class="wtext"><span class="wname">'+w.name+'</span><span class="ammo">'+(ammo===Infinity?'∞':ammo+'×')+'</span></span>';
     b.disabled=ammo<=0;
     b.addEventListener('click',function(){
-      if(G.state!=='aim')return;
+      if(G.state!=='aim'||(MP.on&&!mpMyTurn()))return;
       G.weaponIdx=i;buildWeaponButtons();updateControls();beep(700,0.06,'sine',0.06);
       setWeaponsOpen(false);
       if(w.hint)showCamHint(w.hint,2400);
     });
     box.appendChild(b);
   });
-  if(G.ammo[currentWeapon().id]<=0){G.weaponIdx=0;buildWeaponButtons();return;}
+  if(G.ammo[MP.on&&MP.team>=0?MP.team:G.turn][currentWeapon().id]<=0){G.weaponIdx=0;buildWeaponButtons();return;}
   updateWeaponToggle();
 }
 function teamHtml(team){
@@ -2497,7 +2685,7 @@ function updatePowerBar(){
   $('powerPct').textContent=Math.round(G.power)+'%';
 }
 function updateControls(){
-  var myTurn=G&&G.state==='aim'&&G.active&&G.active.team===0&&!G.over;
+  var myTurn=G&&G.state==='aim'&&G.active&&(MP.on?G.active.team===MP.team:G.active.team===0)&&!G.over;
   ['leftBtn','rightBtn','jumpBtn','aimUpBtn','aimDownBtn','fireBtn'].forEach(function(id){
     $(id).disabled=!myTurn;
   });
@@ -2509,7 +2697,7 @@ function updateControls(){
       :tool==='tunnel'?'🕳️ Halten = Länge, loslassen = graben!'
       :'🔥 Halten, loslassen = Schuss!')
     :(G&&G.over?'🏁 Spiel vorbei'
-      :(G&&G.state==='menu'?'▶ Erst Spiel starten':'⏳ Gegner dran …'));
+      :(G&&G.state==='menu'?'▶ Erst Spiel starten':(MP.on?'⏳ '+(MP.players[G.turn]?MP.players[G.turn].name:'Gegner')+' dran …':'⏳ Gegner dran …')));
 }
 
 /* ---------- Input ---------- */
@@ -2527,7 +2715,7 @@ function bindHold(id,key){
 bindHold('leftBtn','left');bindHold('rightBtn','right');
 bindHold('aimUpBtn','aimUp');bindHold('aimDownBtn','aimDown');
 $('jumpBtn').addEventListener('click',function(){
-  if(!G||G.state!=='aim')return;
+  if(!G||G.state!=='aim'||(MP.on&&!mpMyTurn()))return;
   var w=G.active;
   if(w.frozen){showCamHint('❄️ Eingefroren – springen geht nicht');return;}
   if(!w.falling){
@@ -2544,7 +2732,7 @@ $('jumpBtn').addEventListener('click',function(){
 
 var fireBtn=$('fireBtn');
 function startCharge(e){
-  if(!G||G.state!=='aim')return;
+  if(!G||G.state!=='aim'||(MP.on&&!mpMyTurn()))return;
   e.preventDefault();
   G.charging=true;G.power=0;updatePowerBar();
 }
@@ -2624,7 +2812,7 @@ canvas.addEventListener('pointerdown',function(e){
     return;
   }
   var nearWorm=false;
-  if(G.state==='aim'&&G.active&&G.active.alive){
+  if(G.state==='aim'&&G.active&&G.active.alive&&(!MP.on||mpMyTurn())){
     var wx=stageW/2+(G.active.x-cam.x)*cam.scale;
     var wy=stageH/2+(G.active.y-cam.y)*cam.scale;
     nearWorm=Math.hypot(sp.x-wx,sp.y-wy)<118;
@@ -2717,7 +2905,7 @@ document.addEventListener('keydown',function(e){
   if(e.code==='KeyF')followWorm();
   if(/^Digit[1-8]$/.test(e.code)&&G&&G.state==='aim'){
     var i=Number(e.code.slice(5))-1;
-    if(G.ammo[WEAPONS[i].id]>0){G.weaponIdx=i;buildWeaponButtons();setWeaponsOpen(false);}
+    if(G.ammo[MP.on&&MP.team>=0?MP.team:G.turn][WEAPONS[i].id]>0){G.weaponIdx=i;buildWeaponButtons();setWeaponsOpen(false);}
   }
 });
 document.addEventListener('keyup',function(e){
@@ -2778,6 +2966,7 @@ $('reloadBtn').addEventListener('click',hardReload);
 $('menuReloadBtn').addEventListener('click',hardReload);
 $('verBadge').addEventListener('click',hardReload);
 $('startBtn').addEventListener('click',function(){
+  if(MP.on){if(MP.leader&&MP.players.length>=2)mpStartNew();return;}
   $('overlay').hidden=true;
   lastActive=[null,null];
   if(tourney.nextPending){
@@ -2791,11 +2980,12 @@ $('startBtn').addEventListener('click',function(){
   beep(660,0.12,'triangle',0.12);
 });
 $('newBtn').addEventListener('click',function(){
+  if(MP.on){if(MP.leader&&MP.players.length>=2)mpStartNew();else showCamHint('👥 Neues Duell startet der 1. Spieler',2400);return;}
   tourney={active:false,wins:[0,0],round:1,target:2,nextPending:false};
   $('overlay').hidden=true;lastActive=[null,null];newGame();
 });
 $('menuBtn').addEventListener('click',function(){
-  $('ovTitle').innerHTML='🪱 Würmer-Duell <span style="font-size:.45em;opacity:.65">v7</span>';
+  $('ovTitle').innerHTML='🪱 Würmer-Duell <span style="font-size:.45em;opacity:.65">v8</span>';
   $('ovText').textContent='Dein Wurm-Team gegen die Gegner-Würmer! Zielen, Kraft aufladen, losschießen – und zwischendurch Power-up-Kisten einsammeln.';
   $('startBtn').textContent='▶ Spiel starten';
   $('overlay').hidden=false;
@@ -2824,6 +3014,15 @@ G.state='menu';
 $('turnPill').textContent='Bereit? 🪱';
 updateControls();
 requestAnimationFrame(loop);
+if(MP.on){
+  document.querySelectorAll('#diffChoices,#modeChoices,#themeChoices').forEach(function(el){el.style.display='none';});
+  document.querySelectorAll('.group-label').forEach(function(el){el.style.display='none';});
+  $('ovTitle').textContent='👥 Würmer-Duell Multiplayer';
+  $('ovText').textContent='Verbinde mit der Lobby …';
+  $('startBtn').textContent='⏳ Verbinde …';$('startBtn').disabled=true;
+  $('overlay').hidden=false;
+  mpPoll();setInterval(mpPoll,450);
+}
 })();
 </script>
 </body>

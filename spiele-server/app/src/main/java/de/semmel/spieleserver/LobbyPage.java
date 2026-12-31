@@ -36,7 +36,7 @@ button{background:#168039;color:#fff;border:0;font-weight:700}button.alt{backgro
   </label>
   <button id="ready" class="alt">✅ Bereit</button>
   <button id="openGame">▶ Spiel öffnen</button>
-  <div class="small">Alle wählen dasselbe Spiel und öffnen es. Die Verbindung läuft über dieses Host-Handy.</div>
+  <div class="small">Beide öffnen dasselbe Spiel. Würmer-Duell läuft dann Handy gegen Handy über dieses Host-Handy (1. Spieler 🔵, 2. Spieler 🔴).</div>
 </div>
 
 <div class="card">
@@ -53,7 +53,7 @@ const qrCode=new URLSearchParams(location.search).get('code');
 if(qrCode)$('code').value=qrCode;
 let lastSeq=0, ready=false;
 const gameUrls={
- 'wuermer-duell':'https://semmelbroeselte1.github.io/angebote/games/wuermer-duell.html',
+ 'wuermer-duell':location.origin+'/game/wuermer-duell.html',
  'brettspiele':'https://semmelbroeselte1.github.io/angebote/games/brettspiele.html',
  'burg-wuermer':'https://semmelbroeselte1.github.io/angebote/games/burg-wuermer.html'
 };
@@ -78,7 +78,7 @@ $('openGame').onclick=async()=>{
   await api('/api/event',{id:me.id,game,type:'start',data:JSON.stringify({game})});
   const u=new URL(gameUrls[game]);
   u.searchParams.set('mp','1');u.searchParams.set('server',location.origin);
-  u.searchParams.set('room',me.code||'');u.searchParams.set('player',me.name);
+  u.searchParams.set('room',me.code||'');u.searchParams.set('player',me.name);u.searchParams.set('playerId',me.id);
   location.href=u.toString();
 };
 $('send').onclick=async()=>{

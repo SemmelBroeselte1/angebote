@@ -20,11 +20,19 @@ Basis: `http://<host-ip>:8765`. Alle Antworten JSON, CORS offen (`*`).
 - **Burg-Würmer:** `move` `{dx}`, `shoot` `{angle, power, weapon}`, `shield` `{}`, `turn` `{next}`
 - **Allgemein:** `join`, `chat` `{text}`, `start` `{game}`, `game`
 
-## Hinweis HTTPS-PWA
+## Würmer-Duell (fertig angebunden, App v1.4 / Spiel v8)
 
-Die Spiele-PWA läuft über HTTPS und darf aus dem Browser heraus kein HTTP im
-WLAN aufrufen (Mixed Content). Deshalb ist die Lobby-Seite vom Host-Handy der
-Einstieg: Sie hält die Verbindung zum Server und öffnet das Spiel mit
-`?mp=1&server=<adresse>&room=<code>&player=<name>`. Für echte Züge im Spiel
-wird die Spiellogik als Nächstes an dieses Event-Protokoll angebunden
-(Host bestimmt Reihenfolge/Zufall, andere Handys zeigen denselben Stand).
+Die HTTPS-PWA darf kein HTTP im WLAN aufrufen (Mixed Content). Deshalb liefert
+die App das Spiel selbst aus: Lobby → `▶ Spiel öffnen` öffnet
+`/game/wuermer-duell.html?mp=1&playerId=<id>&player=<name>&room=<code>`
+vom Host-Handy (gleiche Herkunft, `/api/...` erlaubt).
+
+- Reihenfolge in der Lobby = Teams: 1. Spieler 🔵, 2. Spieler 🔴, weitere schauen zu.
+- Der 1. Spieler startet automatisch, sobald 2 Spieler da sind, und schickt
+  `wd-init` mit dem kompletten Spielstand (Landschaft, Würmer, Wind, Wetter).
+- Nur wer dran ist, kann laufen/zielen/schießen; Position+Zielen gehen als
+  `wd-sync` (Snapshot, ca. alle 0,35 s) an den anderen.
+- Schuss: `wd-fire` {weapon, power, snap}; der andere spielt den Schuss mit.
+  Danach rechnet nur der Schütze den nächsten Zug aus und schickt `wd-sync`
+  mit dem neuen Stand – so bleibt alles synchron, kein Singleplayer/AI im MP.
+- Munition ist pro Team getrennt. Neues Duell startet der 1. Spieler (🎲).

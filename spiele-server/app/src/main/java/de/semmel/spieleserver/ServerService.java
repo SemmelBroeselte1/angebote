@@ -30,6 +30,7 @@ public class ServerService extends Service {
         if (running) return START_STICKY;
         try {
             server = new GameHttpServer();
+            server.context = getApplicationContext();
             server.start();
             roomCode = server.state.roomCode;
             address = "http://" + localIp() + ":" + GameHttpServer.PORT;
