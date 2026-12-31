@@ -25,3 +25,11 @@ Vorbereitete Spiele: Würmer-Duell, Brettspiele (Mensch ärgere Dich nicht, Dame
 - HTTP-Server auf Port 8765, Lobby-Seite wird direkt vom Handy ausgeliefert.
 - Spielzüge laufen als Events über den Server (Polling), siehe `docs/PROTOKOLL.md`.
 - APK wird per GitHub Actions gebaut (`.github/workflows/build-apk.yml`) und als Release veröffentlicht.
+
+## GitHub Actions
+
+Der Workflow liegt als `build-apk-workflow.yml` bei (die GitHub-Verbindung darf
+keine Dateien unter `.github/workflows/` schreiben). Einmalig im Repo
+`angebote` auf GitHub: Datei nach `.github/workflows/build-spiele-server.yml`
+kopieren, danach baut jeder Push unter `spiele-server/**` die APK und
+veröffentlicht sie als Release.
