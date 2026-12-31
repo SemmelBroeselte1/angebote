@@ -1,0 +1,2959 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="data:,">
+<title>Burg-Würmer</title>
+<style>
+  /* Langes Drücken darf nirgends Text markieren oder ein Kontextmenü öffnen */
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  ::selection{background:transparent}
+  html,body{height:100%;overscroll-behavior:none}
+  body{margin:0;font-family:"Baloo 2","Comic Sans MS","Chalkboard SE",system-ui,sans-serif;background:#eec987;color:#173a4d;overflow:hidden}
+  button{font-family:inherit;cursor:pointer;touch-action:manipulation;-webkit-user-drag:none}
+  #controls,#hud,#overlay{touch-action:manipulation}
+  #fireBtn,.bigBtn,#cv,#minimap{touch-action:none}
+  #app{display:flex;flex-direction:column;height:100dvh}
+  /* ---------- HUD ---------- */
+  #hud{display:flex;align-items:center;gap:8px;padding:6px 10px;background:linear-gradient(#fff8e6,#ffeec4);border-bottom:3px solid #e8c87a;z-index:5;flex-wrap:wrap}
+  .side{display:flex;align-items:center;gap:6px;min-width:0}
+  .side .who{font-weight:800;font-size:15px;white-space:nowrap}
+  .hearts{font-size:15px;letter-spacing:1px;white-space:nowrap}
+  .hearts .off{opacity:.25;filter:grayscale(1)}
+  #hudMid{flex:1;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;min-width:120px}
+  .pill{background:#fff;border:2px solid #e8c87a;border-radius:999px;padding:2px 10px;font-weight:800;font-size:14px;white-space:nowrap}
+  #windPill{color:#0b6e8c}
+  #windPill.strong{background:#ffe08a;border-color:#e07b00;color:#8a4b00}
+  select{font-family:inherit;font-weight:800;font-size:14px;border:2px solid #e8c87a;border-radius:999px;background:#fff;color:#173a4d;padding:3px 6px;min-height:36px}
+  .iconBtn{width:40px;height:40px;border-radius:50%;border:2px solid #e8c87a;background:#fff;font-size:18px;line-height:1;display:grid;place-items:center;padding:0}
+  .iconBtn:active{transform:scale(.93)}
+  /* ---------- Stage ---------- */
+  #stage{position:relative;flex:1;min-height:0;background:linear-gradient(#8fd3f2 0%,#c9ecfa 55%,#f7e3ae 78%,#f2d492 100%);touch-action:none;overflow:hidden}
+  #cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+  #toast{position:absolute;top:6px;left:50%;transform:translateX(-50%);width:max-content;background:rgba(255,251,238,.94);border:3px solid #f0b429;border-radius:20px;padding:4px 14px;font-weight:800;font-size:clamp(12.5px,2.4vw,19px);text-align:center;line-height:1.25;max-width:min(96%,660px);box-shadow:0 3px 10px rgba(90,60,0,.25);pointer-events:none;z-index:4}
+  /* ---------- Extrem: Mini-Karte, Gegner-Pfeil, Kamera ---------- */
+  #minimap{display:none;position:absolute;top:96px;left:8px;width:220px;height:46px;background:rgba(255,251,238,.9);border:2.5px solid #e8c87a;border-radius:12px;z-index:4;overflow:hidden;touch-action:none;cursor:pointer;box-shadow:0 3px 10px rgba(90,60,0,.22)}
+  body.extremWorld #minimap{display:block}
+  #mmView{position:absolute;top:0;bottom:0;background:rgba(18,136,173,.18);border-left:2px solid #1288ad;border-right:2px solid #1288ad;pointer-events:none}
+  .mmDot{position:absolute;top:64%;transform:translate(-50%,-50%);font-size:16px;line-height:1;pointer-events:none}
+  .mmHill{position:absolute;bottom:1px;transform:translateX(-50%);color:#b07d2b;font-size:19px;line-height:1;pointer-events:none}
+  .mmGate{position:absolute;width:9px;height:9px;border-radius:50%;transform:translate(-50%,-50%);border:1.5px solid #fff;pointer-events:none}
+  #mmGate0{background:#0e9bb5}#mmGate1{background:#f06423}#mmGate2{background:#e0a800}
+  #enemyArrow{display:none;position:absolute;top:96px;z-index:4;background:rgba(255,251,238,.95);border:2.5px solid #f06423;color:#c73e1d;border-radius:999px;padding:3px 11px;font-weight:900;font-size:13.5px;pointer-events:none;box-shadow:0 3px 10px rgba(90,60,0,.22);white-space:nowrap}
+  body.extremWorld #enemyArrow.show{display:block}
+  #camBtns{display:none;position:absolute;right:8px;top:144px;z-index:4;flex-direction:column;gap:6px}
+  body.extremWorld #camBtns{display:flex}
+  .camBtn{width:42px;height:42px;border-radius:50%;border:2.5px solid #e8c87a;background:rgba(255,251,238,.95);font-size:18px;font-weight:900;color:#0b6e8c;padding:0;box-shadow:0 2px 8px rgba(90,60,0,.25);line-height:1}
+  .camBtn:active{transform:scale(.92)}
+  /* ---------- Controls overlay ---------- */
+  #controls{position:absolute;left:0;right:0;bottom:0;z-index:4;display:flex;align-items:flex-end;gap:8px;padding:8px 10px calc(8px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));pointer-events:none}
+  .panel{pointer-events:auto;background:rgba(255,251,238,.92);border:3px solid #e8c87a;border-radius:18px;padding:7px 10px;box-shadow:0 4px 14px rgba(90,60,0,.22)}
+  #drivePanel{text-align:center}
+  .panelLabel{font-size:12px;font-weight:800;color:#8a6a1f;letter-spacing:.4px}
+  .driveRow{display:flex;gap:8px;align-items:center}
+  .bigBtn{width:56px;height:56px;border-radius:16px;border:3px solid #0b6e8c;background:linear-gradient(#37b6dd,#1288ad);color:#fff;font-size:26px;font-weight:900;line-height:1;padding:0;box-shadow:0 4px 0 #0b6e8c}
+  .bigBtn:active{transform:translateY(3px);box-shadow:0 1px 0 #0b6e8c}
+  .bigBtn:disabled{opacity:.4;box-shadow:none}
+  #fuelBar{height:8px;background:#e9dcc0;border-radius:99px;margin-top:6px;overflow:hidden}
+  #fuelFill{height:100%;width:100%;background:linear-gradient(90deg,#ffb020,#ff7847);border-radius:99px;transition:width .1s linear}
+  #aimPanel{flex:1;min-width:0}
+  .sliderRow{display:flex;align-items:center;gap:8px}
+  .sliderRow label{font-weight:800;font-size:14px;width:86px;white-space:nowrap}
+  .sliderRow output{font-weight:900;font-size:16px;width:52px;text-align:right;color:#0b6e8c}
+  input[type=range]{flex:1;min-width:60px;height:40px;accent-color:#1288ad;margin:0;touch-action:pan-y}
+  input[type=range]::-webkit-slider-thumb{width:30px;height:30px}
+  #powerRow{display:flex;gap:6px;flex-wrap:wrap;margin-top:2px}
+  .puBtn{pointer-events:auto;border:2.5px solid #c9a44a;background:#fffdf4;border-radius:12px;padding:4px 8px;font-weight:800;font-size:13px;min-height:40px;color:#173a4d}
+  .puBtn .cnt{background:#f0b429;color:#fff;border-radius:99px;padding:0 7px;margin-left:3px}
+  .puBtn:disabled{opacity:.38}
+  .puBtn.armed{background:#ffe08a;border-color:#e07b00;box-shadow:0 0 0 3px rgba(240,180,41,.45)}
+  #fireBtn{pointer-events:auto;width:122px;height:84px;border-radius:22px;border:4px solid #c73e1d;background:linear-gradient(#ff9a3d,#f06423);color:#fff;font-size:18px;font-weight:900;line-height:1.15;padding:6px;box-shadow:0 6px 0 #c73e1d;white-space:nowrap}
+  #fireBtn:active{transform:translateY(4px);box-shadow:0 2px 0 #c73e1d}
+  #fireBtn:disabled{opacity:.45;box-shadow:none}
+  body.locked #controls .panel,body.locked #fireBtn{opacity:.75}
+  /* ---------- Start / End overlay ---------- */
+  #overlay{position:absolute;inset:0;z-index:6;display:grid;place-items:center;background:rgba(23,58,77,.28);padding:14px}
+  #overlay[hidden]{display:none}
+  .card{background:#fffbee;border:4px solid #f0b429;border-radius:26px;max-width:520px;width:100%;padding:18px 20px;text-align:center;box-shadow:0 14px 40px rgba(60,40,0,.35);max-height:100%;overflow:auto}
+  .card h1{margin:0 0 4px;font-size:clamp(26px,6vw,38px);color:#0b6e8c}
+  .card p{margin:6px 0;font-size:16px;line-height:1.45}
+  .zones{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:10px 0}
+  .zone{background:#fff;border:2.5px solid #e8c87a;border-radius:14px;padding:6px 10px;font-weight:800;font-size:14px}
+  .zone b{color:#e07b00}
+  .diffRow{display:flex;gap:8px;justify-content:center;margin:12px 0 4px;flex-wrap:wrap}
+  .diffBtn{border:3px solid #0b6e8c;background:#fff;color:#0b6e8c;border-radius:999px;padding:8px 18px;font-weight:900;font-size:16px;min-height:48px}
+  .diffBtn.sel{background:#1288ad;color:#fff}
+  .diffBtn[data-diff="3"]{border-color:#c73e1d;color:#c73e1d}
+  .diffBtn[data-diff="3"].sel{background:#c73e1d;color:#fff}
+  #diffInfo{font-size:14.5px;font-weight:700;color:#8a6a1f;min-height:42px;display:flex;align-items:center;justify-content:center;margin:4px 0 0}
+  #startBtn{margin-top:12px;border:4px solid #c73e1d;background:linear-gradient(#ff9a3d,#f06423);color:#fff;border-radius:20px;padding:12px 34px;font-size:22px;font-weight:900;box-shadow:0 6px 0 #c73e1d;min-height:60px}
+  #startBtn:active{transform:translateY(4px);box-shadow:0 2px 0 #c73e1d}
+  /* ---------- 2 Spieler & Zug-Anzeige ---------- */
+  .side{padding:2px 7px;border-radius:999px}
+  .side.turn{background:#cdeef7;box-shadow:inset 0 0 0 2.5px #1288ad}
+  #sideE.turn{background:#ffe0cc;box-shadow:inset 0 0 0 2.5px #f06423}
+  #turnBanner{position:absolute;top:17%;left:50%;transform:translate(-50%,-8px) scale(.94);z-index:5;pointer-events:none;background:rgba(255,251,238,.96);border:4px solid #1288ad;border-radius:24px;padding:10px 26px;text-align:center;font-weight:900;font-size:clamp(22px,5vw,34px);color:#0b6e8c;box-shadow:0 10px 30px rgba(60,40,0,.3);opacity:0;visibility:hidden;transition:opacity .18s,transform .18s,visibility .18s;max-width:94%}
+  #turnBanner small{display:block;font-size:clamp(13px,2.6vw,17px);color:#8a6a1f;margin-top:2px}
+  #turnBanner.show{opacity:1;visibility:visible;transform:translate(-50%,0) scale(1)}
+  body.turn2 #turnBanner{border-color:#f06423;color:#c73e1d}
+  body.duo:not(.turn2) #fireBtn{border-color:#0b6e8c;background:linear-gradient(#37b6dd,#1288ad);box-shadow:0 6px 0 #0b6e8c}
+  body.turn2 .bigBtn{border-color:#c73e1d;background:linear-gradient(#ff9a3d,#f06423);box-shadow:0 4px 0 #c73e1d}
+  .fireWho{font-size:13px;font-weight:900}
+  body.duo #fireBtn{font-size:16px}
+  .modeRow{display:flex;gap:8px;justify-content:center;margin:12px 0 2px;flex-wrap:wrap}
+  .modeBtn{border:3px solid #1288ad;background:#fff;color:#0b6e8c;border-radius:999px;padding:8px 18px;font-weight:900;font-size:16px;min-height:48px}
+  .modeBtn.sel{background:#1288ad;color:#fff}
+  .modeBtn[data-mode="duo"]{border-color:#f06423;color:#c73e1d}
+  .modeBtn[data-mode="duo"].sel{background:#f06423;color:#fff}
+  /* ---------- Schutzschild-Knopf (groß, mit Lade-Anzeige) ---------- */
+  #shieldBtn{pointer-events:auto;width:106px;height:96px;border-radius:22px;border:4px solid #0b6e8c;background:rgba(255,251,238,.96);color:#0b6e8c;font-weight:900;font-size:15px;line-height:1.15;padding:6px 8px;box-shadow:0 6px 0 #0b6e8c;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;touch-action:none}
+  #shieldBtn:active{transform:translateY(4px);box-shadow:0 2px 0 #0b6e8c}
+  #shieldBtn.notReady{opacity:.72;box-shadow:0 3px 0 #0b6e8c;filter:saturate(.55)}
+  #shieldIcon{font-size:26px;line-height:1;flex:none}
+  #shieldLabel{flex:none;text-align:center}
+  #shieldBar{display:block;flex:none;width:100%;height:11px;background:#e9dcc0;border-radius:99px;overflow:hidden;border:1.5px solid #c9a44a}
+  #shieldFill{display:block;height:100%;width:100%;background:linear-gradient(90deg,#37b6dd,#1288ad);border-radius:99px;transition:width .2s linear}
+  #shieldBtn.ready{animation:shieldPulse 1s infinite}
+  #shieldBtn.active{background:#d8f3fd}
+  @keyframes shieldPulse{0%,100%{box-shadow:0 6px 0 #0b6e8c,0 0 0 0 rgba(55,182,221,.55)}50%{box-shadow:0 6px 0 #0b6e8c,0 0 0 9px rgba(55,182,221,0)}}
+  @media (prefers-reduced-motion:reduce){#shieldBtn.ready{animation:none}}
+  body.locked #shieldBtn{opacity:.75}
+  /* ---------- Silvester-Nacht (Schalter, Standard bleibt Tag) ---------- */
+  #nightBtn[aria-pressed="true"]{background:#232a63;border-color:#ffd93b;box-shadow:0 0 0 3px rgba(255,217,59,.45),0 0 14px rgba(255,217,59,.55)}
+  .nightRow{display:flex;justify-content:center;margin:10px 0 0}
+  .nightToggle{border:3px solid #232a63;background:#fff;color:#232a63;border-radius:999px;padding:8px 18px;font-weight:900;font-size:16px;min-height:48px}
+  .nightToggle.sel{background:linear-gradient(#2b3577,#141c4d);color:#ffe9a8;border-color:#ffd93b;box-shadow:0 0 14px rgba(255,217,59,.5)}
+  body.night{background:#0d1440;color:#eef2ff}
+  body.night #hud{background:linear-gradient(#1b2560,#121a4a);border-bottom-color:#3a4696}
+  body.night .pill,body.night select,body.night .iconBtn{background:#232a63;border-color:#4a57b8;color:#eef2ff}
+  body.night #windPill{color:#aee6ff}
+  body.night #windPill.strong{background:#5a3d00;border-color:#ffb020;color:#ffe1a0}
+  body.night .side.turn{background:#2b3577;box-shadow:inset 0 0 0 2.5px #7fd4f7}
+  body.night #sideE.turn{background:#4a2b3d;box-shadow:inset 0 0 0 2.5px #ff9a3d}
+  body.night #stage{background:linear-gradient(#0a1038 0%,#1b2560 55%,#3a2b63 78%,#6b4d2a 100%)}
+  body.night #toast{background:rgba(20,28,77,.94);border-color:#ffd93b;color:#fff6d8;box-shadow:0 3px 14px rgba(0,0,0,.45)}
+  body.night #minimap{background:rgba(20,28,77,.92);border-color:#4a57b8}
+  body.night #mmView{background:rgba(127,212,247,.22);border-left-color:#7fd4f7;border-right-color:#7fd4f7}
+  body.night #enemyArrow{background:rgba(20,28,77,.95);color:#ffb59a}
+  body.night .camBtn{background:rgba(20,28,77,.95);border-color:#4a57b8;color:#aee6ff}
+  body.night .panel{background:rgba(20,28,77,.90);border-color:#4a57b8;color:#eef2ff;box-shadow:0 4px 14px rgba(0,0,0,.45)}
+  body.night .panelLabel{color:#ffe9a8}
+  body.night .sliderRow output{color:#aee6ff}
+  body.night input[type=range]{accent-color:#ffd93b}
+  body.night #fuelBar{background:#2b3577}
+  body.night .puBtn{background:#232a63;border-color:#4a57b8;color:#eef2ff}
+  body.night .puBtn.armed{background:#5a3d00;border-color:#ffb020}
+  body.night #shieldBtn{background:rgba(20,28,77,.96);color:#aee6ff}
+  body.night #shieldBtn.active{background:#2b4a7a}
+  body.night #shieldBar{background:#2b3577;border-color:#4a57b8}
+  body.night #turnBanner{background:rgba(20,28,77,.96);color:#aee6ff}
+  body.night #turnBanner small{color:#ffe9a8}
+  body.night.turn2 #turnBanner{color:#ffb59a}
+  body.night #overlay{background:rgba(5,8,36,.55)}
+  body.night .card{background:#1b2560;border-color:#ffd93b;color:#eef2ff;box-shadow:0 14px 40px rgba(0,0,0,.6)}
+  body.night .card h1{color:#ffe9a8}
+  body.night .zone{background:#232a63;border-color:#4a57b8;color:#eef2ff}
+  body.night .zone b{color:#ffd93b}
+  body.night .diffBtn,body.night .modeBtn{background:#232a63;color:#eef2ff}
+  body.night .diffBtn.sel,body.night .modeBtn.sel{background:#1288ad;color:#fff}
+  body.night .modeBtn[data-mode="duo"]{color:#ffb59a}
+  body.night .modeBtn[data-mode="duo"].sel{background:#f06423;color:#fff}
+  body.night .diffBtn[data-diff="3"]{color:#ffb59a}
+  body.night .diffBtn[data-diff="3"].sel{background:#c73e1d;color:#fff}
+  body.night #diffInfo{color:#ffe9a8}
+  body.night .nightToggle{background:#232a63;color:#ffe9a8}
+  @media (max-width:560px){
+    #hud{display:grid;grid-template-columns:1fr auto;grid-template-areas:"p e" "mid tools";gap:3px 6px;padding:5px 7px;align-items:center}
+    #sideP{grid-area:p}#sideE{grid-area:e;justify-content:flex-end}
+    #hudMid{grid-area:mid;justify-content:flex-start}
+    #tools{grid-area:tools}
+    .side{gap:3px}
+    .side .who{font-size:12px}
+    .hearts{font-size:11px;letter-spacing:0}
+    #hudMid{gap:5px;min-width:0}
+    .pill{font-size:12.5px;padding:1px 7px}
+    #roundPill{display:none}
+    select{font-size:12px;padding:2px 1px;min-height:34px;width:82px}
+    .pill{font-size:12px;padding:1px 6px}
+    .iconBtn{width:34px;height:34px;font-size:15px}
+    .nightToggle{padding:6px 14px;font-size:14px;min-height:42px}
+    .nightRow{margin-top:8px}
+    #overlay{padding:8px;place-items:start center}
+    .card{padding:12px 14px;border-radius:20px}
+    .card h1{font-size:27px}
+    .card p{font-size:14px;line-height:1.35}
+    .zones{gap:5px;margin:7px 0}
+    .zone{font-size:12.5px;padding:4px 8px}
+    .diffRow{gap:6px;margin:8px 0 2px;flex-wrap:wrap}
+    .diffBtn{padding:6px 9px;font-size:13.5px;min-height:42px}
+    .modeBtn{padding:6px 12px;font-size:14px;min-height:42px}
+    .modeRow{margin:8px 0 0}
+    #shieldBtn{width:84px;height:80px;font-size:12.5px;padding:4px 6px}
+    #recordPill{display:none}
+    body.duo #fireBtn{font-size:13.5px;padding:4px}
+    #shieldIcon{font-size:20px}
+    #diffInfo{font-size:13px;min-height:38px}
+    #startBtn{margin-top:9px;padding:10px 28px;font-size:20px;min-height:54px}
+    #minimap{width:172px;height:42px;top:92px}
+    #enemyArrow{top:92px;font-size:12px;padding:2px 8px}
+    #camBtns{top:136px}
+    .camBtn{width:38px;height:38px;font-size:16px}
+    #controls{flex-wrap:wrap}
+    #aimPanel{order:3;flex-basis:100%}
+    #drivePanel{margin-right:auto}
+    .bigBtn{width:52px;height:52px}
+    #fireBtn{width:110px;height:64px;font-size:15.5px}
+    .sliderRow label{width:66px;font-size:13px}
+    .sliderRow output{width:42px;font-size:15px}
+    input[type=range]{height:32px}
+    #powerRow{gap:5px}
+    .puBtn{font-size:12.5px;padding:3px 7px;min-height:38px}
+    #controls{gap:6px;padding:6px 8px calc(6px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+    .panel{padding:5px 8px}
+  }
+  @media (max-height:500px){
+    #hud{padding:3px 8px}
+    .iconBtn{width:36px;height:36px}
+    select{min-height:34px}
+    #controls{padding-top:4px}
+    .panel{padding:4px 8px;border-radius:14px}
+    .bigBtn{width:46px;height:46px;font-size:22px}
+    #fireBtn{width:92px;height:58px;font-size:16px}
+    #shieldBtn{width:88px;height:68px;font-size:12px}
+    #shieldIcon{font-size:17px}
+    body.duo #fireBtn{font-size:14px}
+    input[type=range]{height:32px}
+    .puBtn{min-height:34px;font-size:12px;padding:2px 6px}
+    #minimap{top:50px;height:30px;width:152px}
+    #enemyArrow{top:50px;font-size:12px}
+    #camBtns{top:88px;gap:4px}
+    .camBtn{width:33px;height:33px;font-size:14px}
+    .card{padding:10px 16px}
+    .card p{font-size:14px;margin:3px 0}
+    .card h1{font-size:26px}
+    #startBtn{padding:8px 26px;font-size:19px;min-height:50px;margin-top:8px}
+  }
+
+  /* ---------- Kompakt-HUD: Spielfeld dominiert ----------
+     Kopfzeile eine Zeile (Einstellungen im ⚙️-Menü), Hinweis klein und
+     einklappbar, Mini-Karte/Kamera-Knöpfe klein, Fahren/Schild/Spritzen
+     als kleine Overlays am Rand, Winkel/Druck/Power-ups als schmale
+     Leiste unten. Hintergrund bis ganz unten Sandfarbe: Der Abstand zur
+     Handy-Navigationsleiste bleibt unsichtbar, kein blauer Streifen. */
+  /* Knöpfe halten nur Abstand zur Handy-Navigationsleiste; das Spielfeld
+     (Sand) läuft dahinter bis zur Unterkante durch – kein leerer Streifen,
+     kein blauer Strich. Ohne Navigationsleiste sitzt die Steuerung unten. */
+  :root{--safeB:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+  html{background:#eec987}
+  body{background:#eec987}
+  body.night{background:#7d5c33}
+  #app{height:100dvh}
+  /* Spielfeld läuft bis zur Unterkante durch (Sand bis ganz unten);
+     nur die Knöpfe halten Abstand zur Handy-Navigationsleiste. */
+  #stage{background:linear-gradient(#8fd3f2 0%,#c9ecfa 55%,#f7e3ae 78%,#e8bd72 100%)}
+  /* Kopfzeile: eine Zeile */
+  #hud{position:relative;display:flex;flex-wrap:nowrap;align-items:center;gap:5px;padding:4px 7px;min-height:42px;z-index:7}
+  .side{gap:3px;padding:2px 5px;flex:none}
+  .side .who{font-size:13px}
+  .hearts{font-size:12px;letter-spacing:0}
+  #hudMid{flex:1;flex-wrap:nowrap;gap:5px;min-width:0;justify-content:center}
+  .pill{font-size:12.5px;padding:1px 8px;border-width:2px}
+  #gearBtn{flex:none;width:34px;height:34px;font-size:17px}
+  #menuPanel{position:absolute;top:calc(100% + 4px);right:6px;z-index:9;background:rgba(255,251,238,.97);border:3px solid #e8c87a;border-radius:16px;padding:9px 11px;box-shadow:0 10px 28px rgba(90,60,0,.32);display:flex;flex-direction:column;gap:8px;min-width:212px}
+  #menuPanel[hidden]{display:none}
+  .menuRow{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:800;font-size:14px}
+  .menuRow select{min-height:38px;font-size:14px;padding:2px 6px;width:138px}
+  #tools{display:flex;gap:8px;justify-content:space-between}
+  #tools .toolItem{display:flex;flex-direction:column;align-items:center;gap:1px;font-size:11px;font-weight:800;color:#8a6a1f}
+  #tools .iconBtn{width:40px;height:40px}
+  body.night #menuPanel{background:rgba(20,28,77,.97);border-color:#4a57b8;color:#eef2ff}
+  body.night #tools .toolItem{color:#ffe9a8}
+  /* Hinweis: immer nur eine kurze Zeile, kein Erklärtext, kein Umbruch */
+  #toast{top:5px;border-width:2.5px;border-radius:999px;padding:3px 12px;font-size:clamp(12px,3.4vw,15px);line-height:1.3;max-width:min(94%,560px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+  /* Sichtbare Version + Neu-laden-Knopf (gegen alte Cache-Versionen) */
+  #verBtn{position:absolute;top:5px;left:6px;z-index:5;border:2px solid #e8c87a;background:rgba(255,251,238,.92);color:#8a6a1f;border-radius:999px;padding:3px 9px;font-weight:900;font-size:12px;line-height:1.25;box-shadow:0 2px 8px rgba(90,60,0,.22)}
+  #verBtn:active{transform:scale(.94)}
+  body.night #verBtn{background:rgba(20,28,77,.92);border-color:#4a57b8;color:#ffe9a8}
+  .reloadBtn{border:2.5px solid #0b6e8c;background:#1288ad;color:#fff;border-radius:999px;padding:5px 14px;font-weight:900;font-size:14px;min-height:40px}
+  .reloadBtn:active{transform:scale(.96)}
+  /* Mini-Karte, Gegner-Pfeil, Kamera-Knöpfe: klein oben am Rand */
+  #minimap{top:38px;left:6px;width:150px;height:34px;border-width:2px;border-radius:10px}
+  .mmDot{font-size:12px}
+  .mmHill{font-size:14px}
+  .mmGate{width:7px;height:7px}
+  #enemyArrow{top:38px;font-size:11.5px;padding:2px 8px;border-width:2px}
+  #camBtns{top:78px;right:6px;gap:4px}
+  .camBtn{width:34px;height:34px;font-size:15px;border-width:2px;background:rgba(255,251,238,.9)}
+  /* Steuerung: Overlays am Rand + schmale Ziel-Leiste unten */
+  #controls{position:absolute;inset:0;z-index:4;pointer-events:none;padding:0}
+  .panel{border-width:2.5px;border-radius:15px;padding:5px 7px;background:rgba(255,251,238,.9)}
+  #drivePanel{position:absolute;left:6px;bottom:calc(6px + var(--safeB));text-align:center}
+  #fuelLabel{display:none}
+  .driveRow{gap:5px}
+  .bigBtn{width:45px;height:45px;border-radius:13px;font-size:21px;border-width:2.5px}
+  #fuelBar{height:6px;margin-top:4px}
+  #shieldBtn{position:absolute;right:106px;bottom:calc(6px + var(--safeB));width:86px;height:58px;border-radius:16px;border-width:3px;font-size:12px;line-height:1.1;padding:4px 6px;flex-direction:row;flex-wrap:wrap;align-content:center;gap:2px 4px;background:rgba(255,251,238,.92)}
+  #shieldIcon{font-size:19px}
+  #shieldLabel{flex:1;text-align:left}
+  #shieldBar{flex-basis:100%;height:8px}
+  #fireBtn{position:absolute;right:6px;bottom:calc(6px + var(--safeB));width:94px;height:58px;border-radius:16px;border-width:3px;font-size:15px;line-height:1.12;padding:4px}
+  body.duo #fireBtn{font-size:13.5px}
+  .fireWho{font-size:11.5px}
+  #aimPanel{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(6px + var(--safeB));width:min(900px,calc(100% - 340px));display:grid;grid-template-columns:1fr 1fr;column-gap:12px;row-gap:3px;padding:5px 9px}
+  .sliderRow{gap:5px;min-width:0}
+  .sliderRow label{width:auto;font-size:13px;flex:none}
+  .sliderRow output{width:38px;font-size:14.5px;flex:none}
+  input[type=range]{height:30px;min-width:44px}
+  input[type=range]::-webkit-slider-thumb{width:26px;height:26px}
+  #powerRow{grid-column:1/-1;display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-top:0}
+  .puBtn{min-height:34px;font-size:11.5px;padding:2px 2px;border-radius:10px;border-width:2px;white-space:nowrap;overflow:hidden}
+  .puBtn .cnt{padding:0 4px;margin-left:2px}
+  @media (max-width:700px){
+    #toast{left:calc(50% + 30px);max-width:calc(100% - 84px);font-size:12.5px;padding:3px 10px}
+    .labText{display:none}
+    .puName{display:none}
+    #recordPill,#roundPill{display:none}
+    #aimPanel{width:calc(100% - 12px)}
+    #drivePanel{bottom:calc(92px + var(--safeB))}
+    #shieldBtn{right:102px;bottom:calc(92px + var(--safeB))}
+    #fireBtn{bottom:calc(92px + var(--safeB))}
+  }
+  @media (max-width:560px){
+    #hud{display:flex;gap:4px;padding:3px 5px;min-height:40px}
+    .side{padding:1px 4px}
+    .side .who{font-size:12px}
+    .hearts{font-size:10.5px}
+    .pill{font-size:12px;padding:1px 6px}
+    #gearBtn{width:32px;height:32px;font-size:16px}
+    #minimap{width:124px;height:30px;top:36px}
+    #enemyArrow{top:36px}
+    #camBtns{top:72px}
+    .camBtn{width:32px;height:32px;font-size:14px}
+    .bigBtn{width:44px;height:44px}
+    #shieldBtn{width:82px}
+    #fireBtn{width:90px}
+  }
+  @media (max-height:500px){
+    #hud{min-height:38px;padding:2px 6px}
+    #gearBtn{width:32px;height:32px}
+    #toast{font-size:12px}
+    #minimap{top:34px;width:132px;height:28px}
+    #enemyArrow{top:34px}
+    #camBtns{top:66px;flex-direction:row}
+    .camBtn{width:32px;height:32px}
+    .labText,.puName{display:none}
+    /* Querformat: Ziel-Leiste füllt die Lücken zwischen Fahren und
+       Schild/Spritzen, alles eine schlanke Reihe am unteren Rand */
+    #aimPanel{width:min(780px,calc(100% - 322px));padding:4px 8px;row-gap:2px}
+    #drivePanel{bottom:calc(5px + var(--safeB));padding:4px 6px}
+    #shieldBtn{right:104px;bottom:calc(5px + var(--safeB));height:52px}
+    #fireBtn{bottom:calc(5px + var(--safeB));height:52px;width:92px}
+    .bigBtn{width:42px;height:42px}
+    input[type=range]{height:27px}
+    .puBtn{min-height:30px}
+  }
+</style>
+<style id="nav-safe2">:root{--bottom-padding:64px !important}</style></head>
+<body>
+<div id="app">
+  <header id="hud">
+    <div class="side" id="sideP"><span class="who" id="whoP">🏰 Du</span><span class="hearts" id="heartsP" aria-label="Deine Sand-Herzen"></span></div>
+    <div id="hudMid">
+      <span class="pill" id="scorePill">⭐ 0</span>
+      <span class="pill" id="recordPill">🏆 <span id="record">0</span></span>
+      <span class="pill" id="windPill">🍃 Wind: –</span>
+      <span class="pill" id="roundPill">Runde <span id="round">1</span></span>
+    </div>
+    <div class="side" id="sideE"><span class="hearts" id="heartsE" aria-label="Sand-Herzen vom Computer"></span><span class="who" id="whoE">Computer 🏰</span></div>
+    <button class="iconBtn" id="gearBtn" aria-label="Einstellungen: Modus, Stufe, Nacht, Ton, neu starten" aria-haspopup="true" aria-expanded="false" title="Einstellungen">⚙️</button>
+    <div id="menuPanel" hidden>
+      <label class="menuRow">Modus
+        <select id="modeSel" aria-label="Spielmodus">
+          <option value="solo" selected>🤖 Solo</option>
+          <option value="duo">👥 2 Spieler</option>
+        </select>
+      </label>
+      <label class="menuRow">Stufe
+        <select id="diffSel" aria-label="Schwierigkeit">
+          <option value="0">😊 Leicht</option>
+          <option value="1" selected>🙂 Mittel</option>
+          <option value="2">😎 Schwer</option>
+          <option value="3">🤯 Extrem</option>
+        </select>
+      </label>
+      <div class="menuRow"><span>Version <span id="verText">v13</span></span>
+        <button class="reloadBtn" id="reloadBtn" aria-label="Neu laden, Cache umgehen">🔄 Neu laden</button>
+      </div>
+      <div id="tools">
+        <span class="toolItem"><button class="iconBtn" id="nightBtn" aria-label="Silvester-Nacht an oder aus" aria-pressed="false" title="Silvester-Nacht">🌙</button>Nacht</span>
+        <span class="toolItem"><button class="iconBtn" id="soundBtn" aria-label="Ton an oder aus">🔊</button>Ton</span>
+        <span class="toolItem"><button class="iconBtn" id="restartBtn" aria-label="Neu starten">↻</button>Neu</span>
+      </div>
+    </div>
+  </header>
+
+  <main id="stage">
+    <canvas id="cv"></canvas>
+    <button id="verBtn" aria-label="Version v13 – neu laden, Cache umgehen" title="Neu laden (Cache umgehen)">v13 ↻</button>
+    <div id="toast">Düne · Wind ruhig · Schild bereit</div>
+    <div id="turnBanner" aria-live="polite"></div>
+    <div id="minimap" aria-label="Mini-Karte: antippen, um die Ansicht zu verschieben">
+      <div id="mmView"></div>
+      <span class="mmHill" id="mmHill0">▲</span><span class="mmHill" id="mmHill1">▲</span>
+      <span class="mmGate" id="mmGate0"></span><span class="mmGate" id="mmGate1"></span><span class="mmGate" id="mmGate2"></span>
+      <span class="mmDot" id="mmPlayer">🏰</span><span class="mmDot" id="mmEnemy">🏰</span>
+    </div>
+    <div id="enemyArrow"></div>
+    <div id="camBtns">
+      <button class="camBtn" id="zoomIn" aria-label="Ansicht vergrößern">＋</button>
+      <button class="camBtn" id="zoomOut" aria-label="Ansicht verkleinern">－</button>
+      <button class="camBtn" id="camHome" aria-label="Kamera zu deiner Burg">🏰</button>
+      <button class="camBtn" id="camEnemy" aria-label="Kamera zur Gegnerburg">👀</button>
+    </div>
+
+    <div id="controls">
+      <div class="panel" id="drivePanel" aria-label="Burg fahren, darunter der Spritbalken">
+        <div class="panelLabel" id="fuelLabel">🚗 Burg fahren</div>
+        <div class="driveRow">
+          <button class="bigBtn" id="driveL" aria-label="Burg nach links fahren">◀</button>
+          <button class="bigBtn" id="driveR" aria-label="Burg nach rechts fahren">▶</button>
+        </div>
+        <div id="fuelBar"><div id="fuelFill"></div></div>
+      </div>
+
+      <button id="shieldBtn" aria-label="Schutzschild aktivieren">
+        <span id="shieldIcon">🛡️</span>
+        <span id="shieldLabel">Schild bereit!</span>
+        <span id="shieldBar"><span id="shieldFill"></span></span>
+      </button>
+
+      <div class="panel" id="aimPanel">
+        <div class="sliderRow">
+          <label for="angle">📐<span class="labText"> Winkel</span></label>
+          <input type="range" id="angle" min="15" max="80" step="1" value="52">
+          <output id="angleOut">52°</output>
+        </div>
+        <div class="sliderRow">
+          <label for="power">💪<span class="labText"> Druck</span></label>
+          <input type="range" id="power" min="20" max="100" step="1" value="66">
+          <output id="powerOut">66</output>
+        </div>
+        <div id="powerRow" aria-label="Power-ups"></div>
+      </div>
+
+      <button id="fireBtn">💦<br>SPRITZEN!</button>
+    </div>
+
+    <div id="overlay" hidden>
+      <div class="card">
+        <h1 id="ovTitle">🏰 Burg-Würmer 🐛</h1>
+        <p id="ovText">Bei jedem neuen Spiel steht eine <b>neue Düne</b> zwischen den Burgen ⛰️ – mal hoch, mal riesig und immer an einer anderen Stelle! Sie bleibt das ganze Spiel gleich. Hoch drüber spritzen geht, aber Wasser wäscht auch den Sand weg: Spritz einen <b>Tunnel durch den Hügel</b>, der bleibt offen. Fliegt dein Wasserstrahl durch ein <b>Tor</b>, werden aus einem Tropfen ganz viele. Die Würmer werden nur nass und lachen. 😄 Spritz eine <b>Möwe</b> nass, gibt es <b>+50 Bonus-Punkte</b> – sie lacht und flattert davon. 🕊️ Mit dem <b>🛡️ Schild-Knopf</b> spannst du einen Schutzschild auf: Er hält genau einen gegnerischen Spielzug lang (egal ob getroffen oder daneben), geht danach aus und lädt ca. 40 Sekunden neu auf – das gilt genauso für den Computer und beide Spieler. Erst bei 100 % kann er wieder aktiviert werden. Allein gegen den Computer oder zu zweit an einem Gerät!</p>
+        <div class="zones">
+          <span class="zone">⭕ Tor <b>×2</b> = 2 Tropfen</span>
+          <span class="zone">⭕ Tor <b>×5</b> = 5 Tropfen</span>
+          <span class="zone">⭕ Tor <b>×20</b> = Tropfenwolke!</span>
+          <span class="zone">🪟 Fenster <b>×2</b> Punkte</span>
+          <span class="zone">🚩 Fahne <b>×5</b> Punkte</span>
+          <span class="zone">🐚 Goldmuschel <b>×20</b> Punkte</span>
+          <span class="zone">🎁 Kiste treffen = Power-up</span>
+          <span class="zone">🕊️ Möwe nass spritzen <b>+50</b> Punkte</span>
+          <span class="zone">🛡️ Schild hält <b>einen gegnerischen Spielzug</b>, dann aus + ca. 40 s laden</span>
+          <span class="zone">🎆 🌙 Silvester-Nacht: Leucht-Tore zünden <b>Feuerwerk</b></span>
+        </div>
+        <div class="modeRow" id="modeRow">
+          <button class="modeBtn sel" data-mode="solo">🤖 Gegen Computer</button>
+          <button class="modeBtn" data-mode="duo">👥 2 Spieler</button>
+        </div>
+        <div class="nightRow">
+          <button class="nightToggle" id="nightToggleBtn" aria-pressed="false">🌙 Silvester-Nacht: Aus</button>
+        </div>
+        <div class="diffRow" id="diffRow">
+          <button class="diffBtn" data-diff="0">😊 Leicht</button>
+          <button class="diffBtn sel" data-diff="1">🙂 Mittel</button>
+          <button class="diffBtn" data-diff="2">😎 Schwer</button>
+          <button class="diffBtn" data-diff="3">🤯 Extrem</button>
+        </div>
+        <p id="diffInfo"></p>
+        <button id="startBtn">▶ Los geht's!</button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+"use strict";
+/* ================= Burg-Würmer =================
+   Zwei fahrbare Sandburgen, Wasserpistolen, Power-ups.
+   Trefferflächen = sichtbare Flächen (Fenster, Fahne, Goldmuschel, Burgkörper). */
+var stage=document.getElementById('stage'), cv=document.getElementById('cv'), ctx=cv.getContext('2d');
+/* Langes Drücken auf Spritzen-Knopf, Steuerung oder Spielfeld darf keinen
+   Text markieren und kein Kontextmenü / keine Lupe öffnen (Handy). */
+document.addEventListener('contextmenu',function(e){e.preventDefault();});
+document.addEventListener('selectstart',function(e){e.preventDefault();});
+document.addEventListener('dragstart',function(e){e.preventDefault();});
+document.addEventListener('pointerdown',function(e){
+  if(window.getSelection)window.getSelection().removeAllRanges();
+  var t=e.target;
+  if(!t||!t.closest)return;
+  if(t.closest('select,input'))return;   /* Auswahl & Schieberegler normal bedienen */
+  if(t.closest('#stage,#controls,#hud,#overlay,button,canvas'))e.preventDefault();
+},{passive:false});
+var toastEl=document.getElementById('toast');
+var APP_VERSION='v13';
+function reloadFresh(){
+  try{
+    var u=new URL(window.location.href);
+    u.searchParams.set('v',APP_VERSION+'-'+Date.now());
+    window.location.replace(u.toString());
+  }catch(e){window.location.reload();}
+}
+var W=960, H=600, GROUND=472, GRAV=520;
+var view={w:0,h:0,scale:1,ox:0,oy:0,vx0:0,vx1:960,vy0:0,vy1:600};
+/* Extrem: Welt ist 2,4× so breit – Burgen weit auseinander, Gegner anfangs
+   nicht sichtbar. Kamera folgt dem Wasserstrahl, Mini-Karte + Pfeil zeigen
+   Richtung/Entfernung, Ansicht lässt sich schieben (Mini-Karte, 2 Finger)
+   und zoomen (Knöpfe, Mausrad, 2 Finger). Standard: alles wie bisher. */
+var extremWorld=false, viewBaseW=960;
+var camX=480, camTarget=null, camManual=false, camZoom=1, lastMapAt=0;
+/* Einschlag-Kamera: Der Schuss wird bis zum Einschlag verfolgt, danach
+   bleibt die Kamera 1 s auf der getroffenen Burg (bzw. am Einschlagort),
+   erst dann schwenkt sie zum nächsten Spieler zurück. Gilt in allen Modi
+   (Solo/2 Spieler, alle Schwierigkeiten); ohne Extrem-Welt ist das ganze
+   Feld sichtbar, dort wirkt nur die 1-s-Pause vor dem Zugwechsel. */
+var impactFocusX=null, impactCastleHit=false, lastImpactAt=0;
+var followExtremeX=null, followDir=1;
+function noteImpact(x,castle){
+  lastImpactAt=timeMs;
+  if(castle){
+    impactCastleHit=true;
+    /* Kamera genau hier anhalten: Die Burg ist beim Einschlag im Bild,
+       kein Zurückschwenken zur Bildmitte, kein Weiterfahren dahinter. */
+    impactFocusX=extremWorld?camX:castleX(castle);
+    if(followExtremeX!=null&&followDir*(followExtremeX-impactFocusX)>0)
+      followExtremeX=impactFocusX;
+  }else if(!impactCastleHit){
+    /* Daneben/Kiste/Tunnel: am weitesten Punkt der Salve bleiben, statt
+       ein Stück zurück zum Einschlagort zu schwenken. */
+    impactFocusX=followExtremeX!=null?followExtremeX:x;
+  }
+  /* Burgtreffer gewinnt: spätere Tropfen daneben ziehen die Kamera nicht weg */
+  camTarget=impactFocusX;
+}
+function applyCamera(){
+  var half=view.w/(2*view.scale);
+  if(view.w/view.scale>=W+160)camX=W/2;
+  else camX=Math.max(half-80,Math.min(W-half+80,camX));
+  view.ox=view.w/2-camX*view.scale;
+  view.vx0=-view.ox/view.scale; view.vx1=(view.w-view.ox)/view.scale;
+  view.vy0=-view.oy/view.scale; view.vy1=(view.h-view.oy)/view.scale;
+}
+function resize(){
+  var r=stage.getBoundingClientRect(), dpr=Math.min(window.devicePixelRatio||1,2);
+  view.w=r.width; view.h=r.height;
+  cv.width=Math.round(r.width*dpr); cv.height=Math.round(r.height*dpr);
+  var oldW=W;
+  var aspect=r.width/Math.max(1,r.height);
+  /* Hochformat: näher dran, größere Burgen. Querformat: Spielfeld wird
+     breiter (bis 1320), damit Burgen/Düne die ganze Breite nutzen statt
+     mit leeren Rändern links/rechts in der Mitte zu stehen. Extrem bleibt
+     bei 960 Basis (Welt 2,4×, Kamera fährt), sonst wäre der Gegner
+     unerreichbar weit weg. */
+  viewBaseW = aspect<0.95 ? 660
+    : (extremWorld ? 960 : Math.round(Math.max(960,Math.min(1320,575*aspect))));
+  W = extremWorld ? Math.round(viewBaseW*2.4) : viewBaseW;
+  if(oldW&&oldW!==W){
+    if(typeof gates!=='undefined'&&gates)gates.forEach(function(g){g.x*=W/oldW;});
+    if(typeof dune!=='undefined'&&dune&&dune.holes)dune.holes.forEach(function(h){h.x*=W/oldW;h.r*=W/oldW;});
+    camX*=W/oldW; if(camTarget!=null)camTarget*=W/oldW;
+    if(impactFocusX!=null)impactFocusX*=W/oldW;
+    if(followExtremeX!=null)followExtremeX*=W/oldW;
+  }
+  if(!extremWorld)camX=W/2;
+  /* Querformat etwas größer zoomen (leerer Himmel/Vordergrund wird
+     beschnitten, Düne und Tore bleiben im Bild) */
+  var fitH=(aspect>1.35&&!extremWorld)?575:H;
+  view.scale=Math.min(r.width/viewBaseW, r.height/fitH)*(extremWorld?camZoom:1);
+  var aimEl=document.getElementById('aimPanel');
+  var driveEl=document.getElementById('drivePanel');
+  var anchorEl=(r.width<=700&&r.height>460&&driveEl)?driveEl:aimEl;
+  var reserve = anchorEl ? (r.height-anchorEl.offsetTop)+6 : 92;
+  /* Hochformat: Burgen/Düne bleiben oben, der Sand-Vordergrund füllt den
+     Platz bis zur Steuerung am unteren Rand (weniger leerer Himmel). */
+  if(r.width<=700&&r.height>460)reserve=Math.max(reserve,Math.min(224,r.height*0.34));
+  /* Querformat niedrig: Boden darf ein Stück hinter die Steuerungsreihe
+     rutschen, statt darunter einen leeren Sandstreifen zu lassen */
+  if(aspect>1.35&&r.height<=520)reserve=Math.max(40,reserve-16);
+  view.oy=r.height-reserve-(GROUND+22)*view.scale;
+  var maxOy=(r.height-H*view.scale)/2+40;
+  if(view.oy>maxOy)view.oy=maxOy;
+  view.dpr=dpr;
+  applyCamera();
+}
+window.addEventListener('resize',function(){resize();if(typeof player!=='undefined'&&player)updateHUD();});
+
+/* ---------- Sound (WebAudio) ---------- */
+var AC=null, muted=false;
+function audio(){ if(!AC){ try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){} } if(AC&&AC.state==='suspended')AC.resume(); return AC; }
+function tone(f0,f1,dur,type,vol,delay){
+  if(muted||!audio())return; var t=AC.currentTime+(delay||0);
+  var o=AC.createOscillator(),g=AC.createGain();
+  o.type=type||'sine'; o.frequency.setValueAtTime(f0,t);
+  o.frequency.exponentialRampToValueAtTime(Math.max(30,f1),t+dur);
+  g.gain.setValueAtTime(vol||.15,t); g.gain.exponentialRampToValueAtTime(.001,t+dur);
+  o.connect(g).connect(AC.destination); o.start(t); o.stop(t+dur+.02);
+}
+function noiseBurst(dur,vol,freq,delay){
+  if(muted||!audio())return; var t=AC.currentTime+(delay||0);
+  var len=Math.floor(AC.sampleRate*dur), buf=AC.createBuffer(1,len,AC.sampleRate), d=buf.getChannelData(0);
+  for(var i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len);
+  var src=AC.createBufferSource(); src.buffer=buf;
+  var f=AC.createBiquadFilter(); f.type='bandpass'; f.frequency.value=freq||900; f.Q.value=.7;
+  var g=AC.createGain(); g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.001,t+dur);
+  src.connect(f).connect(g).connect(AC.destination); src.start(t);
+}
+var sfx={
+  spritz:function(){noiseBurst(.45,.20,2400);tone(700,300,.3,'sine',.05);},
+  splash:function(big){noiseBurst(big?.55:.35,big?.30:.20,700);tone(320,90,.3,'sine',.12);},
+  pling:function(n){for(var i=0;i<n;i++)tone(660*Math.pow(1.335,i),660*Math.pow(1.335,i),.18,'triangle',.14,i*.09);},
+  collect:function(){sfx.pling(4);},
+  drive:function(){tone(90,70,.12,'triangle',.05);},
+  pop:function(){tone(500,900,.08,'sine',.08);},
+  win:function(){[523,659,784,1046].forEach(function(f,i){tone(f,f,.35,'triangle',.16,i*.16);});},
+  lose:function(){[392,330,262].forEach(function(f,i){tone(f,f,.35,'triangle',.13,i*.2);});}
+};
+
+/* ---------- Spielzustand ---------- */
+var PU={
+  double:{icon:'💦💦',name:'Doppel-Pistole',short:'Doppel'},
+  giant:{icon:'🌊',name:'Riesen-Düse',short:'Riesen'},
+  bubbles:{icon:'🫧',name:'Seifenblasen',short:'Blasen'},
+  bucket:{icon:'🪣',name:'Eimer Sand',short:'Eimer'},
+  umbrella:{icon:'⛱️',name:'Sonnenschirm-Schild',short:'Schirm'},
+  windstop:{icon:'🍃',name:'Windstopp',short:'Windstopp'}
+};
+var WORM_NAMES_P=['Milo','Lina','Bruno'], WORM_NAMES_E=['Otto','Frieda','Pelle'];
+var gameId=0, phase='start'; /* start|aim|flying|ai|wait|handover|over */
+var mode='solo';              /* solo = gegen Computer (Standard), duo = 2 Spieler an einem Gerät */
+var turnSide=0;               /* 0 = links (Du / Spieler 1), 1 = rechts (Computer / Spieler 2) */
+var scores=[0,0];             /* Punkte im 2-Spieler-Modus */
+var inventories=[null,null];  /* Power-ups pro Seite */
+var aims=[{angle:52,power:66},{angle:52,power:66}];  /* jeder Spieler behält sein eigenes Zielen */
+var lastShooterSide=0, volleyId=0, shieldUiAt=0;
+function isDuo(){return mode==='duo';}
+function sideName(side){return side===0?'Spieler 1':'Spieler 2';}
+function actorName(side){return isDuo()?sideName(side):(side===0?'Du':'Computer');}
+function activeCastle(){return turnSide===0?player:enemy;}
+function addScore(side,pts){
+  if(isDuo())scores[side]+=pts;
+  else if(side===0){score+=pts;if(score>record)record=score;}
+}
+var diff=1, score=0, record=0, round=1, wind=0, windStopped=false, prevWind=null;
+/* Sprit pro Runde: in Schwer/Extrem fährt die Burg deutlich weniger weit */
+function maxFuel(){return diff>=3?42:(diff===2?60:100);}
+var angle=52, power=66, fuel=100, armed=null;
+var inventory={double:1,giant:0,bubbles:0,bucket:0,umbrella:0,windstop:0};
+var projectiles=[], particles=[], floaters=[], crate=null, aiMod=null, aiPlan=null;
+var gates=[], aimGateIds={}, volleyGranted=false, volleyHpFloor=0;
+var driveDir=0, keys={}, shake=0, timeMs=0;
+/* Silvester-Nacht: reiner Optik-Schalter (Standard: Tag, Spiel unverändert).
+   Nacht-Strand mit Sternen/Mond, Leucht-Tore, Feuerwerk beim Durchspritzen,
+   Möwen mit Partyhütchen, Burgen mit Lichterketten. Keine Countdown-Runde. */
+var nightMode=false, fireworks=[], fwTimer=2.5;
+var reducedMotion=!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+function makeCastle(frac,dir,colors,names){
+  return {frac:frac,dir:dir,hp:100,holes:[],wetUntil:0,shield:false,shieldCharge:100,shieldHitVolley:0,shieldActivatedRound:-99,wheel:0,colors:colors,names:names,tilt:0,dmgL:0,dmgR:0,dmgC:0};
+}
+var player, enemy;
+function castleX(c){return c.frac*W;}
+/* Düne zwischen den Burgen: nur bei jedem neuen Spiel neu zufällig in Höhe,
+   Breite und Position – zwischen den Spielzügen bleibt sie gleich.
+   Manchmal ist sie riesig – dann hilft ein Tunnel, den das Wasser in den
+   Sandhügel wäscht. Die Tunnel-Löcher bleiben das ganze Spiel offen. */
+var dune={cxFrac:0.5,halfFrac:0.21,peak:330,exp:1.1,mode:'hoch',holes:[],
+          peaks:[{cxFrac:0.5,halfFrac:0.21,peak:330,exp:1.1}]};
+function newDune(keepHoles){
+  if(diff>=2){
+    /* Schwer/Extrem: noch höhere Dünen, oft zwei Hügel hintereinander.
+       Wie immer gilt: neue Hügel nur bei einem neuen Spiel, nie zwischen Zügen. */
+    var portrait=W<800, peaks=[], peakMax=0, cxAll, halfAll, mode2;
+    if(Math.random()<(diff>=3?0.55:0.38)){
+      var spread=extremWorld?0.10:(portrait?0.11:0.125);
+      var halfP=extremWorld?((viewBaseW<800?125:150)+Math.random()*35)/W
+                           :((diff>=3?0.155:0.145)+Math.random()*0.03)*(portrait?0.88:1);
+      for(var pi=-1;pi<=1;pi+=2){
+        var pk=((diff>=3?355:315)+Math.random()*(diff>=3?105:110))*(portrait?0.92:1);
+        peaks.push({cxFrac:0.5+pi*spread,halfFrac:halfP,peak:pk,exp:0.85+Math.random()*0.25});
+        if(pk>peakMax)peakMax=pk;
+      }
+      cxAll=0.5; halfAll=extremWorld?0.20:spread+halfP; mode2='zwei';
+    }else{
+      var pk2=(diff>=3?415+Math.random()*65:368+Math.random()*88)*(portrait?0.92:1);
+      var half2=extremWorld?((viewBaseW<800?165:195)+Math.random()*40)/W
+                           :((diff>=3?0.19:0.18)+Math.random()*0.04)*(portrait?1.18:1);
+      var cx2=extremWorld?0.5:0.45+Math.random()*0.10;
+      if(!extremWorld){
+        half2=Math.min(half2,cx2-0.29,0.71-cx2);
+        if(half2<0.15){cx2=0.5;half2=0.19;}
+      }
+      peaks.push({cxFrac:cx2,halfFrac:half2,peak:pk2,exp:0.8+Math.random()*0.22});
+      cxAll=cx2; halfAll=extremWorld?0.20:half2; peakMax=pk2; mode2=diff>=3?'extrem':'riesig';
+    }
+    dune={cxFrac:cxAll,halfFrac:halfAll,peak:peakMax,exp:peaks[0].exp,mode:mode2,
+          holes:keepHoles?dune.holes:[],peaks:peaks};
+    return dune;
+  }
+  var r=Math.random(), peak, half, cx, exp, mode;
+  if(r<0.36){            /* Riesen-Düne: Tunnel spritzen ist der kurze Weg */
+    mode='riesig'; peak=398+Math.random()*56; half=0.19+Math.random()*0.035;
+    cx=0.47+Math.random()*0.06; exp=0.82+Math.random()*0.22;
+  }else if(r<0.74){      /* Hohe Düne */
+    mode='hoch'; peak=318+Math.random()*68; half=0.175+Math.random()*0.045;
+    cx=0.45+Math.random()*0.10; exp=0.95+Math.random()*0.3;
+  }else{                 /* Mittlere Düne */
+    mode='mittel'; peak=252+Math.random()*62; half=0.16+Math.random()*0.05;
+    cx=0.44+Math.random()*0.12; exp=1.05+Math.random()*0.35;
+  }
+  if(W<800){half*=1.22;peak*=0.92;}   /* Hochformat: breiter statt schmaler Turm */
+  /* Fuß der Düne bleibt weg von den Burgen, damit sie auf flachem Sand stehen */
+  half=Math.min(half,cx-0.29,0.71-cx);
+  if(half<0.15){cx=0.5;half=0.19;}
+  dune={cxFrac:cx,halfFrac:half,peak:peak,exp:exp,mode:mode,
+        holes:keepHoles?dune.holes:[],
+        peaks:[{cxFrac:cx,halfFrac:half,peak:peak,exp:exp}]};
+  return dune;
+}
+function duneLabel(){
+  if(dune.mode==='zwei')return 'Zwei Dünen ⛰️⛰️';
+  if(dune.mode==='extrem')return 'Mega-Düne ⛰️';
+  return dune.mode==='riesig'?'Riesen-Düne ⛰️':(dune.mode==='hoch'?'Hohe Düne ⛰️':'Düne 🏖️');
+}
+function groundY(x){
+  var h=0, peaks=dune.peaks||[dune];
+  for(var i=0;i<peaks.length;i++){
+    var pk=peaks[i], d=(x-pk.cxFrac*W)/(W*pk.halfFrac);
+    if(Math.abs(d)<1)h=Math.max(h,pk.peak*Math.pow(0.5+0.5*Math.cos(Math.PI*d),pk.exp));
+  }
+  return GROUND-h;
+}
+function duneHeightAt(x){return GROUND-groundY(x);}
+function onDune(x){return duneHeightAt(x)>60;}
+function inTunnel(x,y){
+  var holes=dune.holes;
+  for(var i=0;i<holes.length;i++){
+    var h=holes[i], dx=x-h.x;
+    if(dx>h.r||dx<-h.r)continue;
+    var dy=y-h.y;
+    if(dx*dx+dy*dy<h.r*h.r*0.92)return true;
+  }
+  return false;
+}
+/* Fester Sand? Im offenen Tunnel ist kein Sand – da fliegt das Wasser durch. */
+function solidAt(x,y){return y>=groundY(x)-2&&!inTunnel(x,y);}
+function addTunnelHole(x,y,r){
+  var loX=extremWorld?W*0.28:(dune.mode==='zwei'?W*0.20:W*0.24);
+  var hiX=extremWorld?W*0.72:(dune.mode==='zwei'?W*0.80:W*0.76);
+  x=Math.max(loX,Math.min(hiX,x));
+  y=Math.min(y,GROUND-14);
+  for(var i=0;i<dune.holes.length;i++){
+    var h=dune.holes[i];
+    if(Math.hypot(x-h.x,y-h.y)<(r+h.r)*0.36)return;
+  }
+  dune.holes.push({x:x,y:y,r:r,seed:Math.random()*100});
+  if(dune.holes.length>170)dune.holes.splice(0,dune.holes.length-170);
+}
+function newGame(){
+  extremWorld=diff>=3; camZoom=1; camManual=false;
+  document.body.classList.toggle('extremWorld',extremWorld);
+  resize();
+  gameId++; score=0; scores=[0,0]; round=1; armed=null; aiMod=null; crate=null;
+  turnSide=0; lastShooterSide=0;
+  projectiles=[];particles=[];floaters=[];fuel=maxFuel();
+  inventories=[
+    {double:1,giant:0,bubbles:1,bucket:0,umbrella:0,windstop:0},
+    {double:1,giant:0,bubbles:1,bucket:0,umbrella:0,windstop:0}
+  ];
+  inventory=inventories[0];
+  player=makeCastle(0.155,1,{flag:'#12a5b8',accent:'#0b6e8c',worm:['#7ac74f','#ff8fab','#ffb020']},WORM_NAMES_P);
+  enemy =makeCastle(0.845,-1,{flag:'#f06423',accent:'#c73e1d',worm:['#4dabf7','#b197fc','#63e6be']},WORM_NAMES_E);
+  newDune(false);
+  var startAngle=extremWorld?54:(dune.mode==='zwei'?66:(dune.mode==='riesig'?64:(dune.mode==='hoch'?58:52)));
+  document.getElementById('angle').value=startAngle;
+  syncAimUI();
+  power=defaultPower(); document.getElementById('power').value=power;
+  syncAimUI();
+  aims=[{angle:startAngle,power:power},{angle:startAngle,power:power}];
+  newGates(); spawnCrate();
+  camX=camTarget=extremWorld?castleX(player)+viewBaseW*0.23:W/2;
+  applyCamera(); updateMinimap(true);
+  hideTurnBanner();
+  startHumanTurn(true);
+}
+function velScale(){return extremWorld?1.4:Math.max(1,Math.min(1.12,W/1180));}   /* breites Querformat-Feld braucht etwas mehr Druck */
+function defaultPower(){
+  var dist=Math.abs(castleX(enemy)-castleX(player));
+  var a=+document.getElementById('angle').value||52;
+  var v=Math.sqrt(dist*GRAV/Math.sin(2*a*Math.PI/180));
+  return Math.max(30,Math.min(95,Math.round((v/velScale()-200)/5.2)));
+}
+function windText(){
+  var w=windStopped?0:wind;
+  if(w===0)return '– ruhig';
+  return (w>0?'→':'←')+(Math.abs(w)>3?'×'+Math.abs(w)+'💨':'💨'.repeat(Math.abs(w)));
+}
+function newWind(){
+  if(diff>=2){
+    /* Starker Wind, der sich in jedem Zug ändert (nie derselbe wie vorher) */
+    do{
+      var mag=(diff>=3?4:3)+Math.floor(Math.random()*(diff>=3?4:3)); /* Schwer 3–5, Extrem 4–7 */
+      wind=(Math.random()<0.5?-1:1)*mag;
+    }while(wind===prevWind);
+  }else{
+    wind=Math.round((Math.random()*2-1)*3);
+  }
+  prevWind=wind; windStopped=false; updateHUD();
+}
+/* Hinweis oben: immer nur eine kurze Zeile, z. B.
+   „Zwei Dünen · Wind →×7 · Schild bereit“ – kein Erklärtext. */
+var statusToast='';
+function say(t){toastEl.textContent=t;if(t!==statusToast)statusToast='';}
+function sayStatus(){statusToast=statusLine();toastEl.textContent=statusToast;}
+function duneShort(){
+  return dune.mode==='zwei'?'Zwei Dünen':dune.mode==='extrem'?'Mega-Düne'
+    :dune.mode==='riesig'?'Riesen-Düne':dune.mode==='hoch'?'Hohe Düne':'Düne';
+}
+function windShort(){
+  var w=windStopped?0:wind;
+  return w===0?'ruhig':(w>0?'→':'←')+'×'+Math.abs(w);
+}
+function shieldShort(c){
+  c=c||activeCastle();
+  return c.shield?'Schild aktiv':(c.shieldCharge>=100?'Schild bereit':'Schild '+Math.floor(c.shieldCharge)+' %');
+}
+function statusLine(){return duneShort()+' · Wind '+windShort()+' · '+shieldShort();}
+/* ⚙️-Menü: Modus/Stufe/Nacht/Ton/Neu, Kopfzeile bleibt eine Zeile */
+var gearBtn=document.getElementById('gearBtn'), menuPanel=document.getElementById('menuPanel');
+function setMenu(open){
+  menuPanel.hidden=!open;
+  gearBtn.setAttribute('aria-expanded',open?'true':'false');
+}
+gearBtn.addEventListener('click',function(){audio();setMenu(menuPanel.hidden);});
+document.addEventListener('pointerdown',function(e){
+  if(menuPanel.hidden)return;
+  if(e.target.closest&&!e.target.closest('#menuPanel,#gearBtn'))setMenu(false);
+});
+document.getElementById('verBtn').textContent=APP_VERSION+' ↻';
+document.getElementById('verBtn').setAttribute('aria-label','Version '+APP_VERSION+' – neu laden, Cache umgehen');
+document.getElementById('verText').textContent=APP_VERSION;
+document.getElementById('verBtn').addEventListener('click',reloadFresh);
+document.getElementById('reloadBtn').addEventListener('click',reloadFresh);
+['modeSel','diffSel'].forEach(function(id){
+  document.getElementById(id).addEventListener('change',function(){setMenu(false);});
+});
+
+/* ---------- Burg-Geometrie (sichtbar = treffbar) ---------- */
+function castleGeom(c){
+  var x=castleX(c), gy=groundY(x), sag=(100-c.hp)/100;
+  var baseY=gy-14;
+  /* Burg sackt sichtbar zusammen: erst langsam, bei wenig Herzen immer schneller */
+  var hgt=196*(1-0.15*sag-0.55*sag*sag);
+  var ws=1-0.30*sag, unit=hgt/196;
+  var topY=baseY-hgt;
+  var dir=c.dir;
+  /* Türme sinken dort ein, wo sie getroffen wurden */
+  var sinkL=Math.min(54,(c.dmgL||0)*0.55), sinkR=Math.min(54,(c.dmgR||0)*0.55);
+  var sinkC=Math.min(66,(c.dmgC||0)*0.45+sag*20);
+  var g={x:x,gy:gy,baseY:baseY,topY:topY,hgt:hgt,sag:sag,dir:dir,ws:ws,unit:unit};
+  g.body={x:x-58*ws,y:topY+52*unit,w:116*ws,h:baseY-(topY+52*unit)};
+  g.towerL={x:x-66*ws,y:topY+18*unit+sinkL,w:44*ws,h:baseY-(topY+18*unit+sinkL)};
+  g.towerR={x:x+22*ws,y:topY+18*unit+sinkR,w:44*ws,h:baseY-(topY+18*unit+sinkR)};
+  g.towerC={x:x-24*ws,y:topY+sinkC,w:48*ws,h:baseY-(topY+sinkC)};
+  /* Fenster mit Würmern: links oben, rechts oben, Mitte unten (sinken mit ihren Türmen) */
+  g.windows=[
+    {x:x-62*ws,y:topY+44*unit+sinkL,w:36*ws,h:46*Math.min(1,unit+0.18)},
+    {x:x+26*ws,y:topY+44*unit+sinkR,w:36*ws,h:46*Math.min(1,unit+0.18)},
+    {x:x-18*ws,y:baseY-96*Math.max(0.55,unit),w:36*ws,h:46*Math.min(1,unit+0.18)}
+  ];
+  /* Fahne auf dem Mittelturm, weht in Windrichtung */
+  var fw=40, fx=x+2, fy=topY+sinkC-34;
+  g.flagPole={x:x,y:topY+sinkC-38};
+  g.flag={x: wind>=0?fx:fx-fw, y:fy, w:fw, h:24};
+  /* Goldene Muschel in der Mitte */
+  g.shell={x:x,y:baseY-128*Math.max(0.5,unit),r:19*(1-sag*0.2)};
+  g.launch={x:x+dir*30*ws,y:topY+34*unit+sinkC*0.5};
+  return g;
+}
+function inRect(px,py,r){return px>=r.x&&px<=r.x+r.w&&py>=r.y&&py<=r.y+r.h;}
+function hitTest(c,px,py){
+  var g=castleGeom(c);
+  var ds=Math.hypot(px-g.shell.x,py-g.shell.y);
+  if(ds<=g.shell.r)return{zone:'shell',mult:20,g:g};
+  if(inRect(px,py,g.flag))return{zone:'flag',mult:5,g:g};
+  for(var i=0;i<g.windows.length;i++)if(inRect(px,py,g.windows[i]))return{zone:'window',mult:2,idx:i,g:g};
+  if(inRect(px,py,g.body)||inRect(px,py,g.towerL)||inRect(px,py,g.towerR)||inRect(px,py,g.towerC))
+    return{zone:'body',mult:1,g:g};
+  return null;
+}
+function nearCastle(c,px,py,radius){
+  var g=castleGeom(c);
+  var rx=Math.max(g.x-66,Math.min(g.x+66,px)), ry=Math.max(g.topY,Math.min(g.baseY,py));
+  return Math.hypot(px-rx,py-ry)<=radius;
+}
+
+/* ---------- Schießen ---------- */
+function launchVelocity(c,ang,pow){
+  var v=(200+5.2*pow)*velScale(), a=ang*Math.PI/180;
+  return {vx:c.dir*v*Math.cos(a), vy:-v*Math.sin(a)};
+}
+function fire(c,ang,pow,mod,byPlayer){
+  camManual=false;   /* Kamera folgt dem Wasserstrahl */
+  impactFocusX=null; impactCastleHit=false; lastImpactAt=0;
+  followExtremeX=null; followDir=c.dir; volleyEndAt=0;
+  volleyId++;
+  if(byPlayer)volleyGranted=false;
+  var targetCastle=byPlayer?enemy:player;
+  volleyHpFloor=Math.max(0,targetCastle.hp-60);   /* eine Salve spült nie die ganze Burg weg */
+  var g=castleGeom(c), shots=[];
+  if(mod==='double'){shots=[{a:ang+4.5,p:pow},{a:ang-4.5,p:pow}];}
+  else if(mod==='bubbles'){for(var i=0;i<7;i++)shots.push({a:ang+(i-3)*3.2,p:pow+(i%3-1)*4});}
+  else shots=[{a:ang,p:pow}];
+  shots.forEach(function(s,i){
+    var v=launchVelocity(c,s.a,s.p);
+    projectiles.push({
+      x:g.launch.x,y:g.launch.y,vx:v.vx,vy:v.vy,
+      r:mod==='giant'?17:(mod==='bubbles'?11:9),
+      type:mod==='bubbles'?'bubble':(mod==='giant'?'giant':'drop'),
+      byPlayer:byPlayer,delay:i*(mod==='bubbles'?0.07:0.12),trail:0,wob:Math.random()*6.28,
+      powerScale:1,gatesUsed:{},volley:volleyId
+    });
+  });
+  sfx.spritz();
+  splashParticles(g.launch.x,g.launch.y,10,'#bdeaff',120);
+}
+function windAccel(){return windStopped?0:wind*(diff>=2?13:15)*(extremWorld?1:960/Math.max(960,W));}
+
+/* ---------- Vervielfacher-Tore ×2 / ×5 / ×20 ---------- */
+/* Tore schweben in erreichbarer Höhe über der jeweiligen Düne:
+   ×2 tief über der Flanke (gut zum Tunnel-Waschen), ×5 höher, ×20 am höchsten.
+   Nie im Sand und nie oben aus dem Bild. */
+function gateDefs(){
+  if(diff>=3)return[ /* Extrem: kleine Tore, ×20 weit oben */
+    {mult:2, r:32,color:'#0e9bb5',dark:'#0b6e8c',altMin:80, altMax:132,offMin:-1.0,offMax:1.0},
+    {mult:5, r:23,color:'#f06423',dark:'#c73e1d',altMin:150,altMax:215,offMin:-0.95,offMax:0.95},
+    {mult:20,r:13,color:'#e0a800',dark:'#8a5a00',altMin:235,altMax:310,offMin:-1.0,offMax:1.0}
+  ];
+  if(diff===2)return[ /* Schwer: kleinere Tore, ×20 hoch oben */
+    {mult:2, r:36,color:'#0e9bb5',dark:'#0b6e8c',altMin:70, altMax:120,offMin:-1.0,offMax:1.0},
+    {mult:5, r:27,color:'#f06423',dark:'#c73e1d',altMin:130,altMax:190,offMin:-0.9,offMax:0.9},
+    {mult:20,r:16,color:'#e0a800',dark:'#8a5a00',altMin:200,altMax:272,offMin:-0.95,offMax:0.95}
+  ];
+  return[
+    {mult:2, r:42,color:'#0e9bb5',dark:'#0b6e8c',altMin:58, altMax:104,offMin:-0.95,offMax:0.95},
+    {mult:5, r:33,color:'#f06423',dark:'#c73e1d',altMin:104,altMax:158,offMin:-0.85,offMax:0.85},
+    {mult:20,r:22,color:'#e0a800',dark:'#8a5a00',altMin:158,altMax:222,offMin:-0.75,offMax:0.75}
+  ];
+}
+function newGates(){
+  gates=[];
+  var topLimit=view.vy0+((toastEl?toastEl.offsetHeight:44)+16)/Math.max(0.2,view.scale);
+  gateDefs().forEach(function(d,idx){
+    var best=null,bestScore=-1e9;
+    for(var t=0;t<220;t++){
+      var off=d.offMin+Math.random()*(d.offMax-d.offMin);
+      var gx=(dune.cxFrac+off*dune.halfFrac)*W;
+      var alt=d.altMin+Math.random()*(d.altMax-d.altMin);
+      var gy=groundY(gx)-alt;
+      if(gy-d.r<Math.max(40,topLimit))continue;       /* nicht hinter der Meldung / aus dem Bild */
+      if(gy+d.r>groundY(gx)-6)continue;               /* Tor schwebt über dem Sand */
+      var score=1e9;
+      for(var i=0;i<gates.length;i++){
+        var clearance=Math.hypot(gx-gates[i].x,gy-gates[i].y)-(d.r+gates[i].r);
+        if(clearance<score)score=clearance;
+      }
+      if(score>bestScore){
+        bestScore=score;
+        best={id:idx,mult:d.mult,r:d.r,color:d.color,dark:d.dark,x:gx,y:gy,phase:Math.random()*6.28,flashUntil:0};
+      }
+      if(score>12)break;                              /* genug Abstand zu den anderen Toren */
+    }
+    if(!best){                                        /* Notfall-Platz an der Flanke */
+      var side=idx===1?1:-1, fx=(dune.cxFrac+side*dune.halfFrac*1.12)*W;
+      var fy=Math.max(Math.max(40,topLimit)+d.r,groundY(fx)-d.altMin-26);
+      best={id:idx,mult:d.mult,r:d.r,color:d.color,dark:d.dark,x:fx,y:fy,phase:Math.random()*6.28,flashUntil:0};
+    }
+    gates.push(best);
+  });
+}
+function gateY(g){return g.y+Math.sin(timeMs/900+g.phase)*5;}
+function multiplyThroughGate(p,gate){
+  if(!p.gatesUsed)p.gatesUsed={};
+  p.gatesUsed[gate.id]=true;
+  var n=gate.mult;
+  /* Viele Tropfen = jeder einzelne etwas schwächer, zusammen aber viel mehr Schaden */
+  var factor=n===2?0.8:(n===5?0.58:0.32);
+  p.powerScale=(p.powerScale||1)*factor;
+  var speed=Math.hypot(p.vx,p.vy), baseA=Math.atan2(p.vy,p.vx);
+  var spread=(n===2?7:(n===5?17:27))*Math.PI/180;
+  function vel(i,sp){
+    var off=n===1?0:-spread/2+spread*i/(n-1);
+    return {vx:Math.cos(baseA+off)*sp,vy:Math.sin(baseA+off)*sp};
+  }
+  var v0=vel(0,speed); p.vx=v0.vx; p.vy=v0.vy;
+  p.r=Math.max(6,p.r*0.88);
+  for(var i=1;i<n;i++){
+    if(projectiles.length>=46)break;
+    var v=vel(i,speed*(0.96+Math.random()*0.08));
+    var used={}; for(var k in p.gatesUsed)used[k]=true;
+    projectiles.push({
+      x:p.x,y:p.y,vx:v.vx,vy:v.vy,r:p.r,type:p.type,byPlayer:p.byPlayer,
+      delay:0,trail:Math.random()*0.02,wob:Math.random()*6.28,
+      powerScale:p.powerScale,gatesUsed:used,volley:p.volley
+    });
+  }
+  gate.flashUntil=timeMs+700;
+  splashParticles(gate.x,gateY(gate),n===20?44:24,'#7fd4f7',230);
+  addFloater(gate.x,gateY(gate)-gate.r-18,'⭕ ×'+n+' Tropfen!',nightMode?'#ffe9a8':gate.dark,n===20?40:31);
+  sfx.pling(n===20?5:(n===5?3:2));
+  if(nightMode)launchFirework(gate.x,gateY(gate)-gate.r*0.55,n);   /* Leucht-Tor zündet Feuerwerk */
+  var fwText=nightMode?' 🎆 Feuerwerk!':'';
+  say((isDuo()?sideName(p.byPlayer?0:1)+': ':(!p.byPlayer?'Computer: ':''))
+    +'×'+n+'-Tor · '+n+' Tropfen 💦'+fwText);
+}
+function resolveHit(p,hit,target){
+  noteImpact(p.x,target);   /* Kamera bleibt auf dieser Burg */
+  var big=p.type==='giant';
+  sfx.splash(big);
+  splashParticles(p.x,p.y,big?46:28,'#4db8e8',big?300:210);
+  sandParticles(p.x,p.y,big?30:18);
+  shake=Math.max(shake,big?7:4);
+  if(target.shield){
+    markShieldHit(p,target);
+    updateHUD(); return;
+  }
+  var baseDmg={body:11,window:15,flag:13,shell:26}[hit.zone];
+  if(p.type==='bubble')baseDmg=5;
+  if(big)baseDmg=Math.round(baseDmg*1.6);
+  baseDmg=Math.max(2,Math.round(baseDmg*(p.powerScale||1)));
+  target.hp=Math.max(volleyHpFloor,target.hp-baseDmg);
+  target.wetUntil=timeMs+2600;
+  /* Echter Krater: wird aus der Burgform herausgeschnitten (siehe drawCastle) */
+  var craterR=(big?40:(p.type==='bubble'?17:27+Math.random()*10))*(0.62+0.38*(p.powerScale||1));
+  target.holes.push({dx:p.x-castleX(target),dy:p.y-castleGeom(target).baseY,r:craterR,seed:Math.random()*100});
+  if(target.holes.length>42)target.holes.shift();
+  /* Getroffene Seite sackt ab, Burg kippt zur kaputten Seite */
+  var relX=p.x-castleX(target);
+  if(relX<-22)target.dmgL+=baseDmg; else if(relX>22)target.dmgR+=baseDmg; else target.dmgC+=baseDmg;
+  target.tilt=Math.max(-0.07,Math.min(0.07,(target.dmgR-target.dmgL)*0.0009));
+  sandParticles(p.x,p.y,big?34:22);
+  for(var fi=0;fi<14;fi++)particles.push({x:p.x+(Math.random()-.5)*craterR*1.4,y:p.y+craterR*0.3,
+    vx:(Math.random()-.5)*36,vy:30+Math.random()*70,r:2+Math.random()*3.4,life:.7+Math.random()*.5,t:0,
+    color:Math.random()<.5?'#e3b96a':'#c9973f',grav:GRAV});
+  var pts=Math.max(2,Math.round(10*hit.mult*(p.powerScale||1))); if(p.type==='bubble')pts=Math.max(2,Math.round(pts/2));
+  var shooterSide=p.byPlayer?0:1;
+  if(isDuo()||p.byPlayer){
+    addScore(shooterSide,pts);
+    var label=hit.zone==='shell'?'🐚 ×20! +'+pts:hit.zone==='flag'?'🚩 ×5! +'+pts:hit.zone==='window'?'🪟 ×2! +'+pts:'💦 +'+pts;
+    addFloater(p.x,p.y-34,label,hit.mult>=5?'#e07b00':(shooterSide===1?'#c73e1d':'#0b6e8c'),hit.mult>=20?40:(hit.mult>=5?32:24));
+    if(hit.mult>=5){sfx.pling(hit.mult>=20?5:3);if(!volleyGranted){volleyGranted=true;grantRandomPU(shooterSide);}}
+    else if(hit.mult===2)sfx.pling(2);
+    var who=isDuo()?sideName(shooterSide)+': ':'';
+    if(hit.zone==='window')say(who+target.names[hit.idx]+' wird nass 😂 ×2');
+    else if(hit.zone==='shell')say(who+'Goldmuschel! 🐚 ×20');
+    else if(hit.zone==='flag')say(who+'Fahne! 🚩 ×5');
+    else say(who+'Treffer! 💦');
+  }else{
+    addFloater(p.x,p.y-34,'💦','#c73e1d',24);
+    say(hit.zone==='window'?target.names[hit.idx]+' wird nass 😂':'Platsch! Burg bröckelt 🏰');
+  }
+  updateHUD();
+}
+function resolveSplashNear(p,target){
+  noteImpact(p.x,target);
+  sfx.splash(false);
+  splashParticles(p.x,p.y,22,'#4db8e8',190);
+  sandParticles(p.x,p.y,10);
+  if(!target.shield){
+    var splashDmg=Math.max(1,Math.round(5*(p.powerScale||1)));
+    target.hp=Math.max(volleyHpFloor,target.hp-splashDmg);
+    target.wetUntil=timeMs+1800;
+    target.holes.push({dx:p.x-castleX(target),dy:p.y-castleGeom(target).baseY,r:16*(0.62+0.38*(p.powerScale||1)),seed:Math.random()*100});
+    if(target.holes.length>42)target.holes.shift();
+    var relX2=p.x-castleX(target);
+    if(relX2<-22)target.dmgL+=splashDmg; else if(relX2>22)target.dmgR+=splashDmg; else target.dmgC+=splashDmg;
+    target.tilt=Math.max(-0.07,Math.min(0.07,(target.dmgR-target.dmgL)*0.0009));
+    var splashSide=p.byPlayer?0:1;
+    if(isDuo()||p.byPlayer){var sp=Math.max(2,Math.round(5*(p.powerScale||1)));addScore(splashSide,sp);addFloater(p.x,p.y-28,'Spritzer +'+sp,splashSide===1?'#c73e1d':'#0b6e8c',20);say((isDuo()?sideName(splashSide)+': ':'')+'Knapp daneben · Spritzer +'+sp+' 💧');}
+    else say('Knapp daneben 💧');
+  }else markShieldHit(p,target);
+  updateHUD();
+}
+function grantRandomPU(side){
+  var keys2=Object.keys(PU), k=keys2[Math.floor(Math.random()*keys2.length)];
+  inventories[side][k]++; updatePowerRow();
+  addFloater(extremWorld?camX:W/2,150,'🎁 '+PU[k].icon+' '+PU[k].name+'!','#e07b00',26);
+}
+function collectCrate(byPlayer){
+  if(!crate)return;
+  var k=crate.type; crate=null; sfx.collect();
+  var side=byPlayer?0:1;
+  if(isDuo()||byPlayer){
+    inventories[side][k]++; addScore(side,30);
+    say((isDuo()?sideName(side)+': ':'')+'🎁 Kiste: '+PU[k].name+' +30');
+    addFloater(extremWorld?camX:W/2,170,'🎁 '+PU[k].name+'!','#e07b00',28);
+    updatePowerRow();
+  }else{
+    if(k==='bucket'){enemy.hp=Math.min(100,enemy.hp+24);enemy.holes.splice(0,10);enemy.dmgL*=0.4;enemy.dmgR*=0.4;enemy.dmgC*=0.4;say('Computer: Kiste · Burg repariert 🪣');}
+    else if(k==='umbrella'){enemy.shieldCharge=100;say('Computer: Kiste · Schild geladen 🛡️');}
+    else{aiMod=k;say('Computer: Kiste · '+PU[k].name+' 🎁');}
+  }
+  updateHUD();
+}
+
+/* ---------- Schutzschild: gleiche Regeln für alle (Du, Computer, Spieler 1+2) ----------
+   Nur bei 100 % Ladung aktivierbar, hält genau einen gegnerischen Spielzug
+   lang – egal, ob der Schuss trifft oder daneben geht. Danach geht er für
+   alle gleich aus und lädt ca. 40 Sekunden neu auf (Balken über der Burg +
+   Schild-Knopf). Vorher blieb der Gegner-Schild viele Runden stehen, wenn
+   man ihn nicht traf, während der eigene fast immer gleich getroffen wurde.
+   Kein Weg schaltet ihn an der Ladung vorbei ein: Das Sonnenschirm-Power-up
+   füllt nur die Ladung, aktiviert wird danach normal. */
+var SHIELD_RECHARGE_SEC=40;
+function shieldReady(castle){return !castle.shield&&castle.shieldCharge>=100;}
+function shieldSecondsLeft(castle){
+  return Math.max(0,Math.ceil((100-castle.shieldCharge)/100*SHIELD_RECHARGE_SEC));
+}
+function activateShield(castle,side,quiet){
+  if(!shieldReady(castle))return false;
+  castle.shield=true; castle.shieldHitVolley=0; castle.shieldActivatedRound=round;
+  splashParticles(castleX(castle),castleGeom(castle).topY+40,26,'#7fd4f7',170);
+  addFloater(castleX(castle),castleGeom(castle).topY-58,'🛡️ Schild aktiv – 1 Spielzug!',side===1?'#c73e1d':'#0b6e8c',28);
+  if(!quiet)say(actorName(side)+': Schild aktiv 🛡️');
+  sfx.pling(3); updateHUD();
+  return true;
+}
+/* Gegnerischer Spielzug vorbei (getroffen oder daneben): Schild geht für
+   alle gleich aus, Ladung startet bei 0 (ca. 40 s bis bereit) */
+function consumeShield(castle,expired){
+  castle.shield=false; castle.shieldCharge=0; castle.shieldHitVolley=0;
+  addFloater(castleX(castle),castleGeom(castle).topY-54,
+    expired?'🛡️ Schild vorbei – lädt ca. 40 s …':'🛡️ Schild aus – lädt ca. 40 s …',
+    castle===enemy?'#c73e1d':'#0b6e8c',23);
+}
+function markShieldHit(p,target){
+  noteImpact(p.x,target);
+  var first=target.shieldHitVolley!==p.volley;
+  target.shieldHitVolley=p.volley;
+  splashParticles(p.x,p.y,22,'#7fd4f7',190);
+  if(first){
+    addFloater(p.x,p.y-34,'🛡️ Schild hält!','#0b6e8c',27);
+    say('Schild hält den Schuss ab 🛡️');
+    sfx.pling(2);
+  }
+}
+function updateShieldBtn(){
+  var btn=document.getElementById('shieldBtn');
+  if(!btn||!player)return;
+  var c=isDuo()?activeCastle():player;
+  var pct=Math.floor(c.shieldCharge);
+  document.getElementById('shieldLabel').textContent=
+    c.shield?'Schild aktiv!':(pct>=100?'Schild bereit!':'Schild lädt '+shieldSecondsLeft(c)+' s');
+  document.getElementById('shieldFill').style.width=(c.shield?100:c.shieldCharge)+'%';
+  var canActivate=shieldReady(c)&&phase==='aim';
+  btn.classList.toggle('ready',canActivate);
+  btn.classList.toggle('active',c.shield);
+  btn.classList.toggle('notReady',!canActivate&&!c.shield);
+  /* Nie hart deaktivieren: Der Knopf bleibt immer antippbar und erklärt dann,
+     warum der Schild noch nicht geht. Bei 100 % im eigenen Zug aktiviert er –
+     auch beim zweiten, dritten und jedem weiteren Mal nach dem Aufladen. */
+  btn.disabled=false;
+  btn.setAttribute('aria-disabled',canActivate?'false':'true');
+  btn.setAttribute('aria-label',c.shield?'Schutzschild ist aktiv'
+    :(pct>=100?'Schutzschild aktivieren':'Schutzschild lädt noch, '+pct+' Prozent, noch '+shieldSecondsLeft(c)+' Sekunden'));
+}
+
+/* ---------- Computer ---------- */
+function simulatePath(c,ang,pow){
+  var g=castleGeom(c), v=launchVelocity(c,ang,pow);
+  var x=g.launch.x,y=g.launch.y,vx=v.vx,vy=v.vy,dt=0.03,pts=[],hitDune=false;
+  for(var t=0;t<(extremWorld?6:4);t+=dt){
+    vx+=windAccel()*dt; vy+=GRAV*dt; x+=vx*dt; y+=vy*dt;
+    pts.push({x:x,y:y});
+    if(solidAt(x,y)){hitDune=duneHeightAt(x)>45;break;}   /* offener Tunnel zählt nicht als Sand */
+  }
+  return {pts:pts,landX:x,landY:y,hitDune:hitDune};
+}
+function aiDigTarget(){
+  /* Schlau graben: von der Computer-Seite her den ersten Hügel nehmen, durch
+     den noch kein Tunnel geht, und einen angefangenen Tunnel verlängern. */
+  var peaks=(dune.peaks||[dune]).slice().sort(function(a,b){return b.cxFrac-a.cxFrac;});
+  for(var i=0;i<peaks.length;i++){
+    var pk=peaks[i], cx=pk.cxFrac*W, span=pk.halfFrac*W;
+    var hasLeft=false, hasRight=false, mouth=null;
+    dune.holes.forEach(function(h){
+      if(h.x>cx-span&&h.x<cx+span){
+        if(h.x<cx)hasLeft=true; else hasRight=true;
+        if(h.x>=cx&&(!mouth||h.x<mouth.x))mouth=h;  /* Tunnel-Mund: nächsten Punkt verlängern */
+      }
+    });
+    if(hasLeft&&hasRight)continue;                  /* dieser Hügel ist schon durch */
+    if(mouth)return {x:mouth.x,y:mouth.y};
+    return {x:cx+span*0.58,y:GROUND-pk.peak*0.34};  /* neue Tunnel-Einfahrt in die Flanke */
+  }
+  return {x:(dune.cxFrac+dune.halfFrac*0.62)*W,y:GROUND-138};
+}
+function aiChooseShot(){
+  var target=castleGeom(player), targetX=target.x+(Math.random()*2-1)*10;
+  var gateWish=Math.random()<[0.3,0.62,0.95,1][diff];   /* einmal pro Schuss, nicht pro Kandidat */
+  var best=null;
+  /* Viele Winkel/Druck-Kombinationen durchrechnen: über die Düne, durchs
+     Tor oder durch den offenen Tunnel – was am besten zur Spieler-Burg führt. */
+  var aStep=diff>=2?2:4, pwStep=diff>=2?2.5:5;   /* Schwer/Extrem: viel feiner zielen */
+  for(var a=28;a<=80;a+=aStep){
+    for(var pw=34;pw<=100;pw+=pwStep){
+      var path=simulatePath(enemy,a,pw);
+      var minCastle=1e9, gateBonus=0, zoneBonus=0, tunnelBonus=0;
+      for(var j=0;j<path.pts.length;j++){
+        var pt=path.pts[j];
+        var dc=Math.hypot(pt.x-target.x,pt.y-(target.baseY-86));
+        if(dc<minCastle)minCastle=dc;
+        if(diff>=2){
+          /* Durch den offenen Tunnel fliegen ist ein guter Plan */
+          if(!tunnelBonus&&dune.holes.length&&duneHeightAt(pt.x)>45&&inTunnel(pt.x,pt.y))tunnelBonus=75;
+          /* Wertvolle Trefferflächen gezielt anvisieren: Muschel > Fahne > Fenster > Burg */
+          if(pt.x>target.x-84&&pt.x<target.x+84&&pt.y>target.topY-46&&pt.y<target.baseY){
+            var zb=0;
+            if(Math.hypot(pt.x-target.shell.x,pt.y-target.shell.y)<=target.shell.r)zb=270;
+            else if(inRect(pt.x,pt.y,target.flag))zb=190;
+            else{
+              for(var wi=0;wi<target.windows.length;wi++)
+                if(inRect(pt.x,pt.y,target.windows[wi])){zb=150;break;}
+              if(!zb&&(inRect(pt.x,pt.y,target.body)||inRect(pt.x,pt.y,target.towerL)||
+                       inRect(pt.x,pt.y,target.towerR)||inRect(pt.x,pt.y,target.towerC)))zb=115;
+            }
+            if(zb>zoneBonus)zoneBonus=zb;
+          }
+        }
+      }
+      if(gateWish){
+        for(var gi=0;gi<gates.length;gi++){
+          var gt=gates[gi], md=1e9;
+          for(var k=0;k<path.pts.length;k++){
+            var dg=Math.hypot(path.pts[k].x-gt.x,path.pts[k].y-gt.y);
+            if(dg<md)md=dg;
+          }
+          if(md<gt.r)gateBonus=Math.max(gateBonus,diff>=2?(gt.mult===20?155:(gt.mult===5?95:52)):(gt.mult===20?90:(gt.mult===5?55:30)));
+        }
+      }
+      /* Zufalls-Rauschen: Der Computer zielt gut, aber nicht perfekt wie ein Rechner */
+      var score=-Math.abs(path.landX-targetX)*1.15-minCastle*0.85+gateBonus+zoneBonus+tunnelBonus
+        +(Math.random()*2-1)*[270,160,45,18][diff];
+      if(path.hitDune)score-=(diff>=2&&tunnelBonus?90:260);  /* in der Düne stecken bleiben = schlecht */
+      if(minCastle<92)score+=190;                     /* trifft die Burg direkt */
+      if(!best||score>best.score)best={ang:a,pow:pw,score:score,hitDune:path.hitDune,minCastle:minCastle};
+    }
+  }
+  var ang=best.ang, pow=best.pow;
+  /* Kein Schuss kommt rüber (Riesen-Düne, Tunnel noch zu): Der Computer
+     spritzt selbst einen Tunnel in seine Seite der Düne. */
+  if(best.hitDune||best.minCastle>190){
+    var tx, ty;
+    if(diff>=2){var dig=aiDigTarget();tx=dig.x;ty=dig.y;}
+    else{
+      var mouth=null;
+      dune.holes.forEach(function(h){
+        if(h.x>dune.cxFrac*W&&(!mouth||h.x>mouth.x))mouth=h;
+      });
+      tx=mouth?mouth.x:(dune.cxFrac+dune.halfFrac*0.62)*W;
+      ty=mouth?mouth.y:GROUND-138;
+    }
+    var bestDig=null;
+    for(var a2=18;a2<=58;a2+=(diff>=2?2:3)){
+      for(var pw2=40;pw2<=100;pw2+=(diff>=2?2.5:5)){
+        var p2=simulatePath(enemy,a2,pw2), md2=1e9;
+        for(var j2=0;j2<p2.pts.length;j2++){
+          var dd=Math.hypot(p2.pts[j2].x-tx,p2.pts[j2].y-ty);
+          if(dd<md2)md2=dd;
+        }
+        if(!bestDig||md2<bestDig.md)bestDig={ang:a2,pow:pw2,md:md2};
+      }
+    }
+    if(bestDig){ang=bestDig.ang;pow=bestDig.pow;}
+  }
+  var err=[18,10.5,3.2,1.4][diff];
+  pow+=(Math.random()*2-1)*err;
+  ang+=(Math.random()*2-1)*err*0.5;
+  return {ang:Math.max(15,Math.min(80,ang)),pow:Math.max(20,Math.min(100,pow))};
+}
+function aiTurn(id){
+  phase='ai'; lockControls(true);
+  if(extremWorld){camManual=false;camTarget=castleX(enemy)-viewBaseW*0.23;}
+  var aiShield='';
+  /* Computer-Schild: nur wenn voll geladen, frühestens ab Runde 2, mit
+     mindestens einer Runde Abstand zur letzten Aktivierung und nur, wenn es
+     sinnvoll ist (je kaputter die Burg, desto eher). Nie jeden Zug neu. */
+  var aiShieldChance=enemy.hp<=35?1:(enemy.hp<=55?0.8:(enemy.hp<=75?0.5:(enemy.hp<=90?0.3:0.15)));
+  if(shieldReady(enemy)&&round>=2&&round-enemy.shieldActivatedRound>=2
+     &&Math.random()<aiShieldChance&&activateShield(enemy,1,true)){
+    aiShield=' + Schild 🛡️';
+  }
+  say('Computer fährt 🚗'+aiShield);
+  updateHUD();
+  var shift=(Math.random()*2-1)*(diff>=3?0.02:(diff===2?0.03:0.045));  /* fährt weniger weit */
+  var minFrac=Math.max(0.70,dune.cxFrac+dune.halfFrac+0.015);
+  var targetFrac=Math.max(minFrac,Math.min(0.90,enemy.frac+shift));
+  if(diff>=2&&Math.random()<0.65)targetFrac=Math.min(0.90,minFrac+Math.random()*0.02); /* schlau: nah an die Düne */
+  aiPlan={targetFrac:targetFrac,shot:null,stage:'drive',t:0};
+  setTimeout(function(){
+    if(id!==gameId||phase!=='ai')return;
+    aiPlan.shot=aiChooseShot(); aiPlan.stage='aim';
+    say('Computer zielt 👀');
+    setTimeout(function(){
+      if(id!==gameId||phase!=='ai')return;
+      phase='flying'; lastShooterSide=1;
+      fire(enemy,aiPlan.shot.ang,aiPlan.shot.pow,aiMod,false);
+      aiMod=null; aiPlan=null;
+    },950);
+  },850);
+}
+function showTurnBanner(first){
+  var b=document.getElementById('turnBanner');
+  b.innerHTML=(turnSide===0?'🔵 ':'🔴 ')+sideName(turnSide)+' ist dran!'
+    +'<small>'+(first?'Links spritzt zuerst 💦':'Gerät weitergeben 📱')+'</small>';
+  b.classList.add('show');
+}
+function hideTurnBanner(){
+  var b=document.getElementById('turnBanner');
+  if(b)b.classList.remove('show');
+}
+/* Zug eines Menschen beginnen: eigene Power-ups, eigenes Zielen, voller Sprit.
+   Im 2-Spieler-Modus mit Übergabe-Banner, damit klar ist, wer dran ist.
+   Wind und Tore bleiben eine ganze Runde gleich (fair für beide). */
+function startHumanTurn(first){
+  fuel=maxFuel(); armed=null; inventory=inventories[turnSide];
+  angleEl.value=aims[turnSide].angle; powerEl.value=aims[turnSide].power; syncAimUI();
+  if(!isDuo()||turnSide===0)newWind();
+  else{windStopped=false;}
+  if(!crate)spawnCrate();
+  document.body.classList.toggle('duo',isDuo());
+  document.body.classList.toggle('turn2',isDuo()&&turnSide===1);
+  if(extremWorld){camManual=false;var ac=activeCastle();camTarget=castleX(ac)+ac.dir*viewBaseW*0.23;}
+  if(isDuo()){
+    phase='handover'; lockControls(true); showTurnBanner(first);
+    var id=gameId;
+    setTimeout(function(){
+      if(id!==gameId||phase!=='handover')return;
+      phase='aim'; hideTurnBanner(); lockControls(false); updateHUD();
+    },first?950:1200);
+    sayStatus();
+  }else{
+    phase='aim'; lockControls(false);
+    sayStatus();
+  }
+  updateHUD(); updatePowerRow();
+}
+function endVolley(){
+  /* Schild hält genau einen gegnerischen Spielzug: Nach dem Schuss der
+     anderen Seite geht er aus – getroffen oder daneben, für Spieler,
+     Computer und beide Spieler im 2-Spieler-Modus gleich. Der eigene
+     Schuss direkt nach dem Aktivieren zählt nicht. */
+  [player,enemy].forEach(function(c,idx){
+    if(c.shield&&lastShooterSide!==idx)consumeShield(c,c.shieldHitVolley!==volleyId);
+  });
+  updateHUD();
+  if(enemy.hp<=0||player.hp<=0)return gameOver();
+  if(isDuo())aims[lastShooterSide]={angle:angle,power:power};
+  if(isDuo()){
+    if(turnSide===0){turnSide=1;startHumanTurn(false);}
+    else{turnSide=0;round++;newGates();startHumanTurn(false);}
+  }else if(lastShooterSide===0){
+    phase='wait'; lockControls(true); updateHUD();
+    setTimeout(function(){if(phase!=='over')aiTurn(gameId);},750);
+  }else{
+    round++; newGates(); turnSide=0; startHumanTurn(false);
+  }
+}
+function gameOver(){
+  phase='over'; lockControls(true); hideTurnBanner();
+  var won=enemy.hp<=0;
+  var loser=won?enemy:player, lg=castleGeom(loser);
+  sandParticles(loser.frac*W,lg.baseY-40,90);
+  splashParticles(loser.frac*W,lg.baseY-30,50,'#4db8e8',280);
+  shake=Math.max(shake,9);
+  if(nightMode&&(isDuo()||won)){   /* Sieges-Feuerwerk über dem Nacht-Strand */
+    launchFirework(view.vx0+(view.vx1-view.vx0)*0.30,view.vy0+110,20);
+    launchFirework(view.vx0+(view.vx1-view.vx0)*0.68,view.vy0+84,5);
+    launchFirework(view.vx0+(view.vx1-view.vx0)*0.50,view.vy0+150,5,false);
+  }
+  var ov=document.getElementById('overlay');
+  if(isDuo()){
+    var winner=won?0:1; turnSide=winner;
+    document.body.classList.toggle('turn2',winner===1);
+    sfx.win(); confetti();
+    document.getElementById('ovTitle').textContent='🎉 '+(winner===0?'🔵 ':'🔴 ')+sideName(winner)+' gewinnt! 🏆';
+    document.getElementById('ovText').innerHTML=
+      'Die Sandburg von '+sideName(won?1:0)+' ist weggespült – die Würmer planschen lachend im Wasser! 😂<br>'
+      +'<b>Punkte: 🔵 Spieler 1 '+scores[0]+' · '+scores[1]+' Spieler 2 🔴</b>';
+  }else{
+    if(won){score+=Math.round(player.hp*2);if(score>record)record=score;sfx.win();confetti();}
+    else sfx.lose();
+    document.getElementById('ovTitle').textContent=won?'🎉 Gewonnen! 🏆':'💦 Gut gespritzt!';
+    document.getElementById('ovText').innerHTML=won
+      ?'Die Sandburg vom Computer ist weggespült – die Würmer planschen lachend im Wasser! 😂<br><b>Punkte: '+score+'</b> · Rekord: '+record
+      :'Deine Sandburg ist weggespült, aber deine Würmer lachen und bauen gleich eine neue! 🏖️<br><b>Punkte: '+score+'</b> · Rekord: '+record;
+  }
+  updateHUD();
+  document.getElementById('startBtn').textContent='↻ Nochmal spielen';
+  ov.hidden=false;
+}
+
+/* ---------- Power-up-Kiste ---------- */
+function spawnCrate(){
+  var keys2=Object.keys(PU), frac=0.36;
+  for(var t=0;t<60;t++){
+    frac=extremWorld?0.30+Math.random()*0.40:0.23+Math.random()*0.54;
+    if(duneHeightAt(frac*W)>175)continue;             /* nicht unerreichbar auf dem Gipfel */
+    if(Math.abs(frac-player.frac)<0.10||Math.abs(frac-enemy.frac)<0.10)continue;
+    var clear=true;
+    for(var i=0;i<gates.length;i++)if(Math.abs(frac*W-gates[i].x)<85){clear=false;break;}
+    if(clear)break;
+  }
+  crate={frac:frac,y:Math.max(-40,view.vy0+135),vy:52,type:keys2[Math.floor(Math.random()*keys2.length)],landed:false,sway:Math.random()*6.28};
+}
+
+/* ---------- Möwen: nass spritzen = +50 Bonus, sie lachen und flattern davon ---------- */
+var gulls=[], gullTimer=1.2;
+function spawnGull(){
+  var dir=Math.random()<0.5?1:-1;
+  gulls.push({
+    x:dir>0?view.vx0-70:view.vx1+70,
+    y:view.vy0+62+Math.random()*150,
+    vx:dir*(74+Math.random()*56), vy:0, dir:dir,
+    phase:Math.random()*6.28, wet:false, life:0
+  });
+}
+function updateGulls(dt){
+  gullTimer-=dt;
+  if(gullTimer<=0){gullTimer=4.5+Math.random()*5;if(gulls.length<3)spawnGull();}
+  for(var i=gulls.length-1;i>=0;i--){
+    var g=gulls[i]; g.life+=dt;
+    g.x+=(g.vx+(windStopped?0:wind*3))*dt;
+    if(g.wet){g.vy=Math.max(-230,g.vy-190*dt);g.y+=g.vy*dt;}
+    else g.y+=Math.sin(timeMs/420+g.phase)*17*dt;
+    if(g.life>30||g.x<view.vx0-320||g.x>view.vx1+320||g.y<view.vy0-160)gulls.splice(i,1);
+  }
+}
+function hitGull(p,g){
+  if(g.wet)return;
+  g.wet=true; g.vx*=1.9; g.vy=-150;
+  splashParticles(g.x,g.y,28,'#bdeaff',210);
+  addFloater(g.x,g.y-36,'🕊️ +50 😂','#0b6e8c',30);
+  sfx.pling(3);
+  tone(1500,760,.2,'square',.05); tone(1700,860,.18,'square',.045,.15);
+  var side=p.byPlayer?0:1;
+  if(isDuo()||p.byPlayer){
+    addScore(side,50);
+    say((isDuo()?sideName(side)+': ':'')+'Möwe nass 😂 +50 🕊️');
+  }else say('Computer: Möwe nass 😂');
+  updateHUD();
+}
+function drawGulls(){
+  gulls.forEach(function(g){
+    ctx.save();
+    ctx.translate(g.x,g.y+Math.sin(timeMs/300+g.phase)*3);
+    ctx.scale(g.dir,1);
+    var flap=Math.sin(timeMs/(g.wet?52:92)+g.phase)*(g.wet?1.0:0.62);
+    /* Hinterer Flügel */
+    ctx.save();ctx.translate(-2,-5);ctx.rotate(-flap*0.85-0.12);
+    ctx.fillStyle='#aebfca';
+    ctx.beginPath();ctx.moveTo(0,0);ctx.quadraticCurveTo(-20,-17,-42,-11);
+    ctx.quadraticCurveTo(-20,-1,2,4);ctx.closePath();ctx.fill();
+    ctx.restore();
+    /* Schwanz */
+    ctx.fillStyle='#d7e3ea';
+    ctx.beginPath();ctx.moveTo(-20,-2);ctx.lineTo(-36,-8);ctx.lineTo(-33,2);ctx.lineTo(-36,8);ctx.lineTo(-19,5);ctx.closePath();ctx.fill();
+    /* Körper */
+    ctx.fillStyle='#ffffff';ctx.strokeStyle='rgba(120,150,165,.65)';ctx.lineWidth=2;
+    ctx.beginPath();ctx.ellipse(0,0,25,11.5,-0.07,0,6.2832);ctx.fill();ctx.stroke();
+    ctx.fillStyle='#e8f1f5';
+    ctx.beginPath();ctx.ellipse(-3,4.5,17,6.5,-0.05,0,6.2832);ctx.fill();
+    /* Kopf + Schnabel */
+    ctx.fillStyle='#ffffff';circle(20,-8,10.5);ctx.fill();
+    ctx.strokeStyle='rgba(120,150,165,.65)';circle(20,-8,10.5);ctx.stroke();
+    ctx.fillStyle='#ff9f1c';
+    ctx.beginPath();ctx.moveTo(28,-10);ctx.lineTo(44,-5.5);ctx.lineTo(28,-3.5);ctx.closePath();ctx.fill();
+    if(g.wet){ /* Lach-Auge + offener Schnabel */
+      ctx.strokeStyle='#173a4d';ctx.lineWidth=2.4;ctx.lineCap='round';
+      ctx.beginPath();ctx.arc(22.5,-10,3.1,Math.PI*1.05,Math.PI*1.95);ctx.stroke();
+      ctx.fillStyle='#c73e1d';
+      ctx.beginPath();ctx.moveTo(28,-4);ctx.lineTo(39,-1);ctx.lineTo(28,0.5);ctx.closePath();ctx.fill();
+      ctx.fillStyle='#4db8e8';
+      circle(-8,14+((timeMs/8+g.phase*30)%13),2.7);ctx.fill();
+      circle(7,16+((timeMs/10+g.phase*20)%11),2.3);ctx.fill();
+      circle(19,6+((timeMs/9+g.phase*40)%12),2.1);ctx.fill();
+    }else{
+      ctx.fillStyle='#173a4d';circle(23,-10,2.3);ctx.fill();
+      ctx.fillStyle='#fff';circle(23.8,-10.8,0.85);ctx.fill();
+    }
+    if(nightMode){
+      /* Partyhütchen für die Silvester-Möwe (gestreift, mit Bommel) */
+      var hatCols=[['#ff8fab','#ffd93b'],['#4dabf7','#63e6be'],['#b197fc','#ff9f43']];
+      var hc=hatCols[Math.floor(Math.abs(g.phase)*10)%3];
+      ctx.save();
+      ctx.translate(19,-15);ctx.rotate(0.22+Math.sin(timeMs/300+g.phase)*0.05);
+      ctx.beginPath();ctx.moveTo(-11,2);ctx.lineTo(1,-27);ctx.lineTo(12,2);ctx.closePath();
+      ctx.save();ctx.clip();
+      ctx.fillStyle=hc[0];ctx.fillRect(-12,-28,25,31);
+      ctx.fillStyle=hc[1];
+      ctx.save();ctx.rotate(-0.5);
+      ctx.fillRect(-16,-20,34,6);ctx.fillRect(-16,-8,34,6);ctx.fillRect(-16,4,34,6);
+      ctx.restore();
+      ctx.restore();
+      ctx.strokeStyle='rgba(90,60,120,.55)';ctx.lineWidth=1.8;
+      ctx.beginPath();ctx.moveTo(-11,2);ctx.lineTo(1,-27);ctx.lineTo(12,2);ctx.closePath();ctx.stroke();
+      ctx.fillStyle='#ffffff';circle(1,-28,5);ctx.fill();
+      ctx.fillStyle=hc[1];circle(-0.5,-29.5,2);ctx.fill();
+      ctx.restore();
+    }
+    /* Vorderer Flügel */
+    ctx.save();ctx.translate(1,-4);ctx.rotate(-flap);
+    ctx.fillStyle='#d7e3ea';ctx.strokeStyle='rgba(120,150,165,.55)';ctx.lineWidth=1.8;
+    ctx.beginPath();ctx.moveTo(0,0);ctx.quadraticCurveTo(-22,-20,-46,-13);
+    ctx.quadraticCurveTo(-22,-1,3,5);ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.strokeStyle='rgba(120,150,165,.5)';
+    ctx.beginPath();ctx.moveTo(-12,-6);ctx.quadraticCurveTo(-26,-13,-40,-11);ctx.stroke();
+    ctx.restore();
+    /* Beinchen baumeln, wenn nass */
+    if(g.wet){
+      ctx.strokeStyle='#ff9f1c';ctx.lineWidth=2.6;ctx.lineCap='round';
+      ctx.beginPath();ctx.moveTo(-3,10);ctx.lineTo(-6,19);ctx.moveTo(5,10);ctx.lineTo(3,19);ctx.stroke();
+    }
+    ctx.restore();
+  });
+}
+
+/* ---------- Partikel & Texte ---------- */
+function splashParticles(x,y,n,color,speed){
+  for(var i=0;i<n;i++){var a=Math.random()*Math.PI*2,s=speed*(0.3+Math.random()*0.9);
+    particles.push({x:x,y:y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-90,r:2+Math.random()*4.5,life:.55+Math.random()*.5,t:0,color:color,grav:GRAV*0.85});}
+}
+function sandParticles(x,y,n){
+  for(var i=0;i<n;i++){var a=-Math.PI/2+(Math.random()-.5)*2.2,s=70+Math.random()*170;
+    particles.push({x:x,y:y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,r:2+Math.random()*4,life:.6+Math.random()*.6,t:0,color:Math.random()<.5?'#e3b96a':'#c9973f',grav:GRAV});}
+}
+function confetti(){
+  var cols=['#ff8fab','#ffb020','#4dabf7','#7ac74f','#b197fc'];
+  for(var i=0;i<130;i++)particles.push({x:extremWorld?view.vx0+Math.random()*(view.vx1-view.vx0):Math.random()*W,y:-20-Math.random()*220,vx:(Math.random()-.5)*60,vy:60+Math.random()*90,r:3+Math.random()*4,life:2.6,t:0,color:cols[i%cols.length],grav:60,rect:true});
+}
+function addFloater(x,y,text,color,size){floaters.push({x:x+(Math.random()-.5)*56,y:y+(Math.random()-.5)*30,text:text,color:color,size:size||24,t:0});}
+
+/* ---------- Feuerwerk (nur Silvester-Nacht) ---------- */
+var FW_COLORS=['#ffd93b','#ff8fab','#4dabf7','#7ac74f','#b197fc','#ff9f43','#63e6be','#ffffff'];
+function fireworkBurst(x,y,count,speed,ring){
+  var baseColor=FW_COLORS[Math.floor(Math.random()*FW_COLORS.length)];
+  for(var i=0;i<count;i++){
+    var a=ring?(i/count)*Math.PI*2+Math.random()*0.06:Math.random()*Math.PI*2;
+    var sp=speed*(ring?0.92+Math.random()*0.16:0.25+Math.pow(Math.random(),0.6)*0.95);
+    fireworks.push({
+      x:x,y:y,px:x,py:y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-24,
+      r:1.8+Math.random()*2.2,life:0.9+Math.random()*0.9,t:0,
+      color:Math.random()<0.72?baseColor:FW_COLORS[Math.floor(Math.random()*FW_COLORS.length)]
+    });
+  }
+  /* Weißes Glitzern, das länger hängt */
+  for(var j=0;j<Math.round(count*0.22);j++){
+    var a2=Math.random()*Math.PI*2, sp2=speed*(0.15+Math.random()*0.55);
+    fireworks.push({x:x,y:y,px:x,py:y,vx:Math.cos(a2)*sp2,vy:Math.sin(a2)*sp2-16,
+      r:1.3+Math.random()*1.4,life:1.5+Math.random()*0.9,t:0,color:'#fff6d8'});
+  }
+  if(fireworks.length>460)fireworks.splice(0,fireworks.length-460);
+}
+/* Durch ein Leucht-Tor spritzen zündet Feuerwerk – ×20 am größten */
+function launchFirework(x,y,mult,sound){
+  var n=mult>=20?130:(mult>=5?76:(mult>=2?46:38));
+  var speed=mult>=20?268:(mult>=5?214:(mult>=2?172:150));
+  if(reducedMotion)n=Math.round(n*0.4);
+  fireworkBurst(x,y,n,speed,mult>=20);
+  if(mult>=20)fireworkBurst(x+(Math.random()-.5)*130,y-46-Math.random()*40,Math.round(n*0.55),speed*0.72,false);
+  if(sound!==false){
+    noiseBurst(0.4,mult>=20?0.20:0.13,520);
+    tone(180,60,0.32,'sine',0.10);
+    noiseBurst(0.5,0.05,3200,0.16);   /* Knistern danach */
+    if(mult>=20)noiseBurst(0.45,0.14,620,0.22);
+  }
+}
+function updateFireworks(dt){
+  if(nightMode&&!reducedMotion){
+    fwTimer-=dt;
+    if(fwTimer<=0){   /* ab und zu ein fernes Feuerwerk über dem Meer */
+      fwTimer=4.5+Math.random()*4.5;
+      launchFirework(view.vx0+(view.vx1-view.vx0)*(0.14+Math.random()*0.72),
+        view.vy0+64+Math.random()*130,1,false);
+    }
+  }
+  for(var i=fireworks.length-1;i>=0;i--){
+    var q=fireworks[i]; q.t+=dt;
+    if(q.t>=q.life){fireworks.splice(i,1);continue;}
+    q.px=q.x; q.py=q.y;
+    var drag=Math.max(0,1-1.15*dt);
+    q.vx*=drag; q.vy=q.vy*drag+62*dt;
+    q.x+=q.vx*dt; q.y+=q.vy*dt;
+  }
+}
+function drawFireworks(){
+  if(!fireworks.length)return;
+  ctx.save();
+  ctx.globalCompositeOperation='lighter';
+  ctx.lineCap='round';
+  fireworks.forEach(function(q){
+    var a=Math.max(0,1-q.t/q.life);
+    var twinkle=q.color==='#fff6d8'?(0.45+0.55*Math.abs(Math.sin(timeMs/90+q.x))):1;
+    ctx.globalAlpha=a*twinkle;
+    ctx.strokeStyle=q.color; ctx.lineWidth=q.r;
+    ctx.beginPath();ctx.moveTo(q.px-q.vx*0.035,q.py-q.vy*0.035);ctx.lineTo(q.x,q.y);ctx.stroke();
+    ctx.fillStyle='#ffffff';circle(q.x,q.y,q.r*0.55);ctx.fill();
+  });
+  ctx.restore();
+  ctx.globalAlpha=1;
+}
+/* Schalter: 🌙 in der Kopfzeile + Knopf im Startfenster, bleibt beim Neustart an */
+function setNight(on,announce){
+  nightMode=!!on;
+  document.body.classList.toggle('night',nightMode);
+  var btn=document.getElementById('nightBtn');
+  if(btn){btn.textContent=nightMode?'🎆':'🌙';btn.setAttribute('aria-pressed',nightMode?'true':'false');}
+  var tgl=document.getElementById('nightToggleBtn');
+  if(tgl){
+    tgl.textContent=nightMode?'🎆 Silvester-Nacht: An':'🌙 Silvester-Nacht: Aus';
+    tgl.classList.toggle('sel',nightMode);
+    tgl.setAttribute('aria-pressed',nightMode?'true':'false');
+  }
+  if(!nightMode)fireworks=[];
+  if(announce!==false){
+    if(nightMode){
+      launchFirework(view.vx0+(view.vx1-view.vx0)*0.5,view.vy0+118,5);
+      say('🎆 Silvester-Nacht');
+    }else say('☀️ Tag');
+  }
+}
+
+/* ---------- Eingabe ---------- */
+var angleEl=document.getElementById('angle'), powerEl=document.getElementById('power');
+function syncAimUI(){
+  angle=+angleEl.value; power=+powerEl.value;
+  document.getElementById('angleOut').textContent=angle+'°';
+  document.getElementById('powerOut').textContent=power;
+}
+angleEl.addEventListener('input',syncAimUI);
+powerEl.addEventListener('input',syncAimUI);
+function lockControls(lock){
+  document.body.classList.toggle('locked',lock);
+  document.getElementById('fireBtn').disabled=lock;
+  document.getElementById('driveL').disabled=lock;
+  document.getElementById('driveR').disabled=lock;
+  angleEl.disabled=lock; powerEl.disabled=lock;
+  updatePowerRow(); updateShieldBtn();
+}
+function tryFire(){
+  if(phase!=='aim')return; audio();
+  phase='flying'; lastShooterSide=turnSide; lockControls(true); updateHUD();
+  aims[turnSide]={angle:angle,power:power};
+  fire(activeCastle(),angle,power,armed,turnSide===0);
+  if(armed){inventory[armed]--; }
+  armed=null; updatePowerRow();
+}
+/* Spritzen löst schon beim Antippen aus – langes Drücken markiert nichts
+   und der Klick beim Loslassen schießt nicht ein zweites Mal. */
+var fireBtnEl=document.getElementById('fireBtn'), fireClickSuppress=false;
+fireBtnEl.addEventListener('pointerdown',function(e){
+  e.preventDefault(); fireClickSuppress=true; tryFire();
+});
+function clearFireSuppress(){
+  if(fireClickSuppress)setTimeout(function(){fireClickSuppress=false;},400);
+}
+window.addEventListener('pointerup',clearFireSuppress);
+window.addEventListener('pointercancel',clearFireSuppress);
+fireBtnEl.addEventListener('click',function(){
+  if(fireClickSuppress){fireClickSuppress=false;return;}
+  tryFire();   /* Tastatur (Leertaste/Enter) */
+});
+/* Schild-Knopf: löst beim Antippen aus, langes Drücken markiert nichts */
+var shieldBtnEl=document.getElementById('shieldBtn'), shieldClickSuppress=false;
+function tryShield(){
+  audio();
+  var c=activeCastle();
+  if(phase==='aim'&&activateShield(c,turnSide))return;  /* geht jedes Mal bei 100 % */
+  if(c.shield)say('Schild schon aktiv 🛡️');
+  else if(c.shieldCharge<100)say('Schild lädt · noch '+shieldSecondsLeft(c)+' s 🛡️');
+  else say('Schild bereit 🛡️');
+  updateShieldBtn();
+}
+shieldBtnEl.addEventListener('pointerdown',function(e){
+  e.preventDefault(); shieldClickSuppress=true; tryShield();
+});
+function clearShieldSuppress(){
+  if(shieldClickSuppress)setTimeout(function(){shieldClickSuppress=false;},400);
+}
+window.addEventListener('pointerup',clearShieldSuppress);
+window.addEventListener('pointercancel',clearShieldSuppress);
+shieldBtnEl.addEventListener('click',function(){
+  if(shieldClickSuppress){shieldClickSuppress=false;return;}
+  tryShield();   /* Tastatur */
+});
+function bindDrive(id,dir){
+  var el=document.getElementById(id);
+  function on(e){e.preventDefault();audio();if(phase==='aim')driveDir=dir;}
+  function off(){if(driveDir===dir)driveDir=0;}
+  el.addEventListener('pointerdown',on);
+  el.addEventListener('pointerup',off); el.addEventListener('pointerleave',off); el.addEventListener('pointercancel',off);
+}
+bindDrive('driveL',-1); bindDrive('driveR',1);
+/* Zielen durch Ziehen auf dem Spielfeld */
+var dragAim=false, pointers={}, pinch=null;
+function toWorld(e){
+  var r=cv.getBoundingClientRect();
+  return {x:(e.clientX-r.left-view.ox)/view.scale, y:(e.clientY-r.top-view.oy)/view.scale};
+}
+stage.addEventListener('pointerdown',function(e){
+  e.preventDefault(); audio();
+  if(e.target!==cv)return;
+  pointers[e.pointerId]={x:e.clientX,y:e.clientY};
+  var ids=Object.keys(pointers);
+  if(ids.length===2&&extremWorld){
+    dragAim=false;
+    var a=pointers[ids[0]],b=pointers[ids[1]];
+    pinch={dist:Math.hypot(a.x-b.x,a.y-b.y),zoom:camZoom,camX:camX,midX:(a.x+b.x)/2};
+    return;
+  }
+  if(phase!=='aim')return;
+  dragAim=true; aimFromPointer(e);
+});
+window.addEventListener('pointermove',function(e){
+  if(pointers[e.pointerId])pointers[e.pointerId]={x:e.clientX,y:e.clientY};
+  var ids=Object.keys(pointers);
+  if(pinch&&extremWorld&&ids.length>=2){
+    var a=pointers[ids[0]],b=pointers[ids[1]];
+    var dist=Math.hypot(a.x-b.x,a.y-b.y), midX=(a.x+b.x)/2;
+    camZoom=Math.max(0.45,Math.min(1.8,pinch.zoom*dist/Math.max(20,pinch.dist)));
+    camX=pinch.camX-(midX-pinch.midX)/view.scale;
+    camManual=true; resize(); updateMinimap(true);
+    return;
+  }
+  if(dragAim)aimFromPointer(e);
+});
+function endPointer(e){
+  delete pointers[e.pointerId];
+  if(Object.keys(pointers).length<2)pinch=null;
+  dragAim=false;
+}
+window.addEventListener('pointerup',endPointer);
+window.addEventListener('pointercancel',endPointer);
+stage.addEventListener('wheel',function(e){
+  if(!extremWorld)return;
+  e.preventDefault();
+  camZoom=Math.max(0.45,Math.min(1.8,camZoom*(e.deltaY<0?1.12:0.89)));
+  resize(); updateMinimap(true);
+},{passive:false});
+/* Mini-Karte antippen/ziehen = Ansicht dorthin schieben */
+var mapDrag=false;
+function mapJump(e){
+  var r=document.getElementById('minimap').getBoundingClientRect();
+  var f=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width));
+  camX=camTarget=f*W; camManual=true; impactCastleHit=false; applyCamera(); updateMinimap(true);
+}
+var minimapEl=document.getElementById('minimap');
+minimapEl.addEventListener('pointerdown',function(e){e.preventDefault();e.stopPropagation();mapDrag=true;mapJump(e);});
+minimapEl.addEventListener('pointermove',function(e){if(mapDrag){e.preventDefault();mapJump(e);}});
+minimapEl.addEventListener('pointerup',function(){mapDrag=false;});
+minimapEl.addEventListener('pointercancel',function(){mapDrag=false;});
+function zoomBy(f){
+  camZoom=Math.max(0.45,Math.min(1.8,camZoom*f));
+  resize(); updateMinimap(true); audio(); sfx.pop();
+}
+document.getElementById('zoomIn').addEventListener('click',function(){zoomBy(1.28);});
+document.getElementById('zoomOut').addEventListener('click',function(){zoomBy(0.78);});
+document.getElementById('camHome').addEventListener('click',function(){
+  var ac=isDuo()?activeCastle():player;
+  camManual=false;impactCastleHit=false;camTarget=castleX(ac)+ac.dir*viewBaseW*0.23;audio();sfx.pop();});
+document.getElementById('camEnemy').addEventListener('click',function(){
+  var oc=isDuo()?(turnSide===0?enemy:player):enemy;
+  camManual=false;impactCastleHit=false;camTarget=castleX(oc)+oc.dir*viewBaseW*0.23;audio();sfx.pop();});
+function aimFromPointer(e){
+  var p=toWorld(e), ac=activeCastle(), g=castleGeom(ac);
+  var dx=(p.x-g.launch.x)*ac.dir, dy=g.launch.y-p.y;
+  if(dx<12)dx=12;
+  var a=Math.atan2(dy,dx)*180/Math.PI;
+  angleEl.value=Math.max(15,Math.min(80,Math.round(a)));
+  powerEl.value=Math.max(20,Math.min(100,Math.round(Math.hypot(dx,dy)/4.6)));
+  syncAimUI();
+}
+window.addEventListener('keydown',function(e){
+  keys[e.key]=true;
+  if(e.key===' '){e.preventDefault();document.getElementById('fireBtn').click();}
+  if(phase==='aim'){
+    if(e.key==='ArrowUp'){angleEl.value=Math.min(80,+angleEl.value+1);syncAimUI();}
+    if(e.key==='ArrowDown'){angleEl.value=Math.max(15,+angleEl.value-1);syncAimUI();}
+    if(e.key==='ArrowRight'&&e.shiftKey){powerEl.value=Math.min(100,+powerEl.value+1);syncAimUI();}
+    if(e.key==='ArrowLeft'&&e.shiftKey){powerEl.value=Math.max(20,+powerEl.value-1);syncAimUI();}
+  }
+});
+window.addEventListener('keyup',function(e){keys[e.key]=false;});
+
+/* Power-up-Buttons */
+function updatePowerRow(){
+  var row=document.getElementById('powerRow'); row.innerHTML='';
+  Object.keys(PU).forEach(function(k){
+    var b=document.createElement('button');
+    b.className='puBtn'+(armed===k?' armed':'');
+    b.innerHTML=PU[k].icon+'<span class="puName"> '+PU[k].short+'</span><span class="cnt">'+inventory[k]+'</span>';
+    b.setAttribute('aria-label',PU[k].name+', '+inventory[k]+' Stück');
+    b.disabled=inventory[k]<=0||phase!=='aim';
+    b.title=PU[k].name;
+    b.addEventListener('click',function(){usePU(k);});
+    row.appendChild(b);
+  });
+}
+function usePU(k){
+  if(phase!=='aim'||inventory[k]<=0)return; audio();
+  var ac=activeCastle();
+  if(k==='bucket'){
+    inventory[k]--; ac.hp=Math.min(100,ac.hp+24); ac.holes.splice(0,10);
+    ac.dmgL*=0.4;ac.dmgR*=0.4;ac.dmgC*=0.4;
+    ac.tilt=Math.max(-0.07,Math.min(0.07,(ac.dmgR-ac.dmgL)*0.0009));
+    sandParticles(castleX(ac),castleGeom(ac).topY+60,26);
+    say((isDuo()?sideName(turnSide)+': ':'')+'Burg repariert 🪣'); sfx.pling(3);
+  }else if(k==='umbrella'){
+    if(ac.shield){say('Schild schon aktiv 🛡️');return;}
+    if(ac.shieldCharge>=100){say('Schild schon voll geladen 🛡️');return;}
+    inventory[k]--; ac.shieldCharge=100;
+    addFloater(castleX(ac),castleGeom(ac).topY-54,'🛡️ Schild voll geladen!','#0b6e8c',25);
+    say('Schild voll geladen ⛱️');
+    sfx.pling(3); updateShieldBtn();
+  }else if(k==='windstop'){
+    inventory[k]--; windStopped=true;
+    sayStatus(); sfx.pop(); updateHUD();
+  }else{
+    armed=(armed===k?null:k);
+    say((isDuo()?sideName(turnSide)+': ':'')+(armed?PU[k].name+' bereit 💦':'Wasserpistole bereit 💦'));
+    sfx.pop();
+  }
+  updateHUD(); updatePowerRow();
+}
+
+/* HUD */
+function heartsHTML(hp){
+  var full=Math.ceil(hp/20), s='';
+  for(var i=0;i<5;i++)s+='<span class="'+(i<full?'':'off')+'">❤️</span>';
+  return s;
+}
+function updateHUD(){
+  if(!player)return;
+  document.getElementById('heartsP').innerHTML=heartsHTML(player.hp);
+  document.getElementById('heartsE').innerHTML=heartsHTML(enemy.hp);
+  var narrow=window.innerWidth<560;
+  document.getElementById('whoP').textContent=isDuo()?(narrow?'🔵 1':'🔵 Spieler 1'):(narrow?'Du':'🏰 Du');
+  document.getElementById('whoE').textContent=isDuo()?(narrow?'2 🔴':'Spieler 2 🔴'):(narrow?'CPU':'Computer 🏰');
+  var activeSide=isDuo()?turnSide:((phase==='ai'||(phase==='flying'&&lastShooterSide===1))?1:0);
+  var showTurn=phase!=='over'&&phase!=='start';
+  document.getElementById('sideP').classList.toggle('turn',showTurn&&activeSide===0);
+  document.getElementById('sideE').classList.toggle('turn',showTurn&&activeSide===1);
+  document.getElementById('scorePill').textContent=isDuo()
+    ?'🔵 '+scores[0]+' · '+scores[1]+' 🔴':'⭐ '+score;
+  document.getElementById('recordPill').style.display=isDuo()?'none':'';
+  document.getElementById('round').textContent=round;
+  var windLabel=window.innerWidth<700?'🍃':'🍃 Wind: ';
+  var windPill=document.getElementById('windPill');
+  windPill.textContent=windLabel+windText();
+  windPill.classList.toggle('strong',diff>=2&&Math.abs(windStopped?0:wind)>=3);
+  document.getElementById('fuelFill').style.width=Math.max(0,Math.min(100,fuel/maxFuel()*100))+'%';
+  document.getElementById('fuelLabel').textContent=isDuo()
+    ?'🚗 '+sideName(turnSide)+' fährt'+(diff>=3?' ⛽ knapp!':'')
+    :(diff>=3?'🚗 Fahren ⛽ sehr knapp!':(diff===2?'🚗 Fahren ⛽ knapp':'🚗 Burg fahren'));
+  var fireLabel=isDuo()
+    ?'💦 SPRITZEN!<br><span class="fireWho">'+(turnSide===0?'🔵 ':'🔴 ')+sideName(turnSide)+'</span>'
+    :'💦<br>SPRITZEN!';
+  var fb=document.getElementById('fireBtn');
+  if(fb.dataset.label!==fireLabel){fb.dataset.label=fireLabel;fb.innerHTML=fireLabel;}
+  updateShieldBtn();
+}
+document.getElementById('nightBtn').addEventListener('click',function(){
+  audio(); setNight(!nightMode);
+});
+document.getElementById('nightToggleBtn').addEventListener('click',function(){
+  audio(); setNight(!nightMode);
+});
+document.getElementById('soundBtn').addEventListener('click',function(){
+  muted=!muted; this.textContent=muted?'🔇':'🔊'; if(!muted){audio();sfx.pop();}
+});
+document.getElementById('restartBtn').addEventListener('click',function(){
+  audio(); document.getElementById('overlay').hidden=true; newGame();
+});
+var DIFF_INFO=[
+  '😊 Leicht: schwacher Wind, große Tore, volle Flugbahn-Vorschau, viel Sprit.',
+  '🙂 Mittel: das normale Spiel – Düne, Tore ×2/×5/×20, Tunnel waschen.',
+  '😎 Schwer: starker Wind wechselt jeden Zug, höhere oder zwei Dünen, kleinere Tore (×20 hoch oben), nur kurze Vorschau, knapper Sprit, schlauer Computer.',
+  '🤯 Extrem: Burgen weit auseinander – Gegner anfangs nicht sichtbar! Kamera folgt dem Wasserstrahl, Mini-Karte + Pfeil zeigen den Weg, 2 Finger schieben/zoomen. Dazu Sturm jeden Zug, Hügel und Tore unterwegs, winzige Tore (×20 ganz oben), fast keine Vorschau, sehr knapper Sprit, schlauer Computer.'
+];
+var diffSel=document.getElementById('diffSel');
+var DIFF_NAMES=['😊 Leicht','🙂 Mittel','😎 Schwer','🤯 Extrem'];
+/* Schwierigkeit wählen = sofort umschalten: neues Spiel in der gewählten
+   Stufe, nicht erst ab nächster Runde / nächstem Spiel. */
+function startWithDiff(){
+  syncDiffBtns(); setMenu(false);
+  document.getElementById('overlay').hidden=true;
+  newGame();
+  addFloater(extremWorld?camX:W/2,view.vy0+118,DIFF_NAMES[diff]+'!',diff>=3?'#c73e1d':'#0b6e8c',34);
+  sfx.pling(3);
+}
+diffSel.addEventListener('change',function(){
+  diff=+diffSel.value;audio();startWithDiff();
+});
+function syncDiffBtns(){
+  document.querySelectorAll('.diffBtn').forEach(function(b){b.classList.toggle('sel',+b.dataset.diff===diff);});
+  diffSel.value=String(diff);
+  var info=document.getElementById('diffInfo');
+  if(info)info.textContent=isDuo()
+    ?DIFF_INFO[diff].replace(/, schlauer Computer/g,'').replace('Gegner anfangs nicht sichtbar','andere Burg anfangs nicht sichtbar')+' 👥 Abwechselnd an einem Gerät.'
+    :DIFF_INFO[diff];
+}
+var modeSel=document.getElementById('modeSel');
+function syncModeBtns(){
+  document.querySelectorAll('.modeBtn').forEach(function(b){b.classList.toggle('sel',b.dataset.mode===mode);});
+  modeSel.value=mode;
+  syncDiffBtns();
+}
+document.querySelectorAll('.modeBtn').forEach(function(b){
+  b.addEventListener('click',function(){mode=b.dataset.mode;syncModeBtns();audio();sfx.pop();});
+});
+modeSel.addEventListener('change',function(){
+  mode=modeSel.value;syncModeBtns();audio();
+  document.getElementById('overlay').hidden=true;
+  newGame();
+});
+document.querySelectorAll('.diffBtn').forEach(function(b){
+  b.addEventListener('click',function(){diff=+b.dataset.diff;audio();startWithDiff();});
+});
+document.getElementById('startBtn').addEventListener('click',function(){
+  audio(); document.getElementById('overlay').hidden=true; newGame(); sfx.pling(3);
+});
+
+/* ---------- Tunnel durch die Düne waschen ---------- */
+var tunnelMsgAt=0;
+function tunnelSay(text){
+  if(timeMs-tunnelMsgAt<1400)return;
+  tunnelMsgAt=timeMs; say(text);
+}
+function tunnelRadius(p){
+  var base=p.type==='giant'?50:(p.type==='bubble'?27:35);
+  return base*(0.72+0.28*(p.powerScale||1));
+}
+function startBurrow(p){
+  var speed=Math.hypot(p.vx,p.vy);
+  var factor=p.type==='giant'?1.4:(p.type==='bubble'?0.45:1);
+  p.burrowing=true; p.burrowTravel=0; p.carveAt=0;
+  p.burrowLeft=Math.max(55,Math.min(205,speed*0.30))*factor*(0.62+0.38*(p.powerScale||1))*Math.min(1.35,W/960);
+  p.entrySide=p.x<dune.cxFrac*W?-1:1;
+  var damp=Math.min(0.62,385/Math.max(1,speed));
+  p.vx*=damp; p.vy*=damp;
+  addTunnelHole(p.x,p.y,tunnelRadius(p));
+  sfx.splash(p.type==='giant');
+  sandParticles(p.x,p.y,p.type==='giant'?34:22);
+  splashParticles(p.x,p.y,16,'#4db8e8',170);
+  shake=Math.max(shake,3.5);
+  tunnelSay((isDuo()?sideName(p.byPlayer?0:1)+': ':(!p.byPlayer?'Computer: ':''))
+    +'Tunnel wird länger 💦⛰️');
+}
+/* Ein Schritt im Sand: weiter graben, durchbrechen oder stecken bleiben.
+   Gibt true zurück, wenn der Tropfen verbraucht ist. */
+function burrowStep(p,sdt){
+  var drag=Math.max(0,1-1.25*sdt);
+  p.vx*=drag; p.vy=p.vy*drag+GRAV*0.10*sdt;
+  var mx=p.vx*sdt, my=p.vy*sdt;
+  p.x+=mx; p.y+=my;
+  p.burrowTravel+=Math.hypot(mx,my);
+  if(p.burrowTravel-p.carveAt>15){
+    p.carveAt=p.burrowTravel;
+    addTunnelHole(p.x,p.y,tunnelRadius(p));
+    if(Math.random()<0.55)sandParticles(p.x,p.y,3);
+  }
+  var gy=groundY(p.x);
+  if(p.burrowTravel>28&&p.y<gy-10){
+    /* Durchbruch: auf der anderen Seite wieder raus */
+    p.burrowing=false; p.vx*=0.92; p.vy*=0.92;
+    addTunnelHole(p.x,gy+8,tunnelRadius(p)*0.9);
+    splashParticles(p.x,p.y,24,'#4db8e8',210);
+    sandParticles(p.x,p.y,18);
+    var crossed=(p.x-dune.cxFrac*W)*p.entrySide>0;
+    if(crossed){
+      sfx.pling(3);
+      addFloater(p.x,p.y-36,'Durchbruch! 🎉','#0b6e8c',30);
+      if(isDuo()||p.byPlayer){addScore(p.byPlayer?0:1,10);updateHUD();}
+      tunnelSay((isDuo()?sideName(p.byPlayer?0:1)+': ':(!p.byPlayer?'Computer: ':''))
+        +'Durchbruch! 🎉💦');
+    }
+    return false;
+  }
+  if(p.burrowTravel>=p.burrowLeft||p.y>GROUND-16){
+    noteImpact(p.x,null);
+    addTunnelHole(p.x,Math.min(p.y,GROUND-18),tunnelRadius(p)*1.08);
+    sfx.splash(false);
+    sandParticles(p.x,p.y,20);
+    splashParticles(p.x,p.y,14,'#8a5a24',120);
+    tunnelSay((isDuo()?sideName(p.byPlayer?0:1)+': ':(!p.byPlayer?'Computer: ':''))
+      +'Tunnel tiefer 💦');
+    return true;
+  }
+  return false;
+}
+
+/* ---------- Kamera & Mini-Karte (Extrem) ---------- */
+function updateCamera(dt){
+  if(!extremWorld)return;
+  var target=null, lead=null;
+  for(var i=0;i<projectiles.length;i++){
+    var p=projectiles[i];
+    if(p.delay>0)continue;
+    if(!lead||(p.byPlayer?p.x>lead.x:p.x<lead.x))lead=p;
+  }
+  if(impactCastleHit&&impactFocusX!=null){
+    target=impactFocusX;   /* Burg getroffen: Kamera bleibt stehen */
+  }else if(lead){
+    /* Dem Wasserstrahl bis zum Einschlag folgen – aber nie zurückschwenken:
+       Schlägt der vorderste Tropfen ein, bleibt das Ziel an seiner
+       weitesten Stelle stehen, statt zu den Tropfen dahinter zu springen.
+       So bleibt die Burg im Bild, bis alle Tropfen eingeschlagen sind. */
+    var raw=lead.x+lead.vx*0.22;
+    /* Nicht weit über die Zielburg hinausrasen: Sie bleibt im Bild, auch
+       wenn der Tropfen drüber wegfliegt. */
+    var tc=lead.byPlayer?enemy:player;
+    var cap=castleX(tc)+followDir*viewBaseW*0.28;
+    if(followDir*(raw-cap)>0)raw=cap;
+    if(followExtremeX==null||followDir*(raw-followExtremeX)>0)followExtremeX=raw;
+    target=followExtremeX;
+  }
+  else if(!camManual&&camTarget!=null)target=camTarget;
+  if(target!=null){
+    camX+=(target-camX)*Math.min(1,dt*(lead?6.5:4.2));
+    if(Math.abs(target-camX)<1.5)camX=target;
+    if(lead){
+      /* Nachlauf begrenzen: führender Tropfen bleibt sicher im Bild */
+      var maxLag=(view.vx1-view.vx0)*0.30;
+      if(followDir*(target-camX)>maxLag)camX=target-followDir*maxLag;
+    }
+  }
+  applyCamera();
+  if(timeMs-lastMapAt>90)updateMinimap();
+}
+function updateMinimap(force){
+  if(!extremWorld||!player)return;
+  lastMapAt=timeMs;
+  function setLeft(id,frac){var el=document.getElementById(id);if(el)el.style.left=(frac*100)+'%';}
+  var mv=document.getElementById('mmView');
+  if(mv){mv.style.left=(view.vx0/W*100)+'%';mv.style.width=((view.vx1-view.vx0)/W*100)+'%';}
+  setLeft('mmPlayer',player.frac); setLeft('mmEnemy',enemy.frac);
+  var peaks=dune.peaks||[dune];
+  for(var i=0;i<2;i++){
+    var hill=document.getElementById('mmHill'+i);
+    if(hill){hill.style.display=peaks[i]?'block':'none';
+      if(peaks[i])hill.style.left=(peaks[i].cxFrac*100)+'%';}
+  }
+  for(var gi=0;gi<3;gi++){
+    var gm=document.getElementById('mmGate'+gi);
+    if(gm&&gates[gi]){gm.style.left=(gates[gi].x/W*100)+'%';
+      gm.style.top=Math.max(12,Math.min(88,(gates[gi].y+90)/5.6))+'%';}
+  }
+  /* Pfeil: Richtung + Entfernung zur Burg außerhalb des Bildes */
+  var arrow=document.getElementById('enemyArrow');
+  if(!arrow)return;
+  var distM=Math.round(Math.abs(castleX(enemy)-castleX(player))/10);
+  var eX=(castleX(enemy)-view.vx0)*view.scale, pX=(castleX(player)-view.vx0)*view.scale;
+  var show=null;
+  var eLabel=isDuo()?'🔴 Spieler 2':'🏰 Gegner', pLabel=isDuo()?'🔵 Spieler 1':'🏰 Du';
+  if(eX>view.w+10)show={side:'right',text:eLabel+' '+distM+'m →'};
+  else if(eX<-10)show={side:'left',text:'← '+eLabel+' '+distM+'m'};
+  else if(pX<-10)show={side:'left',text:'← '+pLabel+' '+distM+'m'};
+  else if(pX>view.w+10)show={side:'right',text:pLabel+' '+distM+'m →'};
+  if(show){
+    arrow.textContent=show.text;
+    arrow.style.left=show.side==='left'?'8px':'auto';
+    arrow.style.right=show.side==='right'?'8px':'auto';
+    var mm=document.getElementById('minimap');
+    arrow.style.top=show.side==='left'&&mm?(mm.offsetTop+mm.offsetHeight+6)+'px':'';
+    arrow.classList.add('show');
+  }else arrow.classList.remove('show');
+}
+
+/* ---------- Update ---------- */
+var lastT=performance.now(), volleyEndAt=0;
+function update(dt){
+  timeMs+=dt*1000;
+  /* Fahren (Spieler) */
+  var kd=(keys['ArrowLeft']||keys['a']||keys['A']?-1:0)+(keys['ArrowRight']||keys['d']||keys['D']?1:0);
+  var dir=driveDir||kd;
+  if(phase==='aim'&&dir!==0&&fuel>0){
+    var ac=activeCastle();
+    var step=dir*95*(W/960)*dt;
+    var nf=ac.frac+step/W;
+    if(turnSide===0){
+      var maxFrac=Math.min(0.34,dune.cxFrac-dune.halfFrac-0.015);
+      nf=dir>0?Math.min(Math.max(ac.frac,maxFrac),nf):Math.max(0.085,nf);
+    }else{
+      var minFrac=Math.max(0.66,dune.cxFrac+dune.halfFrac+0.015);
+      nf=dir<0?Math.max(Math.min(ac.frac,minFrac),nf):Math.min(0.915,nf);
+    }
+    var moved=(nf-ac.frac)*W;
+    if(moved!==0&&fuel>0){
+      var perFuel=(diff>=3?0.9:(diff===2?1.0:1.15))*(W/960);   /* Schwer/Extrem: Sprit schneller leer */
+      var use=Math.min(fuel,Math.abs(moved)/perFuel);
+      ac.frac+=Math.sign(moved)*use*perFuel/W;
+      ac.wheel+=moved/16; fuel-=use;
+      if(Math.random()<dt*7)sfx.drive();
+      if(Math.random()<dt*10)sandParticles(castleX(ac)-dir*40,groundY(castleX(ac))-4,2);
+      updateHUD();
+    }
+  }
+  updateGulls(dt);
+  updateFireworks(dt);
+  /* Schutzschild lädt langsam wieder auf: 0 -> 100 % in ca. 40 Sekunden,
+     für beide Burgen gleich schnell, auch während der Gegner dran ist. */
+  [player,enemy].forEach(function(c){
+    if(!c.shield&&c.shieldCharge<100){
+      c.shieldCharge=Math.min(100,c.shieldCharge+dt*100/SHIELD_RECHARGE_SEC);
+      if(c.shieldCharge>=100){
+        addFloater(castleX(c),castleGeom(c).topY-54,
+          (!isDuo()&&c===enemy)?'🛡️ Gegner-Schild bereit!':'🛡️ Schild bereit!',
+          c===enemy?'#c73e1d':'#0b6e8c',24);
+        if(c===activeCastle()&&phase==='aim')sfx.pop();
+        updateShieldBtn();
+      }
+    }
+  });
+  if(timeMs-shieldUiAt>200){shieldUiAt=timeMs;updateShieldBtn();
+    if(statusToast&&toastEl.textContent===statusToast)sayStatus();}
+  /* Computer fährt */
+  if(phase==='ai'&&aiPlan&&aiPlan.stage==='drive'){
+    var d=aiPlan.targetFrac-enemy.frac;
+    var mvMax=dt*(extremWorld?53/W:0.055);
+    var mv=Math.max(-mvMax,Math.min(mvMax,d));
+    enemy.frac+=mv; enemy.wheel+=mv*W/16;
+  }
+  /* Kiste fällt */
+  if(crate&&!crate.landed){
+    crate.y+=crate.vy*dt; crate.sway+=dt*2.2;
+    var cx=crate.frac*W+Math.sin(crate.sway)*10;
+    if(crate.y>=groundY(cx)-20){crate.y=groundY(cx)-20;crate.landed=true;sandParticles(cx,crate.y+16,8);}
+  }
+  /* Projektile */
+  var stillFlying=false;
+  for(var i=projectiles.length-1;i>=0;i--){
+    var p=projectiles[i];
+    if(p.delay>0){p.delay-=dt;stillFlying=true;continue;}
+    stillFlying=true;
+    var steps=3, dead=false;
+    for(var s=0;s<steps&&!dead;s++){
+      var sdt=dt/steps;
+      if(p.burrowing){ if(burrowStep(p,sdt))dead=true; continue; }
+      p.vx+=windAccel()*sdt;
+      p.vy+=(p.type==='bubble'?GRAV*0.55:GRAV)*sdt;
+      if(p.type==='bubble'){p.wob+=sdt*7;p.x+=Math.sin(p.wob)*22*sdt;}
+      p.x+=p.vx*sdt; p.y+=p.vy*sdt;
+      /* Tropfen-Spur des Wasserstrahls */
+      p.trail-=sdt;
+      if(p.trail<=0&&p.type!=='bubble'){
+        p.trail=0.016;
+        particles.push({x:p.x+(Math.random()-.5)*7,y:p.y+(Math.random()-.5)*7,
+          vx:p.vx*0.12+(Math.random()-.5)*30,vy:p.vy*0.12,r:2+Math.random()*3.6,
+          life:.34,t:0,color:Math.random()<.4?'#bdeaff':'#4db8e8',grav:GRAV*0.7});
+      }
+      /* Durch ein Vervielfacher-Tor geflogen? */
+      for(var gi=0;gi<gates.length;gi++){
+        var gt=gates[gi];
+        if(!(p.gatesUsed&&p.gatesUsed[gt.id])&&Math.hypot(p.x-gt.x,p.y-gateY(gt))<gt.r*0.94){
+          multiplyThroughGate(p,gt);
+        }
+      }
+      /* Möwe nass gespritzt? Tropfen fliegt weiter, Möwe lacht und flattert davon */
+      for(var gui=0;gui<gulls.length;gui++){
+        var gu=gulls[gui];
+        if(!gu.wet&&Math.hypot(p.x-gu.x,p.y-gu.y)<32+p.r)hitGull(p,gu);
+      }
+      /* Kiste getroffen? */
+      if(crate){
+        var ccx=crate.frac*W+(crate.landed?0:Math.sin(crate.sway)*10);
+        if(Math.hypot(p.x-ccx,p.y-crate.y)<30+p.r){
+          noteImpact(p.x,null);
+          splashParticles(p.x,p.y,20,'#ffd43b',180);
+          collectCrate(p.byPlayer); dead=true; break;
+        }
+      }
+      var target=p.byPlayer?enemy:player;
+      /* Schutzschild-Kuppel: Tropfen prallen an der Blase ab */
+      if(target.shield){
+        var tg=castleGeom(target);
+        var ndx=(p.x-castleX(target))/114, ndy=(p.y-(tg.baseY-82))/138;
+        if(ndx*ndx+ndy*ndy<1&&p.y<tg.baseY+6){
+          sfx.splash(false); markShieldHit(p,target); dead=true; break;
+        }
+      }
+      var hit=hitTest(target,p.x,p.y);
+      if(hit){resolveHit(p,hit,target);dead=true;break;}
+      if(solidAt(p.x,p.y)){
+        var gy2=groundY(p.x);
+        var inDuneSpan=Math.abs(p.x-dune.cxFrac*W)<W*dune.halfFrac*1.04;
+        var speed2=Math.hypot(p.vx,p.vy);
+        var burrowOk=duneHeightAt(p.x)>45||
+          (inDuneSpan&&p.y>gy2-6&&dune.holes.length&&(!extremWorld||duneHeightAt(p.x)>25));
+        if(burrowOk&&speed2>165){
+          /* Treffer in der Düne: Wasser wäscht sich als Tunnel weiter,
+             statt nur zu platschen. Auch die Tunnelwand wird so erweitert. */
+          if(p.y<gy2)p.y=gy2;
+          startBurrow(p);
+          continue;
+        }
+        p.y=Math.min(p.y,gy2+16);
+        if(nearCastle(target,p.x,p.y,p.type==='giant'?56:30))resolveSplashNear(p,target);
+        else{
+          noteImpact(p.x,null);
+          sfx.splash(false); splashParticles(p.x,p.y,20,'#4db8e8',190); sandParticles(p.x,p.y,8);
+          if(onDune(p.x)){
+            addTunnelHole(p.x,p.y,tunnelRadius(p)*0.85);
+            say((isDuo()?sideName(p.byPlayer?0:1)+': ':(!p.byPlayer?'Computer: ':''))
+              +'In die Düne ⛰️💦');
+          }
+          else if(isDuo())say(sideName(p.byPlayer?0:1)+': Platsch in den Sand 🏖️');
+          else if(p.byPlayer)say('Platsch in den Sand 🏖️');
+          else say('Computer: daneben 🏖️');
+        }
+        dead=true;break;
+      }
+      if(p.x<-140||p.x>W+140||p.y>GROUND+140){
+        noteImpact(Math.max(0,Math.min(W,p.x)),null); dead=true;
+      }
+    }
+    if(dead)projectiles.splice(i,1);
+  }
+  updateCamera(dt);
+  if(phase==='flying'&&projectiles.length===0){
+    if(!volleyEndAt)volleyEndAt=Math.max(timeMs+650,lastImpactAt+1000);
+    else if(timeMs>=volleyEndAt){volleyEndAt=0;endVolley();}
+  } else volleyEndAt=0;
+  /* Partikel & Texte */
+  for(var j=particles.length-1;j>=0;j--){var q=particles[j];q.t+=dt;
+    if(q.t>=q.life){particles.splice(j,1);continue;}
+    q.vy+=(q.grav||0)*dt;q.x+=q.vx*dt;q.y+=q.vy*dt;}
+  for(var k=floaters.length-1;k>=0;k--){floaters[k].t+=dt;floaters[k].y-=34*dt;
+    if(floaters[k].t>1.7)floaters.splice(k,1);}
+  shake=Math.max(0,shake-dt*22);
+}
+
+/* ---------- Zeichnen ---------- */
+function rr(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+function circle(x,y,r){ctx.beginPath();ctx.arc(x,y,r,0,6.2832);}
+function drawScene(){
+  ctx.setTransform(view.dpr,0,0,view.dpr,0,0);
+  var sky=ctx.createLinearGradient(0,0,0,view.h);
+  if(nightMode){sky.addColorStop(0,'#070d33');sky.addColorStop(.5,'#16205c');sky.addColorStop(.82,'#33265f');sky.addColorStop(1,'#5a3d5e');}
+  else{sky.addColorStop(0,'#79c7ec');sky.addColorStop(.55,'#c9ecfa');sky.addColorStop(1,'#fdf3d0');}
+  ctx.fillStyle=sky;ctx.fillRect(0,0,view.w,view.h);
+  var shx=(Math.random()-.5)*shake, shy=(Math.random()-.5)*shake;
+  ctx.translate(view.ox+shx,view.oy+shy);ctx.scale(view.scale,view.scale);
+  drawBackground();
+  drawGulls();
+  if(diff>=2)drawWindStreaks();
+  drawGround();
+  if(crate)drawCrate();
+  drawGates();
+  if(nightMode)drawFireworks();
+  if(phase==='aim')drawPreview();
+  drawCastle(player); drawCastle(enemy);
+  drawProjectiles();
+  drawParticles();
+  drawFloaters();
+}
+function drawBackground(){
+  var x0=view.vx0,x1=view.vx1,y0=view.vy0;
+  var sx=x0+90,sy=y0+86;
+  if(nightMode){
+    /* Sterne, die funkeln (feste Positionen, kein Flackern durch Zufall) */
+    for(var si=0;si<110;si++){
+      var stx=x0+((si*0.618034)%1)*(x1-x0);
+      var sty=y0+14+((si*0.754878)%1)*330;
+      var tw=0.35+0.65*Math.abs(Math.sin(timeMs/750+si*1.7));
+      ctx.globalAlpha=tw;
+      ctx.fillStyle=si%7===0?'#ffe9a8':'#ffffff';
+      circle(stx,sty,si%9===0?2.6:1.5);ctx.fill();
+      if(si%9===0){   /* großer Stern mit Strahlen */
+        ctx.strokeStyle='rgba(255,246,216,.8)';ctx.lineWidth=1.6;ctx.lineCap='round';
+        ctx.beginPath();
+        ctx.moveTo(stx-8,sty);ctx.lineTo(stx+8,sty);
+        ctx.moveTo(stx,sty-8);ctx.lineTo(stx,sty+8);
+        ctx.stroke();
+      }
+    }
+    ctx.globalAlpha=1;
+    /* Mondsichel mit Schlaf-Gesicht statt Sonne */
+    ctx.fillStyle='rgba(247,234,208,.10)';circle(sx,sy,58);ctx.fill();
+    ctx.fillStyle='rgba(247,234,208,.06)';circle(sx,sy,76);ctx.fill();
+    ctx.fillStyle='#f7ead0';
+    ctx.beginPath();
+    ctx.arc(sx,sy,40,0,6.2832);
+    ctx.arc(sx+17,sy-9,34,0,6.2832,true);
+    ctx.fill('evenodd');
+    ctx.fillStyle='rgba(214,190,140,.55)';
+    circle(sx-24,sy+16,5);ctx.fill();circle(sx-14,sy-24,4);ctx.fill();
+    ctx.strokeStyle='#8a6a1f';ctx.lineWidth=3.2;ctx.lineCap='round';
+    ctx.beginPath();ctx.arc(sx-22,sy-6,5,Math.PI*0.12,Math.PI*0.88);ctx.stroke();   /* geschlossenes Auge */
+    ctx.beginPath();ctx.arc(sx-17,sy+7,7,0.3,Math.PI-0.6);ctx.stroke();             /* Lächeln */
+    ctx.fillStyle='rgba(255,150,170,.5)';circle(sx-27,sy+5,4.4);ctx.fill();
+  }else{
+    /* Sonne */
+    ctx.fillStyle='rgba(255,224,102,.45)';circle(sx,sy,58);ctx.fill();
+    ctx.fillStyle='#ffd93b';circle(sx,sy,40);ctx.fill();
+    ctx.fillStyle='#8a6a1f';circle(sx-13,sy-5,4);ctx.fill();circle(sx+13,sy-5,4);ctx.fill();
+    ctx.strokeStyle='#8a6a1f';ctx.lineWidth=3.4;ctx.beginPath();ctx.arc(sx,sy+4,16,0.25,Math.PI-0.25);ctx.stroke();
+  }
+  /* Wolken (nachts dunkle Silhouetten) */
+  ctx.fillStyle=nightMode?'rgba(38,48,110,.72)':'rgba(255,255,255,.92)';
+  var clouds=[[0.24,64,1],[0.55,42,0.75],[0.82,80,1.1],[0.4,130,0.6]];
+  clouds.forEach(function(c,i){
+    var cx=x0+(x1-x0)*c[0]+Math.sin(timeMs/6000+i*2)*14, cy=y0+c[1]+40, s=c[2];
+    circle(cx,cy,26*s);ctx.fill();circle(cx+30*s,cy+5*s,20*s);ctx.fill();circle(cx-30*s,cy+6*s,19*s);ctx.fill();
+    rr(cx-42*s,cy,86*s,20*s,10*s);ctx.fill();
+  });
+  /* Drachen (Möwen zeichnet drawGulls) */
+  var kx=x0+(x1-x0)*0.5+Math.sin(timeMs/1400)*26, ky=y0+190+Math.cos(timeMs/1100)*12;
+  if(nightMode){ctx.fillStyle='rgba(255,180,90,.28)';circle(kx,ky+2,34);ctx.fill();}   /* Drachen leuchtet wie eine Laterne */
+  ctx.fillStyle=nightMode?'#ff7d9c':'#ff8fab';ctx.beginPath();ctx.moveTo(kx,ky-24);ctx.lineTo(kx+17,ky);ctx.lineTo(kx,ky+30);ctx.lineTo(kx-17,ky);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#ffd43b';ctx.beginPath();ctx.moveTo(kx,ky-24);ctx.lineTo(kx+17,ky);ctx.lineTo(kx,ky);ctx.closePath();ctx.fill();
+  ctx.strokeStyle=nightMode?'rgba(200,215,255,.45)':'rgba(23,58,77,.4)';ctx.lineWidth=1.8;ctx.beginPath();ctx.moveTo(kx,ky+30);
+  ctx.quadraticCurveTo(kx-16,ky+58,kx+4,ky+86);ctx.stroke();
+  /* Meer hinter dem Strand */
+  var seaY=GROUND-96;
+  var sea=ctx.createLinearGradient(0,seaY,0,GROUND+10);
+  if(nightMode){sea.addColorStop(0,'#0d2a5e');sea.addColorStop(1,'#1c4a7a');}
+  else{sea.addColorStop(0,'#2fa8c9');sea.addColorStop(1,'#7fd4e8');}
+  ctx.fillStyle=sea;ctx.fillRect(x0,seaY,x1-x0,GROUND+14-seaY);
+  if(nightMode){
+    /* Mondlicht glitzert auf dem Wasser */
+    for(var mi=0;mi<46;mi++){
+      var mxx=x0+((mi*0.618034)%1)*(x1-x0);
+      var myy=seaY+8+((mi*0.754878)%1)*88;
+      ctx.globalAlpha=0.25+0.6*Math.abs(Math.sin(timeMs/620+mi*2.3));
+      ctx.fillStyle=mi%5===0?'#ffe9a8':'#bfe6ff';
+      rr(mxx,myy,7+(mi%4)*3,2.4,1.2);ctx.fill();
+    }
+    ctx.globalAlpha=1;
+  }
+  ctx.strokeStyle=nightMode?'rgba(170,220,255,.5)':'rgba(255,255,255,.75)';ctx.lineWidth=3;
+  for(var r2=0;r2<3;r2++){
+    ctx.beginPath();
+    for(var x=x0;x<=x1;x+=26){
+      var yy=seaY+14+r2*26+Math.sin(x/46+timeMs/480+r2)*3.4;
+      if(x===x0)ctx.moveTo(x,yy);else ctx.lineTo(x,yy);
+    }
+    ctx.stroke();
+  }
+  /* Segelboot */
+  var bx2=x0+(x1-x0)*0.5+Math.sin(timeMs/2600)*30, by2=seaY+22+Math.sin(timeMs/700)*2.5;
+  ctx.fillStyle=nightMode?'#dbe6ff':'#fff';ctx.beginPath();ctx.moveTo(bx2,by2-44);ctx.lineTo(bx2,by2);ctx.lineTo(bx2+26,by2);ctx.closePath();ctx.fill();
+  ctx.fillStyle=nightMode?'#f3c9d8':'#ffe3ec';ctx.beginPath();ctx.moveTo(bx2-4,by2-34);ctx.lineTo(bx2-4,by2);ctx.lineTo(bx2-22,by2);ctx.closePath();ctx.fill();
+  ctx.fillStyle=nightMode?'#8a3320':'#c73e1d';rr(bx2-26,by2,56,11,5);ctx.fill();
+  if(nightMode){   /* Laterne am Mast */
+    ctx.fillStyle='rgba(255,205,90,.35)';circle(bx2,by2-46,13);ctx.fill();
+    ctx.fillStyle='#ffd93b';circle(bx2,by2-46,5);ctx.fill();
+    ctx.fillStyle='#fff6d8';circle(bx2-1.4,by2-47.4,1.8);ctx.fill();
+  }
+}
+function drawWindStreaks(){
+  var w=windStopped?0:wind;
+  if(!w)return;
+  var x0=view.vx0,x1=view.vx1,span=x1-x0,dir=w>0?1:-1;
+  ctx.strokeStyle='rgba(255,255,255,.5)';ctx.lineWidth=3.2;ctx.lineCap='round';
+  for(var i=0;i<15;i++){
+    var raw=(i*197.3+timeMs*0.055*w)%span; if(raw<0)raw+=span;
+    var sx=x0+raw, sy=view.vy0+36+((i*61)%270), len=24+Math.abs(w)*8;
+    ctx.beginPath();ctx.moveTo(sx,sy);
+    ctx.quadraticCurveTo(sx+dir*len*0.5,sy-5,sx+dir*len,sy);
+    ctx.stroke();
+  }
+}
+function drawGround(){
+  var x0=view.vx0-40,x1=view.vx1+40;
+  var footL=(dune.cxFrac-dune.halfFrac)*W, footR=(dune.cxFrac+dune.halfFrac)*W;
+  var cxW=dune.cxFrac*W;
+  function silhouette(){
+    var path=new Path2D();
+    path.moveTo(x0,view.vy1+40);
+    for(var x=x0;x<=x1;x+=12)path.lineTo(x,groundY(x));
+    path.lineTo(x1,view.vy1+40);path.closePath();
+    return path;
+  }
+  var sil=silhouette();
+  /* Dunkles, nasses Tunnel-Inneres unter dem Sand: Wo Wasser einen Tunnel
+     gewaschen hat, sieht man hinein statt auf Sand. */
+  var dark=ctx.createLinearGradient(0,GROUND-dune.peak,0,GROUND+40);
+  if(nightMode){dark.addColorStop(0,'#5e4020');dark.addColorStop(1,'#38240f');}
+  else{dark.addColorStop(0,'#96662e');dark.addColorStop(1,'#5f3c1a');}
+  ctx.fillStyle=dark;ctx.fill(sil);
+  /* Sand nur dort zeichnen, wo kein Tunnel-Loch ist (evenodd-Clip) */
+  ctx.save();
+  var clip=silhouette();
+  dune.holes.forEach(function(h){addCraterPath(clip,h.x,h.y,h.r,h.seed);});
+  ctx.clip(clip,'evenodd');
+  var g=ctx.createLinearGradient(0,GROUND-dune.peak*0.6,0,view.vy1);
+  if(nightMode){g.addColorStop(0,'#c9a86a');g.addColorStop(.4,'#b8935a');g.addColorStop(1,'#96733f');}
+  else{g.addColorStop(0,'#f9e3ae');g.addColorStop(.4,'#f2d492');g.addColorStop(1,'#e8bd72');}
+  ctx.fillStyle=g;ctx.fill(sil);
+  ctx.strokeStyle=nightMode?'#e8cf9a':'#dfae57';ctx.lineWidth=4;ctx.beginPath();
+  for(var x2=x0;x2<=x1;x2+=12){var y=groundY(x2);if(x2===x0)ctx.moveTo(x2,y);else ctx.lineTo(x2,y);}
+  ctx.stroke();
+  /* Düne: Schattenseite, Höhenlinien und Gras pro Gipfel,
+     damit das Tal zwischen zwei Hügeln flach bleibt */
+  (dune.peaks||[dune]).forEach(function(pk){
+    var pFootL=(pk.cxFrac-pk.halfFrac)*W, pFootR=(pk.cxFrac+pk.halfFrac)*W;
+    ctx.beginPath();ctx.moveTo(pFootL,GROUND+30);
+    for(var x3=pFootL;x3<=pFootR;x3+=10)ctx.lineTo(x3,groundY(x3));
+    ctx.lineTo(pFootR,GROUND+30);ctx.closePath();
+    var dg=ctx.createLinearGradient(pFootL,0,pFootR,0);
+    if(nightMode){dg.addColorStop(0,'rgba(210,225,255,.20)');dg.addColorStop(.5,'rgba(120,90,50,.10)');dg.addColorStop(1,'rgba(70,48,20,.45)');}
+    else{dg.addColorStop(0,'rgba(255,240,200,.32)');dg.addColorStop(.5,'rgba(222,170,84,.10)');dg.addColorStop(1,'rgba(176,124,44,.40)');}
+    ctx.fillStyle=dg;ctx.fill();
+    ctx.strokeStyle=nightMode?'rgba(90,62,28,.5)':'rgba(176,124,44,.35)';ctx.lineWidth=3;ctx.lineCap='round';
+    [0.30,0.52,0.72,0.88].forEach(function(f){
+      ctx.beginPath();
+      for(var x4=pFootL;x4<=pFootR;x4+=10){
+        var yy=GROUND-(GROUND-groundY(x4))*f+10;
+        if(x4===pFootL)ctx.moveTo(x4,yy);else ctx.lineTo(x4,yy);
+      }
+      ctx.stroke();
+    });
+    ctx.strokeStyle=nightMode?'rgba(230,238,255,.75)':'rgba(255,246,214,.85)';ctx.lineWidth=4.5;
+    var pcx=pk.cxFrac*W, phalf=pk.halfFrac*W*0.48;
+    ctx.beginPath();
+    for(var x5=pcx-phalf;x5<=pcx+phalf;x5+=8){
+      var y5=groundY(x5)+2;
+      if(x5===pcx-phalf)ctx.moveTo(x5,y5);else ctx.lineTo(x5,y5);
+    }
+    ctx.stroke();
+    ctx.strokeStyle=nightMode?'#2f7a5e':'#5da85f';ctx.lineWidth=3;ctx.lineCap='round';
+    var tufts=extremWorld?26:38;
+    for(var i=0;i<tufts;i++){
+      var gx=pk.cxFrac*W+(i/(tufts-1)*2-1)*pk.halfFrac*W*0.96+Math.sin(i*7.3+pk.cxFrac*40)*8, gy=groundY(gx);
+      if(gy>GROUND-18||inTunnel(gx,gy+6))continue;
+      for(var b=-1;b<=1;b++){ctx.beginPath();ctx.moveTo(gx,gy+2);
+        ctx.quadraticCurveTo(gx+b*6,gy-13,gx+b*11+wind*2.2,gy-22);ctx.stroke();}
+    }
+  });
+  /* Muscheln, Seestern, Eimer auf dem flachen Sand */
+  drawShell(W*0.07,GROUND+26,13,'#ffb3c7');
+  drawShell(W*0.93,GROUND+30,11,'#ffd6a5');
+  drawShell(Math.max(W*0.05,footL-42),GROUND+40,10,'#cdb4f6');
+  drawStarfish(Math.min(W*0.95,footR+44),GROUND+48,13);
+  var ex=W*0.055,ey=GROUND+8;
+  ctx.fillStyle='#ff6b6b';ctx.beginPath();ctx.moveTo(ex-15,ey-24);ctx.lineTo(ex+15,ey-24);ctx.lineTo(ex+11,ey);ctx.lineTo(ex-11,ey);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='#c73e1d';ctx.lineWidth=3;ctx.beginPath();ctx.arc(ex,ey-24,14,Math.PI,0);ctx.stroke();
+  /* Vordergrund-Strand bis zur Unterkante: Muscheln, Seesterne, Kiesel und
+     Fußspuren im Sand, damit unter der Steuerung kein leerer Streifen bleibt
+     (Querformat). Positionen fest im Spielfeld verankert. */
+  var fgTop=GROUND+36, fgBot=view.vy1+24;
+  if(fgBot>fgTop+20){
+    for(var gx=Math.floor(x0/92)*92;gx<x1;gx+=92){
+      for(var row=0;row<3;row++){
+        var h1=Math.abs(Math.sin(gx*0.37+row*2.13));
+        var h2=Math.abs(Math.cos(gx*0.21+row*1.37));
+        var fx2=gx+16+h1*58;
+        var fy2=fgTop+row*((fgBot-fgTop)/3)+h2*Math.max(14,(fgBot-fgTop)/3-16);
+        if(fy2>view.vy1-6||inTunnel(fx2,fy2))continue;
+        var kind=Math.abs(Math.round(gx/92)+row)%4;
+        if(kind===0)drawShell(fx2,fy2,8+h1*5,['#ffb3c7','#ffd6a5','#cdb4f6'][row]);
+        else if(kind===1)drawStarfish(fx2,fy2,9+h2*5);
+        else if(kind===2){
+          ctx.fillStyle=nightMode?'rgba(90,70,50,.8)':'rgba(150,140,130,.75)';
+          ctx.beginPath();ctx.ellipse(fx2,fy2,9+h1*6,5+h2*3,h1*0.8,0,6.2832);ctx.fill();
+          ctx.fillStyle='rgba(255,255,255,.35)';
+          ctx.beginPath();ctx.ellipse(fx2-3,fy2-2,4,2,h1*0.8,0,6.2832);ctx.fill();
+        }else{
+          ctx.fillStyle=nightMode?'rgba(70,48,20,.45)':'rgba(176,124,44,.30)';
+          for(var fp=0;fp<3;fp++){
+            ctx.save();ctx.translate(fx2+fp*17,fy2+(fp%2?7:-5));ctx.rotate(0.5);
+            ctx.beginPath();ctx.ellipse(0,0,5.5,9,0,0,6.2832);ctx.fill();ctx.restore();
+          }
+        }
+      }
+    }
+  }
+  ctx.restore();
+  /* Tunnel-Ränder: nasser Sand um jedes gewaschene Loch */
+  if(dune.holes.length){
+    ctx.save();ctx.clip(sil);
+    dune.holes.forEach(function(h){
+      var rim=new Path2D();addCraterPath(rim,h.x,h.y,h.r,h.seed);
+      ctx.strokeStyle='rgba(110,70,28,.75)';ctx.lineWidth=7;ctx.stroke(rim);
+      ctx.strokeStyle='rgba(255,240,200,.55)';ctx.lineWidth=2.4;ctx.stroke(rim);
+    });
+    ctx.restore();
+  }
+}
+function drawShell(x,y,r,color){
+  ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(x,y);
+  ctx.arc(x,y,r,Math.PI,0);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='rgba(140,90,40,.5)';ctx.lineWidth=2;
+  for(var a=-2;a<=2;a++){ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+Math.sin(a*.5)*r,y-Math.cos(a*.5)*r);ctx.stroke();}
+}
+function drawStarfish(x,y,r){
+  ctx.fillStyle='#ff9f43';ctx.beginPath();
+  for(var i=0;i<10;i++){var a=-Math.PI/2+i*Math.PI/5, rad=i%2?r*.48:r;
+    var px=x+Math.cos(a)*rad,py=y+Math.sin(a)*rad;
+    if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);}
+  ctx.closePath();ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,.7)';circle(x,y,2.6);ctx.fill();
+}
+function drawPreview(){
+  aimGateIds={};
+  var shooter=activeCastle();
+  var g=castleGeom(shooter);
+  /* Schwer: nur der Anfang der Flugbahn, Extrem: nur ein kurzes Stück */
+  var previewT=diff>=3?0.34:(diff===2?0.58:2.4);
+  var variants=armed==='double'?[angle+4.5,angle-4.5]:[angle];
+  variants.forEach(function(a,vi){
+    var v=launchVelocity(shooter,a,power);
+    var x=g.launch.x,y=g.launch.y,vx=v.vx,vy=v.vy,dt=0.055;
+    for(var t=0;t<previewT;t+=dt){
+      vx+=windAccel()*dt; vy+=(armed==='bubbles'?GRAV*0.55:GRAV)*dt;
+      x+=vx*dt; y+=vy*dt;
+      if(solidAt(x,y))break;
+      if(Math.round(t/dt)%2===0){
+        var fade=diff>=2?Math.max(0.10,0.8*(1-t/previewT)):(vi?0.35:0.75);
+        ctx.fillStyle=nightMode?'rgba(127,212,247,'+(vi?fade*0.5:Math.min(1,fade+0.18))+')'
+                               :'rgba(18,136,173,'+(vi?fade*0.45:fade)+')';
+        circle(x,y,vi?3.4:4.6);ctx.fill();
+        ctx.fillStyle='rgba(255,255,255,.85)';circle(x-1.4,y-1.4,1.5);ctx.fill();
+      }
+    }
+  });
+  /* Vorschau: Trifft der Bogen ein Tor, zeigt ein Fächer die vervielfachten Tropfen */
+  var v2=launchVelocity(shooter,angle,power);
+  var px=g.launch.x,py=g.launch.y,pvx=v2.vx,pvy=v2.vy,pdt=0.03,gateHit=null,hitState=null;
+  for(var t2=0;t2<(diff>=2?previewT:3)&&!gateHit;t2+=pdt){
+    pvx+=windAccel()*pdt; pvy+=(armed==='bubbles'?GRAV*0.55:GRAV)*pdt;
+    px+=pvx*pdt; py+=pvy*pdt;
+    if(solidAt(px,py))break;
+    for(var gi2=0;gi2<gates.length;gi2++){
+      var gt2=gates[gi2];
+      if(Math.hypot(px-gt2.x,py-gateY(gt2))<gt2.r*0.94){
+        gateHit=gt2;hitState={x:px,y:py,vx:pvx,vy:pvy};aimGateIds[gt2.id]=true;break;
+      }
+    }
+  }
+  if(gateHit&&hitState&&diff<2){   /* kein Tropfen-Fächer in Schwer/Extrem */
+    var lines=gateHit.mult===2?2:(gateHit.mult===5?5:7);
+    var spread2=(gateHit.mult===2?7:(gateHit.mult===5?17:27))*Math.PI/180;
+    var sp2=Math.hypot(hitState.vx,hitState.vy), ba2=Math.atan2(hitState.vy,hitState.vx);
+    for(var li=0;li<lines;li++){
+      var off2=lines===1?0:-spread2/2+spread2*li/(lines-1);
+      var fx=hitState.x,fy=hitState.y,fvx=Math.cos(ba2+off2)*sp2,fvy=Math.sin(ba2+off2)*sp2;
+      for(var ft=0;ft<2.2;ft+=0.055){
+        fvx+=windAccel()*0.055; fvy+=GRAV*0.055; fx+=fvx*0.055; fy+=fvy*0.055;
+        if(solidAt(fx,fy))break;
+        if(Math.round(ft/0.055)%2===0){
+          ctx.fillStyle='rgba(240,100,35,.55)';circle(fx,fy,3.6);ctx.fill();
+        }
+      }
+    }
+  }
+}
+function drawGates(){
+  gates.forEach(function(g){
+    var y=gateY(g), flash=timeMs<g.flashUntil;
+    var rr2=g.r*(flash?1.18:1)+Math.sin(timeMs/420+g.phase)*1.6;
+    var aimed=phase==='aim'&&aimGateIds[g.id];
+    if(aimed||flash){
+      ctx.fillStyle=flash?'rgba(255,217,59,.45)':(nightMode?'rgba(255,233,168,.30)':'rgba(255,255,255,.38)');
+      circle(g.x,y,rr2+13+Math.sin(timeMs/160)*3);ctx.fill();
+    }
+    if(nightMode){
+      /* Leucht-Tor: großer Schein hinter dem Ring */
+      var glow=ctx.createRadialGradient(g.x,y,rr2*0.4,g.x,y,rr2+30);
+      glow.addColorStop(0,'rgba(255,240,190,.34)');glow.addColorStop(1,'rgba(255,240,190,0)');
+      ctx.fillStyle=glow;circle(g.x,y,rr2+30);ctx.fill();
+    }
+    /* Ring (nachts mit Leucht-Schatten) */
+    ctx.save();
+    if(nightMode){ctx.shadowColor=g.color;ctx.shadowBlur=24;}
+    ctx.strokeStyle=g.color;ctx.lineWidth=12;circle(g.x,y,rr2);ctx.stroke();
+    if(nightMode){ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=12;circle(g.x,y,rr2);ctx.stroke();}
+    ctx.restore();
+    ctx.strokeStyle='rgba(255,255,255,.9)';ctx.lineWidth=3.4;circle(g.x,y,rr2-6.5);ctx.stroke();
+    ctx.strokeStyle='rgba(255,255,255,.55)';ctx.lineWidth=3;circle(g.x,y,rr2+6);ctx.stroke();
+    if(nightMode){
+      /* Bunte Lämpchen rund um den Ring, blinken abwechselnd */
+      var bulbCols=['#ffd93b','#ff8fab','#63e6be','#4dabf7','#ff9f43'];
+      for(var bi=0;bi<12;bi++){
+        var ba=bi*Math.PI/6+g.phase;
+        var bx=g.x+Math.cos(ba)*(rr2+1), by=y+Math.sin(ba)*(rr2+1);
+        var on=Math.sin(timeMs/260+bi*1.9+g.phase*3)>-0.25;
+        ctx.globalAlpha=on?1:0.35;
+        ctx.fillStyle=bulbCols[bi%bulbCols.length];
+        if(on){ctx.save();ctx.shadowColor=bulbCols[bi%bulbCols.length];ctx.shadowBlur=12;
+          circle(bx,by,3.6);ctx.fill();ctx.restore();}
+        else{circle(bx,by,3.2);ctx.fill();}
+        ctx.fillStyle='rgba(255,255,255,.9)';circle(bx-1,by-1,1.2);ctx.fill();
+      }
+      ctx.globalAlpha=1;
+    }
+    /* Funkeln rund um den Ring */
+    ctx.fillStyle='#fff3bf';
+    for(var i=0;i<6;i++){
+      var a=timeMs/700+g.phase+i*Math.PI/3;
+      circle(g.x+Math.cos(a)*(rr2+9),y+Math.sin(a)*(rr2+9),2.6);ctx.fill();
+    }
+    /* Beschriftung in der Mitte */
+    var centerR=rr2*(g.r<20?0.74:0.60);
+    ctx.fillStyle=nightMode?'rgba(18,24,72,.94)':'rgba(255,251,238,.92)';circle(g.x,y,centerR);ctx.fill();
+    ctx.strokeStyle=nightMode?g.color:g.dark;ctx.lineWidth=2.6;circle(g.x,y,centerR);ctx.stroke();
+    ctx.fillStyle=nightMode?(g.mult>=20?'#ffd93b':'#ffffff'):g.dark;
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.font='900 '+Math.round(rr2*(g.r<20?0.56:0.62))+'px "Baloo 2",system-ui,sans-serif';
+    ctx.fillText('×'+g.mult,g.x,y-(g.r>=35?7:2));
+    if(g.r>=35){
+      ctx.fillStyle=nightMode?'#cfe8ff':g.dark;
+      ctx.font='800 10.5px "Baloo 2",system-ui,sans-serif';
+      ctx.fillText('Tropfen',g.x,y+rr2*0.34);
+    }
+  });
+}
+function drawCrate(){
+  var cx=crate.frac*W+(crate.landed?0:Math.sin(crate.sway)*10), cy=crate.y;
+  if(!crate.landed){
+    ctx.fillStyle='#ff8fab';ctx.beginPath();ctx.arc(cx,cy-40,34,Math.PI,0);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#ffd43b';ctx.beginPath();ctx.arc(cx,cy-40,34,Math.PI*1.28,Math.PI*1.72);ctx.lineTo(cx,cy-40);ctx.closePath();ctx.fill();
+    ctx.strokeStyle='rgba(23,58,77,.6)';ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(cx-32,cy-40);ctx.lineTo(cx-15,cy-16);ctx.moveTo(cx+32,cy-40);ctx.lineTo(cx+15,cy-16);ctx.stroke();
+  }
+  ctx.fillStyle='#c98d4b';rr(cx-21,cy-20,42,40,6);ctx.fill();
+  ctx.strokeStyle='#8a5a24';ctx.lineWidth=3.4;rr(cx-21,cy-20,42,40,6);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(cx-21,cy-20);ctx.lineTo(cx+21,cy+20);ctx.moveTo(cx+21,cy-20);ctx.lineTo(cx-21,cy+20);ctx.stroke();
+  ctx.font='21px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText(PU[crate.type].icon,cx,cy+1);
+  /* Schild über der Kiste */
+  ctx.fillStyle='rgba(255,251,238,.95)';rr(cx-34,cy-72,68,22,11);ctx.fill();
+  ctx.strokeStyle='#f0b429';ctx.lineWidth=2.4;rr(cx-34,cy-72,68,22,11);ctx.stroke();
+  ctx.fillStyle='#8a6a1f';ctx.font='800 13px "Baloo 2",system-ui,sans-serif';
+  ctx.fillText('🎁 Power-up',cx,cy-60);
+}
+function drawWorm(cx,cy,color,wet,seed,dir,holding){
+  var bounce=wet?Math.abs(Math.sin(timeMs/130+seed))*4:Math.sin(timeMs/620+seed)*1.6;
+  cy-=bounce;
+  ctx.fillStyle=color;
+  circle(cx,cy+12,13);ctx.fill();
+  circle(cx,cy,12.5);ctx.fill();
+  circle(cx,cy-13,11.5);ctx.fill();
+  ctx.strokeStyle='rgba(0,0,0,.14)';ctx.lineWidth=2.4;
+  ctx.beginPath();ctx.arc(cx,cy+6,11.5,0.3,Math.PI-0.3);ctx.stroke();
+  ctx.beginPath();ctx.arc(cx,cy-7,10.5,0.3,Math.PI-0.3);ctx.stroke();
+  /* Gesicht */
+  ctx.fillStyle='#173a4d';
+  if(wet){ /* Lach-Augen */
+    ctx.strokeStyle='#173a4d';ctx.lineWidth=2.6;ctx.lineCap='round';
+    ctx.beginPath();ctx.arc(cx-4.6,cy-14,3.2,Math.PI*1.08,Math.PI*1.92);ctx.stroke();
+    ctx.beginPath();ctx.arc(cx+4.6,cy-14,3.2,Math.PI*1.08,Math.PI*1.92);ctx.stroke();
+    ctx.fillStyle='#7a2d1d';ctx.beginPath();ctx.arc(cx,cy-7.5,4.6,0,Math.PI);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#ff8fab';circle(cx,cy-4.6,2.4);ctx.fill();
+  }else{
+    circle(cx-4.6,cy-15,2.5);ctx.fill();circle(cx+4.6,cy-15,2.5);ctx.fill();
+    ctx.fillStyle='#fff';circle(cx-3.8,cy-15.8,0.95);ctx.fill();circle(cx+5.4,cy-15.8,0.95);ctx.fill();
+    ctx.strokeStyle='#173a4d';ctx.lineWidth=2.4;ctx.lineCap='round';
+    ctx.beginPath();ctx.arc(cx,cy-10.5,4.6,0.3,Math.PI-0.3);ctx.stroke();
+  }
+  ctx.fillStyle='rgba(255,120,150,.55)';
+  circle(cx-8.6,cy-9,3.1);ctx.fill();circle(cx+8.6,cy-9,3.1);ctx.fill();
+  if(wet){ctx.fillStyle='#4db8e8';
+    circle(cx-9,cy-22+((timeMs/9+seed*40)%14),2.6);ctx.fill();
+    circle(cx+10,cy-18+((timeMs/11+seed*30)%12),2.2);ctx.fill();}
+  if(holding)drawWaterPistol(cx+dir*13,cy+2,dir);
+}
+function drawWaterPistol(x,y,dir){
+  ctx.save();ctx.translate(x,y);ctx.scale(dir,1);
+  ctx.fillStyle='#ffcf3f';rr(-4,-5,26,10,5);ctx.fill();          /* Tank */
+  ctx.fillStyle='#ff6b6b';rr(16,-3.4,13,6.8,3.4);ctx.fill();      /* Düse */
+  ctx.fillStyle='#4dabf7';rr(0,4,8,13,3);ctx.fill();              /* Griff */
+  ctx.fillStyle='#bdeaff';rr(-1,-3,15,5,2.5);ctx.fill();
+  ctx.restore();
+}
+function badge(x,y,text,gold,r){
+  r=r||13.5;
+  ctx.fillStyle=gold?'#ffd93b':'#fffbee';circle(x,y,r);ctx.fill();
+  ctx.strokeStyle=gold?'#e07b00':'#c9a44a';ctx.lineWidth=2.6;circle(x,y,r);ctx.stroke();
+  ctx.fillStyle=gold?'#8a4b00':'#8a6a1f';
+  ctx.font='900 '+(text.length>2?11.5:13)+'px "Baloo 2",system-ui,sans-serif';
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText(text,x,y+0.5);
+}
+/* Lichterkette: durchhängendes Kabel mit bunten, blinkenden Lämpchen */
+function drawLightSwag(x0,y0,x1,y1,sag,seed){
+  var cols=['#ffd93b','#ff8fab','#63e6be','#4dabf7','#ff9f43','#b197fc'];
+  var cx=(x0+x1)/2, cy=Math.max(y0,y1)+sag*2;
+  ctx.strokeStyle='rgba(40,30,60,.85)';ctx.lineWidth=2.2;ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(x0,y0);ctx.quadraticCurveTo(cx,cy,x1,y1);ctx.stroke();
+  var n=Math.max(5,Math.round(Math.abs(x1-x0)/17));
+  for(var i=0;i<=n;i++){
+    var t=i/n, mt=1-t;
+    var px=mt*mt*x0+2*mt*t*cx+t*t*x1;
+    var py=mt*mt*y0+2*mt*t*cy+t*t*y1;
+    var col=cols[(i+seed)%cols.length];
+    var on=Math.sin(timeMs/300+i*1.7+seed*2.1)>-0.35;
+    ctx.strokeStyle='rgba(40,30,60,.85)';ctx.lineWidth=1.8;
+    ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(px,py+5);ctx.stroke();
+    ctx.globalAlpha=on?1:0.4;
+    ctx.fillStyle=col;
+    if(on){ctx.save();ctx.shadowColor=col;ctx.shadowBlur=13;circle(px,py+9,4.2);ctx.fill();ctx.restore();}
+    else{circle(px,py+9,3.8);ctx.fill();}
+    ctx.fillStyle='rgba(255,255,255,.95)';circle(px-1.3,py+7.6,1.4);ctx.fill();
+    ctx.globalAlpha=1;
+  }
+}
+function drawCastleLights(c,g){
+  var x=g.x, seed=c.dir>0?0:3;
+  /* Von Turm zu Turm über die Burgfront */
+  drawLightSwag(g.towerL.x+8,g.towerL.y+14,x-4,g.towerC.y+12,24,seed);
+  drawLightSwag(x+4,g.towerC.y+12,g.towerR.x+g.towerR.w-8,g.towerR.y+14,24,seed+2);
+  /* Und eine Kette an der Holzplattform */
+  drawLightSwag(x-74,g.baseY+3,x+74,g.baseY+3,15,seed+1);
+}
+function drawCastle(c){
+  var g=castleGeom(c), x=g.x, wet=timeMs<c.wetUntil;
+  ctx.save();
+  ctx.translate(x,g.baseY);ctx.rotate(c.tilt+ (wet?Math.sin(timeMs/90)*0.006:0));ctx.translate(-x,-g.baseY);
+  /* Schatten */
+  ctx.fillStyle='rgba(120,80,20,.25)';
+  ctx.beginPath();ctx.ellipse(x,g.gy+8,86,13,0,0,6.2832);ctx.fill();
+  /* Krater werden echt aus der Burgform geschnitten: Alles ab hier wird
+     nur gezeichnet, wo kein Krater ist (evenodd-Clip). Dahinter sieht man
+     Himmel/Düne – kein Kreis-Overlay. */
+  ctx.save();
+  var clipPath=new Path2D();
+  clipPath.rect(x-128,g.topY-128,256,g.baseY-(g.topY-128)+60);
+  c.holes.forEach(function(h){addCraterPath(clipPath,x+h.dx,g.baseY+h.dy,h.r,h.seed);});
+  ctx.clip(clipPath,'evenodd');
+  /* Holzplattform + Räder */
+  ctx.fillStyle='#a9743a';rr(x-78,g.baseY,156,15,6);ctx.fill();
+  ctx.fillStyle='#8a5a24';rr(x-78,g.baseY+10,156,5,2.5);ctx.fill();
+  [-50,50].forEach(function(off){
+    var wx=x+off,wy=g.baseY+27;
+    ctx.fillStyle='#6b4423';circle(wx,wy,17);ctx.fill();
+    ctx.fillStyle='#c98d4b';circle(wx,wy,13.5);ctx.fill();
+    ctx.strokeStyle='#8a5a24';ctx.lineWidth=3.4;
+    for(var s2=0;s2<4;s2++){var a=c.wheel+s2*Math.PI/2;
+      ctx.beginPath();ctx.moveTo(wx,wy);ctx.lineTo(wx+Math.cos(a)*12.5,wy+Math.sin(a)*12.5);ctx.stroke();}
+    ctx.fillStyle='#5b3a1a';circle(wx,wy,4.4);ctx.fill();
+  });
+  /* Sandkörper */
+  var sand=ctx.createLinearGradient(x-70,0,x+70,0);
+  if(nightMode){sand.addColorStop(0,'#c7a15e');sand.addColorStop(.5,'#dcb878');sand.addColorStop(1,'#b78f4e');}
+  else{sand.addColorStop(0,'#eec27c');sand.addColorStop(.5,'#f7d99b');sand.addColorStop(1,'#e3b96a');}
+  ctx.fillStyle=sand;
+  [g.towerL,g.towerR,g.body,g.towerC].forEach(function(r){rr(r.x,r.y,r.w,r.h,9);ctx.fill();});
+  /* Zinnen */
+  ctx.fillStyle=nightMode?'#d3ac68':'#f2cf8b';
+  [g.towerL,g.towerR,g.towerC].forEach(function(r){
+    for(var i=0;i<3;i++){rr(r.x+3+i*(r.w-8)/2.6,r.y-11,12,14,3);ctx.fill();}
+  });
+  /* Sand-Punkte (Textur) */
+  ctx.fillStyle='rgba(180,130,55,.4)';
+  for(var i2=0;i2<34;i2++){
+    var px=x-60+((i2*47)%122), py=g.topY+26+((i2*61)%Math.max(30,(g.hgt-44)));
+    circle(px,py,2.1);ctx.fill();
+  }
+  /* Risse bei Schaden */
+  if(c.hp<62){
+    ctx.strokeStyle='rgba(140,95,35,.65)';ctx.lineWidth=2.6;ctx.lineCap='round';
+    ctx.beginPath();var cx2=x-34,cy2=g.topY+70;
+    ctx.moveTo(cx2,cy2);ctx.lineTo(cx2+9,cy2+20);ctx.lineTo(cx2+2,cy2+38);ctx.lineTo(cx2+12,cy2+56);ctx.stroke();
+    if(c.hp<34){ctx.beginPath();var cx3=x+38,cy3=g.topY+56;
+      ctx.moveTo(cx3,cy3);ctx.lineTo(cx3-8,cy3+22);ctx.lineTo(cx3+3,cy3+42);ctx.stroke();}
+  }
+  /* (Krater sind per Clip aus der Form geschnitten, Rand kommt am Ende) */
+  /* Tor */
+  ctx.fillStyle='#8a5a24';
+  ctx.beginPath();ctx.moveTo(x-17,g.baseY);ctx.lineTo(x-17,g.baseY-34);
+  ctx.arc(x,g.baseY-34,17,Math.PI,0);ctx.lineTo(x+17,g.baseY);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='rgba(0,0,0,.22)';ctx.lineWidth=2.4;
+  ctx.beginPath();ctx.moveTo(x,g.baseY-50);ctx.lineTo(x,g.baseY);ctx.stroke();
+  /* Fenster mit Würmern (×2) */
+  g.windows.forEach(function(win,i){
+    ctx.fillStyle='#5b4632';
+    ctx.beginPath();ctx.moveTo(win.x,win.y+win.h);ctx.lineTo(win.x,win.y+16);
+    ctx.arc(win.x+win.w/2,win.y+16,win.w/2,Math.PI,0);
+    ctx.lineTo(win.x+win.w,win.y+win.h);ctx.closePath();ctx.fill();
+    ctx.fillStyle=nightMode?'#ffdf8a':'#ffe9b8';
+    ctx.save();
+    if(nightMode){ctx.shadowColor='#ffb020';ctx.shadowBlur=18;}   /* warmes Licht im Fenster */
+    ctx.beginPath();ctx.moveTo(win.x+3.5,win.y+win.h);ctx.lineTo(win.x+3.5,win.y+16);
+    ctx.arc(win.x+win.w/2,win.y+16,win.w/2-3.5,Math.PI,0);
+    ctx.lineTo(win.x+win.w-3.5,win.y+win.h);ctx.closePath();ctx.fill();
+    ctx.restore();
+    var active=((c===activeCastle()&&phase==='aim')||(!isDuo()&&c===enemy&&phase==='ai'))&&i===1;
+    drawWorm(win.x+win.w/2,win.y+win.h-17,c.colors.worm[i],wet,i*2.1,c.dir,active);
+    ctx.strokeStyle='#c9973f';ctx.lineWidth=3;
+    ctx.beginPath();ctx.moveTo(win.x-2,win.y+win.h);ctx.lineTo(win.x+win.w+2,win.y+win.h);ctx.stroke();
+    badge(win.x+win.w-1,win.y+5,'×2');
+  });
+  /* Goldene Muschel (×20) */
+  var sh=g.shell, pulse=1+Math.sin(timeMs/300)*0.06;
+  ctx.save();ctx.translate(sh.x,sh.y);ctx.scale(pulse,pulse);
+  ctx.fillStyle='rgba(255,217,59,.4)';circle(0,0,sh.r+7);ctx.fill();
+  ctx.fillStyle='#ffd93b';circle(0,0,sh.r);ctx.fill();
+  ctx.strokeStyle='#e07b00';ctx.lineWidth=3;circle(0,0,sh.r);ctx.stroke();
+  ctx.strokeStyle='#c77400';ctx.lineWidth=2.4;
+  for(var a2=-2;a2<=2;a2++){ctx.beginPath();ctx.moveTo(0,sh.r*0.72);
+    ctx.lineTo(Math.sin(a2*.52)*sh.r*0.88,-Math.cos(a2*.52)*sh.r*0.88);ctx.stroke();}
+  ctx.fillStyle='#fff3bf';circle(-6,-8,4);ctx.fill();
+  ctx.restore();
+  /* Fahne (×5) */
+  ctx.strokeStyle='#8a5a24';ctx.lineWidth=4.4;ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(x,g.towerC.y+8);ctx.lineTo(x,g.flagPole.y);ctx.stroke();
+  var fl=g.flag, wave=Math.sin(timeMs/180)*(3+Math.abs(windStopped?0:wind)*0.9);
+  ctx.fillStyle=c.colors.flag;
+  ctx.beginPath();
+  var fx0=wind>=0?fl.x:fl.x+fl.w, fx1=wind>=0?fl.x+fl.w:fl.x;
+  ctx.moveTo(fx0,fl.y);ctx.quadraticCurveTo((fx0+fx1)/2,fl.y-4+wave,fx1,fl.y+3+wave);
+  ctx.quadraticCurveTo((fx0+fx1)/2,fl.y+fl.h-6+wave,fx0,fl.y+fl.h);
+  ctx.closePath();ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,.9)';ctx.font='900 14px "Baloo 2",system-ui,sans-serif';
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText('🐛',(fx0+fx1)/2,fl.y+fl.h/2+wave*0.5);
+  /* Multiplikator-Abzeichen direkt an den Trefferflächen */
+  badge((fx0+fx1)/2,fl.y-3,'×5');
+  badge(sh.x+16,sh.y+16,'×20',true,15.5);
+  /* Schutzschild: Blasen-Kuppel + Sonnenschirm darüber */
+  if(c.shield){
+    var domeCy=g.baseY-82, pulse2=1+Math.sin(timeMs/260)*0.012;
+    ctx.save();ctx.translate(x,domeCy);ctx.scale(pulse2,pulse2);
+    ctx.fillStyle='rgba(125,212,247,.20)';
+    ctx.beginPath();ctx.ellipse(0,0,114,138,0,Math.PI,0);
+    ctx.lineTo(114,82);ctx.lineTo(-114,82);ctx.closePath();ctx.fill();
+    ctx.strokeStyle='rgba(18,136,173,.8)';ctx.lineWidth=4;
+    ctx.beginPath();ctx.ellipse(0,0,114,138,0,Math.PI,0);ctx.stroke();
+    ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=5;ctx.lineCap='round';
+    ctx.beginPath();ctx.ellipse(0,0,96,120,0,Math.PI*1.18,Math.PI*1.52);ctx.stroke();
+    ctx.restore();
+    var ux=x,uy=g.topY-56;
+    ctx.strokeStyle='#8a5a24';ctx.lineWidth=4;
+    ctx.beginPath();ctx.moveTo(ux,uy+8);ctx.lineTo(ux+c.dir*16,g.topY+30);ctx.stroke();
+    for(var seg=0;seg<6;seg++){
+      ctx.fillStyle=seg%2?'#fff':'#ff6b6b';
+      ctx.beginPath();ctx.moveTo(ux,uy);
+      ctx.arc(ux,uy,80,Math.PI+seg*Math.PI/6,Math.PI+(seg+1)*Math.PI/6);
+      ctx.closePath();ctx.fill();
+    }
+    ctx.fillStyle='#c73e1d';circle(ux,uy-4,5);ctx.fill();
+  }else if(c.shieldCharge<100){
+    /* Lade-Anzeige über der Burg (auch über der Gegnerburg), solange der
+       Schild auflädt: Balken + Prozent + Restsekunden, ca. 40 s insgesamt. */
+    var bw=104,bx=x-bw/2,by=g.topY-88;
+    ctx.fillStyle='rgba(255,251,238,.94)';rr(bx-4,by-16,bw+8,36,10);ctx.fill();
+    ctx.strokeStyle=c===enemy?'#f06423':'#1288ad';ctx.lineWidth=2.4;rr(bx-4,by-16,bw+8,36,10);ctx.stroke();
+    ctx.fillStyle='#173a4d';ctx.font='900 13.5px "Baloo 2",system-ui,sans-serif';
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText('🛡️ lädt '+Math.floor(c.shieldCharge)+' % · '+shieldSecondsLeft(c)+' s',x,by-6);
+    ctx.fillStyle='#e9dcc0';rr(bx,by+3,bw,11,5.5);ctx.fill();
+    ctx.fillStyle=c===enemy?'#f06423':'#1288ad';
+    if(c.shieldCharge>1){rr(bx,by+3,Math.max(9,bw*c.shieldCharge/100),11,5.5);ctx.fill();}
+  }
+  /* Kraterränder: nur innerhalb der Burgform, sonst Kritzel im Himmel */
+  ctx.save();
+  var sil=new Path2D();
+  [g.towerL,g.towerR,g.body,g.towerC].forEach(function(r){sil.rect(r.x-2,r.y-12,r.w+4,r.h+12);});
+  sil.rect(x-80,g.baseY,160,16);
+  ctx.clip(sil);
+  c.holes.forEach(function(h){
+    var rim=new Path2D();addCraterPath(rim,x+h.dx,g.baseY+h.dy,h.r,h.seed);
+    ctx.strokeStyle='rgba(150,100,38,.85)';ctx.lineWidth=8;ctx.stroke(rim);
+    ctx.strokeStyle='rgba(255,240,200,.75)';ctx.lineWidth=2.6;ctx.stroke(rim);
+  });
+  ctx.restore();
+  ctx.restore();   /* Clip aus */
+  if(nightMode)drawCastleLights(c,g);   /* Lichterketten hängen vor der Burg */
+  ctx.restore();   /* Rotation aus */
+}
+function addCraterPath(path,cx,cy,r,seed){
+  var n=10;
+  for(var i=0;i<=n;i++){
+    var a=i/n*Math.PI*2;
+    var wob=0.76+0.38*Math.abs(Math.sin(seed*1.7+i*2.39));
+    var px=cx+Math.cos(a)*r*wob, py=cy+Math.sin(a)*r*wob*0.92;
+    if(i===0)path.moveTo(px,py);else path.lineTo(px,py);
+  }
+  path.closePath();
+}
+function drawProjectiles(){
+  projectiles.forEach(function(p){
+    if(p.delay>0)return;
+    if(p.type==='bubble'){
+      ctx.fillStyle='rgba(190,235,255,.38)';circle(p.x,p.y,p.r);ctx.fill();
+      ctx.strokeStyle='rgba(120,200,240,.9)';ctx.lineWidth=2.2;circle(p.x,p.y,p.r);ctx.stroke();
+      ctx.fillStyle='rgba(255,255,255,.9)';circle(p.x-p.r*.36,p.y-p.r*.4,p.r*.22);ctx.fill();
+      ctx.fillStyle='rgba(255,180,220,.55)';circle(p.x+p.r*.34,p.y+p.r*.3,p.r*.18);ctx.fill();
+    }else{
+      var a=Math.atan2(p.vy,p.vx);
+      ctx.save();ctx.translate(p.x,p.y);ctx.rotate(a);
+      var r=p.r;
+      ctx.fillStyle='#2fa8e0';
+      ctx.beginPath();ctx.moveTo(r*1.5,0);
+      ctx.quadraticCurveTo(r*0.2,-r,-r*0.9,-r*0.55);
+      ctx.quadraticCurveTo(-r*1.5,0,-r*0.9,r*0.55);
+      ctx.quadraticCurveTo(r*0.2,r,r*1.5,0);ctx.fill();
+      ctx.fillStyle='#7fd4f7';circle(r*0.25,-r*0.28,r*0.52);ctx.fill();
+      ctx.fillStyle='rgba(255,255,255,.92)';circle(r*0.55,-r*0.42,r*0.2);ctx.fill();
+      ctx.restore();
+    }
+  });
+}
+function drawParticles(){
+  particles.forEach(function(q){
+    var a=1-q.t/q.life;ctx.globalAlpha=Math.max(0,a);
+    ctx.fillStyle=q.color;
+    if(q.rect){ctx.save();ctx.translate(q.x,q.y);ctx.rotate(q.t*6+q.x);ctx.fillRect(-q.r,-q.r*0.55,q.r*2,q.r*1.1);ctx.restore();}
+    else{circle(q.x,q.y,q.r);ctx.fill();}
+  });
+  ctx.globalAlpha=1;
+}
+function drawFloaters(){
+  floaters.forEach(function(f){
+    var a=f.t<1.25?1:1-(f.t-1.25)/0.45;
+    ctx.globalAlpha=Math.max(0,a);
+    ctx.font='900 '+f.size+'px "Baloo 2",system-ui,sans-serif';
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.lineWidth=5;ctx.strokeStyle=nightMode?'rgba(13,20,64,.92)':'rgba(255,251,238,.92)';
+    ctx.strokeText(f.text,f.x,f.y);
+    var fcol=f.color;
+    if(nightMode){   /* dunkle Schriftfarben nachts aufhellen */
+      var bright={'#0b6e8c':'#7fd4f7','#c73e1d':'#ff9a7a','#e07b00':'#ffb020','#8a5a00':'#ffd93b'};
+      if(bright[fcol])fcol=bright[fcol];
+    }
+    ctx.fillStyle=fcol;ctx.fillText(f.text,f.x,f.y);
+  });
+  ctx.globalAlpha=1;
+}
+
+/* ---------- Hauptschleife ---------- */
+function frame(now){
+  var dt=Math.min(0.033,(now-lastT)/1000); lastT=now;
+  if(player)update(dt);
+  if(player)drawScene();
+  requestAnimationFrame(frame);
+}
+/* Startzustand für die Szene hinter dem Startfenster */
+player=makeCastle(0.155,1,{flag:'#12a5b8',accent:'#0b6e8c',worm:['#7ac74f','#ff8fab','#ffb020']},WORM_NAMES_P);
+enemy=makeCastle(0.845,-1,{flag:'#f06423',accent:'#c73e1d',worm:['#4dabf7','#b197fc','#63e6be']},WORM_NAMES_E);
+resize(); syncAimUI(); syncModeBtns();
+spawnGull(); gulls[0].x=view.vx0+(view.vx1-view.vx0)*0.64; gulls[0].y=view.vy0+104;
+spawnGull(); gulls[1].x=view.vx0+(view.vx1-view.vx0)*0.30; gulls[1].y=view.vy0+168; gulls[1].dir=-1; gulls[1].vx=-Math.abs(gulls[1].vx);
+newGame();
+requestAnimationFrame(frame);
+/* Nach dem Laden noch einmal messen (Schriften/Balken) */
+setTimeout(resize,120); setTimeout(resize,600);
+</script>
+</body>
+</html>
