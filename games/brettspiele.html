@@ -187,7 +187,7 @@ details.rules a{color:var(--green);font-weight:900}
   .confetti{display:none}
 }
 </style>
-<style id="nav-safe">html{box-sizing:border-box}body{box-sizing:border-box;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 64px) !important}</style><style id="nav-safe2">:root{--bottom-padding:64px !important}body{padding-bottom:0 !important}body>*{max-height:calc(100dvh - 64px)}</style></head>
+<style id="nav-safe2">:root{--bottom-padding:64px !important}</style></head>
 <body>
 <div class="wrap">
 
@@ -676,6 +676,7 @@ var Leitern=(function(){
 var Dame=(function(){
   /* 1 = Weiß (unten, Spieler 0), -1 = Schwarz; Betrag 2 = Dame */
   var st;
+  var backwardCapture=false; /* Standard: deutsche Regeln, kein Rückwärtsschlag */
   function initial(){
     var b=[];
     for(var r=0;r<8;r++){ b.push([]); for(var c=0;c<8;c++){
@@ -685,9 +686,11 @@ var Dame=(function(){
     }}
     return b;
   }
-  /* Deutsche Dame-Regeln: normale Steine ziehen nur vorwärts (schlagen
-     dürfen sie vorwärts und rückwärts), die Dame zieht beliebig weit
-     diagonal in alle Richtungen und schlägt auch über freie Felder hinweg. */
+  /* Deutsche Dame-Regeln (Standard): normale Steine ziehen und schlagen
+     nur vorwärts. Nur mit eingeschaltetem Rückwärtsschlag (international)
+     dürfen normale Steine auch rückwärts schlagen – ziehen bleibt vorwärts.
+     Die Dame zieht beliebig weit diagonal in alle Richtungen und schlägt
+     auch über freie Felder hinweg. */
   function isPromotion(v,toRow){ /* nur auf der gegnerischen Grundlinie */
     return Math.abs(v)===1&&toRow===(v>0?0:7);
   }
@@ -695,6 +698,8 @@ var Dame=(function(){
     var v=b[r][c], res=[], king=Math.abs(v)===2;
     [[-1,-1],[-1,1],[1,-1],[1,1]].forEach(function(d){
       if(!king){
+        /* vorwärts = Weiß nach oben (-1), Schwarz nach unten (+1) */
+        if(!backwardCapture&&d[0]!==(v>0?-1:1)) return;
         var r1=r+d[0],c1=c+d[1],r2=r+2*d[0],c2=c+2*d[1];
         if(r2<0||r2>7||c2<0||c2>7) return;
         if(b[r1][c1]!==0&&Math.sign(b[r1][c1])!==Math.sign(v)&&b[r2][c2]===0)
@@ -862,13 +867,44 @@ var Dame=(function(){
     }
     html+="</div>";
     $("boardArea").innerHTML=html;
-    $("actionArea").innerHTML=st.over?"":'<div class="hint">'+(isHuman(st.turn)?"Stein antippen, dann aufs grüne Feld.":"")+
-      '<br><span style="font-weight:600">Normale Steine ziehen nur vorwärts (schlagen auch rückwärts) · Dame ♛ zieht beliebig weit diagonal.</span></div>';
+    var ruleText=backwardCapture
+      ? "Normale Steine ziehen nur vorwärts (schlagen auch rückwärts) · Dame ♛ zieht beliebig weit diagonal."
+      : "Normale Steine ziehen und schlagen nur vorwärts · Dame ♛ zieht beliebig weit diagonal.";
+    /* Während eines Mehrfachsprungs (lock) und während der Computer zieht,
+       bleibt der Schalter gesperrt, damit keine halbfertige Zugfolge kippt. */
+    var toggleLocked=!!st.lock||(!st.over&&mode==="cpu"&&st.turn===1);
+    $("actionArea").innerHTML=
+      '<div class="hint">Stein antippen, dann aufs grüne Feld. '+ruleText+'</div>'+
+      '<div style="width:100%;max-width:520px">'+
+        '<div class="hint" style="margin-bottom:6px">Rückwärtsschlag</div>'+
+        '<div class="seg" role="group" aria-label="Rückwärtsschlag">'+
+          '<button type="button" data-backward="0" aria-pressed="'+(!backwardCapture)+'" class="'+(!backwardCapture?"on":"")+'"'+(toggleLocked?" disabled":"")+'>Aus (Deutsch)</button>'+
+          '<button type="button" data-backward="1" aria-pressed="'+backwardCapture+'" class="'+(backwardCapture?"on":"")+'"'+(toggleLocked?" disabled":"")+'>An (International)</button>'+
+        '</div>'+
+      '</div>';
+    Array.prototype.forEach.call(document.querySelectorAll("#actionArea [data-backward]"),function(btn){
+      btn.addEventListener("click",function(){
+        setBackwardCapture(btn.getAttribute("data-backward")==="1");
+      });
+    });
     Array.prototype.forEach.call(document.querySelectorAll("#boardArea .cell"),function(cell){
       cell.addEventListener("click",function(){
         onCell(parseInt(cell.getAttribute("data-r"),10),parseInt(cell.getAttribute("data-c"),10));
       });
     });
+  }
+  function setBackwardCapture(on){
+    if(on===backwardCapture||st.lock) return;
+    if(!st.over&&mode==="cpu"&&st.turn===1) return;
+    backwardCapture=on;
+    st.sel=null;
+    snd("place");
+    if(!st.over&&!legalForUI().length){
+      /* Durchs Ausschalten kann der Spieler am Zug zugunfähig werden */
+      st.over=true; render(); endGame(1-st.turn); return;
+    }
+    render();
+    if(!st.over) turnStatus(on?"Rückwärtsschlag an.":"Rückwärtsschlag aus (deutsche Regeln).");
   }
   function onCell(r,c){
     if(st.over||!isHuman(st.turn)) return;
@@ -2316,7 +2352,7 @@ var GAMES={
     desc:"Steine diagonal ziehen, Gegner überspringen und zur Dame werden – die zieht beliebig weit! Schlagen ist Pflicht, auch mehrfach hintereinander.",
     chips:["2 Spieler","Taktik","ab 8 Jahren"],
     rules:"<ul><li>Du spielst Weiß (unten), der Computer Schwarz.</li>"+
-      "<li>Normale Steine ziehen ein Feld diagonal – <b>nur vorwärts</b>, niemals rückwärts. Geschlagen wird durch Überspringen eines gegnerischen Steins auf das freie Feld dahinter; das darf ein normaler Stein vorwärts <b>und</b> rückwärts.</li>"+
+      "<li>Normale Steine ziehen ein Feld diagonal – <b>nur vorwärts</b>, niemals rückwärts. Geschlagen wird durch Überspringen eines gegnerischen Steins auf das freie Feld dahinter; nach deutschen Regeln (Standard) schlägt ein normaler Stein ebenfalls <b>nur vorwärts</b>. Mit dem Schalter „Rückwärtsschlag: An (International)“ unter dem Brett darf er auch rückwärts schlagen.</li>"+
       "<li><b>Schlagen ist Pflicht.</b> Kann derselbe Stein danach gleich weiter schlagen, muss er das tun.</li>"+
       "<li>Wer die gegnerische Grundlinie erreicht, wird zur <b>Dame</b> (♛). Die Dame zieht diagonal <b>beliebig weit</b> in alle Richtungen – auch rückwärts. Beim Schlagen darf sie über freie Felder hinweg einen gegnerischen Stein überspringen und dahinter auf jedem freien Feld landen.</li>"+
       "<li>Gewonnen hat, wer alle gegnerischen Steine geschlagen hat oder den Gegner zugunfähig macht.</li></ul>"},
