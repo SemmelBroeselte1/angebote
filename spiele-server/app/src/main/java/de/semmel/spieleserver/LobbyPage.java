@@ -40,7 +40,7 @@ button{background:#168039;color:#fff;border:0;font-weight:700}button.alt{backgro
   </label>
   <button id="ready" class="alt">✅ Bereit</button>
   <button id="openGame">▶ Spiel öffnen</button>
-  <div class="small">Beide öffnen dasselbe Spiel. Würmer-Duell läuft dann Handy gegen Handy über dieses Host-Handy (1. Spieler 🔵, 2. Spieler 🔴).</div>
+  <div class="small">Beide öffnen dasselbe Spiel. Alle drei Spiele laufen Handy gegen Handy über dieses Host-Handy (1. Spieler 🔵, 2. Spieler 🔴).</div>
 </div>
 
 <div class="card">
@@ -64,8 +64,8 @@ if(urlName){$('name').value=urlName;$('rename').value=urlName;}
 let lastSeq=0, ready=false, joining=false;
 const gameUrls={
  'wuermer-duell':location.origin+'/game/wuermer-duell.html',
- 'brettspiele':'https://semmelbroeselte1.github.io/angebote/games/brettspiele.html',
- 'burg-wuermer':'https://semmelbroeselte1.github.io/angebote/games/burg-wuermer.html'
+ 'brettspiele':location.origin+'/game/brettspiele.html',
+ 'burg-wuermer':location.origin+'/game/burg-wuermer.html'
 };
 async function api(path,body){
   const r=await fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});

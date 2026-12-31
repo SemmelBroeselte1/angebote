@@ -190,6 +190,7 @@ details.rules a{color:var(--green);font-weight:900}
 <style id="nav-safe2">:root{--bottom-padding:64px !important}</style></head>
 <body>
 <div class="wrap">
+  <div id="mpBar" hidden style="background:var(--green);color:#fff;font-weight:900;border-radius:14px;padding:10px 14px;text-align:center;margin-bottom:12px"></div>
 
   <!-- ============ HOME ============ -->
   <section id="homeView">
@@ -2488,6 +2489,167 @@ document.addEventListener("keydown",function(e){
   }
 });
 buildHome();
+
+/* ---------- Multiplayer über Spiele-Server (host-autoritativ) ----------
+   Spieler 1 (Lobby-Reihenfolge) rechnet das Spiel, Spieler 2 sieht denselben
+   Stand (DOM-Snapshot) und seine Tipps werden an Spieler 1 geschickt.
+   Zug-Sperre über die Status-Farbe: nur wer dran ist, darf aufs Brett tippen. */
+var MP={on:false,id:'',name:'',team:-1,leader:false,players:[],lastSeq:0,started:false,session:'',lastSnap:''};
+(function(){var q=new URLSearchParams(location.search);if(q.get('mp')==='1'&&q.get('playerId')){MP.on=true;MP.id=q.get('playerId');MP.name=q.get('player')||'Spieler';}})();
+function mpApi(path,body){return fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{}).then(function(r){return r.json();});}
+function mpSend(type,data){if(!MP.on)return Promise.resolve();data.session=MP.session;return mpApi('/api/event',{id:MP.id,game:'brettspiele',type:type,data:JSON.stringify(data)}).catch(function(){});}
+function mpBar(){
+  var bar=$("mpBar");if(!MP.on){bar.hidden=true;return;}
+  bar.hidden=false;
+  if(MP.players.length<2)bar.textContent='🎮 Multiplayer: Warte auf 2. Spieler in der Lobby …';
+  else if(MP.team>1)bar.textContent='👀 Zuschauen: '+MP.players[0].name+' gegen '+MP.players[1].name;
+  else{
+    var side=current&&GAMES[current]?GAMES[current].names[MP.team]:'';
+    bar.textContent='🎮 '+MP.players[0].name+' gegen '+MP.players[1].name+(side?' · Du bist '+side:'')+' · '+(mpMyTurn()?'⭐ Du bist dran!':'⏳ Gegner ist dran');
+  }
+}
+function mpTurnSide(){
+  if(!current||!GAMES[current])return -1;
+  var dot=$("statusDot");if(!dot)return -1;
+  var bg=(dot.style.background||'').toLowerCase();
+  function norm(c){var d=document.createElement('div');d.style.background=c;document.body.appendChild(d);var v=getComputedStyle(d).backgroundColor;d.remove();return v;}
+  var cur=getComputedStyle(dot).backgroundColor;
+  for(var i=0;i<2;i++)if(norm(GAMES[current].colors[i])===cur)return i;
+  return -1;
+}
+function mpMyTurn(){
+  if(!MP.on)return true;
+  if(MP.team>1)return false;
+  if(!$("homeView").hidden)return true; /* Spielwahl darf jeder */
+  var t=mpTurnSide();
+  return t===-1||t===MP.team;
+}
+function mpSnapshot(){
+  return {homeHidden:$("homeView").hidden,gameHidden:$("gameView").hidden,current:current,
+    title:$("gameTitle").textContent,board:$("boardArea").innerHTML,action:$("actionArea").innerHTML,
+    status:$("statusText").innerHTML,dot:$("statusDot").style.background,score:$("scoreBox").innerHTML,
+    rules:$("rulesBody").innerHTML,players:MP.players.map(function(p){return p.id;})};
+}
+function mpApply(snap){
+  if(!snap)return;
+  if(snap.players&&snap.players.indexOf(MP.id)<0)return;
+  current=snap.current;
+  $("homeView").hidden=snap.homeHidden;$("gameView").hidden=snap.gameHidden;
+  $("gameTitle").textContent=snap.title;
+  if($("boardArea").innerHTML!==snap.board)$("boardArea").innerHTML=snap.board;
+  if($("actionArea").innerHTML!==snap.action)$("actionArea").innerHTML=snap.action;
+  $("statusText").innerHTML=snap.status;$("statusDot").style.background=snap.dot;
+  $("scoreBox").innerHTML=snap.score;$("rulesBody").innerHTML=snap.rules;
+  if(current&&GAMES[current]){$("diffGroup").style.display=GAMES[current].noDiff?"none":"";}
+  MP.started=true;mpBar();
+}
+function mpBroadcast(){
+  if(!MP.on||!MP.leader||MP.players.length<2)return;
+  var snap=mpSnapshot(),txt=JSON.stringify(snap);
+  if(txt===MP.lastSnap)return;MP.lastSnap=txt;
+  mpSend('bs-sync',{snap:snap});
+}
+function mpPath(el){
+  var path=[];
+  while(el&&el!==document.body){var p=el.parentElement;if(!p)break;path.unshift(Array.prototype.indexOf.call(p.children,el));el=p;}
+  return path;
+}
+function mpByPath(path){
+  var el=document.body;
+  for(var i=0;i<path.length;i++){el=el.children[path[i]];if(!el)return null;}
+  return el;
+}
+function mpInit(){
+  if(!MP.on)return;
+  mode="2p";
+  Array.prototype.forEach.call(document.querySelectorAll("#modeSeg button"),function(x){x.classList.toggle("on",x.getAttribute("data-mode")==="2p");});
+  $("diffGroup").style.display="none";
+  mpBar();
+  /* Gast: Tipps abfangen und an Host schicken (lokal nichts ausführen) */
+  document.addEventListener("click",function(e){
+    if(MP.leader)return;
+    var t=e.target;
+    if(t.closest&&t.closest("a[href^='http']"))return; /* Regeln im Netz erlaubt */
+    if(t.id==="soundBtn")return;
+    e.preventDefault();e.stopPropagation();
+    if(MP.team>1)return;
+    var inGame=!$("gameView").hidden;
+    var onBoard=t.closest&&t.closest("#boardArea,#actionArea");
+    if(inGame&&onBoard&&!mpMyTurn()){mpBar();return;}
+    mpSend('bs-click',{path:mpPath(t)});
+  },true);
+  /* Host: eigene Tipps danach senden */
+  document.addEventListener("click",function(){if(MP.leader)setTimeout(mpBroadcast,60);},false);
+  function pollState(){
+    mpApi('/api/state?id='+encodeURIComponent(MP.id)).then(function(st){
+      if(!st.ok)return;
+      MP.players=st.players||[];
+      var idx=MP.players.map(function(p){return p.id;}).indexOf(MP.id);
+      if(idx>=0){MP.team=idx;MP.leader=idx===0;}
+      if(MP.players.length>=2)MP.session=MP.players.slice(0,2).map(function(p){return p.id;}).join('|');
+      mpBar();
+      if(MP.leader)mpBroadcast();
+      else if(MP.players.length>=2&&!MP.started)mpSend('bs-want',{});
+    }).catch(function(){});
+  }
+  function pollEvents(){
+    mpApi('/api/events?since='+MP.lastSeq).then(function(e){
+      (e.events||[]).forEach(function(ev){
+        MP.lastSeq=Math.max(MP.lastSeq,ev.seq);
+        if(ev.game!=='brettspiele'||ev.playerId===MP.id)return;
+        var d=ev.data||{};
+        if(d.session&&MP.session&&d.session!==MP.session)return;
+        if(ev.type==='bs-sync'&&!MP.leader)mpApply(d.snap);
+        else if(ev.type==='bs-click'&&MP.leader){
+          var el=mpByPath(d.path||[]);
+          if(el){el.click();setTimeout(mpBroadcast,60);setTimeout(mpBroadcast,600);}
+        }
+        else if(ev.type==='bs-want'&&MP.leader){MP.lastSnap='';mpBroadcast();}
+      });
+    }).catch(function(){});
+  }
+  pollState();setInterval(pollState,1200);
+  pollEvents();setInterval(pollEvents,450);
+  setInterval(function(){if(MP.leader)mpBroadcast();mpBar();},700);
+}
+
+mpInit();
+</script>
+
+<script>
+/* ☀️ Bildschirm bleibt an (v13): Wake Lock, Fallback Mini-Video (HTTP-Lobby) */
+(function(){
+  var lock=null, vid=null;
+  function startVideo(){
+    try{
+      if(!vid){
+        vid=document.createElement('video');
+        vid.muted=true; vid.loop=true; vid.playsInline=true;
+        vid.setAttribute('playsinline',''); vid.setAttribute('muted','');
+        vid.src='data:video/mp4;base64,AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAMXbW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAAAAAD6AAAA+gAAQAAAQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAkF0cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAABAAAAAAAAA+gAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAIAAAACAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAAAAEAAAPoAAAAAAABAAAAAAG5bWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAABAAAAAQABVxAAAAAAALWhkbHIAAAAAAAAAAHZpZGUAAAAAAAAAAAAAAABWaWRlb0hhbmRsZXIAAAABZG1pbmYAAAAUdm1oZAAAAAEAAAAAAAAAAAAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAASRzdGJsAAAAwHN0c2QAAAAAAAAAAQAAALBhdmMxAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAIAAgBIAAAASAAAAAAAAAABFUxhdmM2My4yNC4xMDAgbGlieDI2NAAAAAAAAAAAAAAAGP//AAAANmF2Y0MBZAAK/+EAGWdkAAqs2V+IiMBEAAADAAQAAAMACDxIllgBAAZo6+PLIsD9+PgAAAAAEHBhc3AAAAABAAAAAQAAABRidHJ0AAAAAAAAFigAAAAAAAAAGHN0dHMAAAAAAAAAAQAAAAEAAEAAAAAAHHN0c2MAAAAAAAAAAQAAAAEAAAABAAAAAQAAABRzdHN6AAAAAAAAAsUAAAABAAAAFHN0Y28AAAAAAAAAAQAAA0cAAABidWR0YQAAAFptZXRhAAAAAAAAACFoZGxyAAAAAAAAAABtZGlyYXBwbAAAAAAAAAAAAAAAAC1pbHN0AAAAJal0b28AAAAdZGF0YQAAAAEAAAAATGF2ZjYzLjE2LjEwMAAAAAhmcmVlAAACzW1kYXQAAAKtBgX//6ncRem95tlIt5Ys2CDZI+7veDI2NCAtIGNvcmUgMTY0IHIzMTA4IDMxZTE5ZjkgLSBILjI2NC9NUEVHLTQgQVZDIGNvZGVjIC0gQ29weWxlZnQgMjAwMy0yMDIzIC0gaHR0cDovL3d3dy52aWRlb2xhbi5vcmcveDI2NC5odG1sIC0gb3B0aW9uczogY2FiYWM9MSByZWY9MyBkZWJsb2NrPTE6MDowIGFuYWx5c2U9MHgzOjB4MTEzIG1lPWhleCBzdWJtZT03IHBzeT0xIHBzeV9yZD0xLjAwOjAuMDAgbWl4ZWRfcmVmPTEgbWVfcmFuZ2U9MTYgY2hyb21hX21lPTEgdHJlbGxpcz0xIDh4OGRjdD0xIGNxbT0wIGRlYWR6b25lPTIxLDExIGZhc3RfcHNraXA9MSBjaHJvbWFfcXBfb2Zmc2V0PS0yIHRocmVhZHM9MSBsb29rYWhlYWRfdGhyZWFkcz0xIHNsaWNlZF90aHJlYWRzPTAgbnI9MCBkZWNpbWF0ZT0xIGludGVybGFjZWQ9MCBibHVyYXlfY29tcGF0PTAgY29uc3RyYWluZWRfaW50cmE9MCBiZnJhbWVzPTMgYl9weXJhbWlkPTIgYl9hZGFwdD0xIGJfYmlhcz0wIGRpcmVjdD0xIHdlaWdodGI9MSBvcGVuX2dvcD0wIHdlaWdodHA9MiBrZXlpbnQ9MjUwIGtleWludF9taW49MSBzY2VuZWN1dD00MCBpbnRyYV9yZWZyZXNoPTAgcmNfbG9va2FoZWFkPTQwIHJjPWNyZiBtYnRyZWU9MSBjcmY9MjMuMCBxY29tcD0wLjYwIHFwbWluPTAgcXBtYXg9NjkgcXBzdGVwPTQgaXBfcmF0aW89MS40MCBhcT0xOjEuMDAAgAAAABBliIQAFf/+98nvwKbr29+B';
+        vid.style.cssText='position:fixed;width:2px;height:2px;opacity:0.01;pointer-events:none;bottom:0;left:0;z-index:-1';
+        document.body.appendChild(vid);
+      }
+      var p=vid.play(); if(p&&p.catch)p.catch(function(){});
+    }catch(e){}
+  }
+  function keepAwake(){
+    if(document.visibilityState&&document.visibilityState!=='visible')return;
+    if('wakeLock' in navigator){
+      navigator.wakeLock.request('screen').then(function(l){
+        lock=l;
+        l.addEventListener('release',function(){lock=null;setTimeout(keepAwake,1000);});
+      }).catch(function(){startVideo();});
+    }else{ startVideo(); }
+  }
+  keepAwake();
+  document.addEventListener('visibilitychange',keepAwake);
+  window.addEventListener('pageshow',keepAwake);
+  window.addEventListener('focus',keepAwake);
+  document.addEventListener('pointerdown',keepAwake,{passive:true});
+  document.addEventListener('touchstart',keepAwake,{passive:true});
+  setInterval(function(){ if(!lock)keepAwake(); },30000);
+})();
 </script>
 </body>
 </html>

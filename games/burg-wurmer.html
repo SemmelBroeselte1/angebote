@@ -501,7 +501,7 @@ document.addEventListener('pointerdown',function(e){
   if(t.closest('#stage,#controls,#hud,#overlay,button,canvas'))e.preventDefault();
 },{passive:false});
 var toastEl=document.getElementById('toast');
-var APP_VERSION='v13';
+var APP_VERSION='v14';
 function reloadFresh(){
   try{
     var u=new URL(window.location.href);
@@ -509,6 +509,8 @@ function reloadFresh(){
     window.location.replace(u.toString());
   }catch(e){window.location.reload();}
 }
+var MP={on:false,id:'',name:'',team:-1,leader:false,players:[],lastSeq:0,started:false,session:'',applying:false,pendingSnap:null,lastLive:''};
+(function(){var q=new URLSearchParams(location.search);if(q.get('mp')==='1'&&q.get('playerId')){MP.on=true;MP.id=q.get('playerId');MP.name=q.get('player')||'Spieler';}})();
 var W=960, H=600, GROUND=472, GRAV=520;
 var view={w:0,h:0,scale:1,ox:0,oy:0,vx0:0,vx1:960,vy0:0,vy1:600};
 /* Extrem: Welt ist 2,4× so breit – Burgen weit auseinander, Gegner anfangs
@@ -560,8 +562,8 @@ function resize(){
      mit leeren Rändern links/rechts in der Mitte zu stehen. Extrem bleibt
      bei 960 Basis (Welt 2,4×, Kamera fährt), sonst wäre der Gegner
      unerreichbar weit weg. */
-  viewBaseW = aspect<0.95 ? 660
-    : (extremWorld ? 960 : Math.round(Math.max(960,Math.min(1320,575*aspect))));
+  viewBaseW = MP.on ? 960 : (aspect<0.95 ? 660
+    : (extremWorld ? 960 : Math.round(Math.max(960,Math.min(1320,575*aspect)))));
   W = extremWorld ? Math.round(viewBaseW*2.4) : viewBaseW;
   if(oldW&&oldW!==W){
     if(typeof gates!=='undefined'&&gates)gates.forEach(function(g){g.x*=W/oldW;});
@@ -642,7 +644,7 @@ var inventories=[null,null];  /* Power-ups pro Seite */
 var aims=[{angle:52,power:66},{angle:52,power:66}];  /* jeder Spieler behält sein eigenes Zielen */
 var lastShooterSide=0, volleyId=0, shieldUiAt=0;
 function isDuo(){return mode==='duo';}
-function sideName(side){return side===0?'Spieler 1':'Spieler 2';}
+function sideName(side){if(MP.on&&MP.players[side])return MP.players[side].name;return side===0?'Spieler 1':'Spieler 2';}
 function actorName(side){return isDuo()?sideName(side):(side===0?'Du':'Computer');}
 function activeCastle(){return turnSide===0?player:enemy;}
 function addScore(side,pts){
@@ -790,6 +792,7 @@ function newGame(){
   applyCamera(); updateMinimap(true);
   hideTurnBanner();
   startHumanTurn(true);
+  if(MP.on&&MP.leader&&!MP.applying)mpSend('bw-init',{snap:mpSnap(),players:MP.players.map(function(p){return p.id;})});
 }
 function velScale(){return extremWorld?1.4:Math.max(1,Math.min(1.12,W/1180));}   /* breites Querformat-Feld braucht etwas mehr Druck */
 function defaultPower(){
@@ -1320,7 +1323,7 @@ function aiTurn(id){
 function showTurnBanner(first){
   var b=document.getElementById('turnBanner');
   b.innerHTML=(turnSide===0?'🔵 ':'🔴 ')+sideName(turnSide)+' ist dran!'
-    +'<small>'+(first?'Links spritzt zuerst 💦':'Gerät weitergeben 📱')+'</small>';
+    +'<small>'+(MP.on?(turnSide===MP.team?'Du spritzt 💦':'Warten – Gegner zielt 👀'):(first?'Links spritzt zuerst 💦':'Gerät weitergeben 📱'))+'</small>';
   b.classList.add('show');
 }
 function hideTurnBanner(){
@@ -1362,7 +1365,7 @@ function endVolley(){
     if(c.shield&&lastShooterSide!==idx)consumeShield(c,c.shieldHitVolley!==volleyId);
   });
   updateHUD();
-  if(enemy.hp<=0||player.hp<=0)return gameOver();
+  if(enemy.hp<=0||player.hp<=0){gameOver();if(MP.on&&lastShooterSide===MP.team)mpSend('bw-sync',{snap:mpSnap()});return;}
   if(isDuo())aims[lastShooterSide]={angle:angle,power:power};
   if(isDuo()){
     if(turnSide===0){turnSide=1;startHumanTurn(false);}
@@ -1373,6 +1376,7 @@ function endVolley(){
   }else{
     round++; newGates(); turnSide=0; startHumanTurn(false);
   }
+  if(MP.on&&lastShooterSide===MP.team)mpSend('bw-sync',{snap:mpSnap()});
 }
 function gameOver(){
   phase='over'; lockControls(true); hideTurnBanner();
@@ -1648,6 +1652,7 @@ function syncAimUI(){
 angleEl.addEventListener('input',syncAimUI);
 powerEl.addEventListener('input',syncAimUI);
 function lockControls(lock){
+  if(MP.on&&MP.started&&turnSide!==MP.team)lock=true;
   document.body.classList.toggle('locked',lock);
   document.getElementById('fireBtn').disabled=lock;
   document.getElementById('driveL').disabled=lock;
@@ -1656,7 +1661,10 @@ function lockControls(lock){
   updatePowerRow(); updateShieldBtn();
 }
 function tryFire(){
-  if(phase!=='aim')return; audio();
+  if(phase!=='aim')return;
+  if(MP.on&&turnSide!==MP.team){say('⏳ '+sideName(turnSide)+' ist dran');return;}
+  audio();
+  if(MP.on)mpSend('bw-fire',{side:turnSide,angle:angle,power:power,armed:armed,snap:mpSnap()});
   phase='flying'; lastShooterSide=turnSide; lockControls(true); updateHUD();
   aims[turnSide]={angle:angle,power:power};
   fire(activeCastle(),angle,power,armed,turnSide===0);
@@ -1681,6 +1689,7 @@ fireBtnEl.addEventListener('click',function(){
 /* Schild-Knopf: löst beim Antippen aus, langes Drücken markiert nichts */
 var shieldBtnEl=document.getElementById('shieldBtn'), shieldClickSuppress=false;
 function tryShield(){
+  if(MP.on&&turnSide!==MP.team){say('⏳ '+sideName(turnSide)+' ist dran');return;}
   audio();
   var c=activeCastle();
   if(phase==='aim'&&activateShield(c,turnSide))return;  /* geht jedes Mal bei 100 % */
@@ -1779,7 +1788,7 @@ document.getElementById('camHome').addEventListener('click',function(){
 document.getElementById('camEnemy').addEventListener('click',function(){
   var oc=isDuo()?(turnSide===0?enemy:player):enemy;
   camManual=false;impactCastleHit=false;camTarget=castleX(oc)+oc.dir*viewBaseW*0.23;audio();sfx.pop();});
-function aimFromPointer(e){
+function aimFromPointer(e){if(MP.on&&turnSide!==MP.team)return;
   var p=toWorld(e), ac=activeCastle(), g=castleGeom(ac);
   var dx=(p.x-g.launch.x)*ac.dir, dy=g.launch.y-p.y;
   if(dx<12)dx=12;
@@ -1791,7 +1800,7 @@ function aimFromPointer(e){
 window.addEventListener('keydown',function(e){
   keys[e.key]=true;
   if(e.key===' '){e.preventDefault();document.getElementById('fireBtn').click();}
-  if(phase==='aim'){
+  if(phase==='aim'&&(!MP.on||turnSide===MP.team)){
     if(e.key==='ArrowUp'){angleEl.value=Math.min(80,+angleEl.value+1);syncAimUI();}
     if(e.key==='ArrowDown'){angleEl.value=Math.max(15,+angleEl.value-1);syncAimUI();}
     if(e.key==='ArrowRight'&&e.shiftKey){powerEl.value=Math.min(100,+powerEl.value+1);syncAimUI();}
@@ -1808,14 +1817,14 @@ function updatePowerRow(){
     b.className='puBtn'+(armed===k?' armed':'');
     b.innerHTML=PU[k].icon+'<span class="puName"> '+PU[k].short+'</span><span class="cnt">'+inventory[k]+'</span>';
     b.setAttribute('aria-label',PU[k].name+', '+inventory[k]+' Stück');
-    b.disabled=inventory[k]<=0||phase!=='aim';
+    b.disabled=inventory[k]<=0||phase!=='aim'||(MP.on&&turnSide!==MP.team);
     b.title=PU[k].name;
     b.addEventListener('click',function(){usePU(k);});
     row.appendChild(b);
   });
 }
 function usePU(k){
-  if(phase!=='aim'||inventory[k]<=0)return; audio();
+  if(phase!=='aim'||inventory[k]<=0||(MP.on&&turnSide!==MP.team))return; audio();
   var ac=activeCastle();
   if(k==='bucket'){
     inventory[k]--; ac.hp=Math.min(100,ac.hp+24); ac.holes.splice(0,10);
@@ -1852,8 +1861,8 @@ function updateHUD(){
   document.getElementById('heartsP').innerHTML=heartsHTML(player.hp);
   document.getElementById('heartsE').innerHTML=heartsHTML(enemy.hp);
   var narrow=window.innerWidth<560;
-  document.getElementById('whoP').textContent=isDuo()?(narrow?'🔵 1':'🔵 Spieler 1'):(narrow?'Du':'🏰 Du');
-  document.getElementById('whoE').textContent=isDuo()?(narrow?'2 🔴':'Spieler 2 🔴'):(narrow?'CPU':'Computer 🏰');
+  document.getElementById('whoP').textContent=MP.on?('🔵 '+sideName(0).slice(0,10)):isDuo()?(narrow?'🔵 1':'🔵 Spieler 1'):(narrow?'Du':'🏰 Du');
+  document.getElementById('whoE').textContent=MP.on?(sideName(1).slice(0,10)+' 🔴'):isDuo()?(narrow?'2 🔴':'Spieler 2 🔴'):(narrow?'CPU':'Computer 🏰');
   var activeSide=isDuo()?turnSide:((phase==='ai'||(phase==='flying'&&lastShooterSide===1))?1:0);
   var showTurn=phase!=='over'&&phase!=='start';
   document.getElementById('sideP').classList.toggle('turn',showTurn&&activeSide===0);
@@ -1887,6 +1896,7 @@ document.getElementById('soundBtn').addEventListener('click',function(){
   muted=!muted; this.textContent=muted?'🔇':'🔊'; if(!muted){audio();sfx.pop();}
 });
 document.getElementById('restartBtn').addEventListener('click',function(){
+  if(MP.on&&!MP.leader){say('⏳ Nur '+sideName(0)+' startet neu');return;}
   audio(); document.getElementById('overlay').hidden=true; newGame();
 });
 var DIFF_INFO=[
@@ -1900,6 +1910,7 @@ var DIFF_NAMES=['😊 Leicht','🙂 Mittel','😎 Schwer','🤯 Extrem'];
 /* Schwierigkeit wählen = sofort umschalten: neues Spiel in der gewählten
    Stufe, nicht erst ab nächster Runde / nächstem Spiel. */
 function startWithDiff(){
+  if(MP.on&&!MP.leader){say('⏳ Nur '+sideName(0)+' wählt die Stufe');syncDiffBtns();return;}
   syncDiffBtns(); setMenu(false);
   document.getElementById('overlay').hidden=true;
   newGame();
@@ -1924,7 +1935,7 @@ function syncModeBtns(){
   syncDiffBtns();
 }
 document.querySelectorAll('.modeBtn').forEach(function(b){
-  b.addEventListener('click',function(){mode=b.dataset.mode;syncModeBtns();audio();sfx.pop();});
+  b.addEventListener('click',function(){if(MP.on)return;mode=b.dataset.mode;syncModeBtns();audio();sfx.pop();});
 });
 modeSel.addEventListener('change',function(){
   mode=modeSel.value;syncModeBtns();audio();
@@ -1935,6 +1946,7 @@ document.querySelectorAll('.diffBtn').forEach(function(b){
   b.addEventListener('click',function(){diff=+b.dataset.diff;audio();startWithDiff();});
 });
 document.getElementById('startBtn').addEventListener('click',function(){
+  if(MP.on&&!MP.leader){say('⏳ Warte auf '+sideName(0));return;}
   audio(); document.getElementById('overlay').hidden=true; newGame(); sfx.pling(3);
 });
 
@@ -2091,7 +2103,7 @@ function update(dt){
   /* Fahren (Spieler) */
   var kd=(keys['ArrowLeft']||keys['a']||keys['A']?-1:0)+(keys['ArrowRight']||keys['d']||keys['D']?1:0);
   var dir=driveDir||kd;
-  if(phase==='aim'&&dir!==0&&fuel>0){
+  if(phase==='aim'&&dir!==0&&fuel>0&&(!MP.on||turnSide===MP.team)){
     var ac=activeCastle();
     var step=dir*95*(W/960)*dt;
     var nf=ac.frac+step/W;
@@ -2954,6 +2966,151 @@ newGame();
 requestAnimationFrame(frame);
 /* Nach dem Laden noch einmal messen (Schriften/Balken) */
 setTimeout(resize,120); setTimeout(resize,600);
+
+/* ---------- Multiplayer über Spiele-Server ---------- */
+function mpApi(path,body){return fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{}).then(function(r){return r.json();});}
+function mpSend(type,data){if(!MP.on)return Promise.resolve();data.session=MP.session;return mpApi('/api/event',{id:MP.id,game:'burg-wuermer',type:type,data:JSON.stringify(data)}).catch(function(){});}
+function mpClone(o){return JSON.parse(JSON.stringify(o));}
+function mpSnap(){
+  return {diff:diff,turnSide:turnSide,round:round,wind:wind,windStopped:windStopped,prevWind:prevWind,
+    scores:scores.slice(),aims:mpClone(aims),inventories:mpClone(inventories),
+    player:mpClone(player),enemy:mpClone(enemy),dune:mpClone(dune),gates:mpClone(gates),crate:crate?mpClone(crate):null,
+    angle:angle,power:power,fuel:fuel,armed:armed,phase:phase,nightMode:nightMode,extremWorld:extremWorld,
+    lastShooterSide:lastShooterSide,volleyId:volleyId,over:phase==='over'};
+}
+function mpApply(snap,keepPhase){
+  if(!snap)return;
+  MP.applying=true;
+  diff=snap.diff;mode='duo';extremWorld=!!snap.extremWorld;
+  document.body.classList.toggle('extremWorld',extremWorld);
+  turnSide=snap.turnSide;round=snap.round;wind=snap.wind;windStopped=snap.windStopped;prevWind=snap.prevWind;
+  scores=snap.scores.slice();aims=mpClone(snap.aims);inventories=mpClone(snap.inventories);
+  player=mpClone(snap.player);enemy=mpClone(snap.enemy);dune=mpClone(snap.dune);gates=mpClone(snap.gates);
+  crate=snap.crate?mpClone(snap.crate):null;
+  angle=snap.angle;power=snap.power;fuel=snap.fuel;armed=snap.armed;nightMode=!!snap.nightMode;
+  lastShooterSide=snap.lastShooterSide;volleyId=snap.volleyId||volleyId;
+  inventory=inventories[turnSide];
+  angleEl.value=angle;powerEl.value=power;syncAimUI();syncDiffBtns();syncModeBtns();
+  document.body.classList.toggle('duo',true);
+  document.body.classList.toggle('turn2',turnSide===1);
+  projectiles=[];particles=[];floaters=[];driveDir=0;
+  resize();
+  if(snap.over){phase='over';lockControls(true);document.getElementById('overlay').hidden=false;
+    var winner=enemy.hp<=0?0:1;
+    document.getElementById('ovTitle').textContent=winner===MP.team?'🎉 Du gewinnst! 🏆':'💪 '+sideName(winner)+' gewinnt!';
+    document.getElementById('ovText').innerHTML='<b>Punkte: 🔵 '+sideName(0)+' '+scores[0]+' · '+scores[1]+' '+sideName(1)+' 🔴</b>';
+    document.getElementById('startBtn').textContent=MP.leader?'↻ Nochmal spielen':'⏳ Warte auf neues Spiel …';
+  }else if(!keepPhase){
+    document.getElementById('overlay').hidden=true;
+    phase='aim';hideTurnBanner();
+    lockControls(turnSide!==MP.team);
+    say(turnSide===MP.team?'⭐ Du bist dran, '+MP.name+'!':'⏳ '+sideName(turnSide)+' ist dran …');
+  }
+  MP.started=true;MP.applying=false;
+  updateHUD();updatePowerRow();updateMinimap(true);
+}
+function mpPollEvents(){
+  mpApi('/api/events?since='+MP.lastSeq).then(function(e){
+    (e.events||[]).forEach(function(ev){
+      MP.lastSeq=Math.max(MP.lastSeq,ev.seq);
+      if(ev.game!=='burg-wuermer'||ev.playerId===MP.id)return;
+      var d=ev.data||{};
+      if(d.session&&MP.session&&d.session!==MP.session)return;
+      if(ev.type==='bw-init'){
+        if(d.players&&d.players.indexOf(MP.id)<0)return;
+        mpApply(d.snap);
+      }else if(ev.type==='bw-sync'){
+        if(phase==='flying'){MP.pendingSnap=d.snap;}
+        else mpApply(d.snap);
+      }else if(ev.type==='bw-live'){
+        if(phase==='aim'||phase==='handover')mpApply(d.snap,true),lockControls(true),updateHUD(),updatePowerRow();
+      }else if(ev.type==='bw-fire'){
+        mpApply(d.snap,true);
+        phase='flying';lastShooterSide=d.side;lockControls(true);updateHUD();
+        aims[d.side]={angle:d.angle,power:d.power};
+        fire(d.side===0?player:enemy,d.angle,d.power,d.armed,d.side===0);
+        if(d.armed&&inventories[d.side][d.armed]>0)inventories[d.side][d.armed]--;
+        armed=null;updatePowerRow();
+        say('💦 '+sideName(d.side)+' spritzt!');
+      }else if(ev.type==='bw-want'){
+        if(MP.leader&&MP.started)mpSend('bw-init',{snap:mpSnap(),players:MP.players.map(function(p){return p.id;})});
+      }
+    });
+  }).catch(function(){});
+}
+function mpInit(){
+  if(!MP.on)return;
+  mode='duo';
+  var ov=document.getElementById('overlay');ov.hidden=false;
+  document.getElementById('ovTitle').textContent='🏰 Burg-Würmer Multiplayer';
+  document.getElementById('ovText').textContent='Warte auf 2. Spieler in der Lobby …';
+  document.getElementById('startBtn').textContent='⏳ Warte …';
+  function pollState(){
+    mpApi('/api/state?id='+encodeURIComponent(MP.id)).then(function(st){
+      if(!st.ok)return;
+      MP.players=st.players||[];
+      var idx=MP.players.map(function(p){return p.id;}).indexOf(MP.id);
+      if(idx>=0){MP.team=idx;MP.leader=idx===0;}
+      if(MP.players.length>=2&&MP.team>=0&&MP.team<2){
+        MP.session=MP.players.slice(0,2).map(function(p){return p.id;}).join('|');
+        if(!MP.started){
+          document.getElementById('ovText').textContent='🔵 '+sideName(0)+' gegen '+sideName(1)+' 🔴 – '+(MP.leader?'du startest!':'Spiel startet gleich …');
+          if(MP.leader){ov.hidden=true;MP.started=true;newGame();}
+          else mpSend('bw-want',{});
+        }
+      }else if(MP.team>1){
+        document.getElementById('ovText').textContent='👀 Du schaust zu ('+sideName(0)+' gegen '+sideName(1)+')';
+      }
+    }).catch(function(){});
+  }
+  pollState();setInterval(pollState,1200);
+  mpPollEvents();setInterval(mpPollEvents,450);
+  setInterval(function(){
+    if(MP.pendingSnap&&phase!=='flying'){var s2=MP.pendingSnap;MP.pendingSnap=null;mpApply(s2);}
+    if(MP.started&&phase==='aim'&&turnSide===MP.team){
+      var snap=mpSnap(),txt=JSON.stringify(snap);
+      if(txt!==MP.lastLive){MP.lastLive=txt;mpSend('bw-live',{snap:snap});}
+    }
+  },350);
+}
+
+mpInit();
+</script>
+
+<script>
+/* ☀️ Bildschirm bleibt an (v13): Wake Lock, Fallback Mini-Video (HTTP-Lobby) */
+(function(){
+  var lock=null, vid=null;
+  function startVideo(){
+    try{
+      if(!vid){
+        vid=document.createElement('video');
+        vid.muted=true; vid.loop=true; vid.playsInline=true;
+        vid.setAttribute('playsinline',''); vid.setAttribute('muted','');
+        vid.src='data:video/mp4;base64,AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAMXbW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAAAAAD6AAAA+gAAQAAAQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAkF0cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAABAAAAAAAAA+gAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAIAAAACAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAAAAEAAAPoAAAAAAABAAAAAAG5bWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAABAAAAAQABVxAAAAAAALWhkbHIAAAAAAAAAAHZpZGUAAAAAAAAAAAAAAABWaWRlb0hhbmRsZXIAAAABZG1pbmYAAAAUdm1oZAAAAAEAAAAAAAAAAAAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAASRzdGJsAAAAwHN0c2QAAAAAAAAAAQAAALBhdmMxAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAIAAgBIAAAASAAAAAAAAAABFUxhdmM2My4yNC4xMDAgbGlieDI2NAAAAAAAAAAAAAAAGP//AAAANmF2Y0MBZAAK/+EAGWdkAAqs2V+IiMBEAAADAAQAAAMACDxIllgBAAZo6+PLIsD9+PgAAAAAEHBhc3AAAAABAAAAAQAAABRidHJ0AAAAAAAAFigAAAAAAAAAGHN0dHMAAAAAAAAAAQAAAAEAAEAAAAAAHHN0c2MAAAAAAAAAAQAAAAEAAAABAAAAAQAAABRzdHN6AAAAAAAAAsUAAAABAAAAFHN0Y28AAAAAAAAAAQAAA0cAAABidWR0YQAAAFptZXRhAAAAAAAAACFoZGxyAAAAAAAAAABtZGlyYXBwbAAAAAAAAAAAAAAAAC1pbHN0AAAAJal0b28AAAAdZGF0YQAAAAEAAAAATGF2ZjYzLjE2LjEwMAAAAAhmcmVlAAACzW1kYXQAAAKtBgX//6ncRem95tlIt5Ys2CDZI+7veDI2NCAtIGNvcmUgMTY0IHIzMTA4IDMxZTE5ZjkgLSBILjI2NC9NUEVHLTQgQVZDIGNvZGVjIC0gQ29weWxlZnQgMjAwMy0yMDIzIC0gaHR0cDovL3d3dy52aWRlb2xhbi5vcmcveDI2NC5odG1sIC0gb3B0aW9uczogY2FiYWM9MSByZWY9MyBkZWJsb2NrPTE6MDowIGFuYWx5c2U9MHgzOjB4MTEzIG1lPWhleCBzdWJtZT03IHBzeT0xIHBzeV9yZD0xLjAwOjAuMDAgbWl4ZWRfcmVmPTEgbWVfcmFuZ2U9MTYgY2hyb21hX21lPTEgdHJlbGxpcz0xIDh4OGRjdD0xIGNxbT0wIGRlYWR6b25lPTIxLDExIGZhc3RfcHNraXA9MSBjaHJvbWFfcXBfb2Zmc2V0PS0yIHRocmVhZHM9MSBsb29rYWhlYWRfdGhyZWFkcz0xIHNsaWNlZF90aHJlYWRzPTAgbnI9MCBkZWNpbWF0ZT0xIGludGVybGFjZWQ9MCBibHVyYXlfY29tcGF0PTAgY29uc3RyYWluZWRfaW50cmE9MCBiZnJhbWVzPTMgYl9weXJhbWlkPTIgYl9hZGFwdD0xIGJfYmlhcz0wIGRpcmVjdD0xIHdlaWdodGI9MSBvcGVuX2dvcD0wIHdlaWdodHA9MiBrZXlpbnQ9MjUwIGtleWludF9taW49MSBzY2VuZWN1dD00MCBpbnRyYV9yZWZyZXNoPTAgcmNfbG9va2FoZWFkPTQwIHJjPWNyZiBtYnRyZWU9MSBjcmY9MjMuMCBxY29tcD0wLjYwIHFwbWluPTAgcXBtYXg9NjkgcXBzdGVwPTQgaXBfcmF0aW89MS40MCBhcT0xOjEuMDAAgAAAABBliIQAFf/+98nvwKbr29+B';
+        vid.style.cssText='position:fixed;width:2px;height:2px;opacity:0.01;pointer-events:none;bottom:0;left:0;z-index:-1';
+        document.body.appendChild(vid);
+      }
+      var p=vid.play(); if(p&&p.catch)p.catch(function(){});
+    }catch(e){}
+  }
+  function keepAwake(){
+    if(document.visibilityState&&document.visibilityState!=='visible')return;
+    if('wakeLock' in navigator){
+      navigator.wakeLock.request('screen').then(function(l){
+        lock=l;
+        l.addEventListener('release',function(){lock=null;setTimeout(keepAwake,1000);});
+      }).catch(function(){startVideo();});
+    }else{ startVideo(); }
+  }
+  keepAwake();
+  document.addEventListener('visibilitychange',keepAwake);
+  window.addEventListener('pageshow',keepAwake);
+  window.addEventListener('focus',keepAwake);
+  document.addEventListener('pointerdown',keepAwake,{passive:true});
+  document.addEventListener('touchstart',keepAwake,{passive:true});
+  setInterval(function(){ if(!lock)keepAwake(); },30000);
+})();
 </script>
 </body>
 </html>

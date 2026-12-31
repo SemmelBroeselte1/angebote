@@ -76,10 +76,11 @@ public class GameHttpServer {
             } else if ("/".equals(route) || "/index.html".equals(route)) {
                 out = LobbyPage.HTML;
                 type = "text/html; charset=utf-8";
-            } else if ("/game/wuermer-duell.html".equals(route)) {
-                // Spiel direkt vom Host-Handy: gleiche HTTP-Herkunft wie die Lobby,
-                // dadurch darf es die /api-Routen aufrufen (kein Mixed Content).
-                out = assetText("wuermer-duell.html");
+            } else if (route.startsWith("/game/") && (route.endsWith("/wuermer-duell.html")
+                    || route.endsWith("/burg-wuermer.html") || route.endsWith("/brettspiele.html"))) {
+                // Spiele direkt vom Host-Handy: gleiche HTTP-Herkunft wie die Lobby,
+                // dadurch dürfen sie die /api-Routen aufrufen (kein Mixed Content).
+                out = assetText(route.substring(route.lastIndexOf('/') + 1));
                 type = "text/html; charset=utf-8";
             } else if ("/api/state".equals(route)) {
                 state.touch(query(path, "id"));
