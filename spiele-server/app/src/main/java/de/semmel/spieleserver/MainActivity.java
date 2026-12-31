@@ -63,7 +63,7 @@ public class MainActivity extends Activity {
         status.setGravity(Gravity.CENTER);
         status.setPadding(24, 32, 24, 32);
         status.setBackgroundColor(Color.WHITE);
-        status.setTextIsSelectable(true);
+        status.setTextIsSelectable(false);
         root.addView(status);
 
         copyBtn = new Button(this);
@@ -102,7 +102,7 @@ public class MainActivity extends Activity {
         qrView = new ImageView(this);
         qrView.setBackgroundColor(Color.WHITE);
         qrView.setPadding(24, 24, 24, 24);
-        int qrSize = (int) (300 * getResources().getDisplayMetrics().density);
+        int qrSize = (int) (240 * getResources().getDisplayMetrics().density);
         LinearLayout.LayoutParams qrParams = new LinearLayout.LayoutParams(qrSize, qrSize);
         qrParams.gravity = Gravity.CENTER_HORIZONTAL;
         qrView.setLayoutParams(qrParams);
@@ -121,18 +121,33 @@ public class MainActivity extends Activity {
             } else {
                 startService(i);
             }
+            handler.removeCallbacksAndMessages(null);
             handler.postDelayed(this::refresh, 600);
         });
-        root.addView(toggle);
-
         TextView games = new TextView(this);
         games.setText("\nVorbereitete Spiele:\n🪱 Würmer-Duell\n🎲 Brettspiele (Mensch ärgere Dich nicht, Dame …)\n🏰 Burg-Würmer\n\nServer läuft im Vordergrund-Dienst weiter, auch wenn du die App wechselst. Zum Beenden hier stoppen.");
         games.setTextSize(16);
         root.addView(games);
 
+        // Inhalt scrollt, Start/Stop bleibt immer sichtbar unten angepinnt
+        // (vorher lag der Knopf unter dem grossen QR-Code im Scrollbereich).
         ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setNestedScrollingEnabled(true);
+        root.setLayoutParams(new ScrollView.LayoutParams(
+                ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
         scroll.addView(root);
-        setContentView(scroll);
+
+        LinearLayout outer = new LinearLayout(this);
+        outer.setOrientation(LinearLayout.VERTICAL);
+        outer.setBackgroundColor(Color.rgb(232, 246, 236));
+        outer.addView(scroll, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+        LinearLayout.LayoutParams toggleParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        toggleParams.setMargins(48, 16, 48, 48);
+        outer.addView(toggle, toggleParams);
+        setContentView(outer);
         refresh();
     }
 
