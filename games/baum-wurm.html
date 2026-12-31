@@ -135,7 +135,7 @@
   <div class="group">
     <button class="iconbtn" id="soundBtn" aria-label="Ton an oder aus">🔊</button>
     <button class="iconbtn" id="pauseBtn" aria-label="Pause">⏸️</button>
-    <button class="iconbtn" id="reloadBtn" aria-label="Neu laden">v2 🔄</button>
+    <button class="iconbtn" id="reloadBtn" aria-label="Neu laden">v3 🔄</button>
   </div>
 </div>
 
@@ -160,10 +160,14 @@
 <div class="overlay" id="menu">
   <div class="card">
     <h1>🌳 Baum-Wurm 🐛</h1>
-    <p>Klettere spiralig den Baum hoch bis zum ❤️ Herz!<br>
+    <p id="menuDesc">Klettere spiralig den Baum hoch bis zum ❤️ Herz!<br>
        Ästen 🪵 und Dornen 🌵 ausweichen oder drüber springen, Äpfel 🍎 sammeln.<br>
        Gegner: Käfer 🪲 und Spinne 🕷️ überspringen, Vogel 🐦 ausweichen!<br>
        Oben wirst du zum 🦋 Schmetterling und fliegst wieder runter – pass auf Bienen 🐝 auf!</p>
+    <div class="diffrow" id="modeRow">
+      <button data-mode="0">🐛 Klettern</button>
+      <button data-mode="1">🐸 Hüpfen</button>
+    </div>
     <div class="diffrow" id="diffRow">
       <button data-diff="0">😊 Leicht</button>
       <button data-diff="1">🙂 Mittel</button>
@@ -223,7 +227,7 @@ window.addEventListener("error",function(e){
 });
 </script>
 <script>
-/* ================= Baum-Wurm v2 (Gegner) ================= */
+/* ================= Baum-Wurm v3 (Klettern + Hüpfen) ================= */
 var $=function(id){return document.getElementById(id);};
 var clamp=function(v,a,b){return Math.max(a,Math.min(b,v));};
 var lerp=function(a,b,t){return a+(b-a)*t;};
@@ -237,11 +241,12 @@ var DIFFS=[
  {name:"Extrem",speed:5.5,fly:5.0,gap:3.8,lives:2,steer:2.7}
 ];
 var LEVELS=12, TRUNK_R=2.25;
-var save={stars:[],unlocked:1,coins:0,sound:true,ach:{}};
+var save={stars:[],unlocked:1,coins:0,sound:true,ach:{},mode:0};
 try{var _sv=JSON.parse(localStorage.getItem("baum-wurm-v1")||"null");if(_sv&&_sv.stars)save=_sv}catch(e){}
 function storeSave(){try{localStorage.setItem("baum-wurm-v1",JSON.stringify(save))}catch(e){}}
 setInterval(storeSave,2000);addEventListener("visibilitychange",function(){if(document.hidden)storeSave()});
 while(save.stars.length<LEVELS)save.stars.push(0);
+if(save.mode!==1)save.mode=0;
 var ACHS=[
  {id:"heart",icon:"❤️",name:"Herz erreicht",desc:"Klettere zum ersten Mal bis zum Herz."},
  {id:"fly",icon:"🦋",name:"Erster Flug",desc:"Lande als Schmetterling auf der Wiese."},
@@ -251,12 +256,17 @@ var ACHS=[
  {id:"daily",icon:"🌞",name:"Tages-Baum",desc:"Schaffe den Tages-Baum."},
  {id:"extrem",icon:"🔥",name:"Extrem-Kletterer",desc:"Schaffe ein Level auf Extrem."},
  {id:"coins",icon:"🪙",name:"Münz-Schatz",desc:"Sammle insgesamt 100 Münzen."},
- {id:"dodger",icon:"🐦",name:"Gegner-Ausweicher",desc:"Weiche 5 Gegnern in einem Level aus."}
+ {id:"dodger",icon:"🐦",name:"Gegner-Ausweicher",desc:"Weiche 5 Gegnern in einem Level aus."},
+ {id:"hop",icon:"🐸",name:"Ast-Hüpfer",desc:"Schaffe 15 Ast-Sprünge in einem Level (Hüpfen-Modus)."},
+ {id:"perfect",icon:"🎯",name:"Punktlandung",desc:"Lande 5-mal perfekt in der Ast-Mitte (Hüpfen-Modus)."}
 ];
 var G={phase:"menu",level:1,diff:0,daily:false,height:60,y:1.2,angle:0,camAngle:0,
   jumpT:-1,flapT:0,lives:4,apples:0,flowers:0,totalApples:0,totalFlowers:0,hits:0,
-  invuln:0,steerDir:0,transformT:0,time:0,paused:false,brake:0,seed:1,enemiesDodged:0,warnT:0};
+  invuln:0,steerDir:0,transformT:0,time:0,paused:false,brake:0,seed:1,enemiesDodged:0,warnT:0,
+  mode:0,hopIndex:0,hopT:-1,hopFall:null,hopFromY:0,standT:0,hops:0,perfects:0,combo:0,
+  warnBranch:false,landT:0};
 var obstacles=[],collects=[],flyObstacles=[],flyCollects=[],climbEnemies=[],flyEnemies=[];
+var hopPlatforms=[],hopBeetles=[];
 
 /* ---------- Ton ---------- */
 var AC=null;
@@ -272,6 +282,8 @@ function sndCollect(){beep(880,.12,"triangle",.18);beep(1320,.16,"triangle",.14,
 function sndHit(){beep(180,.28,"sawtooth",.16);beep(120,.3,"sawtooth",.12,.06);}
 function sndFlap(){beep(520,.1,"triangle",.1);beep(380,.1,"triangle",.08,.05);}
 function sndTransform(){[523,659,784,1046,1318].forEach(function(f,i){beep(f,.32,"triangle",.16,i*.13);});}
+function sndLand(){beep(240,.14,"triangle",.14);beep(360,.12,"triangle",.1,.05);}
+function sndCrack(){beep(140,.2,"square",.1);beep(90,.26,"square",.09,.08);}
 function sndWarn(){beep(1180,.09,"square",.07);beep(1180,.09,"square",.07,.13);}
 function sndWin(){[523,659,784,1046].forEach(function(f,i){beep(f,.4,"triangle",.17,i*.16);});}
 
@@ -476,6 +488,73 @@ function makeFlyBranch(){
 }
 
 
+/* ---------- Hüpfen-Modus: Ast-Plattformen spiralig um den Stamm ---------- */
+function makeHopBranch(isFinal){
+  var g=new THREE.Group();
+  var b=new THREE.Mesh(new THREE.CylinderGeometry(.11,.22,2.5,9),MAT.wood);
+  b.position.set(0,-.18,.85);b.rotation.x=Math.PI/2-.16;b.castShadow=true;g.add(b);
+  var twig=new THREE.Mesh(new THREE.CylinderGeometry(.045,.08,.9,7),MAT.woodDark);
+  twig.position.set(-.55,-.02,.75);twig.rotation.set(1.15,0,.75);twig.castShadow=true;g.add(twig);
+  /* Breites Blätter-Polster als Landeplatz (Mitte bei lokal z=1.05) */
+  var padMats=isFinal?[MAT.orange,MAT.pink,MAT.orange]:[MAT.leaf,MAT.leaf2,MAT.leaf3];
+  [[0,0,1.05,1.0],[-.62,-.05,.92,.72],[.62,-.05,.92,.72],[-.3,.1,1.28,.6],[.34,.1,1.3,.6]]
+   .forEach(function(p,i){
+     var pad=sphere(.62,padMats[i%3],p[0],p[1]-.28,p[2],p[3]*1.25,.42,p[3]);
+     pad.receiveShadow=true;g.add(pad);});
+  var leaves=leafCluster(.6);leaves.position.set(-.85,.18,.55);g.add(leaves);
+  /* Ziel-Ring + Pfeil über dem nächsten Ast (nur im Spiel sichtbar) */
+  var ringMat=new THREE.MeshBasicMaterial({color:0xff922b,transparent:true,opacity:.95});
+  var ring=new THREE.Mesh(new THREE.TorusGeometry(.78,.06,8,28),ringMat);
+  ring.position.set(0,.06,1.05);ring.rotation.x=Math.PI/2;ring.visible=false;g.add(ring);
+  var arrow=new THREE.Mesh(new THREE.ConeGeometry(.3,.62,10),ringMat);
+  arrow.position.set(0,1.55,1.05);arrow.rotation.x=Math.PI;arrow.visible=false;g.add(arrow);
+  g.userData.ring=ring;g.userData.arrow=arrow;g.userData.ringMat=ringMat;
+  return g;
+}
+function buildHopPlatforms(rnd,H){
+  var stepH=2.28+G.diff*.07;
+  var y=.7,angle=0,i=0;
+  while(i<90){
+    var isFinal=y>=H-.8;
+    if(isFinal)y=H-.8;
+    var mesh=makeHopBranch(isFinal);
+    placeOnTrunk(mesh,angle,y,TRUNK_R-.1);worldGroup.add(mesh);
+    var p={y:y,angle:angle,mesh:mesh,index:i,final:isFinal,brokenUntil:0,beetle:null,
+      swing:(i>3&&!isFinal&&(G.level>=4||G.diff>=2)&&i%3===0)?.24:0,
+      phase:rnd()*Math.PI*2};
+    hopPlatforms.push(p);
+    if(isFinal)break;
+    if(i%3===1){var apple=makeApple();
+      placeOnTrunk(apple,angle+.5,y+1.15,TRUNK_R+.95);worldGroup.add(apple);
+      collects.push({angle:angle+.5,y:y+1.15,mesh:apple,taken:false,kind:"apple",plat:p,angleOffset:.5});}
+    y+=stepH*(.92+rnd()*.16);
+    angle+=.62+rnd()*.30; /* spiralig nach rechts, Ring wird beim Ausrichten grün */
+    i++;
+  }
+  G.totalApples=collects.length;
+  /* Käfer auf einzelnen Ästen: erst landen, wenn er am Rand ist */
+  hopPlatforms.forEach(function(p){
+    if(p.index>2&&!p.final&&p.index%5===3){
+      var bm=makeBeetle();bm.scale.setScalar(.85);worldGroup.add(bm);
+      p.beetle={mesh:bm,phase:rnd()*Math.PI*2,angle:p.angle};
+      hopBeetles.push(p.beetle);
+    }});
+}
+function buildHopEnemies(rnd,H){
+  /* Vögel kreisen zwischen den Ästen: nicht in sie hineinspringen */
+  var count=clamp(1+G.diff+Math.floor((G.level-1)/4),1,5);
+  for(var i=0;i<count;i++){
+    var idx=clamp(Math.round((i+1)*(hopPlatforms.length-2)/(count+1)),3,hopPlatforms.length-3);
+    var baseY=hopPlatforms[idx].y+1.75;
+    var eangle=rnd()*Math.PI*2;
+    var emesh=makeEnemyMesh("bird");worldGroup.add(emesh);
+    climbEnemies.push({type:"bird",mesh:emesh,baseY:baseY,y:baseY,baseAngle:eangle,angle:eangle,
+      dir:i%2?-1:1,phase:rnd()*Math.PI*2,
+      speed:.48+G.diff*.1+G.level*.01,radius:TRUNK_R+.95,
+      jumpable:false,done:false,passed:false,icon:"🐦",name:"Vogel"});
+  }
+}
+
 /* ---------- Gegner ---------- */
 function dangerMark(g,y){
   var ring=new THREE.Mesh(new THREE.TorusGeometry(.58,.045,8,24),MAT.danger);
@@ -571,6 +650,7 @@ function buildWorld(){
   if(worldGroup){scene.remove(worldGroup);disposeGroup(worldGroup);}
   worldGroup=new THREE.Group();scene.add(worldGroup);
   obstacles=[];collects=[];flyObstacles=[];flyCollects=[];climbEnemies=[];flyEnemies=[];
+  hopPlatforms=[];hopBeetles=[];
   var H=G.height,rnd=mulberry(G.seed);
   /* Boden / Wiese */
   var ground=new THREE.Mesh(new THREE.CircleGeometry(70,40),MAT.grass);
@@ -632,6 +712,8 @@ function buildWorld(){
   heartMesh=makeHeart();heartMesh.position.set(0,H+2.6,0);worldGroup.add(heartMesh);
   var heartLight=new THREE.PointLight(0xff5c8a,26,17);heartLight.position.copy(heartMesh.position);
   worldGroup.add(heartLight);
+  if(G.mode===1){buildHopPlatforms(rnd,H);}
+  else{
   /* Hindernisse Klettern: nie zwei auf gleicher Höhe */
   var diff=DIFFS[G.diff];
   var gap=Math.max(3.2,diff.gap-(G.level-1)*.06);
@@ -649,6 +731,7 @@ function buildWorld(){
     lastAngle=a;y+=gap*(0.88+rnd()*0.34);
   }
   G.totalApples=collects.length;
+  }
   /* Flugphase: Blumen + Äste auf Flugbahn */
   var fy=H-6,fa2=rnd()*Math.PI*2;
   while(fy>6){
@@ -664,6 +747,8 @@ function buildWorld(){
   }
   G.totalFlowers=flyCollects.length;
 
+  if(G.mode===1){buildHopEnemies(rnd,H);}
+  else{
   /* Gegner Klettern: bewegen sich, nie direkt auf einem Hindernis */
   var climbCount=clamp(Math.round(2+G.diff+(G.level-1)/3),2,8);
   var climbTypes=G.level>=3?["beetle","bird","spider","beetle","bird"]:["beetle","bird","beetle","bird"];
@@ -686,6 +771,7 @@ function buildWorld(){
       radius:etype==="bird"?3.55:TRUNK_R+.58,
       jumpable:etype!=="bird",done:false,passed:false,icon:etype==="bird"?"🐦":(etype==="spider"?"🕷️":"🪲"),
       name:etype==="bird"?"Vogel":(etype==="spider"?"Spinne":"Käfer")});
+  }
   }
   /* Gegner Fliegen: Biene/Vogel kreisen um den Baum */
   var flyCount=clamp(2+G.diff+Math.floor((G.level-1)/4),2,7);
@@ -752,7 +838,7 @@ function unlockAch(id){if(save.ach[id])return;save.ach[id]=true;
   var a=ACHS.filter(function(x){return x.id===id;})[0];
   if(a)toast("🏆 Erfolg: "+a.icon+" "+a.name);beep(1046,.25,"triangle",.16);beep(1568,.3,"triangle",.13,.12);}
 function updateHUD(){
-  $("lvlChip").textContent=(G.daily?"🌞 Tages-Baum":"🌳 Level "+G.level);
+  $("lvlChip").textContent=(G.daily?"🌞 Tages-Baum":(G.mode===1?"🐸":"🌳")+" Level "+G.level);
   var hearts="";for(var i=0;i<DIFFS[G.diff].lives;i++)hearts+=i<G.lives?"❤️":"🖤";
   $("livesChip").textContent=hearts;
   $("collectChip").textContent=(G.phase==="fly"||G.phase==="transform"
@@ -765,16 +851,29 @@ function updateHUD(){
   if(G.phase==="fly"){marker.textContent="🦋";
     marker.style.bottom=clamp(G.y/G.height*100,0,100)+"%";}
   else{marker.textContent=G.phase==="transform"?"🦋":"🐛";marker.style.bottom=pct+"%";}
-  $("jumpBtn").innerHTML=G.phase==="fly"?"🦋<small>Flattern</small>":"⬆️<small>Springen</small>";
+  $("jumpBtn").innerHTML=G.phase==="fly"?"🦋<small>Flattern</small>"
+    :(G.mode===1?"🐸<small>Hüpfen</small>":"⬆️<small>Springen</small>");
   var inGame=G.phase==="climb"||G.phase==="fly"||G.phase==="transform";
   $("controls").style.display=inGame?"flex":"none";
   $("progress").style.display=inGame?"block":"none";
   $("hint").style.display=((G.phase==="climb"||G.phase==="fly")&&G.time<(G.hintUntil||0))?"block":"none";
   $("hint").textContent=G.phase==="fly"
     ?"👆 Wischen = lenken · Tippen = Flügelschlag bremst"
-    :"👆 Wischen = drehen · Tippen = springen";
+    :(G.mode===1?"◀ ▶ unter den nächsten Ast drehen · Tippen = hüpfen 🐸"
+      :"👆 Wischen = drehen · Tippen = springen");
 }
 function renderMenu(){
+  var mrow=$("modeRow").children;
+  for(var mi=0;mi<mrow.length;mi++)mrow[mi].classList.toggle("sel",mi===G.mode);
+  $("menuDesc").innerHTML=G.mode===1
+    ?"🐸 <b>Hüpfen:</b> Von Ast zu Ast spiralig den Baum hoch bis zum ❤️ Herz!<br>"+
+     "◀ ▶ dreh dich unter den nächsten Ast (Ring wird grün), dann Tippen = hüpfen.<br>"+
+     "Nicht zu lange stehen – der Ast wackelt und bricht! Bei Käfer 🪲 auf der freien Ast-Seite landen, Vögeln 🐦 ausweichen.<br>"+
+     "Oben wirst du zum 🦋 Schmetterling und fliegst wieder runter – pass auf Bienen 🐝 auf!"
+    :"Klettere spiralig den Baum hoch bis zum ❤️ Herz!<br>"+
+     "Ästen 🪵 und Dornen 🌵 ausweichen oder drüber springen, Äpfel 🍎 sammeln.<br>"+
+     "Gegner: Käfer 🪲 und Spinne 🕷️ überspringen, Vogel 🐦 ausweichen!<br>"+
+     "Oben wirst du zum 🦋 Schmetterling und fliegst wieder runter – pass auf Bienen 🐝 auf!";
   var row=$("diffRow").children;
   for(var i=0;i<row.length;i++)row[i].classList.toggle("sel",i===G.diff);
   var grid=$("levelGrid");grid.innerHTML="";
@@ -804,7 +903,15 @@ function show(id,on){$(id).classList.toggle("hidden",!on);}
 
 /* ---------- Spielablauf ---------- */
 function levelHeight(lv){return 46+lv*5.5;}
+function resetHopState(){
+  G.hopIndex=0;G.hopT=-1;G.hopFall=null;G.standT=0;G.hops=0;G.perfects=0;
+  G.combo=0;G.warnBranch=false;G.landT=0;
+  if(hopPlatforms.length){
+    G.y=hopPlatforms[0].y+.8;G.angle=hopPlatforms[0].angle;G.camAngle=G.angle;
+  }
+}
 function setupLevel(){
+  G.mode=save.mode===1?1:0;
   G.height=levelHeight(G.level)+(G.daily?8:0);
   if(G.daily){var d=new Date();
     G.seed=d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();}
@@ -812,13 +919,16 @@ function setupLevel(){
   G.y=1.4;G.angle=0;G.camAngle=0;G.jumpT=-1;G.brake=0;G.invuln=0;
   G.lives=DIFFS[G.diff].lives;G.apples=0;G.flowers=0;G.hits=0;G.paused=false;G.enemiesDodged=0;G.warnT=0;
   buildWorld();
-  G.builtKey=G.level+"|"+G.diff+"|"+(G.daily?1:0);
+  if(G.mode===1)resetHopState();
+  G.builtKey=G.level+"|"+G.diff+"|"+(G.daily?1:0)+"|"+G.mode;
   updateHUD();
 }
 function resetRun(){
   G.y=1.4;G.angle=0;G.camAngle=0;G.jumpT=-1;G.brake=0;G.invuln=0;G.steerDir=0;
   G.lives=DIFFS[G.diff].lives;G.apples=0;G.flowers=0;G.hits=0;G.paused=false;G.enemiesDodged=0;G.warnT=0;
   climbEnemies.concat(flyEnemies).forEach(function(e){e.done=false;e.passed=false;e.angle=e.baseAngle;e.y=e.baseY;e.mesh.visible=true;});
+  hopPlatforms.forEach(function(p){p.brokenUntil=0;p.mesh.visible=true;p.mesh.scale.setScalar(1);});
+  if(G.mode===1)resetHopState();
   obstacles.forEach(function(o){o.done=false;});
   flyObstacles.forEach(function(o){o.done=false;});
   collects.concat(flyCollects).forEach(function(c){c.taken=false;c.mesh.visible=true;});
@@ -828,10 +938,11 @@ function resetRun(){
 }
 function startGame(){
   audio();keepAwake();
-  if(G.builtKey!==G.level+"|"+G.diff+"|"+(G.daily?1:0))setupLevel();else resetRun();
+  if(G.builtKey!==G.level+"|"+G.diff+"|"+(G.daily?1:0)+"|"+(save.mode===1?1:0))setupLevel();else resetRun();
   G.phase="climb";G.hintUntil=G.time+5;
   show("menu",false);show("endMenu",false);show("pauseMenu",false);
-  banner("🐛 Klettere zum ❤️ Herz!<small>🪲🕷️ überspringen · 🐦 Vogel ausweichen</small>",2300);
+  if(G.mode===1)banner("🐸 Hüpf von Ast zu Ast zum ❤️ Herz!<small>◀ ▶ unter den Ast drehen · Tippen = hüpfen</small>",2600);
+  else banner("🐛 Klettere zum ❤️ Herz!<small>🪲🕷️ überspringen · 🐦 Vogel ausweichen</small>",2300);
   beep(523,.18,"triangle",.15);beep(784,.22,"triangle",.15,.12);
   updateHUD();
 }
@@ -857,10 +968,12 @@ function gameOver(){
   $("endStars").textContent="☆☆☆";
   $("endText").textContent=wasFly
     ?"Der Schmetterling ist abgestürzt. Versuch es gleich nochmal!"
-    :"Der Wurm ist vom Baum gepurzelt. Versuch es gleich nochmal!";
+    :(G.mode===1?"Der Wurm ist vom Ast gepurzelt. Versuch es gleich nochmal!"
+      :"Der Wurm ist vom Baum gepurzelt. Versuch es gleich nochmal!");
   $("endStats").innerHTML='<span class="chip">🍎 '+G.apples+" Äpfel</span>"+
     '<span class="chip">🌸 '+G.flowers+" Blumen</span>"+
     '<span class="chip">🐦 '+G.enemiesDodged+" ausgewichen</span>"+
+    (G.mode===1?'<span class="chip">🐸 '+G.hops+" Sprünge</span>":"")+
     '<span class="chip">🪙 '+save.coins+" Münzen</span>";
   $("nextBtn").style.display="none";
   show("endMenu",true);updateHUD();
@@ -899,6 +1012,7 @@ function winLevel(){
   $("endStats").innerHTML='<span class="chip">🍎 '+G.apples+"/"+G.totalApples+"</span>"+
     '<span class="chip">🌸 '+G.flowers+"/"+G.totalFlowers+"</span>"+
     '<span class="chip">❤️ '+G.lives+" übrig</span>"+
+    (G.mode===1?'<span class="chip">🐸 '+G.hops+" Sprünge · 🎯 "+G.perfects+"</span>":"")+
     '<span class="chip">🪙 '+save.coins+"</span>";
   $("nextBtn").style.display=(!G.daily&&G.level<LEVELS)?"block":"none";
   show("endMenu",true);updateHUD();
@@ -917,9 +1031,13 @@ function jumpHeight(){
   return Math.sin(t*Math.PI)*1.25;
 }
 function doJump(){
-  if(G.warnT>0)G.warnT-=dt;
   if(G.paused)return;
-  if(G.phase==="climb"&&G.jumpT<0){G.jumpT=0;sndJump();}
+  if(G.phase==="climb"&&G.mode===1){
+    if(G.hopT<0&&!G.hopFall&&G.hopIndex+1<hopPlatforms.length){
+      G.hopT=0;G.hopFromY=G.y;sndJump();
+    }
+  }
+  else if(G.phase==="climb"&&G.jumpT<0){G.jumpT=0;sndJump();}
   else if(G.phase==="fly"){G.brake=1;G.flapT=1;sndFlap();}
 }
 function checkCollisions(list,items,jumpH){
@@ -984,6 +1102,164 @@ function checkEnemies(list,jumpH,climbing){
     }
   });
 }
+/* ---------- Hüpfen-Modus: Logik ---------- */
+function platAngle(p){
+  return p.angle+(p.swing?Math.sin(G.time*.9+p.phase)*p.swing:0);
+}
+function standLimit(){
+  return [7,6,5,4.2][G.diff]-Math.min(1.2,(G.level-1)*.08);
+}
+function clampHopAngle(){
+  if(G.mode!==1||G.phase!=="climb"||!hopPlatforms.length)return;
+  if(G.hopT>=0){ /* im Sprung: um den Ziel-Ast herum lenken */
+    var t=hopPlatforms[Math.min(G.hopIndex+1,hopPlatforms.length-1)];
+    var ta=platAngle(t);
+    G.angle=ta+clamp(angDiff(G.angle,ta),-.85,.85);
+  }else if(!G.hopFall){ /* auf dem Ast hin- und her-rutschen */
+    var c=hopPlatforms[G.hopIndex],ca=platAngle(c);
+    G.angle=ca+clamp(angDiff(G.angle,ca),-.62,.62);
+  }
+}
+function updateHopPlatforms(dt){
+  var next=(G.phase==="climb"&&G.hopIndex+1<hopPlatforms.length)
+    ?hopPlatforms[G.hopIndex+1]:null;
+  hopPlatforms.forEach(function(p){
+    var a=platAngle(p);
+    var broken=p.brokenUntil>G.time;
+    p.mesh.visible=!broken;
+    if(!broken&&p.mesh.scale.x<1)
+      p.mesh.scale.setScalar(Math.min(1,p.mesh.scale.x+dt*1.6));
+    var shake=(G.phase==="climb"&&G.mode===1&&p.index===G.hopIndex&&G.hopT<0&&!G.hopFall
+      &&G.hopIndex>0&&standLimit()-G.standT<1.4)
+      ?Math.sin(G.time*42)*.035:0;
+    p.mesh.position.set(Math.sin(a)*(TRUNK_R-.1),p.y+shake,Math.cos(a)*(TRUNK_R-.1));
+    p.mesh.rotation.y=a;
+    var isNext=next===p;
+    p.mesh.userData.ring.visible=isNext;
+    p.mesh.userData.arrow.visible=isNext;
+    if(isNext){
+      var aligned=Math.abs(angDiff(G.angle,a))<=.44;
+      p.mesh.userData.ringMat.color.setHex(aligned?0x2f9e44:0xff922b);
+      var pulse=1+Math.sin(G.time*5)*.1;
+      p.mesh.userData.ring.scale.setScalar(pulse);
+      p.mesh.userData.arrow.position.y=1.55+Math.abs(Math.sin(G.time*4))*.3;
+    }
+    if(p.beetle){
+      var ba=a+Math.sin(G.time*(.85+G.diff*.16)+p.beetle.phase)*.55;
+      p.beetle.angle=ba;
+      p.beetle.mesh.position.set(Math.sin(ba)*(TRUNK_R+.95),p.y+.3,Math.cos(ba)*(TRUNK_R+.95));
+      p.beetle.mesh.rotation.y=ba;
+      if(p.beetle.mesh.userData.danger)
+        p.beetle.mesh.userData.danger.scale.setScalar(1+Math.sin(G.time*6+p.beetle.phase)*.16);
+    }
+  });
+  collects.forEach(function(c){
+    if(c.plat&&!c.taken){
+      var a=platAngle(c.plat)+(c.angleOffset||0);
+      c.angle=a;
+      c.mesh.position.set(Math.sin(a)*(TRUNK_R+.95),c.y,Math.cos(a)*(TRUNK_R+.95));
+    }});
+}
+function hopFallBack(toIndex,keepPressure){
+  var to=hopPlatforms[toIndex];
+  var ta=platAngle(to);
+  G.hopFall={t:0,fromY:G.y,fromAngle:G.angle,toIndex:toIndex,
+    toAngle:ta+clamp(angDiff(G.angle,ta),-.5,.5),keepPressure:!!keepPressure};
+  G.hopT=-1;G.combo=0;
+}
+function hopCollectCheck(){
+  collects.forEach(function(c){
+    if(c.taken)return;
+    if(Math.abs(G.y-c.y)<1.05&&Math.abs(angDiff(G.angle,c.angle))<.55)collectItem(c);
+  });
+}
+function landHop(){
+  var target=hopPlatforms[G.hopIndex+1];
+  var ta=platAngle(target);
+  var offset=Math.abs(angDiff(G.angle,ta));
+  G.hopT=-1;
+  if(offset>.44){ /* daneben: zurück auf den eigenen Ast, kein Leben weg */
+    toast("🍃 Daneben! Dreh dich unter den Ast – Ring muss grün sein.");
+    beep(300,.18,"triangle",.12);
+    hopFallBack(G.hopIndex,true);
+    return;
+  }
+  if(target.beetle&&Math.abs(angDiff(G.angle,target.beetle.angle))<.30){
+    hitObstacle({icon:"🪲",name:"Käfer"});
+    if(G.phase==="climb")hopFallBack(G.hopIndex,false);
+    return;
+  }
+  G.hopIndex++;G.y=target.y+.8;G.standT=0;G.warnBranch=false;G.landT=.22;
+  G.hops++;if(G.hops>=15)unlockAch("hop");
+  if(target.beetle){G.enemiesDodged++;save.coins++;
+    if(G.enemiesDodged>=5)unlockAch("dodger");}
+  burst(worm.position.clone(),0x57b95e,10,2.2);
+  if(offset<=.16){
+    G.perfects++;G.combo++;
+    if(G.perfects>=5)unlockAch("perfect");
+    if(G.combo%3===0){save.coins+=2;toast("🎯 Punktlandung x"+G.combo+"! +2 🪙");}
+    else toast("🎯 Punktlandung!");
+    beep(1046,.16,"triangle",.15);beep(1568,.2,"triangle",.12,.08);
+  }else{G.combo=0;sndLand();}
+  hopCollectCheck();
+  updateHUD();
+  if(target.final){G.y=G.height;startTransform();}
+}
+function updateHop(dt){
+  updateEnemies(climbEnemies,dt);
+  updateHopPlatforms(dt);
+  if(G.landT>0)G.landT-=dt;
+  if(G.hopFall){
+    var f=G.hopFall;f.t+=dt/.45;
+    var ft=clamp(f.t,0,1),to=hopPlatforms[f.toIndex];
+    G.y=lerp(f.fromY,to.y+.8,ft*ft);
+    G.angle=f.fromAngle+angDiff(f.toAngle,f.fromAngle)*ft;
+    if(ft>=1){
+      G.hopIndex=f.toIndex;G.y=to.y+.8;G.angle=f.toAngle;
+      G.standT=f.keepPressure?Math.max(0,standLimit()-2.6):0;
+      G.warnBranch=false;G.landT=.22;G.hopFall=null;sndLand();
+      burst(worm.position.clone(),0x57b95e,8,1.8);
+    }
+    placeWorm(0);updateCamera(dt,G.y+1.2);return;
+  }
+  if(G.hopT>=0){ /* Sprung zum nächsten Ast */
+    G.hopT+=dt/.55;
+    var t=clamp(G.hopT,0,1),target=hopPlatforms[G.hopIndex+1];
+    G.y=lerp(G.hopFromY,target.y+.8,t)+Math.sin(t*Math.PI)*1.45;
+    hopCollectCheck();
+    /* Vogel im Weg? */
+    for(var i=0;i<climbEnemies.length;i++){var e=climbEnemies[i];
+      if(Math.abs(G.y-e.y)<.78&&Math.abs(angDiff(G.angle,e.angle))<.46&&G.invuln<=0){
+        hitObstacle(e);
+        if(G.phase==="climb")hopFallBack(G.hopIndex,false);
+        placeWorm(0);updateCamera(dt,G.y+1.2);return;
+      }}
+    if(t>=1)landHop();
+    if(G.phase!=="climb")return;
+    placeWorm(0);updateCamera(dt,G.y+1.2);return;
+  }
+  /* Stehen: ausrichten, Apfel einsammeln, Ast wackelt irgendwann */
+  var cur=hopPlatforms[G.hopIndex];
+  G.y=cur.y+.8;
+  hopCollectCheck();
+  if(G.hopIndex>0&&!cur.final){
+    G.standT+=dt;
+    var left=standLimit()-G.standT;
+    if(left<1.4&&!G.warnBranch){
+      G.warnBranch=true;toast("🌿 Der Ast wackelt – schnell hüpfen!");sndCrack();
+    }
+    if(left<=0){ /* Ast bricht: einen Ast tiefer, kein Leben weg */
+      cur.brokenUntil=G.time+1.6;cur.mesh.scale.setScalar(.01);
+      burst(worm.position.clone(),0x8a5a33,16,2.6);sndCrack();
+      if(navigator.vibrate)navigator.vibrate(70);
+      toast("💨 Ast gebrochen! Einen Ast tiefer.");
+      hopFallBack(Math.max(0,G.hopIndex-1),false);
+      placeWorm(0);updateCamera(dt,G.y+1.2);return;
+    }
+  }
+  placeWorm(0);updateCamera(dt,G.y+1.2);
+}
+
 function update(dt){
   G.time+=dt;
   var diff=DIFFS[G.diff];
@@ -1000,11 +1276,13 @@ function update(dt){
     if(!c2.taken){c2.mesh.rotation.y=G.time*2.2+ci3;
       c2.mesh.position.y=c2.y+Math.sin(G.time*3+ci3*1.7)*.12;}}
   updateParticles(dt);
+  if(G.warnT>0)G.warnT-=dt;
   if(G.paused)return;
 
   if(G.phase==="menu"||G.phase==="over"||G.phase==="won"){
     G.camAngle+=dt*.22;
     updateEnemies(climbEnemies,dt);updateEnemies(flyEnemies,dt);
+    if(G.mode===1)updateHopPlatforms(dt);
     placeWorm(0);placeButterfly(0);
     if(G.phase==="won"&&butterfly){butterfly.visible=true;worm.visible=false;
       butterfly.position.y=1.1+Math.abs(Math.sin(G.time*2.4))*.5;flapWings(dt,7);}
@@ -1013,9 +1291,13 @@ function update(dt){
   }
   /* Lenken */
   G.angle+=G.steerDir*diff.steer*dt;
+  if(G.phase==="climb")clampHopAngle();
   if(G.invuln>0)G.invuln-=dt;
 
-  if(G.phase==="climb"){
+  if(G.phase==="climb"&&G.mode===1){
+    updateHop(dt);
+  }
+  else if(G.phase==="climb"){
     G.y+= (diff.speed+(G.level-1)*.07)*dt;
     if(G.jumpT>=0){G.jumpT+=dt;if(G.jumpT>=0.62)G.jumpT=-1;}
     updateEnemies(climbEnemies,dt);
@@ -1069,14 +1351,20 @@ function update(dt){
 }
 function placeWorm(jumpH){
   if(!worm)return;
-  var wiggle=(G.phase==="climb")?Math.sin(G.time*11)*.05:0;
-  var r=TRUNK_R+.34+jumpH*.85;
+  var hop=G.mode===1&&G.phase!=="fly";
+  var wiggle=(G.phase==="climb"&&!hop)?Math.sin(G.time*11)*.05:0;
+  var r=hop?TRUNK_R+.95:TRUNK_R+.34+jumpH*.85;
   worm.position.set(Math.sin(G.angle)*r,G.y+wiggle,Math.cos(G.angle)*r);
-  worm.rotation.set(-jumpH*.28,G.angle,Math.sin(G.time*11)*.06);
+  var tilt=hop?(G.hopT>=0?-.32:(G.hopFall?.3:0)):-jumpH*.28;
+  worm.rotation.set(tilt,G.angle,hop?0:Math.sin(G.time*11)*.06);
   worm.visible=G.phase!=="fly"&&G.phase!=="won";
   var blink=G.invuln>0&&Math.floor(G.time*10)%2===0;
   if(blink)worm.visible=false;
-  worm.scale.setScalar(G.phase==="transform"?worm.scale.x:1);
+  if(hop&&G.phase==="climb"){
+    if(G.landT>0)worm.scale.set(1.14,.8,1.14);            /* Landung: platt */
+    else if(G.hopT>=0)worm.scale.set(.88,1.16,.88);       /* Sprung: lang */
+    else worm.scale.set(1,1+Math.sin(G.time*6)*.045,1);   /* Warten: wippen */
+  }else worm.scale.setScalar(G.phase==="transform"?worm.scale.x:1);
 }
 function placeButterfly(){
   if(!butterfly)return;
@@ -1140,7 +1428,8 @@ document.addEventListener("pointerdown",function(e){
 document.addEventListener("pointermove",function(e){
   if(!touch)return;
   var dx=e.clientX-touch.x;touch.x=e.clientX;touch.moved+=Math.abs(dx);
-  if(G.phase==="climb"||G.phase==="fly")G.angle+=dx*0.009;
+  if(G.phase==="climb"||G.phase==="fly"){G.angle+=dx*0.009;
+    if(G.phase==="climb")clampHopAngle();}
 });
 document.addEventListener("pointerup",function(e){
   if(!touch)return;
@@ -1193,6 +1482,10 @@ $("reloadBtn").onclick=function(){
     else done();
   }catch(e){done();}
 };
+Array.prototype.forEach.call($("modeRow").children,function(btn){
+  btn.onclick=function(){audio();save.mode=parseInt(btn.getAttribute("data-mode"),10);
+    storeSave();beep(784,.12,"triangle",.13);setupLevel();renderMenu();updateHUD();};
+});
 Array.prototype.forEach.call($("diffRow").children,function(btn){
   btn.onclick=function(){audio();G.diff=parseInt(btn.getAttribute("data-diff"),10);
     beep(660,.1,"triangle",.12);setupLevel();renderMenu();};
