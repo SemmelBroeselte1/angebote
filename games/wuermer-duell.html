@@ -61,6 +61,20 @@
   }
   .iconbtn:active{ transform:translateY(1px); }
   .iconbtn.sel{ border-color:var(--gold); background:color-mix(in srgb, var(--gold) 42%, var(--panel)); }
+  /* 🔄 Neu laden: immer oben sichtbar (Hoch- & Querformat), holt Updates
+     am Cache vorbei – Pull-to-refresh geht im Spiel oft nicht. */
+  #reloadBtn{ border-color:var(--blue); }
+  #reloadBtn.loading{ animation:reloadSpin .7s linear infinite; pointer-events:none; }
+  @keyframes reloadSpin{ to{ transform:rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce){ #reloadBtn.loading{ animation:none; } }
+  .reloadbtn{
+    margin-top:10px; width:100%; min-height:50px; border-radius:16px;
+    border:3px solid var(--blue); background:var(--panel2); color:var(--ink);
+    font-family:"Baloo 2",cursive; font-size:18px; font-weight:800;
+    touch-action:manipulation;
+  }
+  .reloadbtn:active{ transform:translateY(2px); }
+  .reloadbtn:disabled{ opacity:.55; }
 
   /* Camera controls: zoom in/out, whole field, back to the worm.
      Always reachable on the right edge, portrait and landscape. */
@@ -87,9 +101,10 @@
   #camHint.show{ opacity:1; }
   #verBadge{
     position:absolute; z-index:6; pointer-events:auto; left:50%; transform:translateX(-50%);
-    bottom:calc(100px + var(--bottom)); font-size:12px; font-weight:800; cursor:pointer;
-    color:var(--ink); opacity:.9; background:color-mix(in srgb, var(--panel) 78%, transparent);
-    border:2px solid var(--line); border-radius:999px; padding:2px 10px;
+    bottom:calc(100px + var(--bottom)); font-size:13px; font-weight:800; cursor:pointer;
+    min-height:32px;
+    color:var(--ink); opacity:.95; background:color-mix(in srgb, var(--panel) 84%, transparent);
+    border:2px solid var(--blue); border-radius:999px; padding:4px 13px;
     touch-action:manipulation; font-family:inherit;
   }
 
@@ -277,6 +292,7 @@
       <span class="pill" id="tourneyPill" title="Turnierstand">🏆 0:0</span>
       <span class="spacer"></span>
       <button class="iconbtn" id="soundBtn" aria-label="Ton an oder aus" title="Ton an/aus">🔊</button>
+      <button class="iconbtn" id="reloadBtn" aria-label="Neu laden und Update holen" title="🔄 Neu laden (Update holen)">🔄</button>
       <button class="iconbtn" id="newBtn" aria-label="Neues Level" title="Neues Level">🎲</button>
       <button class="iconbtn" id="menuBtn" aria-label="Menü" title="Menü">☰</button>
     </div>
@@ -290,7 +306,7 @@
       <button id="followBtn" aria-label="Kamera zum Wurm" title="Zum Wurm">🎯</button>
     </div>
     <div id="camHint" aria-live="polite"></div>
-    <button id="verBadge" title="Version v5 – tippen zum Neu laden" aria-label="Version v5, neu laden">v5 ↻</button>
+    <button id="verBadge" title="Version v6 – tippen zum Neu laden (Update holen)" aria-label="Version v6, neu laden und Update holen">v6 🔄 Neu laden</button>
 
     <div class="padrow">
       <div class="cluster move-cluster">
@@ -328,7 +344,7 @@
 
     <div class="overlay" id="overlay">
       <div class="card">
-        <h1 id="ovTitle">🪱 Würmer-Duell <span style="font-size:.45em;opacity:.65">v5</span></h1>
+        <h1 id="ovTitle">🪱 Würmer-Duell <span style="font-size:.45em;opacity:.65">v6</span></h1>
         <p id="ovText">Dein Wurm-Team gegen die Gegner-Würmer! Zielen, Kraft aufladen, losschießen – und zwischendurch Power-up-Kisten einsammeln. Wer zuletzt noch krabbelt, gewinnt.</p>
         <div class="group-label">Schwierigkeit</div>
         <div class="choices" id="diffChoices">
@@ -353,7 +369,8 @@
           <button class="choice" data-theme="nebel">🌫️ Nebel</button>
         </div>
         <button class="bigbtn" id="startBtn">▶ Spiel starten</button>
-        <p class="hint">📱 <b>Zoomen &amp; schieben:</b> zwei Finger aufs Feld oder ＋/－ rechts, 👁️ zeigt das ganze Feld, 🎯 springt zum Wurm. Ziehen <b>beim Wurm</b> zielt, Ziehen sonst schiebt die Kamera. Neu in <b>v5</b>: 🛡️ Schild, 🧲 Magnet-Schuss, 🌀 Teleport, 🕳️ Tunnel graben, mehr 🎁 Kisten, 🌧️ wechselndes Wetter, ❄️🔥⚡ Elementregen über dem Wurm und 🏆 Turnier-Modus. Werkzeuge oben wählen, dann roten Knopf halten &amp; loslassen. Achte auf Wind &amp; Wetter – und plumps nicht ins Wasser! 💦</p>
+        <button class="reloadbtn" id="menuReloadBtn">🔄 Neu laden – Update holen (v6)</button>
+        <p class="hint">🔄 <b>Update holen:</b> Knopf oben rechts, im Menü oder „v6 🔄 Neu laden“ unten antippen – lädt am Cache vorbei neu. 📱 <b>Zoomen &amp; schieben:</b> zwei Finger aufs Feld oder ＋/－ rechts, 👁️ zeigt das ganze Feld, 🎯 springt zum Wurm. Ziehen <b>beim Wurm</b> zielt, Ziehen sonst schiebt die Kamera. In <b>v5</b> kam dazu: 🛡️ Schild, 🧲 Magnet-Schuss, 🌀 Teleport, 🕳️ Tunnel graben, mehr 🎁 Kisten, 🌧️ wechselndes Wetter, ❄️🔥⚡ Elementregen über dem Wurm und 🏆 Turnier-Modus. Werkzeuge oben wählen, dann roten Knopf halten &amp; loslassen. Achte auf Wind &amp; Wetter – und plumps nicht ins Wasser! 💦</p>
       </div>
     </div>
   </div>
@@ -2678,7 +2695,46 @@ function bindChoices(id,attr,cb){
 bindChoices('diffChoices','diff',function(v){selDiff=v;});
 bindChoices('themeChoices','theme',function(v){selTheme=v;});
 bindChoices('modeChoices','mode',function(v){selMode=v;});
-$('verBadge').addEventListener('click',function(){location.reload();});
+/* 🔄 Neu laden am Cache vorbei: erst Service-Worker-Update anstoßen und
+   Cache Storage leeren, dann neu laden – sonst serviert die installierte
+   App/PWA weiter die alte Version. Jeder Schritt darf fehlschlagen oder
+   hängen, der Reload kommt spätestens nach 1,4 s trotzdem. */
+var reloading=false;
+function hardReload(){
+  if(reloading)return;
+  reloading=true;
+  beep(880,0.1,'sine',0.1);
+  var rb=$('reloadBtn'),mb=$('menuReloadBtn'),vb=$('verBadge');
+  if(rb){rb.classList.add('loading');rb.setAttribute('aria-label','Lädt neu …');}
+  if(mb){mb.disabled=true;mb.textContent='⏳ Lädt neu …';}
+  if(vb)vb.textContent='⏳ Lädt neu …';
+  showCamHint('🔄 Neu laden – Update wird geholt …',4000);
+  var done=false;
+  function go(){if(done)return;done=true;location.reload();}
+  setTimeout(go,1400);
+  var jobs=[];
+  try{
+    if('serviceWorker' in navigator&&navigator.serviceWorker.getRegistrations){
+      jobs.push(navigator.serviceWorker.getRegistrations().then(function(regs){
+        return Promise.all(regs.map(function(r){
+          return r.update?r.update().catch(function(){}):null;
+        }));
+      }).catch(function(){}));
+    }
+  }catch(e){}
+  try{
+    if(window.caches&&caches.keys){
+      jobs.push(caches.keys().then(function(keys){
+        return Promise.all(keys.map(function(k){return caches.delete(k).catch(function(){});}));
+      }).catch(function(){}));
+    }
+  }catch(e){}
+  if(jobs.length)Promise.all(jobs).then(go,go);
+  else setTimeout(go,250);
+}
+$('reloadBtn').addEventListener('click',hardReload);
+$('menuReloadBtn').addEventListener('click',hardReload);
+$('verBadge').addEventListener('click',hardReload);
 $('startBtn').addEventListener('click',function(){
   $('overlay').hidden=true;
   lastActive=[null,null];
@@ -2697,7 +2753,7 @@ $('newBtn').addEventListener('click',function(){
   $('overlay').hidden=true;lastActive=[null,null];newGame();
 });
 $('menuBtn').addEventListener('click',function(){
-  $('ovTitle').innerHTML='🪱 Würmer-Duell <span style="font-size:.45em;opacity:.65">v5</span>';
+  $('ovTitle').innerHTML='🪱 Würmer-Duell <span style="font-size:.45em;opacity:.65">v6</span>';
   $('ovText').textContent='Dein Wurm-Team gegen die Gegner-Würmer! Zielen, Kraft aufladen, losschießen – und zwischendurch Power-up-Kisten einsammeln.';
   $('startBtn').textContent='▶ Spiel starten';
   $('overlay').hidden=false;
