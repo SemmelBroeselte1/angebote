@@ -328,7 +328,7 @@
       <button id="followBtn" aria-label="Kamera zum Wurm" title="Zum Wurm">🎯</button>
     </div>
     <div id="camHint" aria-live="polite"></div>
-    <button id="verBadge" title="Version v9 – tippen zum Neu laden (Update holen)" aria-label="Version v9, neu laden und Update holen">v9 🔄 Neu laden</button>
+    <button id="verBadge" title="Version v10 – tippen zum Neu laden (Update holen)" aria-label="Version v10, neu laden und Update holen">v10 🔄 Neu laden</button>
 
     <div class="padrow">
       <div class="cluster move-cluster">
@@ -366,7 +366,7 @@
 
     <div class="overlay" id="overlay">
       <div class="card">
-        <h1 id="ovTitle">🪱 Würmer-Duell <span style="font-size:.45em;opacity:.65">v9</span></h1>
+        <h1 id="ovTitle">🪱 Würmer-Duell <span style="font-size:.45em;opacity:.65">v10</span></h1>
         <p id="ovText">Dein Wurm-Team gegen die Gegner-Würmer! Zielen, Kraft aufladen, losschießen – und zwischendurch Power-up-Kisten einsammeln. Wer zuletzt noch krabbelt, gewinnt.</p>
         <div class="group-label">Schwierigkeit</div>
         <div class="choices" id="diffChoices">
@@ -391,8 +391,8 @@
           <button class="choice" data-theme="nebel">🌫️ Nebel</button>
         </div>
         <button class="bigbtn" id="startBtn">▶ Spiel starten</button>
-        <button class="reloadbtn" id="menuReloadBtn">🔄 Neu laden – Update holen (v9)</button>
-        <p class="hint">🔄 <b>Update holen:</b> Knopf oben rechts, im Menü oder „v9 🔄 Neu laden“ unten antippen – lädt am Cache vorbei neu. 📱 <b>Zoomen &amp; schieben:</b> zwei Finger aufs Feld oder ＋/－ rechts, 👁️ zeigt das ganze Feld, 🎯 springt zum Wurm. Ziehen <b>beim Wurm</b> zielt, Ziehen sonst schiebt die Kamera. Neu in <b>v9</b>: Multiplayer-Stand bleibt auf beiden Handys gleich. Davor <b>v8</b>: Knöpfe kleiner &amp; leicht durchsichtig, Waffen oben einklappbar – „Waffen ▾“ antippen, Waffe wählen, klappt von selbst zu. In <b>v5</b> kam dazu: 🛡️ Schild, 🧲 Magnet-Schuss, 🌀 Teleport, 🕳️ Tunnel graben, mehr 🎁 Kisten, 🌧️ wechselndes Wetter, ❄️🔥⚡ Elementregen über dem Wurm und 🏆 Turnier-Modus. Werkzeug über die Waffen-Leiste wählen, dann roten Knopf halten &amp; loslassen. Achte auf Wind &amp; Wetter – und plumps nicht ins Wasser! 💦</p>
+        <button class="reloadbtn" id="menuReloadBtn">🔄 Neu laden – Update holen (v10)</button>
+        <p class="hint">🔄 <b>Update holen:</b> Knopf oben rechts, im Menü oder „v10 🔄 Neu laden“ unten antippen – lädt am Cache vorbei neu. 📱 <b>Zoomen &amp; schieben:</b> zwei Finger aufs Feld oder ＋/－ rechts, 👁️ zeigt das ganze Feld, 🎯 springt zum Wurm. Ziehen <b>beim Wurm</b> zielt, Ziehen sonst schiebt die Kamera. Neu in <b>v10</b>: Gegner-Bewegung, Zielen, Kraft laden und Schuss live sichtbar, Kamera folgt. Davor <b>v9</b> Multiplayer-Sync, <b>v8</b>: Knöpfe kleiner &amp; leicht durchsichtig, Waffen oben einklappbar – „Waffen ▾“ antippen, Waffe wählen, klappt von selbst zu. In <b>v5</b> kam dazu: 🛡️ Schild, 🧲 Magnet-Schuss, 🌀 Teleport, 🕳️ Tunnel graben, mehr 🎁 Kisten, 🌧️ wechselndes Wetter, ❄️🔥⚡ Elementregen über dem Wurm und 🏆 Turnier-Modus. Werkzeug über die Waffen-Leiste wählen, dann roten Knopf halten &amp; loslassen. Achte auf Wind &amp; Wetter – und plumps nicht ins Wasser! 💦</p>
       </div>
     </div>
   </div>
@@ -600,7 +600,7 @@ var tourney={active:false,wins:[0,0],round:1,target:2,nextPending:false};
 var soundOn=true,audioCtx=null;
 /* ---------- Multiplayer über Spiele-Server (Lobby) ---------- */
 var MP={on:false,team:-1,leader:false,id:'',name:'',players:[],lastSeq:0,started:false,
-  syncTimer:0,lastSent:'',applying:false,session:'',pendingSnap:null,syncWanted:false,polling:false};
+  syncTimer:0,liveTimer:0,lastSent:'',applying:false,session:'',pendingSnap:null,syncWanted:false,polling:false,eventPolling:false,statePolling:false,liveTarget:null};
 (function(){
   var q=new URLSearchParams(location.search);
   if(q.get('mp')==='1'&&q.get('playerId')){
@@ -633,6 +633,7 @@ function mpSnapshot(){
 function mpApply(snap){
   MP.applying=true;
   var keepParticles=G?G.particles:[];
+  var sameTurn=!!(G&&MP.started&&G.turn===snap.turn&&G.turnCount===snap.turnCount&&snap.state==='aim');
   G={
     themeKey:snap.themeKey,theme:THEMES[snap.themeKey],
     diff:{label:DIFF[snap.diffKey].label,enemyHp:DIFF[snap.diffKey].enemyHp,err:DIFF[snap.diffKey].err,dmgMul:DIFF[snap.diffKey].dmgMul},
@@ -656,7 +657,8 @@ function mpApply(snap){
   $('themePill').textContent=G.theme.name+' · 👥 '+MP.players.map(function(p){return p.name;}).slice(0,2).join(' vs ');
   buildWeaponButtons();setWeaponsOpen(false);
   mpTurnMessage();updateHud();updateControls();
-  overviewMode=false;freePan=false;syncCamButtons();updateCamera(0,true);
+  if(!sameTurn){overviewMode=false;freePan=false;MP.liveTarget=null;}
+  syncCamButtons();updateCamera(0,!sameTurn);
   MP.applying=false;
 }
 function mpTurnMessage(){
@@ -679,6 +681,14 @@ function mpBroadcastSync(force){
   if(!force&&txt===MP.lastSent)return;
   MP.lastSent=txt;
   mpSend('wd-sync',{snap:snap,players:MP.players.map(function(p){return p.id;})});
+}
+function mpBroadcastLive(){
+  if(!MP.on||!MP.started||!mpMyTurn()||!G||G.state!=='aim'||!G.active)return;
+  var w=G.active;
+  mpSend('wd-live',{turn:G.turn,turnCount:G.turnCount,activeIdx:G.worms.indexOf(w),
+    x:Math.round(w.x*10)/10,y:Math.round(w.y*10)/10,angle:Math.round(w.angle*10)/10,
+    facing:w.facing,falling:!!w.falling,weaponIdx:G.weaponIdx,
+    power:Math.round(G.power),charging:!!G.charging,moveLeft:Math.round(G.moveLeft)});
 }
 function mpStartNew(){
   MP.session='s'+Date.now();
@@ -707,9 +717,22 @@ function mpHandleEvent(ev){
     if(MP.started&&G&&(G.state==='aim'||G.state==='over'))mpBroadcastSync(true);
     else MP.syncWanted=true;
   }
+  else if(ev.type==='wd-live'){
+    if(d.session&&MP.session&&d.session!==MP.session)return;
+    if(!MP.started||!G||G.state!=='aim'||G.turn!==d.turn||G.turnCount!==d.turnCount)return;
+    var w=G.worms[d.activeIdx];if(!w)return;
+    G.active=w;MP.liveTarget=d;
+    if(Math.hypot(w.x-d.x,w.y-d.y)>90){w.x=d.x;w.y=d.y;}
+    w.facing=d.facing;w.falling=!!d.falling;
+    if(G.weaponIdx!==d.weaponIdx){G.weaponIdx=d.weaponIdx;buildWeaponButtons();}
+    G.power=d.power||0;G.charging=!!d.charging;G.moveLeft=d.moveLeft;
+    updatePowerBar();updateMoveBar();
+    if(G.turn!==MP.team){overviewMode=false;freePan=false;syncCamButtons();}
+  }
   else if(ev.type==='wd-fire'){
     if(d.session&&MP.session&&d.session!==MP.session)return;
-    mpApply(d.snap);
+    MP.liveTarget=null;mpApply(d.snap);overviewMode=false;freePan=false;syncCamButtons();updateCamera(0,true);
+    setMessage('💥 '+(MP.players[G.turn]?MP.players[G.turn].name:'Gegner')+' schießt!');
     var weapon=WEAPONS.filter(function(w){return w.id===d.weapon;})[0];
     if(weapon&&G.active)fire(G.active,weapon,d.power);
   }
@@ -719,6 +742,16 @@ function mpPoll(){
   if(!MP.on||MP.polling)return;
   MP.polling=true;
   mpPollState().then(function(){return mpPollEvents();}).then(function(){mpMaybeStart();MP.polling=false;},function(){MP.polling=false;});
+}
+function mpPollEventsFast(){
+  if(!MP.on||MP.eventPolling||!mpBootDone)return;
+  MP.eventPolling=true;
+  mpPollEvents().then(function(){MP.eventPolling=false;},function(){MP.eventPolling=false;});
+}
+function mpPollStateSlow(){
+  if(!MP.on||MP.statePolling||!mpBootDone)return;
+  MP.statePolling=true;
+  mpPollState().then(function(){mpMaybeStart();MP.statePolling=false;},function(){MP.statePolling=false;});
 }
 function mpPollState(){
   return mpApi('/api/state?id='+encodeURIComponent(MP.id)).then(function(s){
@@ -1507,8 +1540,16 @@ function update(dt){
 
   // Multiplayer: Position/Zielen laufend an den anderen schicken
   if(MP.on&&MP.started&&G.state==='aim'&&mpMyTurn()){
+    MP.liveTimer-=dt;
+    if(MP.liveTimer<=0){MP.liveTimer=0.12;mpBroadcastLive();}
     MP.syncTimer-=dt;
-    if(MP.syncTimer<=0){MP.syncTimer=0.35;mpBroadcastSync(false);}
+    if(MP.syncTimer<=0){MP.syncTimer=1;mpBroadcastSync(false);}
+  }
+  if(MP.on&&MP.liveTarget&&G.state==='aim'&&G.turn!==MP.team&&G.active){
+    var lt=MP.liveTarget,k=Math.min(1,dt*14);
+    G.active.x+=(lt.x-G.active.x)*k;
+    G.active.y+=(lt.y-G.active.y)*k;
+    G.active.angle+=(lt.angle-G.active.angle)*k;
   }
   // AI
   if(G.state==='ai'&&!MP.on){
@@ -2749,7 +2790,7 @@ var fireBtn=$('fireBtn');
 function startCharge(e){
   if(!G||G.state!=='aim'||(MP.on&&!mpMyTurn()))return;
   e.preventDefault();
-  G.charging=true;G.power=0;updatePowerBar();
+  G.charging=true;G.power=0;updatePowerBar();if(MP.on)mpBroadcastLive();
 }
 function releaseCharge(e){
   if(!G||!G.charging)return;
@@ -3000,7 +3041,7 @@ $('newBtn').addEventListener('click',function(){
   $('overlay').hidden=true;lastActive=[null,null];newGame();
 });
 $('menuBtn').addEventListener('click',function(){
-  $('ovTitle').innerHTML='🪱 Würmer-Duell <span style="font-size:.45em;opacity:.65">v9</span>';
+  $('ovTitle').innerHTML='🪱 Würmer-Duell <span style="font-size:.45em;opacity:.65">v10</span>';
   $('ovText').textContent='Dein Wurm-Team gegen die Gegner-Würmer! Zielen, Kraft aufladen, losschießen – und zwischendurch Power-up-Kisten einsammeln.';
   $('startBtn').textContent='▶ Spiel starten';
   $('overlay').hidden=false;
@@ -3036,7 +3077,7 @@ if(MP.on){
   $('ovText').textContent='Verbinde mit der Lobby …';
   $('startBtn').textContent='⏳ Verbinde …';$('startBtn').disabled=true;
   $('overlay').hidden=false;
-  mpPoll();setInterval(mpPoll,450);
+  mpPoll();setInterval(mpPollEventsFast,160);setInterval(mpPollStateSlow,900);
 }
 })();
 </script>
