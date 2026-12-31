@@ -1,7 +1,11 @@
 package de.semmel.spieleserver;
 
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.Intent;
+import android.net.Uri;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.os.Build;
@@ -15,6 +19,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import com.google.zxing.BarcodeFormat;
 import com.google.zxing.MultiFormatWriter;
@@ -25,6 +30,8 @@ public class MainActivity extends Activity {
     private TextView qrCaption;
     private ImageView qrView;
     private Button toggle;
+    private Button copyBtn;
+    private Button lobbyBtn;
     private String qrContent = "";
     private final Handler handler = new Handler(Looper.getMainLooper());
 
@@ -55,7 +62,33 @@ public class MainActivity extends Activity {
         status.setGravity(Gravity.CENTER);
         status.setPadding(24, 32, 24, 32);
         status.setBackgroundColor(Color.WHITE);
+        status.setTextIsSelectable(true);
         root.addView(status);
+
+        copyBtn = new Button(this);
+        copyBtn.setText("📋 Adresse kopieren");
+        copyBtn.setTextSize(18);
+        copyBtn.setPadding(24, 24, 24, 24);
+        copyBtn.setOnClickListener(v -> {
+            if (!ServerService.running) return;
+            String url = ServerService.address + "/?code=" + ServerService.roomCode;
+            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("Spiele-Server Adresse", url));
+            Toast.makeText(this, "Adresse kopiert: " + url, Toast.LENGTH_LONG).show();
+        });
+        root.addView(copyBtn);
+
+        lobbyBtn = new Button(this);
+        lobbyBtn.setText("🎮 Lobby auf diesem Handy öffnen");
+        lobbyBtn.setTextSize(18);
+        lobbyBtn.setPadding(24, 24, 24, 24);
+        lobbyBtn.setOnClickListener(v -> {
+            if (!ServerService.running) return;
+            String url = ServerService.address + "/?code=" + ServerService.roomCode;
+            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); }
+            catch (Exception e) { Toast.makeText(this, "Kein Browser gefunden – Adresse kopieren", Toast.LENGTH_LONG).show(); }
+        });
+        root.addView(lobbyBtn);
 
         qrCaption = new TextView(this);
         qrCaption.setText("📷 Mit dem Kinder-Handy scannen:");
@@ -114,6 +147,8 @@ public class MainActivity extends Activity {
             }
             qrCaption.setVisibility(View.VISIBLE);
             qrView.setVisibility(View.VISIBLE);
+            copyBtn.setVisibility(View.VISIBLE);
+            lobbyBtn.setVisibility(View.VISIBLE);
         } else {
             status.setText("⏸ Server ist aus"
                     + (ServerService.error.isEmpty() ? "" : "\n\nFehler: " + ServerService.error));
@@ -121,6 +156,8 @@ public class MainActivity extends Activity {
             qrContent = "";
             qrCaption.setVisibility(View.GONE);
             qrView.setVisibility(View.GONE);
+            copyBtn.setVisibility(View.GONE);
+            lobbyBtn.setVisibility(View.GONE);
         }
         handler.postDelayed(this::refresh, 1000);
     }
