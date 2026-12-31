@@ -2,20 +2,30 @@ package de.semmel.spieleserver;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.Button;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import com.google.zxing.BarcodeFormat;
+import com.google.zxing.MultiFormatWriter;
+import com.google.zxing.common.BitMatrix;
+
 public class MainActivity extends Activity {
     private TextView status;
+    private TextView qrCaption;
+    private ImageView qrView;
     private Button toggle;
+    private String qrContent = "";
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     @Override
@@ -36,7 +46,7 @@ public class MainActivity extends Activity {
         root.addView(title);
 
         TextView info = new TextView(this);
-        info.setText("\nDieses Handy ist der Server.\nKinder-Handys: gleiches WLAN, dann im Browser die Adresse unten öffnen und Raum-Code eingeben.\n");
+        info.setText("\nDieses Handy ist der Server.\nKinder-Handys: gleiches WLAN, dann QR-Code mit der Kamera scannen (oder Adresse im Browser öffnen und Raum-Code eingeben).\n");
         info.setTextSize(17);
         root.addView(info);
 
@@ -46,6 +56,23 @@ public class MainActivity extends Activity {
         status.setPadding(24, 32, 24, 32);
         status.setBackgroundColor(Color.WHITE);
         root.addView(status);
+
+        qrCaption = new TextView(this);
+        qrCaption.setText("📷 Mit dem Kinder-Handy scannen:");
+        qrCaption.setTextSize(18);
+        qrCaption.setGravity(Gravity.CENTER);
+        qrCaption.setPadding(0, 28, 0, 8);
+        root.addView(qrCaption);
+
+        qrView = new ImageView(this);
+        qrView.setBackgroundColor(Color.WHITE);
+        qrView.setPadding(24, 24, 24, 24);
+        int qrSize = (int) (300 * getResources().getDisplayMetrics().density);
+        LinearLayout.LayoutParams qrParams = new LinearLayout.LayoutParams(qrSize, qrSize);
+        qrParams.gravity = Gravity.CENTER_HORIZONTAL;
+        qrView.setLayoutParams(qrParams);
+        qrView.setContentDescription("QR-Code mit Server-Adresse und Raum-Code");
+        root.addView(qrView);
 
         toggle = new Button(this);
         toggle.setTextSize(20);
@@ -80,12 +107,38 @@ public class MainActivity extends Activity {
                     + "\n\nRaum-Code: " + ServerService.roomCode
                     + "\nSpieler in Lobby: " + ServerService.playerCount);
             toggle.setText("⏹ Server stoppen");
+            String content = ServerService.address + "/?code=" + ServerService.roomCode;
+            if (!content.equals(qrContent)) {
+                qrContent = content;
+                qrView.setImageBitmap(makeQr(content));
+            }
+            qrCaption.setVisibility(View.VISIBLE);
+            qrView.setVisibility(View.VISIBLE);
         } else {
             status.setText("⏸ Server ist aus"
                     + (ServerService.error.isEmpty() ? "" : "\n\nFehler: " + ServerService.error));
             toggle.setText("▶ Server starten");
+            qrContent = "";
+            qrCaption.setVisibility(View.GONE);
+            qrView.setVisibility(View.GONE);
         }
         handler.postDelayed(this::refresh, 1000);
+    }
+
+    private Bitmap makeQr(String content) {
+        try {
+            int size = 720;
+            BitMatrix matrix = new MultiFormatWriter().encode(content, BarcodeFormat.QR_CODE, size, size);
+            Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+            for (int y = 0; y < size; y++) {
+                for (int x = 0; x < size; x++) {
+                    bitmap.setPixel(x, y, matrix.get(x, y) ? Color.BLACK : Color.WHITE);
+                }
+            }
+            return bitmap;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     @Override

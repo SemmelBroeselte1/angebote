@@ -49,6 +49,8 @@ button{background:#168039;color:#fff;border:0;font-weight:700}button.alt{backgro
 <script>
 const $=id=>document.getElementById(id);
 let me=JSON.parse(localStorage.getItem('spieleServerMe')||'null');
+const qrCode=new URLSearchParams(location.search).get('code');
+if(qrCode)$('code').value=qrCode;
 let lastSeq=0, ready=false;
 const gameUrls={
  'wuermer-duell':'https://semmelbroeselte1.github.io/angebote/games/wuermer-duell.html',
