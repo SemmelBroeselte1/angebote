@@ -14,59 +14,124 @@
     --ink:#17233f; --panel:#ffffff; --panel2:#eef3ff; --line:#d7e0f5;
     --blue:#2f7df6; --red:#f2542d; --gold:#ffb703; --green:#37b24d;
     --bg:#bfe3ff;
+    --bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
   }
   @media (prefers-color-scheme: dark){
     :root{ --ink:#eef3ff; --panel:#1b2745; --panel2:#141f3a; --line:#33436e; --bg:#0d1730; }
   }
-  html,body{ margin:0; }
+  html,body{ margin:0; height:100%; overflow:hidden; overscroll-behavior:none; }
   body{
     font-family:"Nunito",system-ui,sans-serif; color:var(--ink);
     background:linear-gradient(180deg,var(--bg),var(--panel2));
-    min-height:calc(100dvh - 64px);
   }
-  .wrap{
-    max-width:1320px; margin:0 auto;
-    padding:8px max(8px,env(safe-area-inset-right,0px))
-      max(10px,env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))
-      max(8px,env(safe-area-inset-left,0px));
-  }
-  .shell{ position:relative; display:flex; flex-direction:column; gap:8px; }
-  .stage{
-    position:relative; border-radius:20px; overflow:hidden;
-    border:3px solid rgba(23,35,63,.25);
-    box-shadow:0 14px 34px rgba(23,35,63,.28);
-    background:#87ceeb;
-  }
-  canvas{ display:block; width:100%; height:auto; aspect-ratio:16/9; touch-action:none; }
+  /* Full-bleed stage: the battlefield fills the whole screen in both
+     orientations, every control overlays it. */
+  .wrap{ position:fixed; inset:0; }
+  .shell{ position:absolute; inset:0; }
+  .stage{ position:absolute; inset:0; overflow:hidden; background:#87ceeb; }
+  canvas{ display:block; width:100%; height:100%; touch-action:none; }
 
-  /* Overlay controls sit on the stage itself */
   .topbar{
-    position:absolute; top:8px; left:8px; right:8px; z-index:4;
-    display:flex; align-items:center; gap:6px; pointer-events:none;
+    position:absolute; z-index:4; pointer-events:none;
+    top:calc(8px + env(safe-area-inset-top,0px));
+    left:calc(8px + env(safe-area-inset-left,0px));
+    right:calc(8px + env(safe-area-inset-right,0px));
+    display:flex; align-items:center; gap:6px;
   }
   .pill{
-    display:inline-flex; align-items:center; gap:6px; min-height:38px;
-    background:color-mix(in srgb, var(--panel) 86%, transparent);
+    display:inline-flex; align-items:center; gap:6px; min-height:36px;
+    background:color-mix(in srgb, var(--panel) 84%, transparent);
     -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);
     border:2px solid var(--line); border-radius:999px;
-    padding:4px 12px; font-weight:800; font-size:14px; white-space:nowrap;
+    padding:3px 11px; font-weight:800; font-size:14px; white-space:nowrap;
   }
   .pill.turn-player{ border-color:var(--blue); }
   .pill.turn-enemy{ border-color:var(--red); }
-  #turnPill{ max-width:40%; overflow:hidden; text-overflow:ellipsis; }
-  #scorePill{ display:none; }
+  #turnPill{ max-width:38%; overflow:hidden; text-overflow:ellipsis; }
+  #scorePill,#themePill{ display:none; }
   .spacer{ flex:1; }
   .iconbtn{
-    pointer-events:auto; min-width:42px; min-height:42px; border-radius:14px;
-    border:2px solid var(--line); color:var(--ink); font-size:18px; font-weight:800; padding:4px 10px;
-    background:color-mix(in srgb, var(--panel) 86%, transparent);
+    pointer-events:auto; flex:none; width:40px; height:40px; border-radius:13px;
+    border:2px solid var(--line); color:var(--ink); font-size:17px; font-weight:800; padding:2px;
+    background:color-mix(in srgb, var(--panel) 84%, transparent);
     -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);
+    touch-action:manipulation;
   }
   .iconbtn:active{ transform:translateY(1px); }
+  .iconbtn.sel{ border-color:var(--gold); background:color-mix(in srgb, var(--gold) 42%, var(--panel)); }
+
+  .weapons{
+    position:absolute; z-index:4; pointer-events:none;
+    top:calc(54px + env(safe-area-inset-top,0px));
+    left:50%; transform:translateX(-50%);
+    width:min(760px,calc(100% - 12px));
+    display:flex; gap:6px;
+  }
+  .weapon{
+    pointer-events:auto; flex:1 1 0; min-width:0; min-height:52px; overflow:hidden;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px;
+    border-radius:14px; border:3px solid var(--line); color:var(--ink);
+    background:color-mix(in srgb, var(--panel) 80%, transparent);
+    -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);
+    font-weight:800; padding:4px 2px; touch-action:manipulation;
+  }
+  .weapon .wicon{ font-size:19px; line-height:1.1; }
+  .weapon .wtext{ display:flex; flex-direction:column; align-items:center; min-width:0; }
+  .weapon .wname{ font-size:11.5px; line-height:1.15; white-space:nowrap; }
+  .weapon .ammo{ font-size:10.5px; opacity:.75; line-height:1.15; }
+  .weapon.sel{ border-color:var(--gold); background:color-mix(in srgb, var(--gold) 34%, var(--panel)); }
+  .weapon:disabled{ opacity:.38; cursor:not-allowed; }
+
+  .padrow{
+    position:absolute; z-index:4; pointer-events:none;
+    left:calc(8px + env(safe-area-inset-left,0px));
+    right:calc(8px + env(safe-area-inset-right,0px));
+    bottom:calc(8px + var(--bottom));
+    display:flex; gap:8px; align-items:flex-end; justify-content:space-between;
+  }
+  .cluster{ display:flex; flex-direction:column; gap:4px; }
+  .pads{ display:flex; gap:6px; }
+  .pads > div{ display:flex; flex-direction:column; align-items:center; }
+  .pad{
+    pointer-events:auto; width:52px; height:52px; border-radius:15px; border:2px solid var(--line);
+    background:color-mix(in srgb, var(--panel2) 66%, transparent);
+    -webkit-backdrop-filter:blur(5px); backdrop-filter:blur(5px);
+    color:var(--ink); font-size:22px; font-weight:800;
+    user-select:none; -webkit-user-select:none; touch-action:none;
+  }
+  .pad:active,.pad.held{ background:color-mix(in srgb, var(--blue) 38%, var(--panel)); }
+  .pad:disabled{ opacity:.4; }
+  .cluster .cap{ display:none; }
+  .aim-cluster{ margin-left:auto; }
+  .move-cluster .pads{ order:3; }
+  .firewrap{ flex:1 1 132px; min-width:104px; max-width:190px; display:flex; flex-direction:column; gap:4px; }
+  #fireBtn{
+    pointer-events:auto; min-height:62px; border:none; border-radius:16px;
+    background:linear-gradient(180deg,#ff6b4a,#e63946); color:#fff;
+    font-family:"Baloo 2",cursive; font-size:15.5px; line-height:1.15; font-weight:800;
+    padding:6px 8px; box-shadow:0 5px 0 #9d1b28;
+    user-select:none; -webkit-user-select:none; touch-action:none;
+  }
+  #fireBtn:active{ transform:translateY(2px); box-shadow:0 3px 0 #9d1b28; }
+  #fireBtn:disabled{ opacity:.45; box-shadow:none; }
+  .meter{ height:11px; border-radius:999px; background:color-mix(in srgb, var(--panel) 66%, transparent); border:1px solid var(--line); overflow:hidden; }
+  .meter i{ display:block; height:100%; width:0%; background:linear-gradient(90deg,#37b24d,#ffb703,#e63946); }
+  .meter.move i{ background:linear-gradient(90deg,#2f7df6,#74c0fc); }
+  .meterlabel{
+    font-size:11px; font-weight:800; display:flex; justify-content:space-between; gap:8px;
+    background:color-mix(in srgb, var(--panel) 72%, transparent);
+    -webkit-backdrop-filter:blur(5px); backdrop-filter:blur(5px);
+    border-radius:999px; padding:1px 8px;
+  }
+
+  /* Team totals live in the score pill / worm bars now; the cards would
+     only steal battlefield space. */
+  .hud{ display:none; }
 
   .overlay{
-    position:absolute; inset:0; z-index:10; display:flex; align-items:center; justify-content:center;
-    background:rgba(13,23,48,.45); padding:12px; border-radius:20px;
+    position:fixed; inset:0; z-index:50; display:flex; align-items:center; justify-content:center;
+    background:rgba(13,23,48,.45); border-radius:0;
+    padding:calc(12px + env(safe-area-inset-top,0px)) 12px calc(12px + var(--bottom));
   }
   .overlay[hidden]{ display:none; }
   .card{
@@ -76,138 +141,70 @@
   }
   .card h1{ font-family:"Baloo 2",cursive; font-size:clamp(28px,5.4vw,42px); margin:0 0 2px; line-height:1.05; }
   .card p{ margin:6px 0 12px; font-weight:700; opacity:.85; }
-  .card .hint{ font-size:13px; margin:12px 0 0; }
+  .card .hint{ font-size:13px; margin:12px 0 0; line-height:1.45; }
   .group-label{ font-family:"Baloo 2",cursive; font-weight:800; font-size:17px; margin:12px 0 6px; text-align:left; }
   .choices{ display:flex; flex-wrap:wrap; gap:8px; }
   .choice{
     flex:1 1 auto; min-height:48px; border-radius:14px; border:3px solid var(--line);
     background:var(--panel2); color:var(--ink); font-weight:800; font-size:15px; padding:6px 10px;
+    touch-action:manipulation;
   }
+  #themeChoices .choice{ flex:1 1 28%; }
   .choice small{ display:block; font-size:12px; font-weight:700; opacity:.7; }
   .choice.sel{ border-color:var(--blue); background:color-mix(in srgb, var(--blue) 16%, var(--panel)); }
   .bigbtn{
     margin-top:16px; width:100%; min-height:58px; border:none; border-radius:16px;
     background:linear-gradient(180deg,#ffb703,#fb8500); color:#3a2400;
     font-family:"Baloo 2",cursive; font-size:24px; font-weight:800;
-    box-shadow:0 6px 0 #c26200;
+    box-shadow:0 6px 0 #c26200; touch-action:manipulation;
   }
   .bigbtn:active{ transform:translateY(3px); box-shadow:0 3px 0 #c26200; }
 
-  .weapons{ display:flex; gap:6px; pointer-events:none; }
-  .weapon{
-    pointer-events:auto; flex:1 1 0; min-width:0; min-height:56px;
-    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px;
-    border-radius:14px; border:3px solid var(--line); color:var(--ink);
-    background:color-mix(in srgb, var(--panel) 88%, transparent);
-    -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);
-    font-weight:800; padding:5px 2px;
-  }
-  .weapon .wicon{ font-size:20px; line-height:1.1; }
-  .weapon .wtext{ display:flex; flex-direction:column; align-items:center; min-width:0; }
-  .weapon .wname{ font-size:12px; line-height:1.15; }
-  .weapon .ammo{ font-size:11px; opacity:.75; line-height:1.15; }
-  .weapon.sel{ border-color:var(--gold); background:color-mix(in srgb, var(--gold) 30%, var(--panel)); }
-  .weapon:disabled{ opacity:.38; cursor:not-allowed; }
-
-  .padrow{ display:flex; gap:10px; align-items:flex-end; flex-wrap:wrap; justify-content:space-between; pointer-events:none; }
-  .cluster{ display:flex; flex-direction:column; gap:5px; }
-  .pads{ display:flex; gap:8px; }
-  .pads > div{ display:flex; flex-direction:column; align-items:center; gap:2px; }
-  .pad{
-    pointer-events:auto; width:56px; height:56px; border-radius:16px; border:2px solid var(--line);
-    background:color-mix(in srgb, var(--panel2) 88%, transparent);
-    -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);
-    color:var(--ink); font-size:24px; font-weight:800;
-    user-select:none; touch-action:none;
-  }
-  .pad:active,.pad.held{ background:color-mix(in srgb, var(--blue) 32%, var(--panel)); }
-  .pad:disabled{ opacity:.4; }
-  .cluster .cap{ font-size:12px; font-weight:800; opacity:.7; text-align:center; }
-  .firewrap{ flex:1 1 220px; display:flex; flex-direction:column; gap:5px; pointer-events:none; }
-  #fireBtn{
-    pointer-events:auto; flex:1; min-height:58px; border:none; border-radius:16px;
-    background:linear-gradient(180deg,#ff6b4a,#e63946); color:#fff;
-    font-family:"Baloo 2",cursive; font-size:19px; line-height:1.15; font-weight:800;
-    padding:6px 10px; box-shadow:0 5px 0 #9d1b28; user-select:none; touch-action:none;
-  }
-  #fireBtn:active{ transform:translateY(2px); box-shadow:0 3px 0 #9d1b28; }
-  #fireBtn:disabled{ opacity:.45; box-shadow:none; }
-  .meter{ height:13px; border-radius:999px; background:color-mix(in srgb, var(--panel) 72%, transparent); border:1px solid var(--line); overflow:hidden; }
-  .meter i{ display:block; height:100%; width:0%; background:linear-gradient(90deg,#37b24d,#ffb703,#e63946); }
-  .meter.move i{ background:linear-gradient(90deg,#2f7df6,#74c0fc); }
-  .meterlabel{ font-size:12px; font-weight:800; opacity:.8; display:flex; justify-content:space-between; gap:8px; }
-
-  .hud{ display:flex; gap:8px; }
-  .team{
-    flex:1 1 0; min-width:0; background:var(--panel); border:2px solid var(--line);
-    border-radius:16px; padding:7px 12px 9px;
-  }
-  .team h2{ font-family:"Baloo 2",cursive; font-size:16px; margin:0 0 5px; display:flex; justify-content:space-between; }
-  .team .dot{ display:inline-block; width:12px; height:12px; border-radius:50%; margin-right:6px; vertical-align:-1px; }
-  .wrow{ display:flex; align-items:center; gap:8px; font-size:14px; font-weight:800; margin:3px 0; }
-  .wrow .nm{ width:56px; }
-  .wrow.out{ opacity:.4; text-decoration:line-through; }
-  .wrow.active .nm::after{ content:" ⭐"; }
-  .bar{ flex:1; height:12px; border-radius:999px; background:var(--panel2); border:1px solid var(--line); overflow:hidden; }
-  .bar i{ display:block; height:100%; border-radius:999px; transition:width .35s; }
-  .help{ margin:10px 2px 0; font-size:14px; font-weight:700; opacity:.85; line-height:1.5; }
-  .help b{ opacity:1; }
-
-  /* Landscape: the stage fills the screen, every control overlays it */
   @media (orientation:landscape){
-    .wrap{
-      max-width:none; min-height:calc(100dvh - 64px);
-      display:flex; align-items:center; justify-content:center;
-      padding:6px max(6px,env(safe-area-inset-right,0px))
-        max(6px,env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))
-        max(6px,env(safe-area-inset-left,0px));
-    }
-    .shell{
-      display:block; aspect-ratio:16/9;
-      width:min(1280px,100%,calc((calc(100dvh - 64px) - 12px - var(--bottom-padding,0px)) * 16 / 9));
-    }
-    .stage{ position:absolute; inset:0; }
-    canvas{ width:100%; height:100%; aspect-ratio:auto; }
-    .weapons{
-      position:absolute; top:56px; left:50%; transform:translateX(-50%);
-      width:min(780px,88%); z-index:4;
-    }
-    .weapon{ flex-direction:row; gap:6px; min-height:48px; padding:4px 8px; }
+    #scorePill{ display:inline-flex; }
+    .weapons{ width:min(780px,84%); }
+    .weapon{ flex-direction:row; gap:6px; min-height:46px; padding:4px 8px; }
     .weapon .wtext{ align-items:flex-start; text-align:left; }
     .weapon .wicon{ font-size:18px; }
     .weapon .wname{ font-size:13px; }
-    .padrow{
-      position:absolute; left:10px; right:10px; bottom:10px; z-index:4;
-      flex-wrap:nowrap; justify-content:flex-start;
-    }
-    .aim-cluster{ margin-left:auto; }
-    .move-cluster .pads{ order:3; }
-    .firewrap{ flex:0 0 178px; }
+    .weapon .ammo{ font-size:11px; }
+    .pad{ width:56px; height:56px; }
+    .firewrap{ flex:0 0 190px; max-width:none; }
     #fireBtn{ min-height:64px; font-size:16px; }
-    .cluster .cap{ display:none; }
-    .meterlabel{ color:#fff; opacity:1; text-shadow:0 1px 3px rgba(0,0,0,.6); }
-    #scorePill{ display:inline-flex; }
-    .hud,.help{ display:none; }
+    .card{ max-width:720px; padding:14px 20px; }
+    .card h1{ font-size:30px; }
+    .card p{ margin:4px 0 8px; font-size:14.5px; }
+    .group-label{ margin:8px 0 5px; font-size:15px; }
+    .choices{ flex-wrap:nowrap; }
+    #themeChoices .choice{ flex:1 1 0; }
+    .choice{ min-height:42px; font-size:14px; padding:5px 6px; }
+    .bigbtn{ min-height:50px; font-size:21px; margin-top:12px; }
+    .card .hint{ margin-top:9px; font-size:12.5px; }
   }
   @media (orientation:landscape) and (max-width:900px){
-    #themePill{ display:none; }
-    .weapons{ top:52px; width:min(620px,94%); }
+    .weapons{ width:min(640px,92%); }
     .weapon .wname{ font-size:11.5px; }
     .weapon .ammo{ font-size:10.5px; }
-    .pad{ width:54px; height:54px; }
-    .firewrap{ flex-basis:160px; }
-    .pill{ font-size:13px; min-height:36px; padding:3px 10px; }
+    .pad{ width:52px; height:52px; }
+    .firewrap{ flex-basis:164px; }
+    .pill{ font-size:13px; min-height:34px; padding:3px 9px; }
+    .iconbtn{ width:38px; height:38px; }
+  }
+  @media (orientation:landscape) and (min-width:1150px){
+    #themePill{ display:inline-flex; }
   }
   @media (orientation:portrait){
-    #themePill{ display:none; }
-    .topbar{ top:6px; left:6px; right:6px; }
-    .pill{ font-size:13px; min-height:34px; padding:3px 10px; }
-    #turnPill{ max-width:46%; }
-    .iconbtn{ min-width:38px; min-height:38px; font-size:17px; padding:2px 8px; }
-    .overlay{
-      position:fixed; inset:0; z-index:50; border-radius:0; padding:10px;
-      padding-bottom:max(10px, env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
-    }
+    #newBtn{ display:none; }
+    .pill{ font-size:13px; min-height:34px; padding:3px 9px; }
+    #turnPill{ max-width:36%; }
+    .iconbtn{ width:38px; height:38px; font-size:16px; }
+    .weapons{ top:calc(50px + env(safe-area-inset-top,0px)); }
+    .weapon{ min-height:50px; }
+    .weapon .wname{ font-size:11px; }
+    .pad{ width:46px; height:46px; font-size:20px; }
+    .aim-cluster .pad{ width:44px; }
+    .pads{ gap:5px; }
+    #fireBtn{ min-height:60px; font-size:14.5px; }
     .card{ padding:14px; }
     .card h1{ font-size:30px; }
     .card p{ font-size:14px; margin:4px 0 8px; }
@@ -215,8 +212,15 @@
     .choice{ min-height:44px; font-size:14px; }
     .bigbtn{ min-height:52px; font-size:21px; margin-top:12px; }
   }
+  @media (orientation:portrait) and (max-width:360px){
+    #turnPill{ max-width:30%; }
+    .pad{ width:42px; height:42px; }
+    .aim-cluster .pad{ width:40px; }
+    .weapon .wname{ font-size:10px; }
+    #fireBtn{ font-size:13.5px; }
+  }
 </style>
-<style id="nav-safe">html{box-sizing:border-box}body{box-sizing:border-box;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 64px) !important}</style><style id="nav-safe2">:root{--bottom-padding:64px !important}body{padding-bottom:0 !important}body>*{max-height:calc(100dvh - 64px)}</style></head>
+<style id="nav-safe2">:root{--bottom-padding:64px !important}</style></head>
 <body>
 <main class="wrap">
   <div class="shell">
@@ -230,6 +234,7 @@
       <span class="pill" id="scorePill" title="Herzen beider Teams">🔵 – · 🔴 –</span>
       <span class="pill" id="themePill">🎲 Zufalls-Level</span>
       <span class="spacer"></span>
+      <button class="iconbtn" id="camBtn" aria-label="Ganzes Spielfeld zeigen oder Kamera folgen lassen" aria-pressed="false" title="Übersicht / Kamera folgt">👁️</button>
       <button class="iconbtn" id="soundBtn" aria-label="Ton an oder aus" title="Ton an/aus">🔊</button>
       <button class="iconbtn" id="newBtn" aria-label="Neues Level" title="Neues Level">🎲</button>
       <button class="iconbtn" id="menuBtn" aria-label="Menü" title="Menü">☰</button>
@@ -256,7 +261,7 @@
       <div class="firewrap">
         <div class="meterlabel"><span>Schusskraft</span><span id="powerPct">0%</span></div>
         <div class="meter"><i id="powerBar"></i></div>
-        <button id="fireBtn">🔥 Halten = Kraft laden, loslassen = Schuss!</button>
+        <button id="fireBtn">🔥 Halten = laden, loslassen = Schuss!</button>
       </div>
     </div>
 
@@ -291,18 +296,11 @@
           <button class="choice" data-theme="vulkan">🌋 Vulkan</button>
         </div>
         <button class="bigbtn" id="startBtn">▶ Spiel starten</button>
-        <p class="hint">📱 Im Querformat liegt die Steuerung direkt auf dem Spielfeld: Waffen oben, Laufen links unten, Zielen &amp; Feuern rechts unten.</p>
+        <p class="hint">📱 Die Kamera folgt deinem Wurm und deinem Schuss – mit 👁️ oben siehst du das ganze Feld. Ziehen auf dem Feld zielt, der rote Knopf lädt die Kraft. Achte auf den <b>Wind</b>, sammle <b>Kisten</b> und plumps nicht ins Wasser! 💦</p>
       </div>
     </div>
   </div>
 
-  <p class="help">
-    <b>So geht's:</b> Du bist abwechselnd mit den Gegnern dran. Lauf mit ◀ ▶ (oder A/D), ziele mit ↖ ↙ (oder W/S) –
-    oder zieh einfach mit Finger/Maus auf dem Spielfeld. Dann den roten Knopf gedrückt halten und loslassen.
-    Achte auf den <b>Wind</b> oben! Fallende <b>Kisten</b> geben Herzen, Schilde, Turbo-Schuhe oder Doppelschaden –
-    einfach drüberlaufen. Pass auf: Wer ins Wasser plumpst, ist raus! 💦
-    Im <b>Querformat</b> füllt das Spiel den ganzen Bildschirm und alle Knöpfe liegen als Overlay direkt auf dem Spielfeld.
-  </p>
 </main>
 
 <script>
@@ -311,6 +309,59 @@
 var W=960,H=540,WATER_Y=508;
 var canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
 var $=function(id){return document.getElementById(id);};
+/* ---------- Camera: full-screen stage, view follows worm & shot ---------- */
+var stageW=960,stageH=540,dpr=1,overviewMode=false,camFocus=null;
+var cam={x:480,y:270,scale:1,viewW:960,viewH:540,left:0,top:0};
+function resizeStage(){
+  var st=document.querySelector('.stage');
+  stageW=st.clientWidth||window.innerWidth;
+  stageH=st.clientHeight||window.innerHeight;
+  dpr=Math.min(2,window.devicePixelRatio||1);
+  canvas.width=Math.round(stageW*dpr);
+  canvas.height=Math.round(stageH*dpr);
+}
+window.addEventListener('resize',resizeStage);
+window.addEventListener('orientationchange',function(){setTimeout(resizeStage,60);});
+if(window.ResizeObserver) new ResizeObserver(resizeStage).observe(document.querySelector('.stage'));
+function cameraView(){
+  var fit=Math.min(stageW/W,stageH/H);
+  var cover=Math.max(stageW/W,stageH/H);
+  // Follow zoom, but never narrower than ~600 world units so aiming
+  // still shows a good stretch of battlefield on a portrait phone.
+  var follow=Math.min(cover,stageW/600);
+  // Wide screens: keep (almost) the whole field in view instead of
+  // cropping the far team off the edge.
+  if(stageW/stageH>=1.3) follow=Math.min(follow,stageW/920);
+  var ov=$('overlay');
+  var scale=(overviewMode||(ov&&!ov.hidden))?fit:follow;
+  return {scale:scale,viewW:stageW/scale,viewH:stageH/scale,overview:scale===fit};
+}
+function cameraTarget(v){
+  if(v.overview||!G) return {x:W/2,y:H/2};
+  var tx=W/2,ty=v.viewH>=H?285:315;
+  if(G.projectiles.length){
+    tx=G.projectiles[G.projectiles.length-1].x;
+  }else if(G.state==='settling'&&camFocus){
+    tx=camFocus.x;
+  }else if(G.active){
+    tx=G.active.x+G.active.facing*(G.charging?170:115);
+  }
+  tx=v.viewW>=W?W/2:clamp(tx,v.viewW/2,W-v.viewW/2);
+  ty=v.viewH>=H?ty:clamp(ty,v.viewH/2,H-v.viewH/2);
+  return {x:tx,y:ty};
+}
+function updateCamera(dt,snap){
+  var v=cameraView(),t=cameraTarget(v);
+  if(snap){cam.x=t.x;cam.y=t.y;}
+  else{
+    var k=1-Math.exp(-dt*4.2);
+    cam.x+=(t.x-cam.x)*k;
+    cam.y+=(t.y-cam.y)*k;
+  }
+  cam.scale=v.scale;cam.viewW=v.viewW;cam.viewH=v.viewH;
+  cam.left=cam.x-v.viewW/2;cam.top=cam.y-v.viewH/2;
+}
+
 
 var THEMES={
   wiese:{name:'🌳 Grüne Wiese',sky:['#7ec8f7','#dff4ff'],far:'#9ed69a',ground:['#8a5a33','#5d3a1e'],top:'#4caf50',water:'#2196c9',grav:1,sun:'#ffd93b',deco:'tree'},
@@ -327,10 +378,10 @@ var DIFF={
 };
 var WEAPONS=[
   {id:'rakete',icon:'🚀',name:'Rakete',ammo:Infinity,radius:46,dmg:42,wind:1,speed:1},
-  {id:'granate',icon:'💣',name:'Hüpf-Granate',ammo:6,radius:50,dmg:46,wind:0.25,speed:0.92,bouncy:true},
-  {id:'konfetti',icon:'🎉',name:'Konfetti-Bombe',ammo:3,radius:34,dmg:26,wind:0.5,speed:0.95,cluster:true},
-  {id:'wasser',icon:'🎈',name:'Wasserballon',ammo:4,radius:66,dmg:24,wind:0.6,speed:0.85,bigKnock:true},
-  {id:'regenbogen',icon:'🌈',name:'Regenbogen-Rakete',ammo:1,radius:78,dmg:62,wind:0.7,speed:1.05}
+  {id:'granate',icon:'💣',name:'Granate',ammo:6,radius:50,dmg:46,wind:0.25,speed:0.92,bouncy:true},
+  {id:'konfetti',icon:'🎉',name:'Konfetti',ammo:3,radius:34,dmg:26,wind:0.5,speed:0.95,cluster:true},
+  {id:'wasser',icon:'🎈',name:'Wasser',ammo:4,radius:66,dmg:24,wind:0.6,speed:0.85,bigKnock:true},
+  {id:'regenbogen',icon:'🌈',name:'Regenbogen',ammo:1,radius:78,dmg:62,wind:0.7,speed:1.05}
 ];
 var PLAYER_NAMES=['Milo','Lina','Theo'];
 var ENEMY_NAMES=['Bruno','Rita','Kaspar'];
@@ -421,7 +472,7 @@ function newGame(){
   };
   WEAPONS.forEach(function(w){G.ammo[w.id]=w.ammo;});
   var i;
-  for(i=0;i<9;i++) G.clouds.push({x:rand(0,W),y:rand(24,130),s:rand(0.6,1.5),v:rand(2,7)});
+  for(i=0;i<14;i++) G.clouds.push({x:rand(0,W),y:i<8?rand(10,130):rand(-280,-20),s:rand(0.6,1.5),v:rand(2,7)});
   for(i=0;i<110;i++) G.stars.push({x:rand(0,W),y:rand(0,300),r:rand(0.7,2.2),tw:rand(0,6.28)});
   for(i=0;i<14;i++){
     var dx=rand(30,W-30);
@@ -438,6 +489,10 @@ function newGame(){
   buildWeaponButtons();
   startTurn(0);
   updateHud();
+  overviewMode=false;camFocus=null;
+  var cb=$('camBtn');
+  if(cb){cb.classList.remove('sel');cb.setAttribute('aria-pressed','false');}
+  updateCamera(0,true);
 }
 
 function aliveWorms(team){return G.worms.filter(function(w){return w.alive&&w.team===team;});}
@@ -554,6 +609,7 @@ function fire(worm,weapon,power){
   updateControls();
 }
 function explode(x,y,weapon,owner,double){
+  camFocus={x:x,y:y};
   var radius=weapon.radius;
   // crater
   var x0=Math.max(0,Math.floor(x-radius)),x1=Math.min(W-1,Math.ceil(x+radius));
@@ -742,6 +798,7 @@ function loop(ts){
   draw();
 }
 function update(dt){
+  updateCamera(dt,false);
   // clouds
   G.clouds.forEach(function(c){
     c.x+=(c.v+G.wind*2.2)*dt;
@@ -786,6 +843,7 @@ function update(dt){
     p.vx+=G.wind*14*p.weapon.wind*dt;
     p.vy+=grav*dt;
     p.x+=p.vx*dt;p.y+=p.vy*dt;
+    camFocus={x:p.x,y:p.y};
     if(Math.random()<0.75)
       G.particles.push({x:p.x,y:p.y,vx:rand(-14,14),vy:rand(-14,14),life:0.4,max:0.4,r:rand(2,4),color:'rgba(255,255,255,0.85)',grav:-30});
     var hit=false;
@@ -861,12 +919,15 @@ function update(dt){
 /* ---------- Drawing ---------- */
 function draw(){
   var th=G.theme;
+  var vLeft=cam.left,vTop=cam.top,vW=cam.viewW,vH=cam.viewH,vBottom=vTop+vH;
+  ctx.setTransform(dpr*cam.scale,0,0,dpr*cam.scale,
+    dpr*(stageW/2-cam.x*cam.scale),dpr*(stageH/2-cam.y*cam.scale));
   ctx.save();
   if(G.shake>0) ctx.translate(rand(-G.shake,G.shake),rand(-G.shake,G.shake));
-  // sky
-  var sky=ctx.createLinearGradient(0,0,0,H);
+  // sky fills the whole view, even past the world edges
+  var sky=ctx.createLinearGradient(0,vTop,0,vBottom);
   sky.addColorStop(0,th.sky[0]);sky.addColorStop(1,th.sky[1]);
-  ctx.fillStyle=sky;ctx.fillRect(-20,-20,W+40,H+40);
+  ctx.fillStyle=sky;ctx.fillRect(vLeft-30,vTop-30,vW+60,vH+60);
   if(th.stars){
     G.stars.forEach(function(s){
       ctx.globalAlpha=0.55+0.45*Math.sin(G.time*2+s.tw);
@@ -887,11 +948,11 @@ function draw(){
   }
   // far hills
   ctx.fillStyle=th.far;
-  ctx.beginPath();ctx.moveTo(0,H);
-  for(var x=0;x<=W;x+=16){
+  ctx.beginPath();ctx.moveTo(vLeft-10,vBottom+10);
+  for(var x=Math.floor((vLeft-10)/16)*16;x<=vLeft+vW+16;x+=16){
     ctx.lineTo(x,300+Math.sin(x*0.006+2)*46+Math.sin(x*0.017)*16);
   }
-  ctx.lineTo(W,H);ctx.closePath();ctx.fill();
+  ctx.lineTo(vLeft+vW+10,vBottom+10);ctx.closePath();ctx.fill();
   // clouds
   if(!th.stars){
     ctx.fillStyle='rgba(255,255,255,0.92)';
@@ -900,9 +961,10 @@ function draw(){
   // terrain
   var grd=ctx.createLinearGradient(0,180,0,H);
   grd.addColorStop(0,th.ground[0]);grd.addColorStop(1,th.ground[1]);
-  ctx.beginPath();ctx.moveTo(-4,H+4);
+  var groundBottom=Math.max(H,vBottom)+4;
+  ctx.beginPath();ctx.moveTo(-4,groundBottom);
   for(var tx=0;tx<W;tx+=3) ctx.lineTo(tx,G.terrain[tx]);
-  ctx.lineTo(W+4,H+4);ctx.closePath();
+  ctx.lineTo(W+4,groundBottom);ctx.closePath();
   ctx.fillStyle=grd;ctx.fill();
   // top crust
   ctx.beginPath();
@@ -919,14 +981,41 @@ function draw(){
   // water / lava
   ctx.fillStyle=th.water;
   ctx.globalAlpha=0.88;
-  ctx.beginPath();ctx.moveTo(0,H);
-  for(var wx=0;wx<=W;wx+=14) ctx.lineTo(wx,WATER_Y+Math.sin(wx*0.05+G.time*3)*2.4);
-  ctx.lineTo(W,H);ctx.closePath();ctx.fill();
+  ctx.beginPath();ctx.moveTo(vLeft-10,vBottom+10);
+  for(var wx=Math.floor((vLeft-10)/14)*14;wx<=vLeft+vW+14;wx+=14) ctx.lineTo(wx,WATER_Y+Math.sin(wx*0.05+G.time*3)*2.4);
+  ctx.lineTo(vLeft+vW+10,vBottom+10);ctx.closePath();ctx.fill();
   ctx.globalAlpha=1;
   if(th.lava){
     ctx.fillStyle='rgba(255,214,64,0.8)';
-    for(var lx=20;lx<W;lx+=64){
+    for(var lx=Math.floor(vLeft/64)*64+20;lx<vLeft+vW;lx+=64){
       ctx.beginPath();ctx.ellipse(lx+Math.sin(G.time+lx)*8,WATER_Y+12,16,4,0,0,6.29);ctx.fill();
+    }
+  }
+  // Birds fill the tall portrait sky, fish the deep portrait water
+  if(!th.stars&&vTop<-40){
+    ctx.strokeStyle='rgba(23,35,63,0.45)';ctx.lineWidth=2.4;ctx.lineCap='round';
+    for(var bi=0;bi<6;bi++){
+      var bx=vLeft-50+((bi*211+G.time*18)%(vW+100));
+      var by=vTop+90+((bi*61)%220);
+      var flap=Math.sin(G.time*6+bi*1.7)*3.5;
+      ctx.beginPath();
+      ctx.moveTo(bx-11,by+flap);ctx.quadraticCurveTo(bx-4,by-5,bx,by);
+      ctx.quadraticCurveTo(bx+4,by-5,bx+11,by+flap);
+      ctx.stroke();
+    }
+  }
+  if(!th.lava&&vBottom>WATER_Y+80){
+    for(var fi=0;fi<10;fi++){
+      var fdir=fi%2?1:-1,span=vW+120;
+      var fx=vLeft-60+(((fi*197+G.time*15*fdir)%span)+span)%span;
+      var fy=WATER_Y+44+((fi*53)%Math.max(50,vBottom-WATER_Y-96));
+      ctx.fillStyle='rgba(255,255,255,0.34)';
+      ctx.beginPath();ctx.ellipse(fx,fy,13,5.5,0,0,6.29);ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(fx-fdir*12,fy);ctx.lineTo(fx-fdir*20,fy-6);ctx.lineTo(fx-fdir*20,fy+6);
+      ctx.closePath();ctx.fill();
+      ctx.fillStyle='rgba(23,35,63,0.4)';
+      ctx.beginPath();ctx.arc(fx+fdir*7,fy-1.4,1.6,0,6.29);ctx.fill();
     }
   }
   // crates
@@ -955,6 +1044,29 @@ function draw(){
   });
   ctx.globalAlpha=1;
   ctx.restore();
+  drawEdgeIndicator();
+  ctx.setTransform(1,0,0,1,0,0);
+}
+/* When the nearest foe is off-camera while aiming, point to it. */
+function drawEdgeIndicator(){
+  if(!G||G.state!=='aim'||overviewMode) return;
+  var ov=$('overlay');
+  if(ov&&!ov.hidden) return;
+  var foes=aliveWorms(1);
+  if(!foes.length||!G.active) return;
+  var near=foes.reduce(function(a,b){return Math.abs(b.x-G.active.x)<Math.abs(a.x-G.active.x)?b:a;});
+  if(near.x>cam.left+34&&near.x<cam.left+cam.viewW-34) return;
+  var dir=near.x<cam.left?-1:1;
+  var x=dir<0?36:stageW-36,y=stageH*0.44;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.fillStyle='rgba(255,255,255,0.88)';
+  ctx.strokeStyle='#f2542d';ctx.lineWidth=2;
+  ctx.beginPath();ctx.roundRect(x-27,y-18,54,36,18);ctx.fill();ctx.stroke();
+  ctx.font='800 15px "Baloo 2",sans-serif';
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillStyle='#c93a17';
+  ctx.fillText(dir<0?'◀ 🔴':'🔴 ▶',x,y+1);
+  ctx.textBaseline='alphabetic';
 }
 function drawCloud(x,y,s){
   ctx.beginPath();
@@ -1101,17 +1213,17 @@ function drawWorm(w){
   ctx.restore();
   // name + hp
   ctx.textAlign='center';
-  ctx.font='800 13px "Baloo 2",sans-serif';
-  ctx.lineWidth=3.4;ctx.strokeStyle='rgba(255,255,255,0.92)';
+  ctx.font='800 15px "Baloo 2",sans-serif';
+  ctx.lineWidth=3.6;ctx.strokeStyle='rgba(255,255,255,0.92)';
   var label=(isActive?'⭐ ':'')+w.name+(w.double?' ⭐×2':'');
-  ctx.strokeText(label,w.x,w.y-46);
+  ctx.strokeText(label,w.x,w.y-48);
   ctx.fillStyle=w.team===0?'#1c5fc4':'#c93a17';
-  ctx.fillText(label,w.x,w.y-46);
-  var bw=44,frac=clamp(w.hp/w.maxHp,0,1);
+  ctx.fillText(label,w.x,w.y-48);
+  var bw=52,frac=clamp(w.hp/w.maxHp,0,1);
   ctx.fillStyle='rgba(23,35,63,0.55)';
-  ctx.beginPath();ctx.roundRect(w.x-bw/2,w.y-42,bw,7,3.5);ctx.fill();
+  ctx.beginPath();ctx.roundRect(w.x-bw/2,w.y-44,bw,7.5,3.5);ctx.fill();
   ctx.fillStyle=frac>0.5?'#37b24d':frac>0.25?'#ffb703':'#e63946';
-  if(frac>0){ctx.beginPath();ctx.roundRect(w.x-bw/2+1,w.y-41,(bw-2)*frac,5,2.5);ctx.fill();}
+  if(frac>0){ctx.beginPath();ctx.roundRect(w.x-bw/2+1,w.y-43,(bw-2)*frac,5.5,2.5);ctx.fill();}
 }
 function drawProjectile(p){
   ctx.save();ctx.translate(p.x,p.y);
@@ -1209,9 +1321,9 @@ function updateControls(){
     $(id).disabled=!myTurn;
   });
   $('fireBtn').textContent=myTurn
-    ?'🔥 Halten = Kraft laden, loslassen = Schuss!'
+    ?'🔥 Halten = laden, loslassen = Schuss!'
     :(G&&G.over?'🏁 Spiel vorbei'
-      :(G&&G.state==='menu'?'▶ Spiel starten, um zu beginnen':'⏳ Gegner ist dran …'));
+      :(G&&G.state==='menu'?'▶ Erst Spiel starten':'⏳ Gegner ist dran …'));
 }
 
 /* ---------- Input ---------- */
@@ -1256,7 +1368,10 @@ fireBtn.addEventListener('contextmenu',function(e){e.preventDefault();});
 var aiming=false;
 function canvasPos(e){
   var r=canvas.getBoundingClientRect();
-  return {x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*H};
+  return {
+    x:cam.x+((e.clientX-r.left)-r.width/2)/cam.scale,
+    y:cam.y+((e.clientY-r.top)-r.height/2)/cam.scale
+  };
 }
 canvas.addEventListener('pointerdown',function(e){
   if(!G||G.state!=='aim')return;
@@ -1314,6 +1429,12 @@ $('menuBtn').addEventListener('click',function(){
   $('startBtn').textContent='▶ Spiel starten';
   $('overlay').hidden=false;
 });
+$('camBtn').addEventListener('click',function(){
+  overviewMode=!overviewMode;
+  $('camBtn').classList.toggle('sel',overviewMode);
+  $('camBtn').setAttribute('aria-pressed',overviewMode?'true':'false');
+  beep(overviewMode?880:660,0.08,'sine',0.08);
+});
 $('soundBtn').addEventListener('click',function(){
   soundOn=!soundOn;
   $('soundBtn').textContent=soundOn?'🔊':'🔇';
@@ -1321,6 +1442,7 @@ $('soundBtn').addEventListener('click',function(){
 });
 
 /* ---------- Boot: preview level behind menu ---------- */
+resizeStage();
 newGame();
 G.state='menu';
 $('turnPill').textContent='Bereit? 🪱';
