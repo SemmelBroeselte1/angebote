@@ -11,7 +11,7 @@ public class LobbyPage {
 h1{font-size:28px;margin:4px 0}.card{background:#fff;border-radius:18px;padding:16px;margin:14px 0;box-shadow:0 2px 10px #0002}
 input,select,button{font-size:18px;padding:13px;border-radius:12px;border:1px solid #bbb;width:100%;margin:6px 0}
 button{background:#168039;color:#fff;border:0;font-weight:700}button.alt{background:#fff;color:#168039;border:2px solid #168039}
-.player{padding:9px 0;border-bottom:1px solid #eee;font-size:18px}.small{color:#567;font-size:14px}
+.nameRow{display:flex;gap:8px}.nameRow input{flex:1}.nameRow button{width:auto;white-space:nowrap}.player{padding:9px 0;border-bottom:1px solid #eee;font-size:18px}.small{color:#567;font-size:14px}
 #log{white-space:pre-wrap;font-size:15px;max-height:180px;overflow:auto}
 </style></head><body>
 <h1>🎮 Spiele-Server</h1>
@@ -26,6 +26,10 @@ button{background:#168039;color:#fff;border:0;font-weight:700}button.alt{backgro
 
 <div class="card" id="lobby" hidden>
   <h2>Lobby</h2>
+  <label>Dein Name (jederzeit änderbar)
+    <div class="nameRow"><input id="rename" placeholder="Dein Name" autocomplete="name" maxlength="24"><button id="renameBtn" class="alt" type="button">✏️ Ändern</button></div>
+  </label>
+  <div id="renameMsg" class="small"></div>
   <div id="players"></div>
   <label>Spiel
     <select id="game">
@@ -49,9 +53,12 @@ button{background:#168039;color:#fff;border:0;font-weight:700}button.alt{backgro
 <script>
 const $=id=>document.getElementById(id);
 let me=JSON.parse(localStorage.getItem('spieleServerMe')||'null');
+let clientId=localStorage.getItem('spieleServerClientId');
+if(!clientId){clientId='c'+Date.now().toString(36)+Math.random().toString(36).slice(2);localStorage.setItem('spieleServerClientId',clientId);}
 const qrCode=new URLSearchParams(location.search).get('code');
 if(qrCode)$('code').value=qrCode;
-let lastSeq=0, ready=false;
+if(me&&me.name){$('name').value=me.name;$('rename').value=me.name;}
+let lastSeq=0, ready=false, joining=false;
 const gameUrls={
  'wuermer-duell':location.origin+'/game/wuermer-duell.html',
  'brettspiele':'https://semmelbroeselte1.github.io/angebote/games/brettspiele.html',
@@ -62,18 +69,43 @@ async function api(path,body){
   return r.json();
 }
 function log(t){$('log').textContent+=t+'\\n';$('log').scrollTop=99999;}
-$('join').onclick=async()=>{
-  const r=await api('/api/join',{name:$('name').value,code:$('code').value.trim()});
-  if(!r.ok){$('joinMsg').textContent='❌ '+r.error;return;}
-  me={id:r.id,name:r.name,code:$('code').value.trim()};
-  localStorage.setItem('spieleServerMe',JSON.stringify(me));
-  showLobby(); log('✅ Verbunden als '+me.name);
-};
+async function doJoin(name,code){
+  if(joining)return false; joining=true;
+  try{
+    const r=await api('/api/join',{name,code,clientId});
+    if(!r.ok){$('joinMsg').textContent='❌ '+r.error;return false;}
+    me={id:r.id,name:r.name,code};
+    localStorage.setItem('spieleServerMe',JSON.stringify(me));
+    $('name').value=me.name;$('rename').value=me.name;showLobby(); log('✅ Verbunden als '+me.name);
+    return true;
+  }finally{joining=false;}
+}
+$('join').onclick=()=>doJoin($('name').value,$('code').value.trim());
 function showLobby(){$('joinCard').hidden=true;$('lobby').hidden=false;}
+function showJoin(msg){$('joinCard').hidden=false;$('lobby').hidden=true;if(msg)$('joinMsg').textContent=msg;}
+// Nicht blind Lobby zeigen: gespeicherte ID kann von altem Server-Start stammen.
+// poll() prüft sie gegen /api/state und tritt automatisch wieder bei.
 if(me) showLobby();
-$('ready').onclick=async()=>{ready=!ready;await api('/api/ready',{id:me.id,ready});$('ready').textContent=ready?'✅ Bereit! (tippen zum Ändern)':'✅ Bereit';};
+async function doRename(){
+  const name=$('rename').value.trim();
+  if(!name){$('renameMsg').textContent='❌ Name darf nicht leer sein.';if(me)$('rename').value=me.name;return;}
+  if(!me){$('name').value=name;$('renameMsg').textContent='Name übernommen – bitte beitreten.';showJoin();return;}
+  if(name===me.name){$('renameMsg').textContent='✅ Name ist schon '+name;return;}
+  $('renameBtn').disabled=true;
+  try{
+    const r=await api('/api/rename',{id:me.id,name});
+    if(!r.ok){$('renameMsg').textContent='❌ '+(r.error||'Name nicht geändert');return;}
+    me.name=r.name;$('name').value=r.name;$('rename').value=r.name;
+    localStorage.setItem('spieleServerMe',JSON.stringify(me));
+    $('renameMsg').textContent='✅ Name geändert: '+r.name;log('✏️ Du heißt jetzt '+r.name);poll();
+  }catch(e){$('renameMsg').textContent='❌ Verbindung zum Host verloren';}
+  finally{$('renameBtn').disabled=false;}
+}
+$('renameBtn').onclick=doRename;
+$('rename').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();doRename();}});
+$('ready').onclick=async()=>{if(!me)return;ready=!ready;await api('/api/ready',{id:me.id,ready});$('ready').textContent=ready?'✅ Bereit! (tippen zum Ändern)':'✅ Bereit';};
 $('game').onchange=async()=>{if(me)await api('/api/game',{id:me.id,game:$('game').value});};
-$('openGame').onclick=async()=>{
+$('openGame').onclick=async()=>{if(!me){showJoin('Bitte erst beitreten.');return;}
   const game=$('game').value;
   await api('/api/event',{id:me.id,game,type:'start',data:JSON.stringify({game})});
   const u=new URL(gameUrls[game]);
@@ -88,16 +120,30 @@ $('send').onclick=async()=>{
 };
 async function poll(){
   try{
-    const s=await api('/api/state'+(me?'?id='+encodeURIComponent(me.id):''));
+    let s=await api('/api/state'+(me?'?id='+encodeURIComponent(me.id):''));
+    if(s.ok&&me&&!s.players.some(p=>p.id===me.id)){
+      // Server wurde neu gestartet / Spieler abgelaufen: automatisch wieder beitreten.
+      const code=(qrCode||me.code||'').trim();
+      if(code===s.room&&me.name){
+        if(await doJoin(me.name,code)) s=await api('/api/state?id='+encodeURIComponent(me.id));
+      }else{
+        const oldName=me.name||''; me=null; localStorage.removeItem('spieleServerMe');
+        if(qrCode)$('code').value=qrCode;
+        if(oldName&&qrCode){await doJoin(oldName,qrCode); s=await api('/api/state?id='+encodeURIComponent(me.id));}
+        else showJoin('Server neu gestartet – bitte Raum-Code eingeben und beitreten.');
+      }
+    }
     if(s.ok){
       $('players').innerHTML=s.players.map(p=>'<div class="player">'+(p.ready?'✅ ':'⏳ ')+p.name.replace(/</g,'&lt;')+'</div>').join('')||'<div class="player">Noch niemand da</div>';
       if(document.activeElement!==$('game'))$('game').value=s.game;
+      const mine=me&&s.players.find(p=>p.id===me.id); if(mine&&document.activeElement!==$('rename'))$('rename').value=mine.name;
     }
     const e=await api('/api/events?since='+lastSeq);
     for(const ev of e.events||[]){
       lastSeq=Math.max(lastSeq,ev.seq);
       if(ev.type==='chat')log(ev.playerName+': '+(ev.data.text||''));
       if(ev.type==='join')log('👋 '+ev.playerName+' ist da');
+      if(ev.type==='rename')log('✏️ '+ev.playerName+' heißt jetzt so');
       if(ev.type==='start')log('▶ '+ev.playerName+' startet '+ev.game);
     }
   }catch(err){log('⚠️ Verbindung zum Host verloren');}

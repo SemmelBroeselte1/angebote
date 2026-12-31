@@ -92,10 +92,14 @@ public class GameHttpServer {
                 if (!state.roomCode.equals(field(json, "code"))) {
                     out = "{\"ok\":false,\"error\":\"Raum-Code falsch\"}";
                 } else {
-                    ServerState.Player p = state.join(field(json, "name"));
+                    ServerState.Player p = state.join(field(json, "name"), field(json, "clientId"));
                     out = "{\"ok\":true,\"id\":\"" + p.id + "\",\"name\":\"" + ServerState.esc(p.name)
                             + "\",\"room\":\"" + state.roomCode + "\"}";
                 }
+            } else if ("/api/rename".equals(route)) {
+                ServerState.Player p = state.rename(field(json, "id"), field(json, "name"));
+                out = p == null ? "{\"ok\":false,\"error\":\"Name nicht geändert\"}"
+                        : "{\"ok\":true,\"id\":\"" + p.id + "\",\"name\":\"" + ServerState.esc(p.name) + "\"}";
             } else if ("/api/ready".equals(route)) {
                 ServerState.Player p = player(json);
                 if (p != null) { p.ready = json.contains("\"ready\":true"); state.touch(p.id); }

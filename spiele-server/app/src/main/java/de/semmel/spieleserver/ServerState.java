@@ -9,7 +9,7 @@ import java.util.UUID;
 
 public class ServerState {
     public static class Player {
-        public String id, name;
+        public String id, name, clientId;
         public boolean ready;
         public long lastSeen;
     }
@@ -24,14 +24,37 @@ public class ServerState {
     public final List<Event> events = new ArrayList<>();
     private long nextSeq = 1;
 
-    public synchronized Player join(String name) {
+    public synchronized Player join(String name) { return join(name, ""); }
+
+    public synchronized Player join(String name, String clientId) {
+        if (clientId != null && !clientId.isEmpty()) {
+            for (Player old : players.values()) {
+                if (clientId.equals(old.clientId)) {
+                    old.name = (name == null || name.trim().isEmpty()) ? old.name : name.trim();
+                    if (old.name.length() > 24) old.name = old.name.substring(0, 24);
+                    old.lastSeen = System.currentTimeMillis();
+                    return old;
+                }
+            }
+        }
         Player p = new Player();
+        p.clientId = clientId == null ? "" : clientId;
         p.id = UUID.randomUUID().toString();
         p.name = (name == null || name.trim().isEmpty()) ? "Spieler" : name.trim();
         if (p.name.length() > 24) p.name = p.name.substring(0, 24);
         p.lastSeen = System.currentTimeMillis();
         players.put(p.id, p);
         addEvent(p, "lobby", "join", "{}");
+        return p;
+    }
+
+    public synchronized Player rename(String id, String name) {
+        Player p = players.get(id);
+        if (p == null || name == null || name.trim().isEmpty()) return null;
+        p.name = name.trim();
+        if (p.name.length() > 24) p.name = p.name.substring(0, 24);
+        p.lastSeen = System.currentTimeMillis();
+        addEvent(p, "lobby", "rename", "{}");
         return p;
     }
 

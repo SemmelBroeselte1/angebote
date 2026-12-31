@@ -13,7 +13,7 @@ W=/tmp/spiele-build; rm -rf $W; mkdir -p $W/classes $W/dex
 sed 's|<manifest |<manifest package="de.semmel.spieleserver" |' $SRC/AndroidManifest.xml > $W/AndroidManifest.xml
 $BT/aapt2 compile --dir $SRC/res -o $W/res.zip
 $BT/aapt2 link -o $W/unsigned.apk -I $AJ --manifest $W/AndroidManifest.xml \
-  -A $SRC/assets --min-sdk-version 26 --target-sdk-version 34 --version-code 5 --version-name 1.4 $W/res.zip
+  -A $SRC/assets --min-sdk-version 26 --target-sdk-version 34 --version-code 7 --version-name 1.6 $W/res.zip
 ZX=$HOME/workspace/.tools/zxing-core-3.5.3.jar
 if [ ! -f $ZX ]; then
   curl -sL -o $ZX https://repo1.maven.org/maven2/com/google/zxing/core/3.5.3/core-3.5.3.jar
@@ -29,7 +29,7 @@ if [ ! -f $KS ]; then
     -alias spiele -keyalg RSA -keysize 2048 -validity 10000 \
     -dname "CN=Spiele-Server, O=Semmel, C=DE"
 fi
-OUT=${1:-$HOME/workspace/your_files/spiele-server-v1.4.apk}
+OUT=${1:-$HOME/workspace/your_files/spiele-server-v1.6.apk}
 $BT/apksigner sign --ks $KS --ks-pass pass:spiele-server --key-pass pass:spiele-server \
   --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
   --out $OUT $W/aligned.apk
