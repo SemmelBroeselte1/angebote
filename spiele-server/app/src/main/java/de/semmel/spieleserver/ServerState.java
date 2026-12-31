@@ -1,0 +1,103 @@
+package de.semmel.spieleserver;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.UUID;
+
+public class ServerState {
+    public static class Player {
+        public String id, name;
+        public boolean ready;
+        public long lastSeen;
+    }
+    public static class Event {
+        public long seq;
+        public String playerId, playerName, game, type, data;
+    }
+
+    public final String roomCode = String.valueOf(1000 + new Random().nextInt(9000));
+    public String game = "wuermer-duell";
+    public final Map<String, Player> players = new LinkedHashMap<>();
+    public final List<Event> events = new ArrayList<>();
+    private long nextSeq = 1;
+
+    public synchronized Player join(String name) {
+        Player p = new Player();
+        p.id = UUID.randomUUID().toString();
+        p.name = (name == null || name.trim().isEmpty()) ? "Spieler" : name.trim();
+        if (p.name.length() > 24) p.name = p.name.substring(0, 24);
+        p.lastSeen = System.currentTimeMillis();
+        players.put(p.id, p);
+        addEvent(p, "lobby", "join", "{}");
+        return p;
+    }
+
+    public synchronized void touch(String id) {
+        Player p = players.get(id);
+        if (p != null) p.lastSeen = System.currentTimeMillis();
+        long cutoff = System.currentTimeMillis() - 45000;
+        players.values().removeIf(x -> x.lastSeen < cutoff);
+    }
+
+    public synchronized Event addEvent(Player p, String game, String type, String data) {
+        Event e = new Event();
+        e.seq = nextSeq++;
+        e.playerId = p == null ? "" : p.id;
+        e.playerName = p == null ? "Server" : p.name;
+        e.game = game == null ? this.game : game;
+        e.type = type == null ? "event" : type;
+        e.data = data == null ? "{}" : data;
+        if (e.data.length() > 20000) e.data = e.data.substring(0, 20000);
+        events.add(e);
+        while (events.size() > 500) events.remove(0);
+        return e;
+    }
+
+    public synchronized String stateJson() {
+        touch(null);
+        StringBuilder s = new StringBuilder();
+        s.append("{\"ok\":true,\"room\":\"").append(roomCode)
+         .append("\",\"game\":\"").append(esc(game)).append("\",\"players\":[");
+        boolean first = true;
+        for (Player p : players.values()) {
+            if (!first) s.append(',');
+            first = false;
+            s.append("{\"id\":\"").append(p.id).append("\",\"name\":\"").append(esc(p.name))
+             .append("\",\"ready\":").append(p.ready).append('}');
+        }
+        s.append("],\"lastSeq\":").append(nextSeq - 1).append('}');
+        return s.toString();
+    }
+
+    public synchronized String eventsJson(long since) {
+        StringBuilder s = new StringBuilder("{\"ok\":true,\"events\":[");
+        boolean first = true;
+        for (Event e : events) {
+            if (e.seq <= since) continue;
+            if (!first) s.append(',');
+            first = false;
+            s.append("{\"seq\":").append(e.seq)
+             .append(",\"playerId\":\"").append(esc(e.playerId))
+             .append("\",\"playerName\":\"").append(esc(e.playerName))
+             .append("\",\"game\":\"").append(esc(e.game))
+             .append("\",\"type\":\"").append(esc(e.type))
+             .append("\",\"data\":").append(isJson(e.data) ? e.data : "\"" + esc(e.data) + "\"")
+             .append('}');
+        }
+        return s.append("]}").toString();
+    }
+
+    static boolean isJson(String v) {
+        String t = v.trim();
+        return (t.startsWith("{") && t.endsWith("}")) || (t.startsWith("[") && t.endsWith("]"));
+    }
+
+    public static String esc(String v) {
+        if (v == null) return "";
+        return v.replace("\\", "\\\\").replace("\"", "\\\"")
+                .replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t");
+    }
+}
