@@ -54,7 +54,7 @@ public class MainActivity extends Activity {
         root.addView(title);
 
         TextView info = new TextView(this);
-        info.setText("\nDieses Handy ist der Server.\nKinder-Handys: gleiches WLAN, dann QR-Code mit der Kamera scannen (oder Adresse im Browser öffnen und Raum-Code eingeben).\n");
+        info.setText("\nDieses Handy ist der Server.\nKinder-Handys: gleiches WLAN, in der Spiele-PWA auf \u201eMultiplayer beitreten\u201c tippen und den Beitritts-Code eingeben. QR-Code geht auch.\n");
         info.setTextSize(17);
         root.addView(info);
 
@@ -67,15 +67,16 @@ public class MainActivity extends Activity {
         root.addView(status);
 
         copyBtn = new Button(this);
-        copyBtn.setText("📋 Adresse kopieren");
+        copyBtn.setText("📋 Beitritts-Code kopieren");
         copyBtn.setTextSize(18);
         copyBtn.setPadding(24, 24, 24, 24);
         copyBtn.setOnClickListener(v -> {
             if (!ServerService.running) return;
-            String url = ServerService.address + "/?code=" + ServerService.roomCode;
+            String code = joinCode(ServerService.address, ServerService.roomCode);
+            String text = code.isEmpty() ? ServerService.address + "/?code=" + ServerService.roomCode : code;
             ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-            if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("Spiele-Server Adresse", url));
-            Toast.makeText(this, "Adresse kopiert: " + url, Toast.LENGTH_LONG).show();
+            if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("Spiele-Server Beitritts-Code", text));
+            Toast.makeText(this, "Kopiert: " + text, Toast.LENGTH_LONG).show();
         });
         root.addView(copyBtn);
 
@@ -144,7 +145,9 @@ public class MainActivity extends Activity {
             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         }
         if (ServerService.running) {
+            String joinCode = joinCode(ServerService.address, ServerService.roomCode);
             status.setText("✅ Server läuft\n\n" + ServerService.address
+                    + (joinCode.isEmpty() ? "" : "\n\n🎮 Beitritts-Code (in der PWA eingeben):\n" + joinCode)
                     + "\n\nRaum-Code: " + ServerService.roomCode
                     + "\nSpieler in Lobby: " + ServerService.playerCount
                     + "\n☀️ Bildschirm bleibt an, solange der Server läuft");
@@ -169,6 +172,30 @@ public class MainActivity extends Activity {
             lobbyBtn.setVisibility(View.GONE);
         }
         handler.postDelayed(this::refresh, 1000);
+    }
+
+
+    // 6-stelliger Beitritts-Code für die PWA (statt QR scannen):
+    // kodiert 192.168.<subnet>.<host> + Raum-Code in Crockford-Base32
+    // (ohne I/L/O/U, damit nichts verwechselt wird), z. B. K7X-2P9.
+    // Die PWA dekodiert daraus die Server-Adresse im WLAN.
+    static String joinCode(String address, String roomCode) {
+        try {
+            String ip = address.replace("http://", "").split(":")[0];
+            String[] parts = ip.split("\\.");
+            if (parts.length != 4 || !"192".equals(parts[0]) || !"168".equals(parts[1])) return "";
+            long subnet = Long.parseLong(parts[2]);
+            long host = Long.parseLong(parts[3]);
+            long room = Long.parseLong(roomCode);
+            if (subnet > 255 || host < 1 || host > 254 || room < 1000 || room > 9999) return "";
+            long v = ((subnet * 256) + host) * 10000 + room;
+            String alph = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+            char[] out = new char[6];
+            for (int i = 5; i >= 0; i--) { out[i] = alph.charAt((int) (v % 32)); v /= 32; }
+            return new String(out, 0, 3) + "-" + new String(out, 3, 3);
+        } catch (Exception e) {
+            return "";
+        }
     }
 
     private Bitmap makeQr(String content) {
