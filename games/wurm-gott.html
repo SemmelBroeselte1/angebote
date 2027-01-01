@@ -160,7 +160,7 @@
     <div id="clock">⏱ 0:00</div>
     <button class="hudBtn" id="pauseBtn" aria-label="Pause">⏸</button>
     <button class="hudBtn" id="soundBtn" aria-label="Ton an oder aus">🔊</button>
-    <button class="hudBtn" id="reloadBtn" aria-label="Neu laden">v3 🔄</button>
+    <button class="hudBtn" id="reloadBtn" aria-label="Neu laden">v4 🔄</button>
   </div>
 
   <div id="peopleInfo" role="status">🟢 Deine Leute: 0</div>
@@ -219,7 +219,7 @@
 
       <div class="row" style="margin-top:14px">
         <button class="secBtn" id="menuSoundBtn">🔊 Ton: an</button>
-        <button class="secBtn" id="menuReloadBtn">v3 🔄 Neu laden</button>
+        <button class="secBtn" id="menuReloadBtn">v4 🔄 Neu laden</button>
       </div>
       <p class="foot">Steuerung: 1 Finger = Werkzeug · ✋ = Karte schieben · 2 Finger = schieben &amp; zoomen · Minimap antippen = dorthin springen</p>
     </div>
@@ -337,7 +337,7 @@ var WG = (function () {
       armageddon:false, winner:null, winReason:"",
       aiTimer:3, aiMiracleAt:diff.miracleDelay, aiKnightAt:60,
       bonuses:{ shapeMul:bonuses.shapeMul||1, regenMul:bonuses.regenMul||1, knightMul:bonuses.knightMul||1 },
-      stats:{ houses:[0,0], miracles:[0,0], kills:[0,0], maxPop:[0,0], knights:[0,0], armageddons:0 },
+      stats:{ houses:[0,0], miracles:[0,0], kills:[0,0], maxPop:[0,0], knights:[0,0], armageddons:0, shape:[0,0] },
       rng:rng
     };
     /* Höhenkarte: grobes Rauschen, bilinear geglättet, Inselrand sinkt ab */
@@ -650,7 +650,7 @@ var WG = (function () {
     if (tool==="move") return {ok:true};
     if (tool==="raise"||tool==="lower"){
       var r = shapeLand(w,team,gx,gy, tool==="raise"?1:-1);
-      if (r.ok) pay();
+      if (r.ok){ pay(); w.stats.shape[team]++; }
       return r;
     }
     if (tool==="magnet"){
@@ -900,36 +900,87 @@ var WG = (function () {
       applyTool(w,1,"magnet",clamp(fx,1,N-2),clamp(fy,1,N-2));
       return;
     }
-    /* Land formen: rund um eigene Siedlung einebnen und Richtung Mitte ausdehnen */
-    var anchor=null;
+    /* Land abbauen / einebnen: Der rote Gott ebnet rund um seine Siedlung
+       auf die Höhe seiner Häuser ein – Hügel trägt er mit ⬇️ ab, Senken
+       füllt er mit ⬆️ auf, Felsen trägt er ab und Lava kühlt er zu.
+       Dabei untergräbt er nie seine eigenen Häuser. */
+    var anchor=null, anchorH=2;
     if (w.houses.length){
       var mine=w.houses.filter(function(h){return h.team===1;});
-      if (mine.length) anchor=mine[Math.floor(w.rng()*mine.length)];
+      if (mine.length){
+        mine.sort(function(a,b){ return b.pop-a.pop; });
+        anchor=mine[Math.floor(w.rng()*Math.min(3,mine.length))];
+        anchorH=anchor.h;
+      }
     }
     if (!anchor && w.worms.length){
       var mw=w.worms.filter(function(x){return x.team===1;});
-      if (mw.length) anchor=mw[Math.floor(w.rng()*mw.length)];
+      if (mw.length){ anchor=mw[Math.floor(w.rng()*mw.length)]; anchorH=clamp(hAt(w,anchor.x,anchor.y),2,3); }
     }
     if (!anchor) return;
+
+    /* Schwer/Extrem: Der rote Gott baut auch am Rand deiner Siedlung Land ab */
+    if ((w.difficulty==="schwer"||w.difficulty==="extrem") && w.time>150 && w.rng()<(w.difficulty==="extrem"?0.08:0.05)){
+      var foeHouse=densestHouse(w,0);
+      if (foeHouse){
+        for (var da=0;da<8;da++){
+          var ang=w.rng()*Math.PI*2;
+          var dx2=Math.round(foeHouse.x+Math.cos(ang)*2.8), dy2=Math.round(foeHouse.y+Math.sin(ang)*2.8);
+          if (!inB(dx2,dy2) || isBlocked(w,dx2,dy2)) continue;
+          if (hAt(w,dx2,dy2)!==foeHouse.h) continue;
+          var rr=applyTool(w,1,"lower",dx2,dy2);
+          if (rr.ok){
+            if (w.time>(w.aiDemolishMsgAt||0)){
+              w.aiDemolishMsgAt=w.time+45;
+              say(w,1,"⛏️ Der rote Gott baut am Rand deiner Siedlung Land ab!");
+            }
+            return;
+          }
+        }
+      }
+    }
+
     var toCenterX=(N/2-anchor.x), toCenterY=(N/2-anchor.y);
     var len=Math.hypot(toCenterX,toCenterY)||1;
-    var reach=2.5+w.rng()*4.5;
-    var gx=clamp(Math.round(anchor.x+toCenterX/len*reach+(w.rng()-0.5)*4),0,N-1);
-    var gy=clamp(Math.round(anchor.y+toCenterY/len*reach+(w.rng()-0.5)*4),0,N-1);
-    var h=hAt(w,gx,gy);
-    if (h<2) applyTool(w,1,"raise",gx,gy);
-    else if (h>2) applyTool(w,1,"lower",gx,gy);
-    else {
-      /* Plateau schon flach: Rand daneben auf Höhe 2 bringen */
-      var dirs=[[2,0],[-2,0],[0,2],[0,-2],[2,2],[-2,-2],[2,-2],[-2,2]];
-      for (var i=0;i<dirs.length;i++){
-        var xx=gx+dirs[i][0], yy=gy+dirs[i][1];
-        if (!inB(xx,yy)) continue;
-        var hh=hAt(w,xx,yy);
-        if (hh<2){ applyTool(w,1,"raise",xx,yy); return; }
-        if (hh>2){ applyTool(w,1,"lower",xx,yy); return; }
+    toCenterX/=len; toCenterY/=len;
+    var candidates=[];
+    for (var cy=-6;cy<=6;cy++) for (var cx=-6;cx<=6;cx++){
+      var gx=Math.round(anchor.x)+cx, gy=Math.round(anchor.y)+cy;
+      if (!inB(gx,gy)) continue;
+      var dist=Math.hypot(cx,cy);
+      if (dist<1.8 || dist>6.2) continue;
+      /* Nie eigene Häuser untergraben, nie dem Spieler helfen */
+      var bad=false, j;
+      for (j=0;j<w.houses.length;j++){
+        var hd=Math.hypot(w.houses[j].x-gx,w.houses[j].y-gy);
+        if (w.houses[j].team===1 && hd<houseRadius(w.houses[j].size)+0.9){ bad=true; break; }
+        if (w.houses[j].team===0 && hd<3.2){ bad=true; break; }
       }
-      applyTool(w,1,"raise",gx,gy);
+      if (bad) continue;
+      var hh=hAt(w,gx,gy), score=w.rng()*1.2 + (cx*toCenterX+cy*toCenterY)*0.35 - dist*0.12;
+      if (isLava(w,gx,gy)) score+=3.2;                    /* Lava zuschütten */
+      else if (rockAt(w,gx,gy)>0) score+=2.6;             /* Fels abtragen */
+      else if (hh!==anchorH) score+=2.2+Math.abs(hh-anchorH)*0.7; /* Hügel abbauen / Senke füllen */
+      else continue;                                      /* schon flach auf Zielhöhe */
+      candidates.push({x:gx,y:gy,score:score});
+    }
+    candidates.sort(function(a,b){ return b.score-a.score; });
+    var actions = (w.difficulty==="schwer"||w.difficulty==="extrem")?2:1;
+    var done=0;
+    for (var ci=0;ci<candidates.length && done<actions;ci++){
+      var c=candidates[ci];
+      var tool;
+      if (isLava(w,c.x,c.y)) tool="raise";
+      else if (rockAt(w,c.x,c.y)>0) tool="lower";
+      else if (hAt(w,c.x,c.y)===anchorH) continue; /* schon eingeebnet – nicht weiter abbauen */
+      else tool = hAt(w,c.x,c.y)<anchorH ? "raise" : "lower";
+      if (applyTool(w,1,tool,c.x,c.y).ok) done++;
+    }
+    if (!done){
+      /* Alles flach: Plateau Richtung Mitte erweitern (nie auf dem eigenen Haus) */
+      var ex=clamp(Math.round(anchor.x+toCenterX*5),0,N-1), ey=clamp(Math.round(anchor.y+toCenterY*5),0,N-1);
+      if (Math.hypot(ex-anchor.x,ey-anchor.y)>=3 && !isBlocked(w,ex,ey) && hAt(w,ex,ey)!==anchorH)
+        applyTool(w,1,hAt(w,ex,ey)<anchorH?"raise":"lower",ex,ey);
     }
   }
 
