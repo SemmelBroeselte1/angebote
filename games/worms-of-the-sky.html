@@ -138,7 +138,7 @@ details ul{margin:4px 0 8px;padding-left:20px}
     <button class="hbtn" id="camBtn" title="Ansicht wechseln (C): Verfolger / Cockpit, Bomben-View abbrechen">👁 Verfolger</button>
     <button class="hbtn" id="muteBtn" title="Ton an/aus">🔊</button>
     <button class="hbtn" id="pauseBtn" title="Pause">⏸</button>
-    <button class="hbtn" id="reloadBtn" title="Neu laden">v2 🔄</button>
+    <button class="hbtn" id="reloadBtn" title="Neu laden">v3 🔄</button>
   </div>
   <div id="objective" class="pill"></div>
   <button id="finishBtn">🏁 Mission abschließen</button>
@@ -203,7 +203,8 @@ details ul{margin:4px 0 8px;padding-left:20px}
         <li><b>Ansicht:</b> 👁-Knopf oben oder Taste <b>C</b> wechselt zwischen Verfolger- und Cockpit-Ansicht (mit Instrumenten, MG-Läufen und Windschutzscheibe).</li>
         <li><b>💣 Bomben-View:</b> Beim Bombenabwurf folgt die Kamera der Bombe bis zum Einschlag, dann geht es zurück zur vorherigen Ansicht. Mit 👁-Knopf oder <b>C</b> jederzeit abbrechen – dein Flugzeug fliegt derweil weiter, also nicht zu lange wegschauen!</li>
         <li><b>🔄 Looping:</b> Mit viel Tempo (mind. ca. 120–140 km/h, je nach Flugzeug) und genug Höhe den Knüppel ganz nach unten ziehen und halten – dann geht es über Kopf im Kreis! Zu langsam oben = Abbruch mit Strömungsabriss, also vorher Gas geben. Der wendige Dreidecker loopt am leichtesten.</li>
-        <li><b>🛩 Flügelmann:</b> Ein zweites Flugzeug fliegt links vor dir in Formation und schießt ab und zu mit. Gegner sind nie schneller als du – mit Gas und Steigen/Sinken holst du jeden ein, 🔴 Pfeil + Entfernung zeigen zum Ziel.</li>
+        <li><b>🛩 Flügelmann:</b> Ein zweites Flugzeug fliegt links vor dir in Formation und schießt ab und zu mit.</li>
+        <li><b>🎯 Hinter den Gegner kommen:</b> Feindliche Jäger fliegen Patrouille in deine Richtung – du startest hinter ihnen! Gas voll geben, dem 🔴 Pfeil folgen und von hinten aufholen: Gegner sind deutlich langsamer und kurven träger als du. Oben steht laufend, ob du <b>links/rechts kurven</b> musst oder schon <b>im Rücken</b> bist – dann FEUER halten und auf den grünen Zielpunkt vor dem Gegner zielen. Fliegt er dir frontal entgegen, einfach geradeaus vorbeifliegen und dann eng hinterherkurven – er dreht nicht mehr frontal auf dich zu.</li>
         <li><b>✈️ Flug fortsetzen:</b> Dein Flug wird automatisch gespeichert. Nach Schließen/Neuladen der App kannst du im Menü genau dort weiterfliegen. Neuer Start ersetzt den gespeicherten Flug, Sieg/Absturz löscht ihn.</li>
         <li><b>Wetter:</b> Klar, bewölkt, Regen, Nebel, Gewitter, Schnee, Abendrot oder Nacht – mit Wind, Böen und schlechterer Sicht. Bei Regen/Gewitter/Schnee ist die Landebahn nass/glatt: früher bremsen, langsamer aufsetzen!</li>
         <li><b>Tastatur:</b> Pfeile/WASD = Knüppel (W/▲ Nase runter, S/▼ Nase hoch), Leertaste = Feuer, B = Bombe, +/− = Gas, C = Ansicht/Bomben-View abbrechen, P = Pause.</li>
@@ -235,7 +236,7 @@ details ul{margin:4px 0 8px;padding-left:20px}
     <h2>🏆 Erfolge</h2>
     <div id="achs"></div>
   </div>
-  <p style="text-align:center;color:#2c3622;font-weight:bold">Worms of the Sky · v2 · <span id="standTxt"></span> · <button class="hbtn" id="reloadBtn2">🔄 Neu laden</button></p>
+  <p style="text-align:center;color:#2c3622;font-weight:bold">Worms of the Sky · v3 · <span id="standTxt"></span> · <button class="hbtn" id="reloadBtn2">🔄 Neu laden</button></p>
 </div></div>
 
 <div class="overlay" id="pauseOv"><div class="card">
@@ -339,8 +340,8 @@ var MISSIONS=[
  {t:"Jagdgeschwader",d:"5 feindliche Jäger in einem wilden Luftkampf besiegen.",spawn:[["fighter",900,260],["fighter",1300,320],["fighter",1700,240],["fighter",2100,360],["fighter",2500,300]],coins:300},
  {t:"Großoffensive",d:"Alles auf einmal: Jäger, Bomber, Ballons, Depot – und das Rote Ass!",spawn:[["fighter",1000,300],["fighter",1500,340],["fighter",2000,280],["bomber",2800,360],["bomber",3400,400],["balloon",1200,240],["balloon",1800,280],["depot",1700,0],["depot",1830,0],["ace",2400,380]],coins:450}];
 var KIND={
- fighter:{label:"Jäger",hp:40,speed:42,r:9,coins:25},
- ace:{label:"⭐ Rotes Ass",hp:160,speed:50,r:9,coins:150},
+ fighter:{label:"Jäger",hp:40,speed:36,r:12,coins:25},
+ ace:{label:"⭐ Rotes Ass",hp:160,speed:44,r:12,coins:150},
  bomber:{label:"Bomber",hp:120,speed:30,r:14,coins:60},
  balloon:{label:"Fesselballon",hp:35,speed:0,r:13,coins:30},
  depot:{label:"Lagerhaus",hp:80,speed:0,r:26,coins:40},
@@ -505,11 +506,13 @@ function addTarget(kind,x,y,z){
  var eplane=kind==="ace"?PLANES[0]:(kind==="bomber"?PLANES[2]:PLANES[Math.floor(Math.random()*3)]);
  if(kind==="fighter"){hp=Math.round(hp*eplane.armor/110);}
  var espd=kind==="fighter"?k.speed*eplane.speed/188:k.speed;
- if(kind==="fighter"||kind==="ace") /* immer einholbar: mind. 18 km/h langsamer als dein Flugzeug */
-  espd=Math.min(espd,(G.plane.speed-18)/3.6);
- G.targets.push({kind:kind,plane:eplane,gunSide:1,x:x,y:y,z:z,heading:kind==="bomber"?Math.PI:(kind==="train"?Math.PI/2:Math.PI*0.9),
+ if(kind==="fighter"||kind==="ace") /* v3: deutlich langsamer als dein Flugzeug (mind. 34 km/h), sicher einholbar */
+  espd=Math.min(espd,(G.plane.speed-34)/3.6);
+ /* v3: Jaeger fliegen Patrouille in Startrichtung (heading ~0) statt frontal auf dich zu -
+    du kommst von hinten heran und kannst dich in ihren Ruecken setzen */
+ G.targets.push({kind:kind,plane:eplane,gunSide:1,x:x,y:y,z:z,heading:kind==="bomber"?Math.PI:(kind==="train"?Math.PI/2:(Math.random()-0.5)*0.5),
   speed:espd,hp:hp,maxhp:hp,r:k.r,alive:true,weave:Math.random()*10,shootCd:1+Math.random()*2,
-  evade:0,smoke:0,prop:Math.random()*6});
+  evade:0,smoke:0,prop:Math.random()*6,breakDir:Math.random()<0.5?-1:1,think:2+Math.random()*3});
 }
 function spawnWave(){G.wave++;var n=2+G.wave;
  for(var i=0;i<n;i++)addTarget(G.wave%4===0&&i===0?"ace":"fighter",(Math.random()-0.5)*900,240+Math.random()*160,G.z+1100+(i%4)*320);
@@ -532,15 +535,30 @@ function landingAid(){
  return" · 🛬 Heimat "+Math.round(dHome)+" m · Bodentempo "+Math.round(gSpeed)+" (Ziel ≤"+target+") km/h"
   +" · Höhe "+Math.max(0,Math.round(G.y))+" m · Sinken "+Math.max(0,sink).toFixed(0)+" m/s · "+status;
 }
+function chaseHint(){
+ /* v3: sagt laufend, wie du hinter den naechsten Jaeger kommst */
+ if(!G||G.onGround||G.over)return"";
+ var best=null,bd=1e9;
+ G.targets.forEach(function(t){if(!t.alive||(t.kind!=="fighter"&&t.kind!=="ace"))return;
+  var d=dist2(t.x,t.z,G.x,G.z);if(d<bd){bd=d;best=t;}});
+ if(!best||bd>950)return"";
+ var toP=Math.atan2(G.x-best.x,G.z-best.z);
+ var relP=Math.abs(angDiff(toP,best.heading));
+ var bear=Math.atan2(best.x-G.x,best.z-G.z);
+ var relB=angDiff(bear,G.heading);
+ if(relP>2.15&&bd<460&&Math.abs(relB)<0.55)return" · 🎯 IM RÜCKEN ("+Math.round(bd)+" m) – FEUER halten, auf grünen Punkt zielen!";
+ var dir=Math.abs(relB)<0.22?"geradeaus":(relB>0?"rechts kurven ▶":"◀ links kurven");
+ return" · 🎯 Gegner "+Math.round(bd)+" m – "+dir+", Gas voll";
+}
 function objectiveText(){
  if(!G)return"";
- if(G.mode==="endless")return"♾ Endlos-Patrouille · Welle "+G.wave+" · Abschüsse: "+G.kills;
+ if(G.mode==="endless")return"♾ Endlos-Patrouille · Welle "+G.wave+" · Abschüsse: "+G.kills+chaseHint();
  var left=G.targets.filter(function(t){return t.alive}).length;
  if(G.objectiveDone){
   if(G.landedHome&&G.onGround)return"🛬 Heimatlandung! Ausrollen und stoppen – dann ist die Mission mit Extra-Stern ⭐ erfüllt.";
   return"✅ Ziel erfüllt! 🟢 Folge dem grünen Pfeil und lande zu Hause für ⭐"+landingAid();}
  var m=MISSIONS[G.mission];
- return"🎯 "+m.t+": noch "+left+" Ziel"+(left===1?"":"e")+(G.mode==="daily"?" · 📅 Tages-Mission":"")+landingAid();
+ return"🎯 "+m.t+": noch "+left+" Ziel"+(left===1?"":"e")+(G.mode==="daily"?" · 📅 Tages-Mission":"")+chaseHint()+landingAid();
 }
 var toastTimer=null;
 function toast(txt,ms){var t=$("toast");t.textContent=txt;t.style.opacity=1;
@@ -761,7 +779,7 @@ function update(dt){
   if(G.weather.turb){ /* Gewitter-Boeen schuetteln fair, aber spuerbar */
    G.roll+=Math.sin(G.time*6.7)*dt*0.16;G.pitch=clamp(G.pitch+Math.sin(G.time*5.3+1)*dt*0.05,-0.68,0.62);
    G.shake=Math.max(G.shake,0.06);}
-  var turn=Math.sin(G.roll)*0.62*G.plane.turn*clamp(G.speed/130,0.45,1.35);
+  var turn=Math.sin(G.roll)*0.88*G.plane.turn*clamp(G.speed/130,0.45,1.35); /* v3: enger kurven als jeder Gegner */
   G.heading+=turn*dt;
  }else{
   G.heading+=st.x*dt*0.35*clamp(G.speed/60,0,1); /* am Boden lenken */
@@ -903,11 +921,29 @@ function update(dt){
   var tx,tz,ty;
   if(t.kind==="bomber"){tx=0;tz=0;ty=320;}
   else{tx=G.x;tz=G.z;ty=Math.max(G.y,90);}
-  var want=Math.atan2(tx-t.x,tz-t.z);
-  if(t.evade>0){t.evade-=dt;want+=Math.sin(t.weave*3.1)*1.5;ty+=Math.sin(t.weave*2.3)*60;}
-  else want+=Math.sin(t.weave*0.9)*0.22; /* leichtes Pendeln */
+  /* v3 Dogfight-KI: Gegner dreht NICHT mehr staendig frontal auf den Spieler zu
+     (vorher: immer Kopf-an-Kopf, nie in den Ruecken zu kommen).
+     Patrouille / sanftes Ausweichen, traegere Kurven als der Spieler. */
+  var dP=dist2(t.x,t.z,G.x,G.z);
+  var toP=Math.atan2(G.x-t.x,G.z-t.z);
+  var relP=Math.abs(angDiff(toP,t.heading)); /* 0=Spieler vor ihm, PI=Spieler in seinem Ruecken */
+  var want;
+  if(t.kind==="bomber"){want=Math.atan2(tx-t.x,tz-t.z);}
+  else{
+   t.think=(t.think||0)-dt;
+   if(t.think<=0){t.think=2.2+Math.random()*2.4;if(Math.random()<0.5)t.breakDir=-(t.breakDir||1);}
+   if(dP>850)want=toP; /* weit weg: in deine Gegend kommen */
+   else if(relP>2.05){ /* du bist in seinem Ruecken: sanfte S-Kurven, kein Zurueckdrehen auf dich */
+    want=t.heading+Math.sin(t.weave*1.35)*0.5*(t.kind==="ace"?1.35:1);
+    ty=G.y+Math.sin(t.weave*0.9)*35;}
+   else if(relP<0.75&&dP<560){ /* frontal entgegen: sanft zur Seite ausweichen und vorbeifliegen */
+    want=t.heading+(t.breakDir||1)*0.55;}
+   else{ /* seitlich: nur sanft einkurven, Ass aggressiver */
+    want=t.heading+angDiff(toP,t.heading)*(t.kind==="ace"?0.45:0.2);}
+   if(t.evade>0){t.evade-=dt;want=t.heading+Math.sin(t.weave*2.2)*0.65;ty+=Math.sin(t.weave*1.7)*38;}
+  }
   var dh=angDiff(want,t.heading);
-  var turnRate=t.kind==="bomber"?0.32:(t.kind==="ace"?0.95:0.72);
+  var turnRate=(t.kind==="bomber"?0.32:(t.kind==="ace"?0.60:0.40))*(0.85+save.diff*0.12);
   t.heading+=clamp(dh,-turnRate*dt,turnRate*dt);
   var dHome=dist2(t.x,t.z,0,0);
   if(t.kind==="bomber"&&dHome<130){ /* Bombe auf Flugplatz */
@@ -916,7 +952,8 @@ function update(dt){
    t.heading+=Math.PI; /* abdrehen und erneut anfliegen */
    if(G.airfieldHp<=0){crash("Dein Flugplatz wurde zerstört! Die Bomber waren zu schnell.");}
    return;}
-  var spd=t.speed*(t.evade>0?1.18:1);
+  var spd=t.speed*(t.evade>0?1.06:1);
+  if(t.kind==="fighter"||t.kind==="ace")spd=Math.min(spd,(G.plane.speed-26)/3.6); /* v3: auch fluechtend langsamer als du */
   t.x+=Math.sin(t.heading)*spd*dt;t.z+=Math.cos(t.heading)*spd*dt;
   t.y+=clamp(ty-t.y,-14*dt,14*dt);
   t.y=clamp(t.y,55,620);
@@ -1468,6 +1505,19 @@ function draw(){
  var sorted=G.targets.filter(function(t){return t.alive}).slice();
  sorted.sort(function(a,b){return dist2(b.x,b.z,G.x,G.z)-dist2(a.x,a.z,G.x,G.z)});
  sorted.forEach(drawTarget);
+ /* v3: gruener Vorhalte-Zielpunkt vor dem naechsten Jaeger - dorthin zielen */
+ (function(){if(G.onGround||G.over)return;var best=null,bd=1e9;
+  G.targets.forEach(function(t){if(!t.alive||(t.kind!=="fighter"&&t.kind!=="ace"&&t.kind!=="bomber"))return;
+   var d=dist2(t.x,t.z,G.x,G.z);if(d<bd){bd=d;best=t;}});
+  if(!best||bd>750)return;
+  var tof=bd/(445+G.speed/3.6*0.6);
+  var lx=best.x+Math.sin(best.heading)*best.speed*tof,
+      lz=best.z+Math.cos(best.heading)*best.speed*tof;
+  var p=project(lx,best.y+4,lz);if(!p)return;
+  ctx.save();ctx.strokeStyle="#37e05a";ctx.lineWidth=2.5;
+  ctx.beginPath();ctx.arc(p.x,p.y,11,0,Math.PI*2);ctx.stroke();
+  ctx.beginPath();ctx.arc(p.x,p.y,2.5,0,Math.PI*2);ctx.fillStyle="#37e05a";ctx.fill();
+  ctx.restore();})();
  /* Fluegelmann sichtbar links vorn */
  if(!G.over){var wp=project(G.wing.x,G.wing.y,G.wing.z);
   if(wp){drawEnemyPlane(wp,{kind:"fighter",plane:G.plane,weave:0,bank:G.wing.bank,prop:G.time*30},true);
