@@ -160,7 +160,7 @@
     <div id="clock">⏱ 0:00</div>
     <button class="hudBtn" id="pauseBtn" aria-label="Pause">⏸</button>
     <button class="hudBtn" id="soundBtn" aria-label="Ton an oder aus">🔊</button>
-    <button class="hudBtn" id="reloadBtn" aria-label="Neu laden">v5 🔄</button>
+    <button class="hudBtn" id="reloadBtn" aria-label="Neu laden">v6 🔄</button>
   </div>
 
   <div id="peopleInfo" role="status">🟢 Deine Leute: 0</div>
@@ -195,6 +195,7 @@
         🪨 <b>Felsen</b> blockieren Bauen und Wege – mit ⬇️ <b>Senken</b> trägst du sie Stück für Stück ab (⚡ Blitz und 🌍 Beben knacken sie auch).
         🌋 <b>Lava</b> ist tödlich für Würmer und Häuser! Mit ⬆️ <b>Heben</b> schüttest du sie zu, dann kühlt sie zu Fels ab; Vulkan-Lava kühlt nach einer Weile von selbst ab.
         Vorsicht: Der rote Gott formt auch Land und wirkt Wunder! Häuser stürzen ein, wenn das Land nicht mehr flach ist – und im Wasser ertrinken Würmer.
+        ☄️ <b>Armageddon</b> (120 🔮): Alle Häuser öffnen sich und <b>alle Würmer marschieren zum Endkampf in die Mitte</b> – dort entsteht eine flache Arena. Wer übrig bleibt, gewinnt!
         <b>Sieg:</b> Kein roter Wurm mehr übrig.
       </div>
 
@@ -220,7 +221,7 @@
 
       <div class="row" style="margin-top:14px">
         <button class="secBtn" id="menuSoundBtn">🔊 Ton: an</button>
-        <button class="secBtn" id="menuReloadBtn">v5 🔄 Neu laden</button>
+        <button class="secBtn" id="menuReloadBtn">v6 🔄 Neu laden</button>
       </div>
       <p class="foot">Steuerung: 1 Finger = Werkzeug · ✋ = Karte schieben · 2 Finger = schieben &amp; zoomen · Minimap antippen = dorthin springen</p>
     </div>
@@ -786,8 +787,20 @@ var WG = (function () {
     }
     if (tool==="armageddon"){
       if (w.armageddon) return {ok:false,msg:"☄️ Armageddon läuft schon!"};
-      pay(); w.armageddon = true; if (team===0) w.stats.armageddons++;
+      pay(); w.armageddon = true; w.armageddonAt=w.time; if (team===0) w.stats.armageddons++;
       addEffect(w,"armageddon",N/2,N/2,3,6);
+      /* Endkampf-Arena in der Mitte: flaches Plateau, keine Hindernisse */
+      for (var ay=0;ay<N;ay++) for (var ax=0;ax<N;ax++){
+        var ad=Math.hypot(ax-N/2+0.5,ay-N/2+0.5);
+        if (ad<=4.6){
+          w.heights[idx(ax,ay)]=3;
+          delete w.rocks[idx(ax,ay)]; delete w.lava[idx(ax,ay)]; delete w.swamp[idx(ax,ay)];
+        } else if (ad<=6.2 && w.heights[idx(ax,ay)]<2){
+          w.heights[idx(ax,ay)]=2; /* Rampe zur Arena */
+          delete w.lava[idx(ax,ay)];
+        }
+      }
+      w.waterLevel=0; w.floodUntil=-1;
       for (i=w.houses.length-1;i>=0;i--){
         house=w.houses[i];
         var occ=Math.floor(house.pop);
@@ -796,7 +809,11 @@ var WG = (function () {
         w.houses.splice(i,1);
       }
       w.flags[0]={x:N/2-1.5,y:N/2}; w.flags[1]={x:N/2+1.5,y:N/2};
-      return {ok:true,msg:"☄️ ARMAGEDDON! Alle Würmer kämpfen in der Mitte – bis nur ein Volk übrig ist!"};
+      for (i=0;i<w.worms.length;i++){
+        w.worms[i].tx=N/2+(w.worms[i].team===0?-1:1);
+        w.worms[i].ty=N/2; w.worms[i].wanderT=0; w.worms[i].targetT=0;
+      }
+      return {ok:true,msg:(team===1?"☄️ Der rote Gott löst ARMAGEDDON aus! ":"☄️ ARMAGEDDON! ")+"Alle Würmer marschieren zum Endkampf in die Mitte – bis nur ein Volk übrig ist!"};
     }
     return {ok:false,msg:"Unbekanntes Werkzeug."};
   }
@@ -842,7 +859,17 @@ var WG = (function () {
   /* ---------- Zielwahl für Würmer ---------- */
   function pickTarget(w,worm){
     var goal=null;
-    if (w.armageddon) goal={x:N/2+(worm.team===0?-1:1), y:N/2};
+    if (w.armageddon){
+      /* In der Arena: nächsten Gegner suchen, sonst zur Mitte marschieren */
+      var bf=null,bfd=1e9;
+      for (var fi=0;fi<w.worms.length;fi++){ var fo=w.worms[fi];
+        if (fo.team===worm.team||fo.hp<=0) continue;
+        var fd2=Math.hypot(fo.x-worm.x,fo.y-worm.y);
+        if (fd2<bfd){ bfd=fd2; bf=fo; } }
+      if (bf && Math.hypot(worm.x-N/2,worm.y-N/2)<6.5){ worm.tx=bf.x; worm.ty=bf.y; }
+      else { worm.tx=N/2+(worm.team===0?-0.8:0.8)+((worm.id*37)%5-2)*0.35; worm.ty=N/2+((worm.id*53)%5-2)*0.35; }
+      return;
+    }
     else if (worm.knight){
       var best=null,bd=1e9,i,d;
       for (i=0;i<w.houses.length;i++) if (w.houses[i].team!==worm.team){
@@ -1066,9 +1093,9 @@ var WG = (function () {
       var inWater=!isLand(w,worm.x,worm.y);
       var inSwamp=isSwamp(w,worm.x,worm.y);
       var inLava=isLava(w,worm.x,worm.y);
-      if (inLava){ worm.hp-=42*dt; worm.hurtT=0.2; if (w.rng()<dt*4) addEffect(w,"hit",worm.x,worm.y,0.35,0.8); }
-      if (inWater && !inLava){ worm.hp-=11*dt; worm.hurtT=0.2; }
-      if (inSwamp){ worm.hp-=16*dt; worm.hurtT=0.2; }
+      if (inLava){ worm.hp-=(w.armageddon?10:42)*dt; worm.hurtT=0.2; if (w.rng()<dt*4) addEffect(w,"hit",worm.x,worm.y,0.35,0.8); }
+      if (inWater && !inLava){ worm.hp-=(w.armageddon?3:11)*dt; worm.hurtT=0.2; }
+      if (inSwamp){ worm.hp-=(w.armageddon?4:16)*dt; worm.hurtT=0.2; }
       if (!inWater && !inSwamp && !inLava && worm.hurtT<=0) worm.hp=Math.min(worm.maxHp,worm.hp+1.2*dt);
       if (worm.hp<=0){ addEffect(w,"splash",worm.x,worm.y,0.7,1); w.worms.splice(i,1); continue; }
 
@@ -1090,9 +1117,9 @@ var WG = (function () {
         }
       }
       var fighting=false;
-      if (foe && fd<1.0){
+      if (foe && fd<(w.armageddon?1.3:1.0)){
         fighting=true;
-        var dps=worm.knight?20:6.5;
+        var dps=(worm.knight?24:10)*(w.armageddon?0.75:0.65);
         foe.hp-=dps*dt; foe.hurtT=0.3;
         if (foe.hp<=0) w.stats.kills[worm.team]++;
         if (w.rng()<dt*3) addEffect(w,"hit",foe.x,foe.y,0.35,0.7);
@@ -1132,7 +1159,7 @@ var WG = (function () {
         distT=Math.hypot(worm.tx-worm.x,worm.ty-worm.y);
       }
       if (distT>0.05){
-        var speed=(worm.knight?2.1:1.55)*(inSwamp?0.4:inWater?0.55:rockAt(w,worm.x,worm.y)>0?0.45:1);
+        var speed=(worm.knight?2.1:1.55)*(w.armageddon?1.5:(inSwamp?0.4:inWater?0.55:rockAt(w,worm.x,worm.y)>0?0.45:1));
         var vx=(worm.tx-worm.x)/distT, vy=(worm.ty-worm.y)/distT;
         /* Wasser meiden (außer Armageddon/Ritter auf dem Weg zum Ziel) */
         if (!inWater && !w.armageddon){
@@ -1862,6 +1889,17 @@ if (typeof document!=="undefined") (function(){
       ctx.lineTo(fp.x+17*cam.zoom,fp.y-25*cam.zoom+Math.sin(time*6)*2);
       ctx.lineTo(fp.x,fp.y-20*cam.zoom); ctx.closePath(); ctx.fill();
     }
+    /* ⚔️ Endkampf-Arena in der Mitte */
+    if (world.armageddon){
+      var ap=iso(N/2,N/2,3);
+      var pulse2=1+Math.sin(time*5)*0.04;
+      ctx.strokeStyle="rgba(255,80,60,.9)"; ctx.lineWidth=3.2*cam.zoom;
+      ctx.beginPath(); ctx.ellipse(ap.x,ap.y,150*cam.zoom*pulse2,75*cam.zoom*pulse2,0,0,7); ctx.stroke();
+      ctx.strokeStyle="rgba(255,211,77,.85)"; ctx.lineWidth=2*cam.zoom;
+      ctx.beginPath(); ctx.ellipse(ap.x,ap.y,128*cam.zoom,64*cam.zoom,0,0,7); ctx.stroke();
+      ctx.font="900 "+Math.round(26*cam.zoom)+"px system-ui"; ctx.textAlign="center";
+      ctx.fillText("⚔️",ap.x,ap.y-58*cam.zoom+Math.sin(time*4)*3*cam.zoom);
+    }
     /* Häuser + Würmer nach Tiefe */
     var ents=[];
     world.houses.forEach(function(h){ ents.push({k:h.x+h.y,h:h}); });
@@ -1978,6 +2016,7 @@ if (typeof document!=="undefined") (function(){
     if (tool==="magnet") lastShapeAt=now;
     var beforeMana=world.mana[0];
     var r=WG.applyTool(world,0,tool,cell.x,cell.y);
+    if (r.ok && tool==="armageddon"){ centerOn(N/2,N/2); clampCam(); }
     if (r.ok){
       sfx(tool==="raise"||tool==="lower"?"shape":tool);
       if (r.msg && tool!=="magnet") toast(r.msg,true);
@@ -2114,7 +2153,9 @@ if (typeof document!=="undefined") (function(){
     setText("popMe",String(WG.totalPop(world,0)));
     setText("popFoe",String(WG.totalPop(world,1)));
     var pi=WG.peopleInfo(world,0);
-    var phtml="🟢 Deine Leute: <b>"+pi.total+"</b> · 🏠 "+pi.inHouses+" in "+pi.houses+" Häusern · 🚶 "+pi.free+" draußen";
+    var phtml=world.armageddon
+      ? "⚔️ <b>Endkampf in der Mitte!</b> 🟢 "+WG.totalPop(world,0)+" gegen 🔴 "+WG.totalPop(world,1)
+      : "🟢 Deine Leute: <b>"+pi.total+"</b> · 🏠 "+pi.inHouses+" in "+pi.houses+" Häusern · 🚶 "+pi.free+" draußen";
     if (pi.full>0) phtml+='<br><span class="warn">🏠 '+pi.full+" Haus"+(pi.full>1?"häuser":"")+" voll – nächster zieht in ~"+Math.ceil(pi.nextOut)+" s aus</span>";
     else if (pi.houses>0) phtml+="<br>🏠 Kein Haus voll – über den Häusern steht Bewohner/Platz";
     if (hudCache.people!==phtml){ hudCache.people=phtml; $("peopleInfo").innerHTML=phtml; }
@@ -2408,7 +2449,8 @@ if (typeof document!=="undefined") (function(){
           while (world.events.length){
             var ev=world.events.shift();
             toast(ev.msg);
-            if (ev.msg.indexOf("gewachsen")>=0) sfx("build");
+            if (ev.msg.indexOf("ARMAGEDDON")>=0){ centerOn(N/2,N/2); clampCam(); sfx("armageddon"); }
+            else if (ev.msg.indexOf("gewachsen")>=0) sfx("build");
             else if (ev.team===1) sfx("error");
           }
           /* Kampf-Sound: frische Treffer-Effekte, gedrosselt */
