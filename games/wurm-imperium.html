@@ -38,7 +38,7 @@ button:disabled{opacity:.38;filter:grayscale(.7);cursor:default}
 #frameRect{position:fixed;z-index:15;border:2px dashed #ffe08a;background:rgba(255,224,138,.15);display:none;pointer-events:none}
 /* ---------- Aktions-Panel ---------- */
 #panel{position:fixed;left:0;right:0;bottom:0;z-index:20;background:transparent;
- padding:4px 6px max(70px,calc(env(safe-area-inset-bottom,0px) + 6px),calc(var(--bottom-padding,0px) + 6px));pointer-events:none}
+ padding:4px 6px max(10px,calc(env(safe-area-inset-bottom,0px) + 6px));pointer-events:none}
 #panelIn{pointer-events:auto;max-width:860px;margin:0 auto;background:rgba(18,38,22,.88);border:1px solid rgba(255,214,120,.5);border-radius:14px;padding:5px 7px 6px;box-shadow:0 4px 18px rgba(0,0,0,.5)}
 #panelHead{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:800;margin-bottom:4px;min-height:19px;white-space:nowrap;overflow:hidden}
 #panelHead .sub{font-size:11.5px;font-weight:600;opacity:.85;overflow:hidden;text-overflow:ellipsis}
@@ -98,7 +98,7 @@ details li{margin-bottom:5px}
 #pauseOv{display:flex;align-items:center;justify-content:center}
 #pauseOv .card{width:min(92vw,420px);text-align:center}
 @media (max-height:500px){ /* Querformat Handy */
- #panel{padding-bottom:max(12px,calc(env(safe-area-inset-bottom,0px) + 6px))}
+ #panel{padding-bottom:max(8px,calc(env(safe-area-inset-bottom,0px) + 4px))}
  #panelIn{padding:5px 8px 6px}
  #panelHead{margin-bottom:3px;font-size:13.5px}
  .abtn{min-height:44px;font-size:13px;flex-basis:92px}
@@ -147,7 +147,7 @@ details li{margin-bottom:5px}
   <button class="hbtn" id="btnSound" title="Ton an/aus">🔊</button>
   <button class="hbtn" id="btnPause" title="Pause">⏸️</button>
   <button class="hbtn" id="btnMenu" title="Menü">☰</button>
-  <button class="hbtn" id="btnReload" title="Neu laden">v4 🔄</button>
+  <button class="hbtn" id="btnReload" title="Neu laden">v5 🔄</button>
 </div>
 <div id="toast"></div>
 <canvas id="mini" class="hidden" width="208" height="208"></canvas>
@@ -176,7 +176,7 @@ details li{margin-bottom:5px}
     <input type="text" id="empName" maxlength="18" placeholder="Name deines Imperiums">
     <span class="coins" id="coinLbl">🪙 0</span>
     <button class="hbtn" id="mSound">🔊</button>
-    <button class="hbtn" id="mReload">v4 🔄 Neu laden</button>
+    <button class="hbtn" id="mReload">v5 🔄 Neu laden</button>
   </div>
   <div class="row" id="colors" style="margin-top:8px"></div>
   <h2>⚔️ Schwierigkeit</h2>
@@ -206,6 +206,8 @@ details li{margin-bottom:5px}
       <li>🌲 Baum ohne Früchte = 🪵 Holz · 🍎 Strauch mit großen roten Früchten = Nahrung.</li>
       <li>⚔️ Kaserne = Schwert-Würmer, 🏹 Bogenschützenstand = Bogen-Würmer, 🐎 Stall = Reiter, 💥 Werkstatt = Katapulte.</li>
       <li>Im <b>Dorfzentrum</b> steigst du ins nächste <b>Zeitalter</b> auf: 🌑 Steinzeit → 🏺 Bronzezeit → ⚔️ Eisenzeit → 👑 Kaiserzeit. Neue Gebäude, stärkere Würmer!</li>
+      <li><b>🤖 Auto-Arbeit</b> (unten ein-/ausschaltbar): Untätige Dorfbewohner sammeln von selbst Nahrung/Holz/Gold/Stein oder helfen beim Bauen. Eigene Befehle gehen immer vor, <b>✋ Stopp</b> lässt einen Wurm stehen. Neue Dorfbewohner arbeiten gleich mit.</li>
+      <li><b>Formation</b> (Soldaten auswählen): <b>➖ Linie</b>, <b>🔺 Keil</b> (Schwert/Reiter vorne, Bogen/Katapult hinten), <b>⬛ Karree</b> oder <b>✖ Frei</b>. Gilt für Laufen, ⚔️ Angriff und 🛡️ Verteidigen – alle marschieren gleich schnell und bleiben zusammen.</li>
       <li><b>⚔️ Angriff!</b> schickt alle Soldaten zum roten Dorfzentrum, <b>🛡️ Verteidigen</b> ruft sie zurück. <b>⬚ Rahmen</b>: Rechteck ziehen = viele Würmer auswählen. Doppel-Tipp auf einen Wurm wählt alle gleichartigen.</li>
       <li>🏹 Türme schießen von allein. 🧱 Mauern halten Gegner auf. 🏛️ Markt tauscht Rohstoffe. ⛪ Tempel heilt deine Würmer.</li>
       <li><b>Sieg:</b> rotes Dorfzentrum zerstören. <b>Niederlage:</b> dein Dorfzentrum fällt. Pass auf die Angriffs-Wellen auf! 🔔</li>
@@ -232,7 +234,7 @@ details li{margin-bottom:5px}
 
 <script>
 "use strict";
-/* ================= Wurm-Imperium v4 ================= */
+/* ================= Wurm-Imperium v5 ================= */
 const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -313,7 +315,7 @@ const SIZE=46;
 function loadMeta(){try{return JSON.parse(localStorage.getItem("wurmImperiumMeta")||"null")}catch(e){return null}}
 let M=loadMeta()||{};
 M=Object.assign({name:"Wurmhausen",color:COLORS[0],sound:true,diff:0,map:0,coins:50,stars:{},shop:{},ach:{},
- wins:0,kills:0,catKills:0,mapsWon:[]},M);
+ wins:0,kills:0,catKills:0,mapsWon:[],autoWork:true,formation:"wedge"},M);
 function saveMeta(){try{localStorage.setItem("wurmImperiumMeta",JSON.stringify(M))}catch(e){}}
 function shopOn(id){return !!M.shop[id]}
 /* ---------- Ton ---------- */
@@ -551,7 +553,7 @@ function startGame(mapIdx,diff,seed,opts){
  G.zoom=VW<600?0.92:1.05;
  showGameUI();
  renderPanel();updateHUD(true);drawMini();
- toast("🏰 "+M.name+" gegründet! Dorfbewohner antippen und sammeln lassen.",4200);
+ toast("🏰 "+M.name+" gegründet! "+(M.autoWork?"🤖 Auto-Arbeit an: Dorfbewohner sammeln schon.":"Dorfbewohner antippen und sammeln lassen."),4200);
  snd("age");requestWake();
  saveGame();
 }
@@ -560,6 +562,7 @@ function unitSpeed(u){
  let s=UDEF[u.type].speed*(1+0.1*G.sides[u.side].up.spd);
  if(u.side===0&&shopOn("fastLegs"))s*=1.12;
  if(u.side===1)s*=0.92+0.08*G.diff;
+ if(u.formSpeed&&(u.state==="move"||u.state==="attackMove"))s=Math.min(s,u.formSpeed);
  return s;
 }
 function unitDmg(u){
@@ -678,20 +681,136 @@ function dropoffFor(u){
  return best;
 }
 function orderGather(u,node){
- u.state="gather";u.node=node.id;u.farm=null;u.atk=null;u.buildT=null;u.defend=false;
+ u.state="gather";u.node=node.id;u.farm=null;u.atk=null;u.buildT=null;u.defend=false;u.hold=false;u.formSpeed=null;
 }
 function orderFarm(u,farm){
- u.state="gather";u.node=null;u.farm=farm.id;u.atk=null;u.buildT=null;u.defend=false;
+ u.state="gather";u.node=null;u.farm=farm.id;u.atk=null;u.buildT=null;u.defend=false;u.hold=false;u.formSpeed=null;
 }
 function orderMove(u,x,y,attackMove){
  u.state=attackMove?"attackMove":"move";u.tx=x;u.ty=y;
- u.node=null;u.farm=null;u.atk=null;u.buildT=null;
+ u.node=null;u.farm=null;u.atk=null;u.buildT=null;u.hold=false;u.formSpeed=null;u.resume=null;
 }
 function orderAttack(u,kind,id){
- u.state="attack";u.atk={kind,id};u.node=null;u.farm=null;u.buildT=null;u.defend=false;
+ u.state="attack";u.atk={kind,id};u.node=null;u.farm=null;u.buildT=null;u.defend=false;u.hold=false;u.formSpeed=null;
 }
 function orderBuild(u,b){
- u.state="build";u.buildT=b.id;u.node=null;u.farm=null;u.atk=null;u.defend=false;
+ u.state="build";u.buildT=b.id;u.node=null;u.farm=null;u.atk=null;u.defend=false;u.hold=false;u.formSpeed=null;
+}
+
+/* ---------- 🤖 Auto-Arbeit: untätige Dorfbewohner arbeiten selbst ---------- */
+function autoAssign(u){
+ if(!M.autoWork||u.side!==0||u.type!=="villager"||u.state!=="idle"||u.hold||u.fleeT>0)return false;
+ // 1) Beim Bauen helfen (Gebäude ohne genug Bauarbeiter)
+ for(const b of G.buildings){
+  if(b.side!==0||b.built)continue;
+  const builders=G.units.filter(x=>x.state==="build"&&x.buildT===b.id).length;
+  if(builders<2){orderBuild(u,b);return true}
+ }
+ // 2) Rohstoff wählen: gewünschte Verteilung + Knappheit im Lager
+ const want={food:0.36,wood:0.30,gold:0.19,stone:0.15};
+ const cnt={food:0,wood:0,gold:0,stone:0};let tot=0;
+ for(const x of G.units){
+  if(x.side!==0||x.type!=="villager")continue;
+  let r=null;
+  if(x.farm)r="food";
+  else if(x.node){const n=nodeById(x.node);if(n)r=NODE_RES[n.type]}
+  if(r){cnt[r]++;tot++}
+ }
+ const res=G.sides[0].res,tc=tcOf(0)||{x:PBASE.x,y:PBASE.y};
+ const order=["food","wood","gold","stone"].sort((a,b)=>{
+  const score=r=>(want[r]-(tot?cnt[r]/tot:0))+Math.max(0,(260-res[r])/900);
+  return score(b)-score(a);
+ });
+ const nodeType={food:"berry",wood:"tree",gold:"gold",stone:"stone"};
+ for(const r of order){
+  if(r==="food"){
+   // Freie Farm bevorzugen (max. 2 pro Farm)
+   let bestFarm=null;
+   for(const b of G.buildings){
+    if(b.side!==0||b.type!=="farm"||!b.built)continue;
+    const farmers=G.units.filter(x=>x.farm===b.id).length;
+    if(farmers<2&&(!bestFarm||dist(u,b)<dist(u,bestFarm)))bestFarm=b;
+   }
+   if(bestFarm){orderFarm(u,bestFarm);return true}
+  }
+  // Nächste Quelle, aber nicht zu weit vom Dorf und nicht beim Feind
+  let best=null,bd=1e9;
+  for(const n of G.nodes){
+   if(n.type!==nodeType[r]||n.amt<=0)continue;
+   const dHome=Math.hypot(n.x-tc.x,n.y-tc.y);
+   if(dHome>21)continue;
+   if(G.units.some(e=>e.side===1&&e.type!=="villager"&&Math.hypot(e.x-n.x,e.y-n.y)<6))continue;
+   const d=dist(u,n)+dHome*0.35;
+   if(d<bd){bd=d;best=n}
+  }
+  if(best){orderGather(u,best);return true}
+ }
+ return false;
+}
+function autoWorkTick(){
+ if(!M.autoWork)return;
+ let n=0;
+ for(const u of G.units){
+  if(u.side===0&&u.type==="villager"&&u.state==="idle"&&!u.hold&&!(u.fleeT>0)){
+   if(autoAssign(u)&&++n>=4)break;
+  }
+ }
+}
+/* ---------- 🔺 Formationen ---------- */
+const FORMATIONS=[{id:"line",em:"➖",name:"Linie"},{id:"wedge",em:"🔺",name:"Keil"},
+ {id:"box",em:"⬛",name:"Karree"},{id:"none",em:"✖",name:"Frei"}];
+function formationSlots(units,cx,cy,dirX,dirY){
+ // Plätze relativ zum Zielpunkt, vorne = Richtung dir
+ const n=units.length,slots=[];
+ const sp=0.92;
+ const put=(lat,back)=>slots.push({x:cx-dirX*back-dirY*lat,y:cy-dirY*back+dirX*lat});
+ if(M.formation==="line"){
+  const perRow=Math.max(2,Math.ceil(Math.sqrt(n)*1.7));
+  for(let i=0;i<n;i++){
+   const row=Math.floor(i/perRow),inRow=Math.min(perRow,n-row*perRow);
+   put((i%perRow-(inRow-1)/2)*sp,row*sp);
+  }
+ }else if(M.formation==="box"){
+  const cols=Math.max(2,Math.ceil(Math.sqrt(n)));
+  for(let i=0;i<n;i++){
+   const row=Math.floor(i/cols),inRow=Math.min(cols,n-row*cols);
+   put((i%cols-(inRow-1)/2)*sp,row*sp);
+  }
+ }else{ // Keil
+  let i=0,row=0;
+  while(i<n){
+   const inRow=Math.min(row+1,n-i);
+   for(let k=0;k<inRow;k++)put((k-(inRow-1)/2)*sp,row*sp*0.95);
+   i+=inRow;row++;
+  }
+ }
+ return slots;
+}
+function orderFormation(units,x,y,attackMoveFor){
+ const list=units.filter(Boolean);
+ if(!list.length)return;
+ if(list.length===1||M.formation==="none"){
+  list.forEach((u,i)=>{
+   const a=i*2.4,off=list.length>1?0.55:0;
+   orderMove(u,clamp(x+Math.cos(a)*off,0.7,SIZE-0.7),clamp(y+Math.sin(a)*off,0.7,SIZE-0.7),
+    attackMoveFor?attackMoveFor(u):u.type!=="villager");
+  });
+  return;
+ }
+ // Nahkampf vorne, Bogen Mitte, Katapult/Dorfbewohner hinten
+ const prio={sword:0,rider:0,bow:1,catapult:2,villager:3};
+ const sorted=[...list].sort((a,b)=>(prio[a.type]-prio[b.type])||(a.id-b.id));
+ let mx=0,my=0;for(const u of list){mx+=u.x;my+=u.y}mx/=list.length;my/=list.length;
+ let dx=x-mx,dy=y-my;const dl=Math.hypot(dx,dy);
+ if(dl<0.4){dx=0.7;dy=-0.7}else{dx/=dl;dy/=dl}
+ const slots=formationSlots(sorted,x,y,dx,dy);
+ const slowest=Math.min(...list.map(u=>unitSpeed(u)));
+ sorted.forEach((u,i)=>{
+  let sx=clamp(slots[i].x,0.7,SIZE-0.7),sy=clamp(slots[i].y,0.7,SIZE-0.7);
+  if(isWater(sx,sy)){sx=clamp(x,0.7,SIZE-0.7);sy=clamp(y,0.7,SIZE-0.7)}
+  orderMove(u,sx,sy,attackMoveFor?attackMoveFor(u):u.type!=="villager");
+  u.formSpeed=slowest; // zusammen marschieren, keiner rennt weg
+ });
 }
 function nearestNode(u,type,maxD){
  let best=null,bd=maxD||1e9;
@@ -916,8 +1035,8 @@ function updateQueues(dt){
     renderPanel();
    }
    if(u.type==="villager"){
-    const n=nearestNode(u,"berry",12)||nearestNode(u,"tree",12);
-    if(n&&(b.side===1))orderGather(u,n);
+    if(b.side===0)autoAssign(u);
+    else{const n=nearestNode(u,"berry",12)||nearestNode(u,"tree",12);if(n)orderGather(u,n)}
    }
   }else if(q.kind==="age"){
    G.sides[b.side].age=q.id;
@@ -1135,6 +1254,8 @@ function update(dt){
  if(!G||!G.playing||G.paused||G.over)return;
  G.time+=dt;
  updateAI(dt);
+ G.autoT=(G.autoT||0)-dt;
+ if(G.autoT<=0){G.autoT=0.8;autoWorkTick()}
  for(const u of [...G.units]){
   if(G.over)break;
   u.flash=Math.max(0,u.flash-dt);
@@ -1437,26 +1558,31 @@ function renderPanel(){
   if(sols.length){
    acts.appendChild(btn("⚔️ Angriff!","red wide",attackAll));
    acts.appendChild(btn("🛡️ Verteidigen","blue wide",defendAll));
+   for(const f of FORMATIONS){
+    acts.appendChild(btn(f.em+" "+f.name,M.formation===f.id?"gold":"",()=>{
+     M.formation=f.id;saveMeta();snd("cmd");renderPanel();
+     toast(f.em+" Formation: "+f.name+" – jetzt Ziel antippen, sie marschieren so los!");
+    }));
+   }
   }
   acts.appendChild(btn("✋ Stopp","",()=>{
-   for(const u of units){u.state="idle";u.atk=null;u.defend=false}
-   snd("cmd");
+   for(const u of units){u.state="idle";u.atk=null;u.defend=false;u.hold=true;u.formSpeed=null}
+   snd("cmd");toast("✋ Stopp – sie bleiben stehen (Auto-Arbeit nimmt sie nicht).");
   }));
   const hint=document.createElement("div");hint.className="hint";
-  hint.textContent=vils.length?"👆 Auf 🌲/🍎/🪙/🪨 tippen = sammeln, oder Gebäude wählen.":"👆 Gegner antippen = angreifen, Boden = laufen.";
+  hint.textContent=vils.length?(M.autoWork?"🤖 Auto-Arbeit an: Untätige sammeln selbst · ✋ Stopp = stehen bleiben.":"👆 Auf 🌲/🍎/🪙/🪨 tippen = sammeln, oder Gebäude wählen."):"👆 Gegner antippen = angreifen, Boden = in Formation laufen.";
   acts.appendChild(hint);
   return;
  }
  head.innerHTML="👑 "+M.name+" <span class='sub'>Ziel: rotes Dorfzentrum zerstören!</span>";
  const idleVils=G.units.filter(u=>u.side===0&&u.type==="villager"&&u.state==="idle"&&!(u.fleeT>0));
- if(idleVils.length){
-  acts.appendChild(btn("💤 Untätige ("+idleVils.length+")","gold",()=>{
-   G.selUnits=idleVils.map(u=>u.id);G.selBuilding=null;snd("cmd");renderPanel();
-   centerOn(idleVils[0].x,idleVils[0].y);
+ acts.appendChild(btn(M.autoWork?"🤖 Auto-Arbeit: An":"🤖 Auto: Aus"+(idleVils.length?" · 💤"+idleVils.length:""),
+  M.autoWork?"gold":"",()=>{
+   M.autoWork=!M.autoWork;saveMeta();snd("cmd");renderPanel();
+   if(M.autoWork){for(const u of G.units)if(u.side===0&&u.type==="villager")u.hold=false;autoWorkTick();
+    toast("🤖 Auto-Arbeit an: Untätige Dorfbewohner sammeln und bauen jetzt selbst!");}
+   else toast("🤖 Auto-Arbeit aus: Du gibst alle Befehle selbst.");
   }));
- }else{
-  acts.appendChild(btn("⬚ Rahmen","",()=>{G.frameMode=!G.frameMode;$("qFrame").classList.toggle("on",G.frameMode);toast(G.frameMode?"⬚ Rechteck um deine Würmer ziehen!":"⬚ Rahmen aus.");}));
- }
  acts.appendChild(btn("🧑‍🌾 Bewohner","","",false));
  acts.lastChild.onclick=()=>selectAll("villager");
  acts.appendChild(btn("🗡️ Soldaten","","",false));
@@ -1505,7 +1631,7 @@ function attackAll(){
  if(!sols.length){toast("Noch keine Soldaten – baue eine ⚔️ Kaserne und bilde Schwert-Würmer aus!");snd("error");return}
  const tc=tcOf(1);
  if(!tc)return;
- for(const u of sols)orderMove(u,tc.x,tc.y,true);
+ orderFormation(sols,tc.x,tc.y,()=>true);
  G.selUnits=sols.map(u=>u.id);G.selBuilding=null;
  G.pings.push({x:tc.x,y:tc.y,t:0});
  snd("alarm");renderPanel();
@@ -1515,10 +1641,8 @@ function defendAll(){
  const sols=G.units.filter(u=>u.side===0&&u.type!=="villager");
  const tc=tcOf(0);
  if(!tc)return;
- for(const u of sols){
-  orderMove(u,tc.x+(Math.random()-0.5)*6,tc.y+2.5+(Math.random()-0.5)*4,true);
-  u.defend=true;
- }
+ orderFormation(sols,tc.x,tc.y+3.2,()=>true);
+ for(const u of sols)u.defend=true;
  snd("cmd");toast("🛡️ Alle Soldaten verteidigen das Dorf!");
 }
 /* ---------- Zeichnen (isometrisch) ---------- */
@@ -2761,11 +2885,7 @@ function handleTap(sx,sy){
    // sonst Gebäude auswählen (unten)
   }else if(pick.kind==="ground"){
    if(isWater(pick.x,pick.y)){toast("🌊 Da ist Wasser – Würmer können nicht schwimmen!");snd("error");return}
-   sel.forEach((u,i)=>{
-    const a=i*2.4,off=sel.length>1?0.55:0;
-    orderMove(u,clamp(pick.x+Math.cos(a)*off,0.7,SIZE-0.7),
-     clamp(pick.y+Math.sin(a)*off,0.7,SIZE-0.7),u.type!=="villager");
-   });
+   orderFormation(sel,pick.x,pick.y,u=>u.type!=="villager");
    G.marker={x:pick.x,y:pick.y,t:performance.now(),color:"#7ed957"};
    snd("cmd");
    return;
@@ -3028,7 +3148,7 @@ function loop(now){
 /* Test-Haken (für Balance-Simulation, nicht sichtbar) */
 window.WurmImperium={get G(){return G},startGame,update,orderGather,orderMove,orderAttack,
  orderBuild,orderFarm,attackAll,defendAll,trainUnit,canPlace,addBuilding,nearestNode,
- tcOf,popCap,popUsed,canAfford,pay,BDEF,UDEF,DIFFS,MAPS,saveGame,loadGame,render,drawMini,handleTap,selectAll,confirmPlacement};
+ tcOf,popCap,popUsed,canAfford,pay,BDEF,UDEF,DIFFS,MAPS,saveGame,loadGame,render,drawMini,handleTap,selectAll,confirmPlacement,autoAssign,autoWorkTick,orderFormation,formationSlots,get M(){return M}};
 </script>
 </body>
 </html>
