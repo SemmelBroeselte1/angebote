@@ -119,7 +119,14 @@
   .claimBtn[disabled]{background:rgba(255,255,255,.1);color:#cfd8d2;border-color:rgba(255,255,255,.2)}
   #endTitle{font-size:32px;text-align:center;margin:0}
   #endStars{text-align:center;font-size:40px;letter-spacing:8px;color:#ffd34d;min-height:50px;text-shadow:0 3px 10px rgba(0,0,0,.5)}
-  #endText{text-align:center;font-size:15px;line-height:1.55;margin:6px 0 16px}
+  #endText{text-align:center;font-size:15px;line-height:1.55;margin:6px 0 12px}
+  #godTitle{text-align:center;font-size:19px;font-weight:900;color:#ffd34d;margin:2px 0 8px}
+  #endStats{width:100%;border-collapse:collapse;font-size:14px;margin:6px 0 14px}
+  #endStats th,#endStats td{padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.14);text-align:center}
+  #endStats th:first-child,#endStats td:first-child{text-align:left;opacity:.92}
+  #endStats .me{color:#7be382;font-weight:900}
+  #endStats .foe{color:#ff8a80;font-weight:900}
+  #endStats td.win{background:rgba(255,211,77,.14);border-radius:6px}
   .foot{text-align:center;font-size:12px;opacity:.7;margin-top:14px}
   /* ---------- Querformat / Tablet ---------- */
   @media (orientation:landscape){
@@ -160,7 +167,7 @@
     <div id="clock">⏱ 0:00</div>
     <button class="hudBtn" id="pauseBtn" aria-label="Pause">⏸</button>
     <button class="hudBtn" id="soundBtn" aria-label="Ton an oder aus">🔊</button>
-    <button class="hudBtn" id="reloadBtn" aria-label="Neu laden">v6 🔄</button>
+    <button class="hudBtn" id="reloadBtn" aria-label="Neu laden">v7 🔄</button>
   </div>
 
   <div id="peopleInfo" role="status">🟢 Deine Leute: 0</div>
@@ -221,7 +228,7 @@
 
       <div class="row" style="margin-top:14px">
         <button class="secBtn" id="menuSoundBtn">🔊 Ton: an</button>
-        <button class="secBtn" id="menuReloadBtn">v6 🔄 Neu laden</button>
+        <button class="secBtn" id="menuReloadBtn">v7 🔄 Neu laden</button>
       </div>
       <p class="foot">Steuerung: 1 Finger = Werkzeug · ✋ = Karte schieben · 2 Finger = schieben &amp; zoomen · Minimap antippen = dorthin springen</p>
     </div>
@@ -232,7 +239,9 @@
     <div class="panel">
       <h2 id="endTitle">🏆 Sieg!</h2>
       <div id="endStars"></div>
+      <div id="godTitle"></div>
       <p id="endText"></p>
+      <table id="endStats" aria-label="Götter-Statistiken"></table>
       <div class="row">
         <button class="bigBtn" id="nextBtn">▶ Nächste Welt</button>
         <button class="secBtn" id="againBtn">🔁 Nochmal</button>
@@ -339,7 +348,7 @@ var WG = (function () {
       armageddon:false, winner:null, winReason:"",
       aiTimer:3, aiMiracleAt:diff.miracleDelay, aiKnightAt:60,
       bonuses:{ shapeMul:bonuses.shapeMul||1, regenMul:bonuses.regenMul||1, knightMul:bonuses.knightMul||1 },
-      stats:{ houses:[0,0], miracles:[0,0], kills:[0,0], maxPop:[0,0], knights:[0,0], armageddons:0, shape:[0,0] },
+      stats:{ houses:[0,0], miracles:[0,0], kills:[0,0], maxPop:[0,0], knights:[0,0], armageddons:0, shape:[0,0], maxHouse:[0,0], displaced:[0,0] },
       rng:rng
     };
     /* Höhenkarte: grobes Rauschen, bilinear geglättet, Inselrand sinkt ab */
@@ -518,6 +527,8 @@ var WG = (function () {
         evicted+=displaceHouse(w,displaced[i],house);
       }
       house.size=next; house.cap=HOUSE_CAP[next]; house.maxHp=45+next*38;
+      if (next>w.stats.maxHouse[house.team]) w.stats.maxHouse[house.team]=next;
+      w.stats.displaced[house.team]+=displaced.length;
       house.hp=Math.min(house.maxHp,house.hp+38);
       addEffect(w,"build",house.x,house.y,1.2,houseRadius(next)+0.6);
       if (house.team===0){
@@ -850,6 +861,7 @@ var WG = (function () {
       spawnT:3, growT:3, age:0, dead:false };
     w.houses.push(house);
     w.stats.houses[worm.team]++;
+    if (size>w.stats.maxHouse[worm.team]) w.stats.maxHouse[worm.team]=size;
     worm.hp=0; worm.settled=true;
     addEffect(w,"build",cx,cy,0.9,1.3);
     if (worm.team===0 && w.stats.houses[0]===1) say(w,0,"🏠 Erstes Haus gebaut! Mache mehr Land flach, dann wächst dein Volk.");
@@ -2293,10 +2305,57 @@ if (typeof document!=="undefined") (function(){
         " Würmer · 🏠 "+world.stats.houses[0]+" Häuser gebaut<br>"+
         "Tipp: Mache früh große flache Flächen – große Häuser bringen viele Würmer und viel Mana. "+
         "Senke das Land unter roten Häusern ab oder überflute es mit 🌊 Flut!");
+    /* Götter-Titel + Statistiken Du gegen Roter Gott */
+    var st=world.stats;
+    var score=st.maxPop[0]*2+st.houses[0]*4+st.miracles[0]*12+st.knights[0]*18+
+      st.maxHouse[0]*45+st.displaced[0]*15+st.shape[0]+(won?250:0)+(world.armageddon?80:0);
+    var title=score>=900?"👑 Allmächtiger Wurm-Gott":score>=650?"⚡ Großer Wurm-Gott":
+      score>=450?"🏰 Burgenbauer-Gott":score>=300?"🌍 Landformer-Gott":
+      score>=170?"🪱 Junger Wurm-Gott":"🌱 Gott in Ausbildung";
+    $("godTitle").textContent=title+" · "+score+" Götter-Punkte";
+    function row(label,a,b,fmt){
+      fmt=fmt||function(v){return v;};
+      return "<tr><td>"+label+"</td><td class='me"+(a>b?" win":"")+"'>"+fmt(a)+
+        "</td><td class='foe"+(b>a?" win":"")+"'>"+fmt(b)+"</td></tr>";
+    }
+    $("endStats").innerHTML=
+      "<tr><th>📊 Götter-Statistik</th><th class='me'>🟢 Du</th><th class='foe'>🔴 Roter Gott</th></tr>"+
+      row("👥 Meiste Würmer",st.maxPop[0],st.maxPop[1])+
+      row("👥 Würmer am Ende",WG.totalPop(world,0),WG.totalPop(world,1))+
+      row("🏠 Häuser gebaut",st.houses[0],st.houses[1])+
+      row("🏰 Größtes Haus",st.maxHouse[0],st.maxHouse[1],function(v){return v?WG.HOUSE_ICON[v]+" "+WG.HOUSE_NAME[v]:"–";})+
+      row("🏚️ Kleinere Häuser verdrängt",st.displaced[0],st.displaced[1])+
+      row("🌍 Land geformt/abgebaut",st.shape[0],st.shape[1])+
+      row("⚡ Wunder gewirkt",st.miracles[0],st.miracles[1])+
+      row("🛡️ Ritter geschickt",st.knights[0],st.knights[1])+
+      row("⚔️ Gegner besiegt",st.kills[0],st.kills[1])+
+      "<tr><td>⏱ Spielzeit</td><td colspan='2'><b>"+fmtTime(world.time)+"</b>"+
+      (world.armageddon?" · ☄️ Armageddon-Endkampf":"")+"</td></tr>";
     $("nextBtn").hidden=!(won && !isDaily && currentLevel+1<WG.LEVELS.length);
-    $("endOverlay").hidden=false;
+    /* 🎆 Endfeier: Feuerwerk über der Welt, dann erst die Tafel */
     sfx(won?"win":"lose");
-    if (won) setTimeout(function(){ sfx("coin"); },700);
+    if (won){
+      centerOn(N/2,N/2); clampCam();
+      var cols=["rgba(255,211,77,","rgba(87,217,94,","rgba(255,138,128,","rgba(120,200,255,","rgba(255,160,220,"];
+      for (var burst=0;burst<5;burst++){
+        (function(b){
+          setTimeout(function(){
+            var bx=VW*(0.18+b*0.16), by=VH*(0.22+((b*37)%3)*0.1);
+            for (var i=0;i<34;i++){
+              var a=Math.random()*Math.PI*2, sp=40+Math.random()*130;
+              particles.push({x:bx,y:by,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-40,
+                life:1.1+Math.random()*0.7,t:0,r:2.6+Math.random()*2.2,
+                color:cols[(b+i)%cols.length],grow:-1});
+            }
+            sfx("coin");
+          },b*320);
+        })(burst);
+      }
+      toast("🎆 Sieg! Deine Würmer feiern dich, großer Gott!",true);
+      setTimeout(function(){ $("endOverlay").hidden=false; },1900);
+    } else {
+      $("endOverlay").hidden=false;
+    }
     renderMenu();
   }
   $("nextBtn").addEventListener("click",function(){ startGame(currentLevel+1,false); });
