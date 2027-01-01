@@ -49,6 +49,8 @@
     display:flex;align-items:center;justify-content:center;color:#223;
     transition:transform .15s ease,filter .2s ease,opacity .25s ease}
   .tile.blocked{filter:brightness(.66) saturate(.7)}
+  body.extrem .tile.blocked{filter:brightness(.88) saturate(.92)}
+  body.extrem .tile.free{filter:brightness(1.0)}
   .tile.free{filter:brightness(1.04)}
   .tile.selected{outline:3px solid var(--accent);outline-offset:-1px;transform:translateY(-5px) scale(1.05);
     box-shadow:3px 9px 0 var(--side),6px 14px 16px rgba(0,0,0,.5),0 0 14px var(--accent)}
@@ -141,7 +143,7 @@
     <span class="pill" id="hudCoins">🪙 0</span>
     <button class="iconbtn" id="soundBtn" aria-label="Ton an oder aus">🔊</button>
     <button class="iconbtn" id="pauseBtn" aria-label="Pause">⏸</button>
-    <button id="versionBtn" aria-label="Neu laden">v2 🔄 Neu laden</button>
+    <button id="versionBtn" aria-label="Neu laden">v3 🔄 Neu laden</button>
   </div>
   <div id="boardWrap">
     <div id="board"></div>
@@ -181,6 +183,7 @@
       <li>Schnelle Paare hintereinander geben <b>Combo-Punkte</b>. Räume alle Steine ab, um zu gewinnen!</li>
       <li>💡 Tipp zeigt ein Paar, 🔀 Mischen verteilt die restlichen Steine neu (immer lösbar), ↩️ macht den letzten Zug rückgängig.</li>
       <li>✨ <b>Zug-Garantie:</b> Gibt es keinen Zug mehr, tauscht das Spiel automatisch und gratis Steine – es geht immer weiter, auch bei 🔀 0.</li>
+      <li>👑 <b>Extrem ist jetzt wirklich extrem:</b> immer 144 Steine, alle 34 Stein-Arten, höhere Stapel und extra knifflig ausgewählte Bretter. Blockierte Steine sind kaum abgedunkelt, 💡 Tipp zeigt nur <b>einen</b> Stein und die Zug-Garantie schafft nur ein einziges Paar – ohne es zu markieren. Jedes Extrem-Brett ist neu gewürfelt und garantiert lösbar.</li>
     </ul>
   </div>
 </div>
@@ -226,7 +229,7 @@ const DIFFS=[
   {name:"Leicht", lo:36, hi:58,  parPerTile:7,  types:10},
   {name:"Mittel", lo:60, hi:88,  parPerTile:9,  types:14},
   {name:"Schwer", lo:92, hi:124, parPerTile:11, types:18},
-  {name:"Extrem", lo:124,hi:144, parPerTile:13, types:22}
+  {name:"Extrem", lo:144,hi:144, parPerTile:10, types:34}
 ];
 function tileCount(diff,level){const d=DIFFS[diff];return d.lo+Math.round((d.hi-d.lo)*(level-1)/11/2)*2}
 
@@ -257,14 +260,14 @@ function layerCandidates(shape,z){
   return out;
 }
 function overlaps(a,b){return a.gx<b.gx+2&&b.gx<a.gx+2&&a.gy<b.gy+2&&b.gy<a.gy+2}
-function makeLayout(shapeIdx,N,rng){
+function makeLayout(shapeIdx,N,rng,hard){
   const shape=SHAPES[shapeIdx%SHAPES.length];
-  let L=Math.min(shape.maxL,3+Math.floor(N/48));
+  let L=hard?Math.min(shape.maxL+1,4+Math.floor(N/48)):Math.min(shape.maxL,3+Math.floor(N/48));
   if(shape.name==="Mauer")L=Math.min(3,L);
   if(shape.name==="Turm")L=Math.min(shape.maxL,4+Math.floor(N/36));
   const caps=[];for(let z=0;z<L;z++)caps.push(layerCandidates(shape,z).length);
   while(caps.reduce((a,b)=>a+b,0)<N&&L<shape.maxL+2){caps.push(layerCandidates(shape,L).length);L++}
-  const weights=[];for(let z=0;z<L;z++)weights.push(Math.pow(0.70,z));
+  const weights=[];for(let z=0;z<L;z++)weights.push(Math.pow(hard?0.58:0.70,z));
   const wsum=weights.reduce((a,b)=>a+b,0);
   let counts=weights.map(w=>Math.round(N*w/wsum));
   for(let iter=0;iter<20;iter++){
@@ -311,30 +314,58 @@ function isFreePos(pos,remaining){
 }
 /* Rückwärts-Erzeugung: immer zwei aktuell freie Positionen bekommen ein Paar
    -> die Abbau-Reihenfolge der Erzeugung ist eine gültige Lösung. */
-function assignSolvable(positions,pairFaces,rng,maxAttempts){
+function neighborIndex(positions){
+  const idx=new Map();positions.forEach((p,i)=>idx.set(p,i));
+  return positions.map((pos,i)=>{
+    const above=[],left=[],right=[];let below=0;
+    positions.forEach((q,j)=>{
+      if(i===j)return;
+      if(q.z>pos.z&&overlaps(pos,q))above.push(j);
+      if(q.z<pos.z&&overlaps(pos,q))below++;
+      if(q.z===pos.z){
+        const yOv=q.gy<pos.gy+2&&pos.gy<q.gy+2;
+        if(yOv&&q.gx<pos.gx&&q.gx+2>=pos.gx)left.push(j);
+        if(yOv&&q.gx>pos.gx&&q.gx<=pos.gx+2)right.push(j);
+      }
+    });
+    return {above:above,left:left,right:right,below:below};
+  });
+}
+function isFreeIdx(i,removed,nb){
+  const n=nb[i];
+  for(const j of n.above)if(!removed[j])return false;
+  let left=false,right=false;
+  for(const j of n.left)if(!removed[j]){left=true;break}
+  for(const j of n.right)if(!removed[j]){right=true;break}
+  return !(left&&right);
+}
+/* Rückwärts-Erzeugung: immer zwei aktuell freie Positionen bekommen ein Paar
+   -> die Abbau-Reihenfolge der Erzeugung ist eine gültige Lösung. */
+function assignSolvable(positions,pairFaces,rng,maxAttempts,nb){
   maxAttempts=maxAttempts||300;
+  nb=nb||neighborIndex(positions);
   for(let attempt=0;attempt<maxAttempts;attempt++){
-    const remaining=new Set(positions),assignment=new Map();
+    const removed=new Array(positions.length).fill(false);
+    let leftCount=positions.length;
+    const assignment=new Map();
     const pairs=shuffleArr(pairFaces.slice(),rng);
     let ok=true;
-    while(remaining.size>0){
-      const rem=Array.from(remaining);
-      const free=rem.filter(p=>isFreePos(p,rem));
+    while(leftCount>0){
+      const free=[];
+      for(let i=0;i<positions.length;i++)
+        if(!removed[i]&&isFreeIdx(i,removed,nb))free.push(i);
       if(free.length<2){ok=false;break}
-      const scored=free.map(p=>{
-        let below=0;for(const q of rem)if(q.z<p.z&&overlaps(p,q))below++;
-        return {p:p,w:1+p.z*2.2+below*1.5+rng()*2};
-      });
+      const scored=free.map(i=>({i:i,w:1+positions[i].z*2.2+nb[i].below*1.5+rng()*2}));
       const pick=exclude=>{
-        const pool=scored.filter(s=>s.p!==exclude);
-        let tot=0;pool.forEach(s=>tot+=s.w);
+        const pool=scored.filter(x=>x.i!==exclude);
+        let tot=0;pool.forEach(x=>tot+=x.w);
         let r=rng()*tot;
-        for(const s of pool){r-=s.w;if(r<=0)return s.p}
-        return pool[pool.length-1].p;
+        for(const x of pool){r-=x.w;if(r<=0)return x.i}
+        return pool[pool.length-1].i;
       };
-      const a=pick(null),b=pick(a),pair=pairs.pop();
-      assignment.set(a,pair[0]);assignment.set(b,pair[1]);
-      remaining.delete(a);remaining.delete(b);
+      const a=pick(-1),b=pick(a),pair=pairs.pop();
+      assignment.set(positions[a],pair[0]);assignment.set(positions[b],pair[1]);
+      removed[a]=true;removed[b]=true;leftCount-=2;
     }
     if(ok)return assignment;
   }
@@ -504,21 +535,29 @@ function availablePairs(tiles){
   for(const k in by)for(let i=0;i<by[k].length;i++)for(let j=i+1;j<by[k].length;j++)out.push([by[k][i],by[k][j]]);
   return out;
 }
-function boardQuality(tiles,seed){
+function boardQuality(tiles,seed,nb){
+  nb=nb||neighborIndex(tiles);
   let wins=0,earlyDead=0,removedSum=0;
   const sims=tiles.length>110?5:8;
   for(let s=0;s<sims;s++){
-    const sim=tiles.map(t=>({gx:t.gx,gy:t.gy,z:t.z,face:t.face,removed:false}));
+    const removed=new Array(tiles.length).fill(false);
     const rng=mulberry32(hashStr(seed+"-q"+s));
-    let removed=0;
+    let removedCount=0;
     while(true){
-      if(removed>=sim.length){wins++;break}
-      const pairs=availablePairs(sim);
-      if(!pairs.length){if(removed<=12)earlyDead++;break}
+      if(removedCount>=tiles.length){wins++;break}
+      const by={};
+      for(let i=0;i<tiles.length;i++){
+        if(removed[i]||!isFreeIdx(i,removed,nb))continue;
+        (by[tiles[i].face.match]=by[tiles[i].face.match]||[]).push(i);
+      }
+      const pairs=[];
+      for(const k in by)for(let i=0;i<by[k].length;i++)
+        for(let j=i+1;j<by[k].length;j++)pairs.push([by[k][i],by[k][j]]);
+      if(!pairs.length){if(removedCount<=12)earlyDead++;break}
       const pair=pairs[Math.floor(rng()*pairs.length)];
-      pair[0].removed=true;pair[1].removed=true;removed+=2;
+      removed[pair[0]]=true;removed[pair[1]]=true;removedCount+=2;
     }
-    removedSum+=removed;
+    removedSum+=removedCount;
   }
   return {wins:wins,earlyDead:earlyDead,score:wins*1000-earlyDead*300+removedSum};
 }
@@ -527,26 +566,42 @@ function startLevel(diff,level,opts){
   const daily=!!opts.daily;
   const shapeIdx=daily?(hashStr("shape"+todayStr())%12):((level-1+diff*5)%12);
   const N=tileCount(diff,level);
-  const seedStr=daily?("daily-"+todayStr()):(diff+"-"+level);
-  let tiles=null,best=null,bestScore=-1e18;
-  for(let tries=0;tries<40&&!tiles;tries++){
+  const extrem=diff===3;
+  /* Extrem: jedes Mal ein frisches Brett, nichts zum Auswendiglernen */
+  const seedStr=daily?("daily-"+todayStr())
+    :(diff+"-"+level+(extrem?"-"+Date.now()+"-"+Math.floor(Math.random()*1e9):""));
+  let tiles=null,best=null,bestScore=-1e18,bestHard=null,bestHardScore=1e18;
+  const maxTries=extrem?36:40;
+  for(let tries=0;tries<maxTries&&!tiles;tries++){
     const rng=mulberry32(hashStr(seedStr+"#"+tries));
-    const positions=makeLayout(shapeIdx,N,rng);
+    const positions=makeLayout(shapeIdx,N,rng,extrem);
     if(positions.length!==N)continue;
     const pairFaces=buildPairFaces(diff,N,rng);
-    const assignment=assignSolvable(positions,pairFaces,rng);
+    const nb=neighborIndex(positions);
+    const assignment=assignSolvable(positions,pairFaces,rng,300,nb);
     if(!assignment)continue;
     const cand=positions.map((p,i)=>({id:i,gx:p.gx,gy:p.gy,z:p.z,face:assignment.get(p),removed:false,el:null}));
-    const q=boardQuality(cand,seedStr+"#"+tries);
+    const q=boardQuality(cand,seedStr+"#"+tries,nb);
     if(q.score>bestScore){bestScore=q.score;best=cand}
+    if(extrem){
+      /* Kniffligstes Brett gewinnen lassen: wenige Anfangs-Züge, Zufall
+         kommt selten weit – aber keine Sackgasse gleich am Anfang und
+         durch die Rückwärts-Erzeugung immer lösbar. */
+      if(q.earlyDead===0){
+        const hardScore=q.wins*10000+q.score+availablePairs(cand).length*800;
+        if(hardScore<bestHardScore){bestHardScore=hardScore;bestHard=cand}
+      }
+      continue;
+    }
     const needWins=diff===0?2:1;
     if(q.earlyDead===0&&q.wins>=needWins)tiles=cand;
   }
-  if(!tiles)tiles=best;
+  if(!tiles)tiles=bestHard||best;
   if(!tiles){toast("Level konnte nicht erzeugt werden 😕");return}
   G={diff:diff,level:level,daily:daily,shapeIdx:shapeIdx,tiles:tiles,total:N,
      selected:null,hintPair:[],history:[],score:0,combo:0,lastMatchSec:-99,
      seconds:0,hintsUsed:0,shufflesUsed:0,undosUsed:0,over:false,paused:false};
+  document.body.classList.toggle("extrem",extrem);
   $("shuffleBtn").classList.remove("pulse");
   $("restartBtn").classList.remove("pulse");
   renderBoard();updateHUD();checkNoMoves(true);
@@ -689,7 +744,7 @@ function redistributeRemaining(){
   let assignment=assignSolvable(rem,pairFaces,rng,400);
   if(!assignment){
     for(let tries=0;tries<40&&!assignment;tries++){
-      const positions=makeLayout(G.shapeIdx,rem.length,rng);
+      const positions=makeLayout(G.shapeIdx,rem.length,rng,G.diff===3);
       if(positions.length!==rem.length)continue;
       const a2=assignSolvable(positions,pairFaces,rng,200);
       if(!a2)continue;
@@ -728,6 +783,7 @@ function guaranteeMove(){
   if(rem.length<2||findHintPair())return false;
   const free=freeTiles();
   if(free.length>=2){
+    const extrem=G.diff===3;
     const used=new Set();
     let firstPair=null;
     for(const a of free){
@@ -743,9 +799,10 @@ function guaranteeMove(){
       if(partner.el)partner.el.innerHTML=faceHTML(partner.face);
       used.add(a);used.add(b);
       if(!firstPair)firstPair=[a,b];
+      if(extrem)break; /* Extrem: genau ein Paar, mehr Hilfe gibt es nicht */
     }
     if(firstPair&&findHintPair()){
-      G.selected=null;G.hintPair=firstPair;
+      G.selected=null;G.hintPair=extrem?[]:firstPair;
       refreshTiles();
       setTimeout(()=>{if(G&&G.hintPair.length){G.hintPair=[];refreshTiles()}},3500);
       return true;
@@ -759,7 +816,9 @@ function checkNoMoves(silent){
     if(guaranteeMove()){
       $("shuffleBtn").classList.remove("pulse");
       $("restartBtn").classList.remove("pulse");
-      if(!silent)toast("✨ Zug-Garantie: gratis getauscht – die beiden leuchtenden Steine passen!",3600);
+      if(!silent)toast(G.diff===3
+        ?"✨ Zug-Garantie: Ein Paar geht jetzt – finde es selbst! 👑"
+        :"✨ Zug-Garantie: gratis getauscht – die beiden leuchtenden Steine passen!",3600);
       sndCoin();
       return;
     }
@@ -776,7 +835,8 @@ function useHint(){
   if(!pair){checkNoMoves(false);return}
   if(S.hints<=0){toast("Keine Tipps mehr – im ☰ Menü-Shop gibt es neue 🛒",2800);sndError();return}
   S.hints--;G.hintsUsed++;save();
-  G.hintPair=pair;G.selected=null;
+  G.hintPair=G.diff===3?[pair[0]]:pair;G.selected=null;
+  if(G.diff===3)toast("💡 Extrem-Tipp: nur ein Stein – den Partner findest du selbst!",2600);
   sndSelect();refreshTiles();updateHUD();
   setTimeout(()=>{if(G){G.hintPair=[];refreshTiles()}},2800);
 }
