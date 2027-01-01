@@ -37,12 +37,20 @@
   #versionBtn{font-size:12px;min-height:36px;padding:4px 8px;border-radius:999px;opacity:.9}
   /* Board */
   #boardWrap{flex:1 1 auto;position:relative;z-index:1;margin:4px 6px;min-height:0}
-  #board{position:absolute;inset:0;border-radius:16px;overflow:hidden;
+  #board{position:absolute;inset:0;border-radius:16px;overflow:hidden;touch-action:none;
     background:
       radial-gradient(90% 70% at 50% 40%,rgba(255,255,255,.10),transparent 70%),
       repeating-linear-gradient(45deg,rgba(255,255,255,.022) 0 10px,transparent 10px 20px),
       linear-gradient(160deg,var(--felt1),var(--felt2));
     box-shadow:inset 0 0 0 2px rgba(255,255,255,.14),inset 0 10px 30px rgba(0,0,0,.35)}
+  #boardInner{position:absolute;inset:0;transform-origin:0 0;will-change:transform}
+  #board.compactRows .face{justify-content:flex-start;padding-top:3%}
+  #board.compactRows .grid3{height:68%}
+  #board.compactRows .sublabel{display:none}
+  #zoomCtl{position:absolute;right:8px;bottom:8px;z-index:70;display:flex;gap:4px;align-items:center}
+  #zoomCtl button{width:42px;height:42px;min-height:42px;padding:0;font-size:20px;font-weight:800;
+    border-radius:12px;background:rgba(0,0,0,.45);backdrop-filter:blur(2px)}
+  #zoomCtl #zoomLabel{width:auto;min-width:52px;font-size:12px}
   .tile{position:absolute;border-radius:14%/11%;cursor:pointer;
     background:linear-gradient(155deg,var(--tile1) 55%,var(--tile2));
     box-shadow:3px 4px 0 var(--side),5px 8px 10px rgba(0,0,0,.45),inset 0 0 0 1px rgba(120,90,40,.35);
@@ -125,10 +133,21 @@
   .statGrid div{background:rgba(255,255,255,.08);border-radius:12px;padding:10px;text-align:center}
   .statGrid b{display:block;font-size:20px}
   .statGrid span{font-size:12px;opacity:.85}
-  @media (max-height:480px){ /* Querformat Handy */
-    #hud{padding:4px 8px 2px}.pill{font-size:12px;padding:3px 8px}
-    #hud .iconbtn{width:38px;height:38px}#levelInfo b{font-size:14px}
-    #actions button{min-height:44px}
+  @media (orientation:landscape) and (max-height:500px){ /* Querformat Handy: Leisten kompakt, Spielfeld groß */
+    body{padding-bottom:env(safe-area-inset-bottom,0px)}
+    .overlay{padding-bottom:12px}
+    #hud{flex-wrap:nowrap;padding:4px 8px 2px;gap:4px}
+    #hud .iconbtn{width:36px;height:36px;font-size:17px}
+    #levelInfo{min-width:82px}#levelInfo b{font-size:13px}#levelInfo span{font-size:11px}
+    .pill{font-size:11px;padding:2px 6px}
+    #versionBtn{font-size:11px;min-height:32px;padding:2px 6px}
+    #boardWrap{margin:2px 6px}
+    #actions{padding:4px 8px 6px;gap:6px}
+    #actions button{min-height:40px;font-size:14px}
+    #zoomCtl button{width:38px;height:38px;min-height:38px}
+  }
+  @media (orientation:landscape) and (max-width:720px){
+    #hudScore{display:none}
   }
 </style>
 </head>
@@ -143,11 +162,16 @@
     <span class="pill" id="hudCoins">🪙 0</span>
     <button class="iconbtn" id="soundBtn" aria-label="Ton an oder aus">🔊</button>
     <button class="iconbtn" id="pauseBtn" aria-label="Pause">⏸</button>
-    <button id="versionBtn" aria-label="Neu laden">v3 🔄 Neu laden</button>
+    <button id="versionBtn" aria-label="Neu laden">v4 🔄 Neu laden</button>
   </div>
   <div id="boardWrap">
-    <div id="board"></div>
+    <div id="board"><div id="boardInner"></div></div>
     <div id="combo"></div>
+    <div id="zoomCtl">
+      <button id="zoomOut" aria-label="Verkleinern">−</button>
+      <button id="zoomLabel" aria-label="Zoom zurücksetzen">100%</button>
+      <button id="zoomIn" aria-label="Vergrößern">＋</button>
+    </div>
   </div>
   <div id="actions">
     <button id="hintBtn">💡 Tipp<span class="cnt" id="hintCnt">0</span></button>
@@ -183,6 +207,7 @@
       <li>Schnelle Paare hintereinander geben <b>Combo-Punkte</b>. Räume alle Steine ab, um zu gewinnen!</li>
       <li>💡 Tipp zeigt ein Paar, 🔀 Mischen verteilt die restlichen Steine neu (immer lösbar), ↩️ macht den letzten Zug rückgängig.</li>
       <li>✨ <b>Zug-Garantie:</b> Gibt es keinen Zug mehr, tauscht das Spiel automatisch und gratis Steine – es geht immer weiter, auch bei 🔀 0.</li>
+      <li>🔍 <b>Zoom:</b> Mit zwei Fingern auseinanderziehen (Pinch) oder ＋/－ unten rechts. Gezoomt kannst du das Brett mit einem Finger verschieben, Tippen auf die Prozentzahl setzt zurück. Im Querformat sind die Steine jetzt deutlich größer.</li>
       <li>👑 <b>Extrem ist jetzt wirklich extrem:</b> immer 144 Steine, alle 34 Stein-Arten, höhere Stapel und extra knifflig ausgewählte Bretter. Blockierte Steine sind kaum abgedunkelt, 💡 Tipp zeigt nur <b>einen</b> Stein und die Zug-Garantie schafft nur ein einziges Paar – ohne es zu markieren. Jedes Extrem-Brett ist neu gewürfelt und garantiert lösbar.</li>
     </ul>
   </div>
@@ -616,13 +641,14 @@ function findHintPair(){
   return null;
 }
 function renderBoard(){
-  const board=$("board");board.innerHTML="";
+  const inner=$("boardInner");inner.innerHTML="";
   for(const t of G.tiles){
     const el=document.createElement("div");
     el.className="tile";el.innerHTML=faceHTML(t.face);
     el.addEventListener("click",()=>onTileTap(t));
-    t.el=el;board.appendChild(el);
+    t.el=el;inner.appendChild(el);
   }
+  resetZoom();
   layoutTiles();refreshTiles();
 }
 function layoutTiles(){
@@ -634,14 +660,28 @@ function layoutTiles(){
     minGx=Math.min(minGx,t.gx);maxGx=Math.max(maxGx,t.gx+2);
     minGy=Math.min(minGy,t.gy);maxGy=Math.max(maxGy,t.gy+2);
   }
-  const unitsW=(maxGx-minGx)/2+0.45,unitsH=((maxGy-minGy)/2)*1.32+0.45;
-  const tw=Math.min(bw/unitsW,bh/unitsH,100),th=tw*1.32;
-  const ox=(bw-((maxGx-minGx)/2)*tw)/2,oy=(bh-((maxGy-minGy)/2)*th)/2;
+  const cols=(maxGx-minGx)/2,rows=(maxGy-minGy)/2;
+  const land=bw>bh*1.15;
+  let tw,th,sx,sy;
+  if(land){
+    /* Querformat: Steine breiter/flacher und Reihen leicht überlappend,
+       damit die Höhe nicht mehr alles klein macht und die Breite genutzt wird. */
+    const ratio=1.18,pad=10,availW=bw-pad*2,availH=bh-pad*2;
+    tw=Math.min(availW/(cols*0.98),availH/(rows*ratio*0.78),110);
+    th=tw*ratio;
+    sx=Math.min(availW/cols,tw*1.28);
+    sy=Math.min(availH/rows,th*1.02);
+  }else{
+    tw=Math.min(bw/(cols+0.45),bh/(rows*1.32+0.45),100);
+    th=tw*1.32;sx=tw;sy=th;
+  }
+  const ox=(bw-((cols-1)*sx+tw))/2,oy=(bh-((rows-1)*sy+th))/2;
+  board.classList.toggle("compactRows",sy<th*0.95);
   for(const t of G.tiles){
     if(!t.el)continue;
     t.el.style.width=tw+"px";t.el.style.height=th+"px";
-    t.el.style.left=(ox+((t.gx-minGx)/2)*tw-t.z*tw*0.055)+"px";
-    t.el.style.top=(oy+((t.gy-minGy)/2)*th-t.z*tw*0.085)+"px";
+    t.el.style.left=(ox+((t.gx-minGx)/2)*sx-t.z*tw*0.055)+"px";
+    t.el.style.top=(oy+((t.gy-minGy)/2)*sy-t.z*tw*(land?0.05:0.085))+"px";
     t.el.style.fontSize=tw+"px";
     t.el.style.zIndex=String(t.z*1000+t.gy*10+t.gx+(G.selected===t?5000:0));
   }
@@ -649,6 +689,7 @@ function layoutTiles(){
   if(sub&&tw<30&&window.innerHeight>window.innerWidth)
     sub.textContent=SHAPES[G.shapeIdx].name+" · 📱 Querformat = größere Steine";
   else if(sub)sub.textContent=SHAPES[G.shapeIdx].name+" · "+G.total+" Steine";
+  applyZoom();
 }
 function refreshTiles(){
   const free=new Set(freeTiles());
@@ -1079,6 +1120,88 @@ $("versionBtn").addEventListener("click",reloadFresh);
 document.querySelectorAll("[data-close]").forEach(b=>{
   b.addEventListener("click",()=>closeOverlay(b.dataset.close));
 });
+/* ============ Zoom: Pinch, ＋/－, Verschieben ============ */
+let zoom=1,panX=0,panY=0,suppressClickUntil=0;
+function applyZoom(){
+  const b=$("board");if(!b)return;
+  const bw=b.clientWidth,bh=b.clientHeight;
+  if(zoom<=1.001){zoom=1;panX=0;panY=0}
+  else{
+    panX=Math.min(0,Math.max(bw-bw*zoom,panX));
+    panY=Math.min(0,Math.max(bh-bh*zoom,panY));
+  }
+  $("boardInner").style.transform="translate("+panX+"px,"+panY+"px) scale("+zoom+")";
+  $("zoomLabel").textContent=Math.round(zoom*100)+"%";
+  $("zoomOut").disabled=zoom<=1.001;
+  $("zoomIn").disabled=zoom>=2.999;
+}
+function setZoom(z,cx,cy){
+  const b=$("board");
+  if(cx==null){cx=b.clientWidth/2;cy=b.clientHeight/2}
+  z=Math.min(3,Math.max(1,z));
+  const wx=(cx-panX)/zoom,wy=(cy-panY)/zoom;
+  zoom=z;panX=cx-wx*zoom;panY=cy-wy*zoom;
+  applyZoom();
+}
+function resetZoom(){zoom=1;panX=0;panY=0;applyZoom()}
+$("zoomIn").addEventListener("click",()=>setZoom(zoom*1.35));
+$("zoomOut").addEventListener("click",()=>setZoom(zoom/1.35));
+$("zoomLabel").addEventListener("click",resetZoom);
+function boardPos(e){
+  const r=$("board").getBoundingClientRect();
+  return {x:e.clientX-r.left,y:e.clientY-r.top};
+}
+const pointers=new Map();
+let pinch=null,panDrag=null;
+$("board").addEventListener("pointerdown",e=>{
+  pointers.set(e.pointerId,boardPos(e));
+  if(pointers.size===2){
+    const p=Array.from(pointers.values());
+    pinch={dist:Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y)||1,zoom:zoom,panX:panX,panY:panY,
+           mid:{x:(p[0].x+p[1].x)/2,y:(p[0].y+p[1].y)/2}};
+    panDrag=null;suppressClickUntil=Date.now()+600;
+  }else if(pointers.size===1){
+    const p=boardPos(e);
+    panDrag={x:p.x,y:p.y,panX:panX,panY:panY,moved:false};
+  }
+});
+window.addEventListener("pointermove",e=>{
+  if(!pointers.has(e.pointerId))return;
+  pointers.set(e.pointerId,boardPos(e));
+  if(pinch&&pointers.size>=2){
+    const p=Array.from(pointers.values());
+    const dist=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y)||1;
+    const mid={x:(p[0].x+p[1].x)/2,y:(p[0].y+p[1].y)/2};
+    zoom=Math.min(3,Math.max(1,pinch.zoom*dist/pinch.dist));
+    const wx=(pinch.mid.x-pinch.panX)/pinch.zoom,wy=(pinch.mid.y-pinch.panY)/pinch.zoom;
+    panX=mid.x-wx*zoom;panY=mid.y-wy*zoom;
+    suppressClickUntil=Date.now()+600;
+    applyZoom();
+  }else if(panDrag&&zoom>1){
+    const p=boardPos(e),dx=p.x-panDrag.x,dy=p.y-panDrag.y;
+    if(Math.hypot(dx,dy)>7)panDrag.moved=true;
+    if(panDrag.moved){
+      panX=panDrag.panX+dx;panY=panDrag.panY+dy;
+      suppressClickUntil=Date.now()+400;
+      applyZoom();
+    }
+  }
+});
+function endPointer(e){
+  pointers.delete(e.pointerId);
+  if(pointers.size<2)pinch=null;
+  if(pointers.size===0)panDrag=null;
+}
+window.addEventListener("pointerup",endPointer);
+window.addEventListener("pointercancel",endPointer);
+$("board").addEventListener("click",e=>{
+  if(Date.now()<suppressClickUntil){e.stopPropagation();e.preventDefault()}
+},true);
+$("board").addEventListener("wheel",e=>{
+  e.preventDefault();
+  const p=boardPos(e);
+  setZoom(zoom*(e.deltaY<0?1.15:1/1.15),p.x,p.y);
+},{passive:false});
 let resizeT=null;
 function onResize(){clearTimeout(resizeT);resizeT=setTimeout(layoutTiles,60)}
 window.addEventListener("resize",onResize);
