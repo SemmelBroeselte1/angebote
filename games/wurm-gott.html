@@ -174,7 +174,7 @@
     <div id="clock">⏱ 0:00</div>
     <button class="hudBtn" id="pauseBtn" aria-label="Pause">⏸</button>
     <button class="hudBtn" id="soundBtn" aria-label="Ton an oder aus">🔊</button>
-    <button class="hudBtn" id="reloadBtn" aria-label="Neu laden">v12 🔄</button>
+    <button class="hudBtn" id="reloadBtn" aria-label="Neu laden">v13 🔄</button>
   </div>
 
   <div id="peopleInfo" role="status">🟢 Deine Leute: 0</div>
@@ -231,6 +231,10 @@
         <button class="secBtn" id="dailyBtn" style="flex:1 1 200px">📅 Tages-Welt spielen (+100 🪙 bei Sieg)</button>
         <button class="secBtn" id="continueBtn" hidden>↩ Weiterspielen</button>
       </div>
+      <div class="row" style="margin-top:8px">
+        <button class="bigBtn" id="endlessBtn" style="background:linear-gradient(180deg,#8a5cff,#5f2ea3);color:#fff">🎲 Endlos: neue Zufalls-Welt</button>
+      </div>
+      <p class="sub" id="endlessInfo" style="margin-top:6px">Jede Runde eine neu generierte Welt – der rote Gott wird immer stärker. Wie weit schaffst du es?</p>
 
       <h2>🛒 Gaben-Shop <span style="font-size:12px;opacity:.8">(dauerhaft)</span></h2>
       <div id="shopList"></div>
@@ -240,7 +244,7 @@
 
       <div class="row" style="margin-top:14px">
         <button class="secBtn" id="menuSoundBtn">🔊 Ton: an</button>
-        <button class="secBtn" id="menuReloadBtn">v12 🔄 Neu laden</button>
+        <button class="secBtn" id="menuReloadBtn">v13 🔄 Neu laden</button>
       </div>
       <p class="foot">Steuerung: ✋ Ziehen verschiebt immer die Karte · Werkzeug unten wählen, dann Doppel-Tipp auf die Welt = Aktion ausführen (Finger drauf lassen + wischen formt weiter) · 1 Tipp allein macht nichts · 2 Finger = schieben &amp; zoomen · Minimap antippen = dorthin springen</p>
     </div>
@@ -342,10 +346,33 @@ var WG = (function () {
   function inB(x,y){ return x>=0 && y>=0 && x<N && y<N; }
 
   /* ---------- Welt erzeugen ---------- */
+  /* 🎲 Endlos: immer neue Zufalls-Welt (Name, Farben, Form, Gegnerstärke) */
+  function randomLevel(seed, round){
+    var rng = mulberry32((seed>>>0) ^ 0x9e3779b9);
+    var palettes = ["grass","sand","desert","swamp","lava","autumn","fjord","snow","jungle","royal"];
+    var icons = {grass:"🌱",sand:"🏝️",desert:"🌵",swamp:"🐸",lava:"🌋",autumn:"🍂",fjord:"⛵",snow:"❄️",jungle:"🌴",royal:"👑"};
+    var first = ["Sonnen","Mond","Sternen","Regenbogen","Donner","Nebel","Kristall","Gold","Silber","Feuer","Eis","Wind","Wolken","Korallen","Obsidian","Smaragd"];
+    var second = ["Garten","Insel","Thron","Tal","Küste","Berg","Wald","See","Wüste","Reich","Hügel","Bucht","Felder","Gipfel","Marsch","Oase"];
+    var pal = palettes[Math.floor(rng()*palettes.length)];
+    var r = Math.max(1, round|0);
+    return {
+      name: first[Math.floor(rng()*first.length)]+"-"+second[Math.floor(rng()*second.length)],
+      icon: icons[pal]||"🎲",
+      amp: 1.9+rng()*1.9,
+      water: 0.35+rng()*0.85,
+      rough: 0.8+rng()*0.85,
+      enemyMul: Math.min(2.3, 0.8+r*0.075+rng()*0.15),
+      palette: pal,
+      volcano: pal==="lava" || rng()<0.14,
+      river: rng()<0.3,
+      desc: "Zufalls-Welt, Runde "+r+" – der rote Gott wird jede Runde stärker!",
+      endless: r
+    };
+  }
   function createWorld(opts){
     opts = opts || {};
     var levelIdx = clamp(opts.level|0, 0, LEVELS.length-1);
-    var lvl = LEVELS[levelIdx];
+    var lvl = opts.lvl || LEVELS[levelIdx];
     var diffKey = DIFFS[opts.difficulty] ? opts.difficulty : "leicht";
     var diff = DIFFS[diffKey];
     var seed = (opts.seed != null ? opts.seed : 12345) >>> 0;
@@ -1239,7 +1266,7 @@ var WG = (function () {
 
   return {
     N:N, LEVELS:LEVELS, DIFFS:DIFFS, DIFF_KEYS:DIFF_KEYS, TOOLS:TOOLS, HOUSE_CAP:HOUSE_CAP,
-    createWorld:createWorld, tick:tick, simulate:simulate, applyTool:applyTool,
+    createWorld:createWorld, randomLevel:randomLevel, tick:tick, simulate:simulate, applyTool:applyTool,
     shapeLand:shapeLand, totalPop:totalPop, freeWorms:freeWorms,
     hAt:hAt, isLand:isLand, isSwamp:isSwamp, rockAt:rockAt, isLava:isLava, isBlocked:isBlocked, flatCount:flatCount,
     houseSizeFor:houseSizeFor, canFound:canFound, toolCost:toolCost, clamp:clamp,
@@ -1264,9 +1291,9 @@ if (typeof document!=="undefined") (function(){
   var SAVE_KEY="wurm-gott-v1";
   var profile={
     unlocked:1, stars:{}, coins:30, difficulty:"leicht", sound:true, selectedLevel:0,
-    godName:"", godColor:"gruen",
+    godName:"", godColor:"gruen", endlessBest:0,
     shop:{mana:0,shape:0,regen:0,knight:0},
-    stats:{wins:0,houses:0,miracles:0,knights:0,armageddons:0,maxPop:0,dailyWins:0},
+    stats:{wins:0,houses:0,miracles:0,knights:0,armageddons:0,maxPop:0,dailyWins:0,endlessBest:0},
     claimed:{}, dailyClaimed:""
   };
   try{
@@ -1275,7 +1302,7 @@ if (typeof document!=="undefined") (function(){
       var loaded=JSON.parse(raw);
       for (var k in loaded) profile[k]=loaded[k];
       profile.shop=Object.assign({mana:0,shape:0,regen:0,knight:0},loaded.shop||{});
-      profile.stats=Object.assign({wins:0,houses:0,miracles:0,knights:0,armageddons:0,maxPop:0,dailyWins:0},loaded.stats||{});
+      profile.stats=Object.assign({wins:0,houses:0,miracles:0,knights:0,armageddons:0,maxPop:0,dailyWins:0,endlessBest:0},loaded.stats||{});
     }
   }catch(e){}
   function save(){ try{ localStorage.setItem(SAVE_KEY,JSON.stringify(profile)); }catch(e){} }
@@ -1332,12 +1359,15 @@ if (typeof document!=="undefined") (function(){
     {id:"miracles",icon:"⚡",name:"Wunderwirker",      desc:"Wirke insgesamt 25 Wunder",         target:25,  reward:60,  get:function(s){return s.miracles;}},
     {id:"knight", icon:"🛡️", name:"Ritterschlag",      desc:"Erschaffe 5 Ritter",                target:5,   reward:50,  get:function(s){return s.knights;}},
     {id:"arma",   icon:"☄️", name:"Weltenende",        desc:"Löse 1× Armageddon aus",            target:1,   reward:70,  get:function(s){return s.armageddons;}},
-    {id:"daily",  icon:"📅", name:"Tages-Gott",        desc:"Gewinne 3 Tages-Welten",            target:3,   reward:90,  get:function(s){return s.dailyWins;}}
+    {id:"daily",  icon:"📅", name:"Tages-Gott",        desc:"Gewinne 3 Tages-Welten",            target:3,   reward:90,  get:function(s){return s.dailyWins;}},
+    {id:"endless5",icon:"🎲",name:"Zufalls-Gott",      desc:"Schaffe Endlos-Runde 5",            target:5,   reward:150, get:function(s){return s.endlessBest||0;}},
+    {id:"endless10",icon:"♾️",name:"Ewiger Gott",       desc:"Schaffe Endlos-Runde 10",           target:10,  reward:400, get:function(s){return s.endlessBest||0;}}
   ];
 
   /* ---------- Zustand ---------- */
   var world=null, playing=false, paused=false, menuOpen=true, ended=false;
   var isDaily=false, currentLevel=0, rewarded=false;
+  var endlessRound=0; /* 0 = kein Endlos, sonst aktuelle Runde */
   var selectedTool="move"; /* ✋ Verschieben ist Standard */
   var lastTool="raise";
   var cam={x:0,y:0,zoom:0.85};
@@ -2647,18 +2677,21 @@ if (typeof document!=="undefined") (function(){
     var d=new Date();
     return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();
   }
-  function startGame(levelIdx,daily){
+  function startGame(levelIdx,daily,endless){
     commitStats();
-    currentLevel=levelIdx; isDaily=!!daily;
-    var seed;
+    currentLevel=levelIdx; isDaily=!!daily; endlessRound=endless?Math.max(1,endless|0):0;
+    var seed, lvlOverride=null;
     if (daily){
       var key=todayKey(), h=0;
       for (var i=0;i<key.length;i++) h=(h*31+key.charCodeAt(i))>>>0;
       seed=h;
+    } else if (endlessRound){
+      seed=((Date.now()%2147483647) ^ (endlessRound*2654435761))>>>0;
+      lvlOverride=WG.randomLevel(seed,endlessRound);
     } else {
       seed=(levelIdx*7919+104729+(Date.now()%100000))>>>0;
     }
-    world=WG.createWorld({level:levelIdx,difficulty:profile.difficulty,seed:seed,bonuses:bonuses()});
+    world=WG.createWorld({level:levelIdx,lvl:lvlOverride,difficulty:profile.difficulty,seed:seed,bonuses:bonuses()});
     playing=true; paused=false; ended=false; rewarded=false;
     committed={houses:0,miracles:0,knights:0,armageddons:0};
     particles=[];
@@ -2673,8 +2706,8 @@ if (typeof document!=="undefined") (function(){
     $("pauseOverlay").hidden=true;
     buildTools(); updateHUD(true); drawMinimap();
     requestWake();
-    var lvl=WG.LEVELS[levelIdx];
-    toast((daily?"📅 Tages-Welt: ":"")+lvl.icon+" "+lvl.name+" ("+WG.DIFFS[profile.difficulty].label+") – Ziehen verschiebt die Karte. Werkzeug wählen, dann Doppel-Tipp auf die Welt = Aktion!",true);
+    var lvl=world.lvl;
+    toast((daily?"📅 Tages-Welt: ":endlessRound?"🎲 Endlos Runde "+endlessRound+": ":"")+lvl.icon+" "+lvl.name+" ("+WG.DIFFS[profile.difficulty].label+") – Ziehen verschiebt die Karte. Werkzeug wählen, dann Doppel-Tipp auf die Welt = Aktion!",true);
     sfx("magnet");
   }
   function onGameEnd(){
@@ -2687,10 +2720,16 @@ if (typeof document!=="undefined") (function(){
       stars=1;
       if (world.time<420) stars++;
       if (world.stats.maxPop[0]>=world.stats.maxPop[1] || world.time<270) stars++;
-      coins=30+currentLevel*5+stars*10;
+      coins=endlessRound?40+endlessRound*8+stars*10:30+currentLevel*5+stars*10;
       profile.coins+=coins;
       profile.stats.wins++;
-      if (!isDaily){
+      if (endlessRound){
+        var isRecord=endlessRound>(profile.endlessBest||0);
+        profile.endlessBest=Math.max(profile.endlessBest||0,endlessRound);
+        profile.stats.endlessBest=profile.endlessBest;
+        extra=" 🎲 Endlos Runde "+endlessRound+" geschafft!"+(isRecord?" 🏆 Neuer Rekord!":" Rekord: Runde "+profile.endlessBest+".")+
+          " Weiter geht es mit einer neuen Zufalls-Welt – der rote Gott wird stärker!";
+      } else if (!isDaily){
         var prev=profile.stars[currentLevel]||0;
         profile.stars[currentLevel]=Math.max(prev,stars);
         profile.unlocked=Math.max(profile.unlocked,Math.min(WG.LEVELS.length,currentLevel+2));
@@ -2740,7 +2779,15 @@ if (typeof document!=="undefined") (function(){
       row("⚔️ Gegner besiegt",st.kills[0],st.kills[1])+
       "<tr><td>⏱ Spielzeit</td><td colspan='2'><b>"+fmtTime(world.time)+"</b>"+
       (world.armageddon?" · ☄️ Armageddon-Endkampf":"")+"</td></tr>";
-    $("nextBtn").hidden=!(won && !isDaily && currentLevel+1<WG.LEVELS.length);
+    var nb=$("nextBtn");
+    if (won && endlessRound){
+      nb.hidden=false;
+      nb.textContent="🎲 Nächste Zufalls-Welt (Runde "+(endlessRound+1)+")";
+    } else if (won && !isDaily && currentLevel+1<WG.LEVELS.length){
+      nb.hidden=false; nb.textContent="▶ Nächste Welt";
+    } else if (won && !isDaily && currentLevel+1>=WG.LEVELS.length){
+      nb.hidden=false; nb.textContent="🎲 Weiter im Endlos-Modus";
+    } else nb.hidden=true;
     /* 🎆 Endfeier: Feuerwerk über der Welt, dann erst die Tafel */
     sfx(won?"win":"lose");
     if (won){
@@ -2767,8 +2814,12 @@ if (typeof document!=="undefined") (function(){
     }
     renderMenu();
   }
-  $("nextBtn").addEventListener("click",function(){ startGame(currentLevel+1,false); });
-  $("againBtn").addEventListener("click",function(){ startGame(currentLevel,isDaily); });
+  $("nextBtn").addEventListener("click",function(){
+    if (endlessRound) startGame(0,false,endlessRound+1);
+    else if (currentLevel+1<WG.LEVELS.length) startGame(currentLevel+1,false);
+    else startGame(0,false,1);
+  });
+  $("againBtn").addEventListener("click",function(){ startGame(currentLevel,isDaily,endlessRound||0); });
   $("endMenuBtn").addEventListener("click",function(){
     $("endOverlay").hidden=true; openMenu();
   });
@@ -2783,7 +2834,7 @@ if (typeof document!=="undefined") (function(){
   }
   $("pauseBtn").addEventListener("click",function(){ setPaused(!paused); sfx("select"); });
   $("resumeBtn").addEventListener("click",function(){ setPaused(false); });
-  $("pauseRestartBtn").addEventListener("click",function(){ startGame(currentLevel,isDaily); });
+  $("pauseRestartBtn").addEventListener("click",function(){ startGame(currentLevel,isDaily,endlessRound||0); });
   $("pauseMenuBtn").addEventListener("click",function(){
     $("pauseOverlay").hidden=true; paused=false; openMenu();
   });
@@ -2804,6 +2855,7 @@ if (typeof document!=="undefined") (function(){
     profile.godName=ev.target.value.slice(0,18); save(); updateHUD(true);
   });
   $("startBtn").addEventListener("click",function(){ startGame(profile.selectedLevel||0,false); });
+  $("endlessBtn").addEventListener("click",function(){ startGame(0,false,1); });
   $("dailyBtn").addEventListener("click",function(){
     var d=new Date();
     var dayOfYear=Math.floor((d-new Date(d.getFullYear(),0,0))/86400000);
@@ -2836,6 +2888,9 @@ if (typeof document!=="undefined") (function(){
     });
     $("menuSoundBtn").textContent=profile.sound?"🔊 Ton: an":"🔇 Ton: aus";
     $("continueBtn").hidden=!(playing && !ended);
+    $("endlessInfo").textContent=(profile.endlessBest>0
+      ? "🏆 Dein Endlos-Rekord: Runde "+profile.endlessBest+" geschafft! Jede Runde eine neu generierte Welt – der rote Gott wird immer stärker."
+      : "Jede Runde eine neu generierte Welt – der rote Gott wird immer stärker. Wie weit schaffst du es?");
     /* Level */
     var grid=$("levelGrid"); grid.innerHTML="";
     WG.LEVELS.forEach(function(lvl,i){
