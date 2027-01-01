@@ -167,7 +167,7 @@
     <div id="clock">⏱ 0:00</div>
     <button class="hudBtn" id="pauseBtn" aria-label="Pause">⏸</button>
     <button class="hudBtn" id="soundBtn" aria-label="Ton an oder aus">🔊</button>
-    <button class="hudBtn" id="reloadBtn" aria-label="Neu laden">v9 🔄</button>
+    <button class="hudBtn" id="reloadBtn" aria-label="Neu laden">v10 🔄</button>
   </div>
 
   <div id="peopleInfo" role="status">🟢 Deine Leute: 0</div>
@@ -195,8 +195,8 @@
         kleinere Häuser, die im Weg stehen, werden <b>verdrängt</b>: Ihre Bewohner kommen heraus und müssen anderswo neu bauen.
         Über jedem Haus steht <b>Bewohner/Platz</b> – ist es voll, zieht bald einer aus und gründet ein neues Haus.
         Über jedem Haus siehst du <b>Symbol + Bewohner/Platz + Sterne</b> für die Größe und einen Balken, wie viel flache Fläche noch zur nächsten Stufe fehlt.
-        Mit ✋ <b>Bewegen</b> ein Haus antippen zeigt Größe, Fläche und Bewohner. Mit 🚪 <b>Rausrufen</b> holst du die Bewohner aus einem deiner Häuser, mit 🚩 <b>Magnet</b> rufst du sie an einen Ort.
-        🛡️ <b>Ritter:</b> Knopf wählen (60 🔮) und auf die Welt tippen – ein eigener Wurm wird Ritter.
+        ✋ <b>Ziehen verschiebt immer die Karte</b> – auch wenn ein Werkzeug gewählt ist, ein Tipp allein macht nichts. Werkzeug unten wählen, dann <b>Doppel-Tipp</b> auf die Welt führt die Aktion aus; Finger drauf lassen und wischen formt mit ⬆️/⬇️ weiter. Mit 🚪 <b>Rausrufen</b> (Doppel-Tipp aufs Haus) holst du die Bewohner heraus, mit 🚩 <b>Magnet</b> rufst du sie an einen Ort. Haus antippen zeigt Größe, Fläche und Bewohner.
+        🛡️ <b>Ritter:</b> Knopf wählen (60 🔮) und Doppel-Tipp auf die Welt – ein eigener Wurm wird Ritter.
         Normale Würmer kämpfen nur, wenn sie einem Roten begegnen; <b>nur der Ritter zieht gezielt los und greift rote Häuser an</b>.
         Mit Wundern wie ⚡ Blitz, 🌋 Vulkan oder 🌊 Flut triffst du die Roten.
         🪨 <b>Felsen</b> blockieren Bauen und Wege – mit ⬇️ <b>Senken</b> trägst du sie Stück für Stück ab (⚡ Blitz und 🌍 Beben knacken sie auch).
@@ -228,9 +228,9 @@
 
       <div class="row" style="margin-top:14px">
         <button class="secBtn" id="menuSoundBtn">🔊 Ton: an</button>
-        <button class="secBtn" id="menuReloadBtn">v9 🔄 Neu laden</button>
+        <button class="secBtn" id="menuReloadBtn">v10 🔄 Neu laden</button>
       </div>
-      <p class="foot">Steuerung: ✋ Verschieben ist Standard · Doppel-Tipp wechselt Werkzeug ↔ Verschieben · 1 Finger = Werkzeug · 2 Finger = schieben &amp; zoomen · Minimap antippen = dorthin springen</p>
+      <p class="foot">Steuerung: ✋ Ziehen verschiebt immer die Karte · Werkzeug unten wählen, dann Doppel-Tipp auf die Welt = Aktion ausführen (Finger drauf lassen + wischen formt weiter) · 1 Tipp allein macht nichts · 2 Finger = schieben &amp; zoomen · Minimap antippen = dorthin springen</p>
     </div>
   </div>
 
@@ -695,7 +695,7 @@ var WG = (function () {
       for (i=0;i<w.houses.length;i++){ house=w.houses[i];
         if (house.team!==team) continue;
         d=Math.hypot(house.x-gx,house.y-gy); if (d<bh){bh=d;bestHouse=house;} }
-      if (!bestHouse || bh>2.4) return {ok:false,msg:"🚪 Tippe auf eins deiner grünen Häuser – dann kommen die Bewohner raus."};
+      if (!bestHouse || bh>2.4) return {ok:false,msg:"🚪 Doppel-Tipp auf eins deiner grünen Häuser – dann kommen die Bewohner raus."};
       var occ=Math.floor(bestHouse.pop);
       if (occ<2) return {ok:false,msg:"🚪 In diesem Haus wohnt nur 1 Wurm – der bleibt, sonst steht das Haus leer."};
       pay();
@@ -2065,11 +2065,14 @@ if (typeof document!=="undefined") (function(){
       b.addEventListener("click",function(){
         selectedTool=tool.id;
         if (tool.id!=="move") lastTool=tool.id;
+        lastTap=null;
         sfx("select"); updateTools();
-        if (tool.id==="armageddon") toast("☄️ Armageddon: Tippe auf die Welt, dann kämpfen alle in der Mitte!",true);
-        else if (tool.id==="knight") toast("🛡️ Ritter (60 🔮): Tippe auf die Welt – ein eigener Wurm wird Ritter und greift rote Häuser an. Normale Würmer kämpfen nur bei Begegnung.",true);
-        else if (tool.id==="evacuate") toast("🚪 Tippe auf eins deiner Häuser – die Bewohner kommen raus (1 bleibt drin).",true);
-        else if (tool.id==="flood") toast("🌊 Tippe auf die Welt – niedriges Land wird überflutet.",true);
+        if (tool.id==="move") toast("✋ Verschieben: Ziehen schiebt die Karte, Haus antippen zeigt Details.",true);
+        else if (tool.id==="armageddon") toast("☄️ Armageddon gewählt: Doppel-Tipp auf die Welt = Endkampf in der Mitte! Ziehen verschiebt nur.",true);
+        else if (tool.id==="knight") toast("🛡️ Ritter gewählt (60 🔮): Doppel-Tipp auf die Welt macht einen eigenen Wurm zum Ritter. Ziehen verschiebt nur.",true);
+        else if (tool.id==="evacuate") toast("🚪 Rausrufen gewählt: Doppel-Tipp auf eins deiner Häuser. Ziehen verschiebt nur.",true);
+        else if (tool.id==="flood") toast("🌊 Flut gewählt: Doppel-Tipp auf die Welt flutet niedriges Land. Ziehen verschiebt nur.",true);
+        else toast(tool.icon+" "+tool.label+" gewählt: Doppel-Tipp auf die Welt = ausführen, Finger drauf lassen + wischen formt weiter. Ziehen allein verschiebt nur.",true);
       });
       wrap.appendChild(b);
       toolBtns[tool.id]=b;
@@ -2121,8 +2124,20 @@ if (typeof document!=="undefined") (function(){
     updateTools();
   }
 
-  /* ---------- Touch / Maus ---------- */
+  /* ---------- Touch / Maus ----------
+     Robust gegen Versehen: Ziehen mit einem Finger verschiebt IMMER nur die
+     Karte – egal, welches Werkzeug gewählt ist. Ein einzelner Tipp führt
+     nichts aus. Erst der zweite schnelle Tipp (Doppel-Tipp) an fast gleicher
+     Stelle führt die gewählte Aktion aus; bleibt der Finger dann drauf und
+     wischt, formt Heben/Senken/Magnet weiter. Loslassen = zurück zu
+     Verschieben. So kann Hin- und Herfahren nie Land heben oder senken. */
   var pointers=new Map(), pinchPrev=null, panning=null, downAt=null, lastTap=null;
+  var actionPointer=null, tapHintAt=0;
+  function toolLabel(id){
+    var lbl=id;
+    WG.TOOLS.forEach(function(t){ if (t.id===id) lbl=t.icon+" "+t.label; });
+    return lbl;
+  }
   canvas.addEventListener("pointerdown",function(ev){
     ev.preventDefault();
     canvas.setPointerCapture(ev.pointerId);
@@ -2131,15 +2146,25 @@ if (typeof document!=="undefined") (function(){
       var pts=Array.from(pointers.values());
       pinchPrev={d:Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y),
                  cx:(pts[0].x+pts[1].x)/2, cy:(pts[0].y+pts[1].y)/2};
-      panning=null;
+      panning=null; actionPointer=null; downAt=null; lastTap=null;
       return;
     }
-    if (selectedTool==="move" || !playing || menuOpen){
-      panning={x:ev.clientX,y:ev.clientY};
-      downAt={x:ev.clientX,y:ev.clientY,t:Date.now()};
-    } else {
+    downAt={x:ev.clientX,y:ev.clientY,t:Date.now(),id:ev.pointerId};
+    /* Doppel-Tipp? Zweiter Tipp kurz nach dem ersten, fast gleiche Stelle */
+    if (playing && !menuOpen && selectedTool!=="move" && lastTap &&
+        Date.now()-lastTap.t<500 &&
+        Math.hypot(ev.clientX-lastTap.x,ev.clientY-lastTap.y)<64){
+      lastTap=null;
+      actionPointer=ev.pointerId;
+      panning=null;
       useToolAt(ev.clientX,ev.clientY,false);
+      return;
     }
+    /* Sonst immer nur verschieben – nie Werkzeug ausführen */
+    actionPointer=null;
+    panning={x:ev.clientX,y:ev.clientY};
+    var cell=pickCell(ev.clientX,ev.clientY);
+    if (cell) brushCell=cell;
   });
   canvas.addEventListener("pointermove",function(ev){
     if (!pointers.has(ev.pointerId)){
@@ -2161,58 +2186,63 @@ if (typeof document!=="undefined") (function(){
       clampCam();
       return;
     }
-    if (panning){
+    if (actionPointer===ev.pointerId){
+      /* Nur nach Doppel-Tipp: Finger drauf lassen + wischen formt weiter */
+      useToolAt(ev.clientX,ev.clientY,true);
+    } else if (panning){
       cam.x+=ev.clientX-panning.x; cam.y+=ev.clientY-panning.y;
       panning={x:ev.clientX,y:ev.clientY};
       clampCam();
-    } else if (pointers.size===1){
-      useToolAt(ev.clientX,ev.clientY,true);
     }
   });
   function endPointer(ev){
-    /* Doppel-Tipp: zwischen ✋ Verschieben (Standard) und letztem Werkzeug wechseln */
-    if (downAt && playing && !menuOpen && pointers.size===1 &&
-        Math.hypot(ev.clientX-downAt.x,ev.clientY-downAt.y)<9 && Date.now()-downAt.t<450){
-      var nowTap=Date.now();
-      if (lastTap && nowTap-lastTap.t<380 && Math.hypot(ev.clientX-lastTap.x,ev.clientY-lastTap.y)<44){
-        lastTap=null; downAt=null;
-        selectedTool = selectedTool==="move" ? lastTool : "move";
-        updateTools(); sfx("select");
-        var lbl=selectedTool;
-        WG.TOOLS.forEach(function(t){ if (t.id===selectedTool) lbl=t.icon+" "+t.label; });
-        toast(lbl+(selectedTool==="move"?" – Karte schieben, Haus antippen zeigt Details":" – Doppel-Tipp zurück zu ✋ Verschieben"),true);
-        pointers.delete(ev.pointerId);
-        if (pointers.size===0) panning=null;
-        return;
-      }
-      lastTap={x:ev.clientX,y:ev.clientY,t:nowTap};
-    }
-    /* Kurzes Antippen mit ✋ auf ein Haus: Größe/Fläche/Bewohner zeigen */
-    if (downAt && selectedTool==="move" && playing && !menuOpen && pointers.size===1 &&
-        Math.hypot(ev.clientX-downAt.x,ev.clientY-downAt.y)<9 && Date.now()-downAt.t<450){
-      var cell=pickCell(ev.clientX,ev.clientY);
-      if (cell){
-        var best=null,bd=1e9;
-        world.houses.forEach(function(h){
-          var d=Math.hypot(h.x-cell.x,h.y-cell.y);
-          if (d<bd){ bd=d; best=h; }
-        });
-        if (best && bd<WG.houseRadius(best.size)+0.9){
-          var inf=WG.houseInfo(world,best);
-          toast(inf.icon+" "+inf.name+" ("+(best.team===0?"deins":"rot")+") · 👥 "+inf.occ+"/"+inf.cap+
-            " Bewohner · Fläche "+inf.flat+(inf.nextFlat?"/"+inf.nextFlat+" für "+inf.nextName:" (max.)")+
-            (inf.blockedBy?" · ⛔ gleich großes Haus im Weg":""),true);
-          sfx("select");
+    var wasAction = actionPointer===ev.pointerId;
+    if (wasAction) actionPointer=null;
+    var isTap = !wasAction && downAt && downAt.id===ev.pointerId &&
+      pointers.size===1 &&
+      Math.hypot(ev.clientX-downAt.x,ev.clientY-downAt.y)<12 &&
+      Date.now()-downAt.t<400;
+    if (isTap && playing && !menuOpen && ev.type==="pointerup"){
+      if (selectedTool==="move"){
+        lastTap=null;
+        /* Kurzes Antippen mit ✋ auf ein Haus: Größe/Fläche/Bewohner zeigen */
+        var cell=pickCell(ev.clientX,ev.clientY);
+        if (cell){
+          var best=null,bd=1e9;
+          world.houses.forEach(function(h){
+            var d=Math.hypot(h.x-cell.x,h.y-cell.y);
+            if (d<bd){ bd=d; best=h; }
+          });
+          if (best && bd<WG.houseRadius(best.size)+0.9){
+            var inf=WG.houseInfo(world,best);
+            toast(inf.icon+" "+inf.name+" ("+(best.team===0?"deins":"rot")+") · 👥 "+inf.occ+"/"+inf.cap+
+              " Bewohner · Fläche "+inf.flat+(inf.nextFlat?"/"+inf.nextFlat+" für "+inf.nextName:" (max.)")+
+              (inf.blockedBy?" · ⛔ gleich großes Haus im Weg":""),true);
+            sfx("select");
+          }
+        }
+      } else {
+        /* Erster Tipp: nichts ausführen, nur merken + Hinweis zeigen */
+        lastTap={x:ev.clientX,y:ev.clientY,t:Date.now()};
+        var cell2=pickCell(ev.clientX,ev.clientY);
+        if (cell2) brushCell=cell2;
+        if (Date.now()-tapHintAt>4000){
+          tapHintAt=Date.now();
+          toast("👆 Nochmal tippen = "+toolLabel(selectedTool)+" ausführen · Ziehen verschiebt nur",true);
         }
       }
+    } else if (!wasAction) {
+      /* Gezogen oder lange gedrückt: kein Tipp, Doppel-Tipp-Kette bricht ab */
+      lastTap=null;
     }
     downAt=null;
     pointers.delete(ev.pointerId);
     if (pointers.size<2) pinchPrev=null;
-    if (pointers.size===0){ panning=null; }
+    if (pointers.size===0){ panning=null; actionPointer=null; }
     else if (pointers.size===1){
       var pt=Array.from(pointers.values())[0];
       panning={x:pt.x,y:pt.y};
+      actionPointer=null;
     }
   }
   canvas.addEventListener("pointerup",endPointer);
@@ -2356,7 +2386,7 @@ if (typeof document!=="undefined") (function(){
     buildTools(); updateHUD(true); drawMinimap();
     requestWake();
     var lvl=WG.LEVELS[levelIdx];
-    toast((daily?"📅 Tages-Welt: ":"")+lvl.icon+" "+lvl.name+" ("+WG.DIFFS[profile.difficulty].label+") – ✋ Verschieben ist an. Werkzeug wählen oder Doppel-Tipp wechselt!",true);
+    toast((daily?"📅 Tages-Welt: ":"")+lvl.icon+" "+lvl.name+" ("+WG.DIFFS[profile.difficulty].label+") – Ziehen verschiebt die Karte. Werkzeug wählen, dann Doppel-Tipp auf die Welt = Aktion!",true);
     sfx("magnet");
   }
   function onGameEnd(){
