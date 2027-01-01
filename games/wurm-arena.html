@@ -36,10 +36,10 @@ button{font:inherit;cursor:pointer;border:none;min-height:44px}
 #bossName{color:#fff;font-weight:900;font-size:16px;text-shadow:0 2px 4px rgba(0,0,0,.8);letter-spacing:.5px}
 #bossWrap{background:rgba(40,10,10,.6);border:2px solid #ffd94d;border-radius:99px;height:18px;overflow:hidden;margin-top:2px}
 #bossFill{height:100%;width:100%;background:linear-gradient(90deg,#e0a11e,#ffd94d);transition:width .15s}
-#cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:26px;height:26px;opacity:.95}
+#cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:24px;height:24px;opacity:.95;border:2px solid rgba(255,255,255,.8);border-radius:50%;box-shadow:0 0 4px rgba(0,0,0,.55)}
 #cross:before,#cross:after{content:"";position:absolute;background:#fff;box-shadow:0 0 3px rgba(0,0,0,.8);border-radius:2px}
-#cross:before{left:50%;top:0;width:3px;height:100%;transform:translateX(-50%)}
-#cross:after{top:50%;left:0;height:3px;width:100%;transform:translateY(-50%)}
+#cross:before{left:50%;top:3px;width:2.5px;height:calc(100% - 6px);transform:translateX(-50%)}
+#cross:after{top:50%;left:3px;height:2.5px;width:calc(100% - 6px);transform:translateY(-50%)}
 #crossDot{position:absolute;left:50%;top:50%;width:5px;height:5px;background:#37c8ff;border:1.5px solid #fff;border-radius:50%;transform:translate(-50%,-50%)}
 #banner{position:absolute;left:50%;top:30%;transform:translate(-50%,-50%) scale(1);text-align:center;color:#fff;font-weight:900;font-size:clamp(26px,6vw,46px);text-shadow:0 3px 0 rgba(0,90,130,.85),0 6px 18px rgba(0,0,0,.45);opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap}
 #banner small{display:block;font-size:clamp(14px,3vw,20px);font-weight:800}
@@ -196,7 +196,7 @@ button{font:inherit;cursor:pointer;border:none;min-height:44px}
       <div class="sub" id="rotateHint">📱 Querformat empfohlen – Hochformat geht auch!</div>
       <div class="footRow">
         <button id="menuSoundBtn">🔊 Ton</button>
-        <span style="font-weight:800;color:#8a6420">v1</span>
+        <span style="font-weight:800;color:#8a6420">v2</span>
         <button id="reloadBtn">🔄 Neu laden</button>
       </div>
     </div>
@@ -230,7 +230,7 @@ button{font:inherit;cursor:pointer;border:none;min-height:44px}
     <div class="card">
       <h1 style="font-size:30px">❓ So geht's</h1>
       <div class="helpTxt">
-        <p>🐛 Du bist der Wurm. Die Kamera ist hinter dir. <b>Wasch alle Sandfiguren weg</b> – sie schrumpfen und zerfallen zu Sandhaufen!</p>
+        <p>🐛 Du bist der Wurm unten im Bild. Das <b>Fadenkreuz in der Mitte</b> zeigt, wohin der Wasserstrahl geht. Die Kamera ist hinter dir. <b>Wasch alle Sandfiguren weg</b> – sie schrumpfen und zerfallen zu Sandhaufen!</p>
         <p>🕹️ <b>Links:</b> Joystick = laufen<br>
         👉 <b>Rechts wischen:</b> Kamera drehen &amp; zielen<br>
         💦 <b>Großer Knopf:</b> Wasser spritzen (gedrückt halten)<br>
@@ -592,7 +592,7 @@ function buildSandFigure(type){
 /* ================= Game state ================= */
 var game=null;
 var enemies=[],shots=[],sandballs=[],particles=[],pickups=[],heaps=[],rings=[];
-var camYaw=Math.PI,camPitch=.32,firing=false,fireCd=0,weaponIdx=0,ammo={};
+var camYaw=Math.PI,camPitch=0,firing=false,fireCd=0,weaponIdx=0,ammo={};
 var keys={},joyVec={x:0,y:0},lookDrag=null,mouseFire=false;
 var wakeLock=null;
 function requestWake(){try{if(navigator.wakeLock)navigator.wakeLock.request("screen").then(function(w){wakeLock=w;}).catch(function(){});}catch(e){}}
@@ -702,23 +702,66 @@ function dropRoll(x,z){
 /* ================= Combat ================= */
 function dmgMul(){return 1+S.up.dmg*.14;}
 function rangeMul(){return 1+S.up.range*.12;}
-function aimDir(){
-  // forward from camera yaw/pitch; yaw=PI means facing -z? define: dir=(sin(yaw),0,cos(yaw)) rotated
-  var cp=Math.cos(camPitch);
-  return new THREE.Vector3(Math.sin(camYaw)*cp,Math.sin(camPitch)*.9,Math.cos(camYaw)*cp).normalize();
+/* Over-shoulder framing: worm sits low (head well below the crosshair),
+   camera offset to the right, crosshair ray passes over the worm at
+   enemy height ahead. Shots converge from the gun nozzle to the
+   crosshair point, so stream, worm facing and crosshair agree. */
+function camFrame(){
+  var a=camera.aspect;
+  if(a<0.75)return{dist:10,height:4.9,side:1.5,ahead:15};   // portrait phone
+  if(a<1.15)return{dist:9.2,height:4.5,side:1.4,ahead:14};  // tablet / square
+  return{dist:8.6,height:4.2,side:1.3,ahead:13};             // landscape
 }
-function autoAimTarget(dir,range){
-  var best=null,bestScore=.86; // cos threshold ~30deg
-  var px=player.x,py=1.1,pz=player.z;
+function camPosLook(){
+  var fr=camFrame();
+  var fx=Math.sin(camYaw),fz=Math.cos(camYaw);       // forward (worm facing)
+  var rx=-Math.cos(camYaw),rz=Math.sin(camYaw);      // screen right
+  var pos=new THREE.Vector3(
+    player.x-fx*fr.dist+rx*fr.side,
+    player.y+fr.height,
+    player.z-fz*fr.dist+rz*fr.side);
+  var look=new THREE.Vector3(
+    player.x+fx*fr.ahead,
+    player.y+1.15+camPitch*8,
+    player.z+fz*fr.ahead);
+  return{pos:pos,look:look,fx:fx,fz:fz,rx:rx,rz:rz,fr:fr};
+}
+function gunPos(side){
+  // nozzle of the water gun in world space (worm facing = camYaw when firing)
+  var fx=Math.sin(player.face),fz=Math.cos(player.face);
+  var rx=-Math.cos(player.face),rz=Math.sin(player.face);
+  var lat=.62+(side||0);
+  return new THREE.Vector3(player.x+fx*1.05+rx*lat,player.y+.82,player.z+fz*1.05+rz*lat);
+}
+function autoAimTarget(origin,dir,range){
+  var best=null,bestScore=.90;
   enemies.forEach(function(e){if(e.dead||e.spawnT<.5)return;
-    var dx=e.x-px,dy=e.t.scale*1.15-py,dz=e.z-pz;
+    var dx=e.x-origin.x,dy=e.t.scale*1.15-origin.y,dz=e.z-origin.z;
     var d=Math.sqrt(dx*dx+dy*dy+dz*dz);
-    if(d>range||d<.1)return;
+    var dp=Math.sqrt(dist2(e.x,e.z,player.x,player.z));
+    if(dp>range||d<.1)return;
     var dot=(dx*dir.x+dy*dir.y+dz*dir.z)/d;
-    var score=dot-(d/range)*.04;
-    if(dot>.80&&score>bestScore){bestScore=score;best={e:e,dx:dx/d,dy:dy/d,dz:dz/d,d:d};}
+    var score=dot-(dp/range)*.03;
+    if(dot>.93&&score>bestScore){bestScore=score;best={e:e,d:d};}
   });
   return best;
+}
+function aimInfo(range){
+  var cl=camPosLook();
+  var ray=cl.look.clone().sub(cl.pos).normalize();   // through crosshair centre
+  var aim=autoAimTarget(cl.pos,ray,range);
+  var point;
+  if(aim){
+    point=new THREE.Vector3(aim.e.x,aim.e.t.scale*1.15,aim.e.z);
+  }else{
+    var t=range+cl.fr.dist;
+    if(ray.y<-.02)t=clamp((.9-cl.pos.y)/ray.y,8,range+cl.fr.dist);
+    point=cl.pos.clone().add(ray.clone().multiplyScalar(t));
+  }
+  return{point:point,aim:aim,ray:ray};
+}
+function shotDir(from,point){
+  return point.clone().sub(from).normalize();
 }
 function fireWeapon(dt){
   var w=WEAPONS[weaponIdx];
@@ -738,20 +781,20 @@ function fireWeapon(dt){
   if(w.ammo!==null)ammo[w.id]--;
   updateWeaponBtn();updateBars();
   var range=w.range*rangeMul();
-  var dir=aimDir(),aim=autoAimTarget(dir,range);
-  if(aim)dir=new THREE.Vector3(aim.dx,aim.dy,aim.dz);
-  var gx=player.x+Math.sin(player.face)*.7,gz=player.z+Math.cos(player.face)*.7;
+  player.face=camYaw; // worm, gun and crosshair all face the same way
+  var info=aimInfo(range);
+  var gp=gunPos(0);
   if(w.id==="doppel"){
     [-1,1].forEach(function(side){
-      var px=Math.cos(player.face)*side*.34,pz=-Math.sin(player.face)*side*.34;
-      spawnShot(w,gx+px,1.05,gz+pz,dir,range);
+      var p=gunPos(side*.34);
+      spawnShot(w,p.x,p.y,p.z,shotDir(p,info.point),range);
     });SFX.shoot();
   }else if(w.id==="eimer"||w.id==="ballon"){
-    spawnShot(w,gx,1.5,gz,dir,range);SFX.throwW();
+    spawnShot(w,gp.x,gp.y+.45,gp.z,shotDir(gp,info.point),range);SFX.throwW();
   }else{
-    spawnShot(w,gx,1.05,gz,dir,range);SFX.shoot();
+    spawnShot(w,gp.x,gp.y,gp.z,shotDir(gp,info.point),range);SFX.shoot();
   }
-  spawnParticles(gx,1.05,gz,0x6fe3ff,3,1.2,1,.3,.8,4);
+  spawnParticles(gp.x,gp.y,gp.z,0x6fe3ff,3,1.2,1,.3,.8,4);
 }
 function spawnShot(w,x,y,z,dir,range){
   var m;
@@ -762,11 +805,18 @@ function spawnShot(w,x,y,z,dir,range){
   }else if(w.id==="ballon"){
     m=sph(.3,pick([0xff5d73,0xb06fe8,0x37c8ff,0xffd94d]),0,0,0,1.15);
   }else{
-    m=new THREE.Mesh(dropGeo,mat(0x4fc9f5,.15,{transparent:true,opacity:.92,emissive:new THREE.Color(0x1288c9),emissiveIntensity:.5}));
-    m.scale.set(.8,.8,2.1);
-    m.lookAt(dir.x,dir.y,dir.z);
+    // water jet: a short stream of stretched droplets behind the head
+    m=new THREE.Group();
+    for(var i=0;i<6;i++){
+      var seg=new THREE.Mesh(dropGeo,mat(i<2?0x8feaff:0x4fc9f5,.15,
+        {transparent:true,opacity:.95-i*.11,emissive:new THREE.Color(0x1288c9),emissiveIntensity:.55}));
+      seg.scale.set(.72,.72,3.4-i*.32);
+      seg.position.set(0,0,-i*.42);
+      m.add(seg);
+    }
   }
   m.position.set(x,y,z);scene.add(m);
+  m.lookAt(x+dir.x,y+dir.y,z+dir.z);
   var sp=w.speed;
   var vy=dir.y*sp;
   if(w.id==="eimer"||w.id==="ballon")vy=Math.max(vy,sp*.34);
@@ -775,17 +825,23 @@ function spawnShot(w,x,y,z,dir,range){
 }
 function shootStream(w,dt){
   var range=w.range*rangeMul();
-  var dir=aimDir(),aim=autoAimTarget(dir,range);
-  if(aim)dir=new THREE.Vector3(aim.dx,aim.dy,aim.dz);
-  var gx=player.x+Math.sin(player.face)*.7,gz=player.z+Math.cos(player.face)*.7;
-  // visual stream droplets
-  for(var i=0;i<3;i++){
-    var d=rand(1.5,range*.92);
-    spawnParticles(gx+dir.x*d+rand(-.25,.25),1.05+dir.y*d+rand(-.25,.25),gz+dir.z*d+rand(-.25,.25),
-      0x6fe3ff,1,.4,.2,.28,.9,2);
+  player.face=camYaw;
+  var info=aimInfo(range);
+  var gp=gunPos(0);
+  // continuous water jet from the nozzle to the crosshair point,
+  // slight sag and spread growing along the stream
+  for(var i=0;i<9;i++){
+    var t=Math.random();
+    var spread=.04+t*.3;
+    spawnParticles(
+      gp.x+(info.point.x-gp.x)*t+rand(-spread,spread),
+      gp.y+(info.point.y-gp.y)*t-t*t*.55+rand(-spread,spread)*.7,
+      gp.z+(info.point.z-gp.z)*t+rand(-spread,spread),
+      i<3?0x8feaff:0x4fc9f5,1,.3,.1,.3,1.05,1.6);
   }
-  if(aim){damageEnemy(aim.e,w.dmg*dmgMul()*dt,true);
-    spawnParticles(aim.e.x,aim.e.t.scale*1.2,aim.e.z,0x6fe3ff,2,1.6,2,.35,.9);}
+  spawnParticles(info.point.x,Math.max(.35,info.point.y),info.point.z,0xbdf3ff,2,1.7,2.2,.35,.9);
+  if(info.aim){damageEnemy(info.aim.e,w.dmg*dmgMul()*dt,true);
+    spawnParticles(info.aim.e.x,info.aim.e.t.scale*1.2,info.aim.e.z,0x6fe3ff,2,1.6,2,.35,.9);}
 }
 function aoeSplash(x,y,z,aoe,dmg,big){
   SFX.splash(big);
@@ -865,7 +921,7 @@ function startLevel(lvl,diffKey,daily){
   player.maxTank=100+S.up.tank*30;player.tank=player.maxTank;
   player.shield=0;player.hurtCd=0;player.dead=false;
   player.group.visible=true;
-  camYaw=Math.PI;camPitch=.22;
+  camYaw=Math.PI;camPitch=0;
   weaponIdx=0;ammo={eimer:WEAPONS[2].ammo,ballon:WEAPONS[3].ammo};
   // auto-select best owned basic weapon
   if(S.weapons[1])weaponIdx=1;
@@ -1030,7 +1086,7 @@ function updatePlayer(dt){
       player.face=lerpAngle(player.face,target,dt*11);
     }
   }
-  if(firing)player.face=lerpAngle(player.face,camYaw,dt*16);
+  if(firing)player.face=camYaw;
   collideObstacles(player,.55);
   // jump / gravity
   if(player.y>0||player.vy>0){
@@ -1052,7 +1108,7 @@ function updatePlayer(dt){
   });
   var squash=player.y>0?1.06:1+wig*.03;
   g.scale.set(2-squash>1.12?1.06:1,squash,1);
-  player.gun.rotation.x=-camPitch*.75;
+  player.gun.rotation.x=0.085-camPitch*.55; // nozzle follows aim elevation
   // firing
   fireCd-=dt;
   if((firing||mouseFire||keys["KeyF"])&&!game.over)fireWeapon(dt);
@@ -1213,6 +1269,8 @@ function updateShots(dt){
     s.dist+=Math.sqrt(s.vx*s.vx+s.vz*s.vz)*dt;
     s.m.position.set(s.x,s.y,s.z);
     if(s.w.id==="eimer")s.m.rotation.x+=s.spin*dt;
+    if((s.w.id==="pistole"||s.w.id==="doppel")&&Math.random()<.92)
+      spawnParticles(s.x,s.y,s.z,0x6fe3ff,1,.25,.08,.26,.8,3);
     var hit=false;
     for(var j=0;j<enemies.length;j++){
       var e=enemies[j];if(e.dead||e.spawnT<.4)continue;
@@ -1307,15 +1365,10 @@ function updateFx(dt){
 var menuAngle=0,lastTs=0;
 function updateCamera(dt){
   if(game&&!$("hud").classList.contains("hidden")){
-    var distC=camera.aspect<0.75?11.8:(camera.aspect<1.15?9.6:8.6);
-    var fx=Math.sin(camYaw),fz=Math.cos(camYaw);
-    var cx=player.x-fx*distC*Math.cos(camPitch*.55);
-    var cz=player.z-fz*distC*Math.cos(camPitch*.55);
-    var cy=player.y+3.1+Math.sin(camPitch)*3.4;
-    // keep camera inside-ish arena view, above ground
-    camera.position.lerp(new THREE.Vector3(cx,Math.max(1.6,cy),cz),clamp(dt*9,0,1));
-    var look=new THREE.Vector3(player.x+fx*(camera.aspect<0.75?5:7),player.y+1.35+Math.sin(camPitch)*4.2,player.z+fz*(camera.aspect<0.75?5:7));
-    camera.lookAt(look);
+    var cl=camPosLook();
+    cl.pos.y=Math.max(1.8,cl.pos.y);
+    camera.position.lerp(cl.pos,clamp(dt*10,0,1));
+    camera.lookAt(cl.look);
   }else{
     menuAngle+=dt*.14;
     camera.position.set(Math.sin(menuAngle)*17,8.5,Math.cos(menuAngle)*17);
@@ -1483,7 +1536,7 @@ function bindInput(){
     var dx=e.clientX-lookDrag.x,dy=e.clientY-lookDrag.y;
     lookDrag.x=e.clientX;lookDrag.y=e.clientY;lookDrag.moved+=Math.abs(dx)+Math.abs(dy);
     camYaw-=dx*.0058;
-    camPitch=clamp(camPitch-dy*.0042,-.18,.62);
+    camPitch=clamp(camPitch-dy*.0038,-.16,.22);
   });
   function lookEnd(e){if(lookDrag&&e.pointerId===lookDrag.id)lookDrag=null;
     if(e.pointerType==="mouse")mouseFire=false;}
