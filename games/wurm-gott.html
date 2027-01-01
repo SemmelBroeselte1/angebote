@@ -176,12 +176,12 @@
       <div id="manaLabel">🔮 Mana <span id="manaNum">0</span></div>
       <div id="manaBar"><div id="manaFill"></div></div>
     </div>
-    <div class="popCount" title="Deine Würmer">🟢 <span id="popMe">0</span></div>
+    <div class="popCount" title="Deine Würmer"><span id="popMeDot">🟢</span> <span id="popMe">0</span></div>
     <div class="popCount" title="Rote Würmer">🔴 <span id="popFoe">0</span></div>
     <div id="clock">⏱ 0:00</div>
     <button class="hudBtn" id="pauseBtn" aria-label="Pause">⏸</button>
     <button class="hudBtn" id="soundBtn" aria-label="Ton an oder aus">🔊</button>
-    <button class="hudBtn" id="reloadBtn" aria-label="Neu laden">v24 🔄</button>
+    <button class="hudBtn" id="reloadBtn" aria-label="Neu laden">v25 🔄</button>
   </div>
 
   <div id="peopleInfo" role="button" title="Antippen: Kamera springt zu deinem Ritter">🟢 Deine Leute: 0</div>
@@ -275,7 +275,7 @@
 
       <div class="row" style="margin-top:14px">
         <button class="secBtn" id="menuSoundBtn">🔊 Ton: an</button>
-        <button class="secBtn" id="menuReloadBtn">v24 🔄 Neu laden</button>
+        <button class="secBtn" id="menuReloadBtn">v25 🔄 Neu laden</button>
       </div>
       <p class="foot">Steuerung: ✋ Ziehen verschiebt immer die Karte · Werkzeug unten wählen, 1 Tipp = 🎯 Wunder-Vorschau mit Wirkbereich, Doppel-Tipp = Aktion ausführen (Finger drauf lassen + wischen formt weiter) · 2 Finger = schieben &amp; zoomen · auch gezoomt kannst du bis in jede Weltecke scrollen · Minimap antippen = dorthin springen</p>
     </div>
@@ -1020,7 +1020,7 @@ var WG = (function () {
       for (i=0;i<w.houses.length;i++){ house=w.houses[i];
         if (house.team!==team||house.temple) continue;
         d=Math.hypot(house.x-gx,house.y-gy); if (d<bh){bh=d;bestHouse=house;} }
-      if (!bestHouse || bh>2.4) return {ok:false,msg:"🚪 Doppel-Tipp auf eins deiner grünen Häuser – dann kommen die Bewohner raus."};
+      if (!bestHouse || bh>2.4) return {ok:false,msg:"🚪 Doppel-Tipp auf eins deiner Häuser – dann kommen die Bewohner raus."};
       var occ=Math.floor(bestHouse.pop);
       if (occ<2) return {ok:false,msg:"🚪 In diesem Haus wohnt nur 1 Wurm – der bleibt, sonst steht das Haus leer."};
       pay();
@@ -3599,6 +3599,7 @@ if (typeof document!=="undefined") (function(){
     if (!world) return;
     setText("manaNum",String(Math.floor(world.mana[0])));
     $("manaFill").style.width=clamp(world.mana[0]/200*100,0,100)+"%";
+    setText("popMeDot",myColor().dot);
     setText("popMe",String(WG.totalPop(world,0)));
     setText("popFoe",String(WG.totalPop(world,1)));
     var pi=WG.peopleInfo(world,0);
@@ -3820,8 +3821,8 @@ if (typeof document!=="undefined") (function(){
     $("endStars").textContent=won?("★".repeat(stars)+"☆".repeat(3-stars)):"";
     $("endText").innerHTML=(won
       ? "Das rote Volk ist ausgelöscht – du bist ein wahrer Wurm-Gott! 🪱⚡<br>⏱ "+fmtTime(world.time)+
-        " · 🟢 max. "+world.stats.maxPop[0]+" Würmer · 🏠 "+world.stats.houses[0]+" Häuser gebaut<br><b>+"+coins+" 🪙</b>"+extra
-      : world.winReason+"<br>⏱ "+fmtTime(world.time)+" · 🟢 max. "+world.stats.maxPop[0]+
+        " · "+myColor().dot+" max. "+world.stats.maxPop[0]+" Würmer · 🏠 "+world.stats.houses[0]+" Häuser gebaut<br><b>+"+coins+" 🪙</b>"+extra
+      : world.winReason+"<br>⏱ "+fmtTime(world.time)+" · "+myColor().dot+" max. "+world.stats.maxPop[0]+
         " Würmer · 🏠 "+world.stats.houses[0]+" Häuser gebaut<br>"+
         "Tipp: Mache früh große flache Flächen – große Häuser bringen viele Würmer und viel Mana. "+
         "Senke das Land unter roten Häusern ab oder überflute es mit 🌊 Flut!");
@@ -3979,11 +3980,12 @@ if (typeof document!=="undefined") (function(){
       b.style.background="radial-gradient(circle at 35% 30%,"+col.light+","+col.main+" 55%,"+col.dark+")";
       b.title=col.label; b.setAttribute("aria-label","Volksfarbe "+col.label);
       b.addEventListener("click",function(){
-        profile.godColor=col.id; save(); sfx("select"); renderMenu(); updateHUD(true);
+        profile.godColor=col.id; save(); sfx("select"); renderMenu(); setText("popMeDot",col.dot); updateHUD(true);
         toast(col.dot+" Dein Volk ist jetzt "+col.label+"!",true);
       });
       gc.appendChild(b);
     });
+    setText("popMeDot",myColor().dot);
     $("menuSoundBtn").textContent=profile.sound?"🔊 Ton: an":"🔇 Ton: aus";
     $("continueBtn").hidden=!(playing && !ended);
     var ci=campaignInfo();
