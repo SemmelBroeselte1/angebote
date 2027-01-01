@@ -1,0 +1,2399 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>Wurm-Imperium</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;height:100%;height:100dvh;overflow:hidden;background:#17351f;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff;
+ -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+button{font-family:inherit;cursor:pointer;border:none;color:#fff}
+button:disabled{opacity:.38;filter:grayscale(.7);cursor:default}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+/* ---------- HUD ---------- */
+#hud{position:fixed;top:0;left:0;right:0;z-index:20;display:flex;flex-wrap:wrap;gap:4px;align-items:center;
+ padding:calc(env(safe-area-inset-top,0px) + 5px) 6px 5px;background:linear-gradient(rgba(10,26,14,.82),rgba(10,26,14,.55) 80%,transparent);pointer-events:none}
+#hud>*{pointer-events:auto}
+.pill{background:rgba(20,40,24,.85);border:1px solid rgba(255,214,120,.45);border-radius:999px;padding:3px 7px;font-size:13.5px;font-weight:700;white-space:nowrap;line-height:1.25}
+.pill small{font-weight:600;opacity:.75;font-size:11px}
+.pill.warn{border-color:#ff6b5e;color:#ffb3ab}
+.hbtn{background:rgba(20,40,24,.88);border:1px solid rgba(255,214,120,.5);border-radius:12px;min-width:38px;min-height:38px;font-size:16px;padding:4px 6px;font-weight:700}
+.hbtn:active{background:rgba(70,110,60,.95)}
+#hud .sp{flex:1}
+#toast{position:fixed;top:calc(env(safe-area-inset-top,0px) + 86px);left:6px;z-index:25;max-width:min(60vw,420px);
+ background:rgba(12,28,16,.78);border:1px solid rgba(255,214,120,.55);border-radius:14px;padding:7px 14px;font-size:15px;font-weight:700;text-align:left;
+ pointer-events:none;opacity:0;transition:opacity .25s}
+#toast.show{opacity:1}
+#mini{position:fixed;top:calc(env(safe-area-inset-top,0px) + 92px);right:6px;z-index:20;width:104px;height:104px;border-radius:12px;
+ border:2px solid rgba(255,214,120,.65);background:#1d4d2a;touch-action:none;box-shadow:0 3px 10px rgba(0,0,0,.45)}
+#quick{position:fixed;left:6px;top:calc(env(safe-area-inset-top,0px) + 178px);z-index:20;display:flex;flex-direction:column;gap:5px}
+#zoomBox{position:fixed;right:6px;top:calc(env(safe-area-inset-top,0px) + 204px);z-index:20;display:flex;flex-direction:column;gap:5px}
+.qbtn{background:rgba(20,40,24,.88);border:1px solid rgba(255,214,120,.5);border-radius:12px;min-width:46px;min-height:44px;font-size:19px;padding:3px 5px;font-weight:800;line-height:1.05}
+.qbtn small{display:block;font-size:9.5px;font-weight:700;opacity:.9}
+.qbtn.on{background:#b8860b;border-color:#ffe08a}
+.qbtn:active{background:rgba(90,130,70,.95)}
+#frameRect{position:fixed;z-index:15;border:2px dashed #ffe08a;background:rgba(255,224,138,.15);display:none;pointer-events:none}
+/* ---------- Aktions-Panel ---------- */
+#panel{position:fixed;left:0;right:0;bottom:0;z-index:20;background:linear-gradient(transparent,rgba(10,26,14,.88) 22%);
+ padding:16px 8px max(72px,calc(env(safe-area-inset-bottom,0px) + 10px),calc(var(--bottom-padding,0px) + 10px));pointer-events:none}
+#panelIn{pointer-events:auto;max-width:860px;margin:0 auto;background:rgba(18,38,22,.92);border:1px solid rgba(255,214,120,.5);border-radius:16px;padding:8px 10px 9px;box-shadow:0 4px 18px rgba(0,0,0,.5)}
+#panelHead{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:800;margin-bottom:6px;min-height:22px}
+#panelHead .sub{font-size:12.5px;font-weight:600;opacity:.85}
+#panelHead .hpbar{flex:1;max-width:150px;height:8px;background:rgba(255,255,255,.18);border-radius:99px;overflow:hidden}
+#panelHead .hpbar i{display:block;height:100%;background:#7ed957;border-radius:99px}
+#qbar{height:9px;background:rgba(255,255,255,.16);border-radius:99px;overflow:hidden;margin:2px 0 7px;display:none}
+#qbar i{display:block;height:100%;background:linear-gradient(90deg,#ffd76e,#ff9d3c);width:0%}
+#acts{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-height:158px;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.abtn{min-height:50px;background:linear-gradient(180deg,#3f7a3a,#2c5a2c);border:1px solid rgba(255,224,138,.55);
+ border-radius:13px;padding:4px 3px;font-size:13px;font-weight:800;line-height:1.15;text-align:center;overflow-wrap:anywhere}
+.abtn small{display:block;font-size:10.5px;font-weight:700;opacity:.92;margin-top:2px}
+.abtn:active:not(:disabled){background:linear-gradient(180deg,#579c4e,#3a7038)}
+.abtn.gold{background:linear-gradient(180deg,#a8791a,#7d5a10)}
+.abtn.red{background:linear-gradient(180deg,#9c3a30,#73281f)}
+.abtn.blue{background:linear-gradient(180deg,#33648f,#244a6b)}
+.abtn.wide{grid-column:span 2}
+.hint{font-size:13px;opacity:.92;line-height:1.3;padding:2px 2px 2px;grid-column:1/-1}
+/* ---------- Menü ---------- */
+.overlay{position:fixed;inset:0;z-index:40;overflow-y:auto;-webkit-overflow-scrolling:touch;
+ background:linear-gradient(180deg,rgba(9,24,13,.72),rgba(9,24,13,.88));padding:calc(env(safe-area-inset-top,0px) + 10px) 10px max(84px,calc(env(safe-area-inset-bottom,0px) + 16px))}
+.card{max-width:760px;margin:0 auto;background:rgba(17,37,21,.94);border:1.5px solid rgba(255,214,120,.6);border-radius:20px;padding:14px 14px 16px;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+h1{margin:0;text-align:center;font-size:clamp(30px,8vw,46px);letter-spacing:.5px;color:#ffd76e;text-shadow:0 3px 0 #6b4d08,0 6px 18px rgba(0,0,0,.6)}
+.tag{text-align:center;font-size:15px;font-weight:700;opacity:.95;margin:4px 0 10px}
+h2{font-size:17px;margin:16px 0 7px;color:#ffd76e}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.seg{flex:1 1 70px;min-height:46px;border-radius:12px;background:#24452a;border:1.5px solid rgba(255,255,255,.25);font-size:14px;font-weight:800;padding:5px 2px;white-space:nowrap}
+.seg.on{background:#b8860b;border-color:#ffe08a;color:#fff8e1}
+.big{width:100%;min-height:60px;border-radius:16px;font-size:22px;font-weight:900;background:linear-gradient(180deg,#5da34e,#35702f);
+ border:2px solid #ffe08a;box-shadow:0 5px 0 #1e4a1c;margin-top:12px}
+.big:active{transform:translateY(2px);box-shadow:0 3px 0 #1e4a1c}
+.big.alt{background:linear-gradient(180deg,#33648f,#244a6b);box-shadow:0 5px 0 #16324a;font-size:18px;min-height:52px}
+input[type=text]{flex:1 1 160px;min-height:46px;border-radius:12px;border:1.5px solid rgba(255,214,120,.6);background:#10240f;color:#fff;
+ font-size:17px;font-weight:700;padding:6px 12px;-webkit-user-select:text;user-select:text}
+.sw{width:40px;height:40px;border-radius:50%;border:3px solid rgba(255,255,255,.35);padding:0}
+.sw.on{border-color:#ffe08a;transform:scale(1.14)}
+#maps{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.map{min-height:64px;border-radius:14px;background:#24452a;border:2px solid rgba(255,255,255,.22);padding:6px 4px;font-weight:800;font-size:14.5px;line-height:1.2}
+.map .em{font-size:23px;display:block}
+.map .st{font-size:12px;color:#ffd76e;letter-spacing:1px}
+.map.on{border-color:#ffe08a;background:#3c6428}
+.map:disabled{opacity:.55}
+.shopitem,.ach{display:flex;gap:9px;align-items:center;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:13px;padding:8px 10px;margin-bottom:6px}
+.shopitem .grow,.ach .grow{flex:1;font-size:14.5px;line-height:1.3}
+.shopitem b,.ach b{font-size:15px}
+.buy{min-height:44px;min-width:86px;border-radius:11px;background:linear-gradient(180deg,#a8791a,#7d5a10);font-weight:900;font-size:14.5px;padding:5px 8px}
+.buy.owned{background:linear-gradient(180deg,#3f7a3a,#2c5a2c)}
+.ach{opacity:.55}.ach.got{opacity:1;border-color:rgba(255,214,120,.6)}
+details{margin-top:14px;background:rgba(255,255,255,.06);border-radius:13px;padding:9px 12px;font-size:14.5px;line-height:1.5}
+summary{font-weight:900;font-size:16px;cursor:pointer;min-height:36px;color:#ffd76e}
+details li{margin-bottom:5px}
+.coins{font-size:16px;font-weight:900;color:#ffd76e}
+#startBar{margin-top:4px}
+.hidden{display:none!important}
+#endStats{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0}
+#endStats div{background:rgba(255,255,255,.07);border-radius:11px;padding:8px 10px;font-size:14.5px;font-weight:700}
+#endStats b{display:block;font-size:20px;color:#ffd76e}
+#pauseOv{display:flex;align-items:center;justify-content:center}
+#pauseOv .card{width:min(92vw,420px);text-align:center}
+@media (max-height:500px){ /* Querformat Handy */
+ #panel{padding-bottom:max(12px,calc(env(safe-area-inset-bottom,0px) + 6px))}
+ #panelIn{padding:5px 8px 6px}
+ #panelHead{margin-bottom:3px;font-size:13.5px}
+ .abtn{min-height:44px;font-size:13px;flex-basis:92px}
+ #mini{width:78px;height:78px;top:calc(env(safe-area-inset-top,0px) + 52px)}
+ #zoomBox{top:calc(env(safe-area-inset-top,0px) + 136px)}
+ #quick{flex-direction:row;top:calc(env(safe-area-inset-top,0px) + 50px)}
+ #acts{max-height:104px}
+ .abtn{min-height:44px}
+ .qbtn{min-width:42px;min-height:40px;font-size:16px}
+ #toast{top:calc(env(safe-area-inset-top,0px) + 102px)}
+ .pill{font-size:12.5px;padding:3px 7px}
+ .hbtn{min-height:34px;min-width:38px;font-size:15px}
+}
+@media (max-width:600px){
+ #maps{grid-template-columns:repeat(4,1fr);gap:5px}
+ .map{min-height:62px;font-size:12px;padding:4px 2px}
+ .map .em{font-size:19px}
+ .map .st{font-size:10.5px}
+ input[type=text]{flex:1 1 104px;min-height:42px;font-size:15px;padding:5px 9px}
+ .coins{font-size:14px}
+ #mReload{font-size:13px;padding:4px 6px}
+ .sw{width:36px;height:36px}
+ .tag{font-size:14px;margin:2px 0 7px}
+ h1{font-size:31px}
+ h2{margin:10px 0 5px;font-size:16px}
+ .card{padding:11px 11px 13px}
+ .big{min-height:54px;margin-top:9px}
+ .big.alt{min-height:48px}
+}
+@media (min-width:900px){ #mini{width:140px;height:140px} #zoomBox{top:calc(env(safe-area-inset-top,0px) + 240px)} }
+</style>
+<style>:root{--bottom-padding:64px}</style></head>
+<body>
+<canvas id="cv"></canvas>
+<div id="frameRect"></div>
+
+<div id="hud" class="hidden">
+  <span class="pill" id="pFood">🍎 0</span>
+  <span class="pill" id="pWood">🪵 0</span>
+  <span class="pill" id="pGold">🪙 0</span>
+  <span class="pill" id="pStone">🪨 0</span>
+  <span class="pill" id="pPop">👥 0/5</span>
+  <span class="pill" id="pAge">🌑 Steinzeit</span>
+  <span class="sp"></span>
+  <button class="hbtn" id="btnSpeed" title="Tempo">▶️<small>1×</small></button>
+  <button class="hbtn" id="btnSound" title="Ton an/aus">🔊</button>
+  <button class="hbtn" id="btnPause" title="Pause">⏸️</button>
+  <button class="hbtn" id="btnMenu" title="Menü">☰</button>
+  <button class="hbtn" id="btnReload" title="Neu laden">v1 🔄</button>
+</div>
+<div id="toast"></div>
+<canvas id="mini" class="hidden" width="208" height="208"></canvas>
+<div id="quick" class="hidden">
+  <button class="qbtn" id="qAtk">⚔️<small>Angriff!</small></button>
+  <button class="qbtn" id="qDef">🛡️<small>Verteid.</small></button>
+  <button class="qbtn" id="qVil">🧑‍🌾<small>Dorfbewoh.</small></button>
+  <button class="qbtn" id="qSol">🗡️<small>Soldaten</small></button>
+  <button class="qbtn" id="qFrame">⬚<small>Rahmen</small></button>
+</div>
+<div id="zoomBox" class="hidden">
+  <button class="qbtn" id="qZoomIn">＋</button>
+  <button class="qbtn" id="qZoomOut">－</button>
+</div>
+
+<div id="panel" class="hidden"><div id="panelIn">
+  <div id="panelHead"></div>
+  <div id="qbar"><i></i></div>
+  <div id="acts"></div>
+</div></div>
+
+<div id="menu" class="overlay"><div class="card">
+  <h1>👑 Wurm-Imperium</h1>
+  <div class="tag">Sammeln, bauen, Zeitalter aufsteigen –<br>das rote Imperium besiegen! 🏰</div>
+  <div class="row">
+    <input type="text" id="empName" maxlength="18" placeholder="Name deines Imperiums">
+    <span class="coins" id="coinLbl">🪙 0</span>
+    <button class="hbtn" id="mSound">🔊</button>
+    <button class="hbtn" id="mReload">v1 🔄 Neu laden</button>
+  </div>
+  <div class="row" id="colors" style="margin-top:8px"></div>
+  <h2>⚔️ Schwierigkeit</h2>
+  <div class="row" id="diffs"></div>
+  <h2>🗺️ Karte wählen <span style="font-size:12.5px;color:#fff;opacity:.8">(⭐ geschafft · 🔒 erst gewinnen)</span></h2>
+  <div id="maps"></div>
+  <div id="startBar">
+   <button class="big" id="btnStart">▶️ Spiel starten</button>
+   <div class="row">
+     <button class="big alt" id="btnDaily" style="flex:1">📅 Tages-Karte</button>
+     <button class="big alt" id="btnRandom" style="flex:1">🎲 Zufalls-Karte</button>
+   </div>
+   <button class="big alt hidden" id="btnContinue">💾 Partie fortsetzen</button>
+  </div>
+  <h2>🛒 Münz-Shop <span class="coins" id="coinLbl2"></span></h2>
+  <div id="shop"></div>
+  <h2>🏅 Erfolge</h2>
+  <div id="achs"></div>
+  <details id="help">
+    <summary>❓ Hilfe – so geht's</summary>
+    <ul>
+      <li><b>Ziehen</b> verschiebt die Karte, <b>zwei Finger</b> zoomen (oder ＋/－). <b>Minimap</b> antippen springt dorthin.</li>
+      <li><b>Dorfbewohner antippen</b>, dann auf 🌲 Baum, 🍎 Beeren, 🪙 Goldmine oder 🪨 Steinbruch tippen: er sammelt und trägt alles zum Dorfzentrum.</li>
+      <li>Dorfbewohner ausgewählt → unten ein <b>Gebäude</b> wählen, Bauplatz antippen, <b>„Hier bauen“</b> drücken. Er läuft hin und baut es.</li>
+      <li>🏠 Häuser geben Platz für mehr Würmer. 🌾 Farmen geben endlos Nahrung.</li>
+      <li>⚔️ Kaserne = Schwert-Würmer, 🏹 Bogenschützenstand = Bogen-Würmer, 🐎 Stall = Reiter, 💥 Werkstatt = Katapulte.</li>
+      <li>Im <b>Dorfzentrum</b> steigst du ins nächste <b>Zeitalter</b> auf: 🌑 Steinzeit → 🏺 Bronzezeit → ⚔️ Eisenzeit → 👑 Kaiserzeit. Neue Gebäude, stärkere Würmer!</li>
+      <li><b>⚔️ Angriff!</b> schickt alle Soldaten zum roten Dorfzentrum, <b>🛡️ Verteidigen</b> ruft sie zurück. <b>⬚ Rahmen</b>: Rechteck ziehen = viele Würmer auswählen. Doppel-Tipp auf einen Wurm wählt alle gleichartigen.</li>
+      <li>🏹 Türme schießen von allein. 🧱 Mauern halten Gegner auf. 🏛️ Markt tauscht Rohstoffe. ⛪ Tempel heilt deine Würmer.</li>
+      <li><b>Sieg:</b> rotes Dorfzentrum zerstören. <b>Niederlage:</b> dein Dorfzentrum fällt. Pass auf die Angriffs-Wellen auf! 🔔</li>
+    </ul>
+  </details>
+</div></div>
+
+<div id="pauseOv" class="overlay hidden"><div class="card">
+  <h1 style="font-size:34px">⏸️ Pause</h1>
+  <button class="big" id="btnResume">▶️ Weiter spielen</button>
+  <button class="big alt" id="btnRestart">🔁 Neu starten</button>
+  <button class="big alt" id="btnToMenu">☰ Zum Menü</button>
+</div></div>
+
+<div id="endOv" class="overlay hidden"><div class="card" style="text-align:center">
+  <h1 id="endTitle">🏆 Sieg!</h1>
+  <div class="tag" id="endSub"></div>
+  <div id="endStars" style="font-size:40px;letter-spacing:6px"></div>
+  <div id="endStats"></div>
+  <button class="big" id="btnAgain">🔁 Nochmal</button>
+  <button class="big alt" id="btnNext">➡️ Nächste Karte</button>
+  <button class="big alt" id="btnEndMenu">☰ Zum Menü</button>
+</div></div>
+
+<script>
+"use strict";
+/* ================= Wurm-Imperium v1 ================= */
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const RES={food:{em:"🍎",name:"Nahrung"},wood:{em:"🪵",name:"Holz"},gold:{em:"🪙",name:"Gold"},stone:{em:"🪨",name:"Stein"}};
+const AGES=[
+ {name:"Steinzeit",em:"🌑",cost:null},
+ {name:"Bronzezeit",em:"🏺",cost:{food:400}},
+ {name:"Eisenzeit",em:"⚔️",cost:{food:600,gold:200}},
+ {name:"Kaiserzeit",em:"👑",cost:{food:900,gold:500}}];
+const DIFFS=[
+ {name:"Leicht",em:"🟢",aiEco:0.5,aiTrain:1.5,wave:330,waveSize:3,aiStat:0.85,aiStart:0.8,trickle:4},
+ {name:"Mittel",em:"🟡",aiEco:0.65,aiTrain:1.2,wave:290,waveSize:4,aiStat:0.95,aiStart:1,trickle:8},
+ {name:"Schwer",em:"🟠",aiEco:0.9,aiTrain:1,wave:240,waveSize:5,aiStat:1.05,aiStart:1.25,trickle:14},
+ {name:"Extrem",em:"🔴",aiEco:1.15,aiTrain:0.8,wave:210,waveSize:6,aiStat:1.18,aiStart:1.6,trickle:22}];
+const BDEF={
+ tc:{name:"Dorfzentrum",em:"🏰",cost:{},hp:1300,size:3,age:0,build:1,desc:"Herz deines Reichs"},
+ house:{name:"Haus",em:"🏠",cost:{wood:30},hp:220,size:2,age:0,build:10,pop:5,desc:"+5 Bevölkerung"},
+ farm:{name:"Farm",em:"🌾",cost:{wood:60},hp:180,size:2,age:0,build:12,desc:"Endlos Nahrung"},
+ lumber:{name:"Mühle",em:"🪓",cost:{wood:80},hp:300,size:2,age:0,build:14,desc:"Ablieferpunkt, +20% Ertrag"},
+ barracks:{name:"Kaserne",em:"⚔️",cost:{wood:120},hp:520,size:3,age:0,build:20,desc:"Schwert-Würmer"},
+ archery:{name:"Bogenschützenstand",em:"🏹",cost:{wood:120},hp:460,size:3,age:1,build:20,desc:"Bogen-Würmer"},
+ stable:{name:"Stall",em:"🐎",cost:{wood:150},hp:480,size:3,age:1,build:22,desc:"Reiter-Würmer (schnell)"},
+ smith:{name:"Schmiede",em:"🔨",cost:{wood:100,stone:50},hp:420,size:2,age:1,build:18,desc:"Verbesserungen"},
+ tower:{name:"Turm",em:"🛡️",cost:{stone:110},hp:650,size:2,age:1,build:24,desc:"Schießt auf Gegner"},
+ wall:{name:"Mauer",em:"🧱",cost:{stone:15},hp:700,size:1,age:1,build:5,desc:"Hält Gegner auf"},
+ market:{name:"Markt",em:"🏛️",cost:{wood:130},hp:380,size:3,age:2,build:20,desc:"Rohstoffe tauschen"},
+ workshop:{name:"Werkstatt",em:"💥",cost:{wood:160,stone:80},hp:460,size:3,age:2,build:26,desc:"Katapulte"},
+ temple:{name:"Tempel",em:"⛪",cost:{wood:120,gold:80},hp:500,size:3,age:2,build:26,desc:"Heilt Würmer in der Nähe"}};
+const BUILD_ORDER=["house","farm","lumber","barracks","archery","stable","smith","tower","wall","market","workshop","temple"];
+const UDEF={
+ villager:{name:"Dorfbewohner",em:"🧑‍🌾",cost:{food:50},hp:45,speed:2.1,dmg:3,range:0.9,rate:1.2,train:12,age:0,from:"tc"},
+ sword:{name:"Schwert-Wurm",em:"🗡️",cost:{food:60,gold:20},hp:85,speed:2.0,dmg:10,range:0.95,rate:1.1,train:11,age:0,from:"barracks"},
+ bow:{name:"Bogen-Wurm",em:"🏹",cost:{wood:45,gold:30},hp:55,speed:2.05,dmg:8,range:5.2,rate:1.5,train:12,age:1,from:"archery"},
+ rider:{name:"Reiter-Wurm",em:"🐎",cost:{food:80,gold:50},hp:115,speed:3.3,dmg:12,range:1.0,rate:1.15,train:15,age:1,from:"stable"},
+ catapult:{name:"Katapult",em:"💥",cost:{wood:140,gold:80},hp:95,speed:1.25,dmg:34,range:6.5,rate:3.2,train:22,age:2,from:"workshop"}};
+const UPGRADES=[
+ {id:"atk",name:"Schärfere Schwerter",em:"⚔️",cost:{food:150,gold:80},desc:"+20% Angriff je Stufe"},
+ {id:"arm",name:"Bessere Rüstung",em:"🛡️",cost:{food:120,stone:80},desc:"Weniger Schaden je Stufe"},
+ {id:"spd",name:"Schnelle Stiefel",em:"👢",cost:{food:120,gold:60},desc:"+10% Tempo je Stufe"},
+ {id:"gath",name:"Große Körbe",em:"🧺",cost:{wood:120,food:80},desc:"+25% Sammeltempo je Stufe"}];
+const MAPS=[
+ {name:"Grüne Wiese",em:"🌳",grass:["#5da34e","#549647","#67b055","#4e8c42"],dark:"#3c7034",water:"#2e7fb8",sand:"#e3d29a",tree:"#2f7a33",trees:70,berry:26,gold:10,stone:10,hills:5,lakes:1},
+ {name:"Tiefer Wald",em:"🌲",grass:["#4c8a44","#437c3c","#558f4a","#3d7338"],dark:"#2f5c2c",water:"#2a6f9e",sand:"#d8c78e",tree:"#1f5c2e",trees:150,berry:30,gold:8,stone:8,hills:4,lakes:1},
+ {name:"Goldene Steppe",em:"🌾",grass:["#b3a355","#a6954c","#bfaf60","#9c8a45"],dark:"#7d6e36",water:"#3a8fb8",sand:"#e8d9a0",tree:"#7a8a35",trees:36,berry:22,gold:18,stone:10,hills:4,lakes:1},
+ {name:"Wüste",em:"🏜️",grass:["#e0c078","#d6b56c","#e8ca86","#cdaa5e"],dark:"#b08d48",water:"#35a3c8",sand:"#f0dda6",tree:"#5f8a3d",trees:22,berry:16,gold:16,stone:16,hills:7,lakes:1},
+ {name:"Schneeland",em:"❄️",grass:["#e8f1f4","#dce9ee","#f2f7f9","#d2e2e8"],dark:"#a9c2cc",water:"#7fc4de",sand:"#ffffff",tree:"#2e6b5e",trees:80,berry:18,gold:10,stone:14,hills:6,lakes:2},
+ {name:"Herbstwald",em:"🍂",grass:["#a8793d","#9c6e36","#b48546","#8f6330"],dark:"#6e4c24",water:"#2e7fb8",sand:"#e3d29a",tree:"#c25e28",trees:110,berry:34,gold:9,stone:10,hills:5,lakes:1},
+ {name:"Dschungel",em:"🦜",grass:["#3f9a4a","#378a41","#47a653","#2f7c39"],dark:"#25632e",water:"#1f9e8f",sand:"#e8d9a0",tree:"#1c6e34",trees:140,berry:44,gold:12,stone:8,hills:5,lakes:2},
+ {name:"Bergland",em:"⛰️",grass:["#7d9a5e","#718c55","#89a668","#657e4c"],dark:"#4e6339",water:"#2e7fb8",sand:"#d8c78e",tree:"#3d7038",trees:60,berry:20,gold:18,stone:26,hills:13,lakes:1},
+ {name:"Vulkaninsel",em:"🌋",grass:["#6e6258","#63584f","#7a6e62","#584c44"],dark:"#423830",water:"#c84a1f",sand:"#8a7a68",tree:"#4a5c33",trees:40,berry:18,gold:20,stone:22,hills:10,lakes:2,lava:true},
+ {name:"Seenland",em:"🏞️",grass:["#57a35e","#4e9455","#61b068","#468a4c"],dark:"#356b3b",water:"#2e8fc8",sand:"#e8d9a0",tree:"#2f7a33",trees:80,berry:30,gold:11,stone:11,hills:4,lakes:5},
+ {name:"Inselreich",em:"🏝️",grass:["#63b45e","#58a554","#6fc168","#4e984a"],dark:"#3c7a38",water:"#1f9ec8",sand:"#f2e2a8",tree:"#2f8a4a",trees:70,berry:30,gold:14,stone:12,hills:5,lakes:7},
+ {name:"Kaiserland",em:"👑",grass:["#6aa84f","#5f9a45","#75b558","#548c3d"],dark:"#406e2f",water:"#2e7fb8",sand:"#e3d29a",tree:"#2f7a33",trees:90,berry:34,gold:20,stone:18,hills:8,lakes:3}];
+const SHOP=[
+ {id:"startPack",em:"🎒",name:"Großer Start",desc:"+150 Nahrung und +150 Holz am Anfang",price:60},
+ {id:"goldPack",em:"💰",name:"Goldtruhe",desc:"+150 Gold und +100 Stein am Anfang",price:80},
+ {id:"fastVil",em:"🧺",name:"Fleißige Dorfbewohner",desc:"Sammeln 25% schneller",price:100},
+ {id:"strongSol",em:"⚔️",name:"Starke Soldaten",desc:"+15% Angriff für deine Armee",price:120},
+ {id:"fastLegs",em:"👢",name:"Flinke Beine",desc:"Alle Würmer 12% schneller",price:90},
+ {id:"strongWall",em:"🧱",name:"Feste Mauern",desc:"Gebäude und Türme +40% Leben",price:110}];
+const ACHS=[
+ {id:"firstWin",em:"🏆",name:"Erster Sieg",desc:"Gewinne deine erste Partie"},
+ {id:"maps3",em:"🗺️",name:"Landentdecker",desc:"Gewinne auf 3 verschiedenen Karten"},
+ {id:"maps8",em:"🌍",name:"Weltenherrscher",desc:"Gewinne auf 8 verschiedenen Karten"},
+ {id:"extrem",em:"🔴",name:"Extrem-Meister",desc:"Gewinne auf Extrem"},
+ {id:"kaiser",em:"👑",name:"Kaiser!",desc:"Erreiche die Kaiserzeit"},
+ {id:"fast",em:"⏱️",name:"Blitzsieg",desc:"Gewinne in unter 12 Minuten"},
+ {id:"army50",em:"⚔️",name:"Große Armee",desc:"Bilde in einer Partie 50 Einheiten aus"},
+ {id:"build20",em:"🏗️",name:"Baumeister",desc:"Baue in einer Partie 20 Gebäude"},
+ {id:"gold1000",em:"🪙",name:"Goldgräber",desc:"Sammle in einer Partie 1000 Gold"},
+ {id:"kills100",em:"🗡️",name:"Held der Würmer",desc:"Besiege insgesamt 100 Gegner"},
+ {id:"daily",em:"📅",name:"Tages-Held",desc:"Gewinne eine Tages-Karte"},
+ {id:"noVilLoss",em:"🧑‍🌾",name:"Alle heil!",desc:"Gewinne, ohne einen Dorfbewohner zu verlieren"},
+ {id:"catapult",em:"💥",name:"Mauernbrecher",desc:"Zerstöre 5 Gebäude mit Katapulten (gesamt)"}];
+const COLORS=["#7b3fd4","#2e7fd4","#1fa37a","#e08a1e","#d43f8a","#3fb8c9"];
+const SIZE=46;
+/* ---------- Meta (Einstellungen/Fortschritt) ---------- */
+function loadMeta(){try{return JSON.parse(localStorage.getItem("wurmImperiumMeta")||"null")}catch(e){return null}}
+let M=loadMeta()||{};
+M=Object.assign({name:"Wurmhausen",color:COLORS[0],sound:true,diff:0,map:0,coins:50,stars:{},shop:{},ach:{},
+ wins:0,kills:0,catKills:0,mapsWon:[]},M);
+function saveMeta(){try{localStorage.setItem("wurmImperiumMeta",JSON.stringify(M))}catch(e){}}
+function shopOn(id){return !!M.shop[id]}
+/* ---------- Ton ---------- */
+let AC=null,lastSnd={};
+function snd(kind){
+ if(!M.sound)return;
+ const now=performance.now();
+ if(lastSnd[kind]&&now-lastSnd[kind]<90)return; lastSnd[kind]=now;
+ try{
+  if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();
+  if(AC.state==="suspended")AC.resume();
+  const seq={select:[660],cmd:[520,760],coin:[990,1320],hit:[180],chop:[140],build:[330,440,550],
+   alarm:[880,880,880],age:[523,659,784,1046],win:[523,659,784,1046,1318],lose:[392,330,262,196],
+   boom:[90,60],error:[220,180]}[kind]||[440];
+  seq.forEach((f,i)=>{
+   const o=AC.createOscillator(),g=AC.createGain();
+   o.type=(kind==="hit"||kind==="boom"||kind==="chop")?"triangle":"sine";
+   o.frequency.value=f;
+   const t=AC.currentTime+i*0.11;
+   g.gain.setValueAtTime(kind==="hit"?0.05:0.11,t);
+   g.gain.exponentialRampToValueAtTime(0.001,t+0.16);
+   o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+0.18);
+  });
+ }catch(e){}
+}
+/* ---------- Zufall mit Seed ---------- */
+function mulberry(seed){let a=seed>>>0;return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+/* ---------- Spielzustand ---------- */
+let G=null,uid=1;
+const cv=$("cv"),ctx=cv.getContext("2d");
+let VW=0,VH=0,DPR=1;
+function resize(){
+ DPR=Math.min(2,window.devicePixelRatio||1);
+ VW=window.innerWidth;VH=window.innerHeight;
+ cv.width=Math.round(VW*DPR);cv.height=Math.round(VH*DPR);
+}
+window.addEventListener("resize",resize);resize();
+function newSide(isAI){
+ return {res:{food:200,wood:200,gold:100,stone:100},age:0,up:{atk:0,arm:0,spd:0,gath:0},isAI:!!isAI,ageT:0};
+}
+function tileAt(x,y){
+ if(!G)return null;
+ const ix=Math.floor(x),iy=Math.floor(y);
+ if(ix<0||iy<0||ix>=SIZE||iy>=SIZE)return null;
+ return G.tiles[iy*SIZE+ix];
+}
+function isWater(x,y){const t=tileAt(x,y);return !t||t.water}
+function buildingAt(x,y,pad){
+ pad=pad||0;
+ for(const b of G.buildings){
+  const s=BDEF[b.type].size/2+pad;
+  if(Math.abs(x-b.x)<s&&Math.abs(y-b.y)<s)return b;
+ }
+ return null;
+}
+function freeSpot(cx,cy,r){
+ for(let k=0;k<60;k++){
+  const a=Math.random()*Math.PI*2,d=0.6+Math.random()*r;
+  const x=cx+Math.cos(a)*d,y=cy+Math.sin(a)*d;
+  if(x>1&&y>1&&x<SIZE-1&&y<SIZE-1&&!isWater(x,y)&&!buildingAt(x,y,0.25))return{x,y};
+ }
+ return{x:cx+2,y:cy};
+}
+function popCap(side){
+ let cap=0;
+ for(const b of G.buildings)if(b.side===side&&b.built)cap+=BDEF[b.type].pop||(b.type==="tc"?5:0);
+ return Math.min(60,cap);
+}
+function popUsed(side){
+ let n=0;
+ for(const u of G.units)if(u.side===side)n++;
+ for(const b of G.buildings)if(b.side===side)for(const q of b.queue)if(q.kind==="unit")n++;
+ return n;
+}
+function costText(cost){
+ const p=Object.keys(cost||{}).map(k=>RES[k].em+" "+cost[k]);
+ return p.length?p.join("  "):"gratis";
+}
+function canAfford(side,cost){
+ for(const k in cost)if(G.sides[side].res[k]<cost[k])return false;
+ return true;
+}
+function pay(side,cost){for(const k in cost)G.sides[side].res[k]-=cost[k]}
+function refund(side,cost,f){for(const k in cost)G.sides[side].res[k]+=Math.round(cost[k]*(f||1))}
+function addBuilding(side,type,x,y,built){
+ const d=BDEF[type];
+ let hp=d.hp;
+ if(side===0&&shopOn("strongWall"))hp=Math.round(hp*1.4);
+ const b={id:uid++,side,type,x,y,hp,maxHp:hp,built:!!built,progress:built?1:0,
+  queue:[],cool:0,flash:0,lastHurt:-99,seed:Math.random()*10};
+ G.buildings.push(b);
+ const half=BDEF[type].size/2+0.3;
+ for(const n of G.nodes)
+  if(Math.abs(n.x-x)<half&&Math.abs(n.y-y)<half){n.amt=0;n.regrow=0}
+ return b;
+}
+function addUnit(side,type,x,y){
+ const d=UDEF[type];
+ let hp=d.hp;
+ if(side===1)hp=Math.round(hp*DIFFS[G.diff].aiStat);
+ const u={id:uid++,side,type,x,y,hp,maxHp:hp,state:"idle",tx:x,ty:y,node:null,farm:null,
+  buildT:null,atk:null,carry:null,carryAmt:0,gatherT:0,cool:0,face:side===0?0.7:-2.4,
+  wob:Math.random()*10,flash:0,scanT:Math.random()*0.4,defend:false,lastHurt:-99};
+ G.units.push(u);
+ return u;
+}
+function unitById(id){return G.units.find(u=>u.id===id)}
+function buildingById(id){return G.buildings.find(b=>b.id===id)}
+function nodeById(id){return G.nodes.find(n=>n.id===id)}
+function tcOf(side){return G.buildings.find(b=>b.side===side&&b.type==="tc")}
+function toast(msg,ms){
+ const t=$("toast");t.textContent=msg;t.classList.add("show");
+ clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove("show"),ms||3200);
+}
+function floatText(x,y,txt,color){
+ if(G.floats.length>14)G.floats.shift();
+ G.floats.push({x,y,txt,color:color||"#fff",t:0});
+}
+function burst(x,y,color,n,pow){
+ for(let i=0;i<(n||8);i++){
+  const a=Math.random()*Math.PI*2,s=(0.4+Math.random())*(pow||1.6);
+  G.particles.push({x,y,z:0.4,vx:Math.cos(a)*s,vy:Math.sin(a)*s,vz:1.5+Math.random()*2.2,
+   t:0,life:0.5+Math.random()*0.6,color,r:2+Math.random()*3});
+ }
+}
+/* ---------- Karte erzeugen ---------- */
+const PBASE={x:10,y:35},EBASE={x:35,y:10};
+function genMap(mapIdx,seed){
+ const th=MAPS[mapIdx],rnd=mulberry(seed);
+ const tiles=[];
+ for(let y=0;y<SIZE;y++)for(let x=0;x<SIZE;x++)
+  tiles.push({x,y,h:1,water:false,hash:rnd()});
+ const T=(x,y)=>tiles[y*SIZE+x];
+ // Hügel als sanfte Kuppen
+ for(let i=0;i<th.hills;i++){
+  const cx=4+rnd()*(SIZE-8),cy=4+rnd()*(SIZE-8),r=3+rnd()*5,amp=1+(rnd()<0.4?1:0);
+  for(let y=0;y<SIZE;y++)for(let x=0;x<SIZE;x++){
+   const d=Math.hypot(x-cx,y-cy);
+   if(d<r){const t=T(x,y);t.h=Math.max(t.h,1+Math.round(amp*(1-d/r)))}
+  }
+ }
+ // Seen / Lava
+ for(let i=0;i<th.lakes;i++){
+  const cx=6+rnd()*(SIZE-12),cy=6+rnd()*(SIZE-12),r=2.2+rnd()*2.6;
+  for(let y=0;y<SIZE;y++)for(let x=0;x<SIZE;x++){
+   if(Math.hypot(x-cx,y-cy)<r*(0.75+rnd()*0.4)){const t=T(x,y);t.water=true;t.h=0}
+  }
+ }
+ // Uferrand + Basen + Landweg zwischen den Basen immer begehbar
+ for(let y=0;y<SIZE;y++)for(let x=0;x<SIZE;x++){
+  const t=T(x,y);
+  if(x===0||y===0||x===SIZE-1||y===SIZE-1){t.water=true;t.h=0;continue}
+  const dP=Math.hypot(x-PBASE.x,y-PBASE.y),dE=Math.hypot(x-EBASE.x,y-EBASE.y);
+  // Abstand zur Diagonale PBASE->EBASE
+  const vx=EBASE.x-PBASE.x,vy=EBASE.y-PBASE.y;
+  const tt=clamp(((x-PBASE.x)*vx+(y-PBASE.y)*vy)/(vx*vx+vy*vy),0,1);
+  const dLine=Math.hypot(x-(PBASE.x+vx*tt),y-(PBASE.y+vy*tt));
+  if(dP<7||dE<7||dLine<2.6){t.water=false;t.h=dP<4.5||dE<4.5?1:Math.min(t.h,2)}
+ }
+ return {tiles,theme:th,rnd};
+}
+function placeNodes(mapIdx,rnd){
+ const th=MAPS[mapIdx],nodes=[];
+ const occupied=(x,y)=>nodes.some(n=>Math.hypot(n.x-x,n.y-y)<1.15)||
+  Math.hypot(x-PBASE.x,y-PBASE.y)<3.4||Math.hypot(x-EBASE.x,y-EBASE.y)<3.4;
+ function put(type,x,y){
+  x=clamp(x,1.6,SIZE-1.6);y=clamp(y,1.6,SIZE-1.6);
+  if(isWater(x,y)||occupied(x,y))return false;
+  const amt={tree:140,berry:170,gold:450,stone:340}[type];
+  nodes.push({id:uid++,type,x,y,amt,max:amt,regrow:0,seed:rnd()*10});
+  return true;
+ }
+ // Garantierte Rohstoffe nahe beiden Basen (fair)
+ for(const base of [PBASE,EBASE]){
+  const dir=base===PBASE?1:-1;
+  let placed=0,tries=0;
+  while(placed<11&&tries++<300){
+   const a=rnd()*Math.PI*2,d=4.6+rnd()*3.4;
+   if(put("tree",base.x+Math.cos(a)*d,base.y+Math.sin(a)*d))placed++;
+  }
+  placed=0;tries=0;
+  while(placed<6&&tries++<300){
+   const a=rnd()*Math.PI*2,d=4.2+rnd()*3;
+   if(put("berry",base.x+Math.cos(a)*d,base.y+Math.sin(a)*d))placed++;
+  }
+  placed=0;tries=0;
+  while(placed<4&&tries++<300){
+   if(put("gold",base.x+dir*(6+rnd()*2.5)+(rnd()-0.5)*4,base.y-dir*(5+rnd()*2.5)+(rnd()-0.5)*4))placed++;
+  }
+  placed=0;tries=0;
+  while(placed<4&&tries++<300){
+   if(put("stone",base.x-dir*(5+rnd()*2.5)+(rnd()-0.5)*4,base.y+dir*(6+rnd()*2.5)+(rnd()-0.5)*4))placed++;
+  }
+ }
+ // Verstreute Rohstoffe + Waldgruppen
+ const scatter=(type,count)=>{
+  let placed=0,tries=0;
+  while(placed<count&&tries++<count*40){
+   if(put(type,2+rnd()*(SIZE-4),2+rnd()*(SIZE-4)))placed++;
+  }
+ };
+ for(let g=0;g<7;g++){
+  const cx=4+rnd()*(SIZE-8),cy=4+rnd()*(SIZE-8);
+  for(let i=0;i<9;i++)put("tree",cx+(rnd()-0.5)*5,cy+(rnd()-0.5)*5);
+ }
+ scatter("tree",th.trees);scatter("berry",th.berry);
+ scatter("gold",th.gold);scatter("stone",th.stone);
+ return nodes;
+}
+function startGame(mapIdx,diff,seed,opts){
+ opts=opts||{};
+ uid=1;
+ const gm=genMap(mapIdx,seed);
+ G={map:mapIdx,diff,seed,daily:!!opts.daily,tiles:gm.tiles,theme:gm.theme,
+  units:[],buildings:[],nodes:[],projectiles:[],particles:[],floats:[],pings:[],
+  sides:[newSide(false),newSide(true)],time:0,playing:true,paused:false,over:false,
+  selUnits:[],selBuilding:null,placement:null,ghost:null,frameMode:false,
+  camX:0,camY:0,zoom:1,speed:1,saveT:0,miniT:0,hudT:0,
+  stats:{gathered:{food:0,wood:0,gold:0,stone:0},built:0,trained:0,kills:0,lost:0,vilLost:0},
+  ai:{timer:2,waveT:DIFFS[diff].wave,wave:0,buildIdx:0,trickleT:0,attacking:false,buildT:10}};
+ G.nodes=placeNodes(mapIdx,gm.rnd);
+ const d=DIFFS[diff];
+ G.sides[1].res={food:Math.round(200*d.aiStart),wood:Math.round(200*d.aiStart),
+  gold:Math.round(100*d.aiStart),stone:Math.round(100*d.aiStart)};
+ if(shopOn("startPack")){G.sides[0].res.food+=150;G.sides[0].res.wood+=150}
+ if(shopOn("goldPack")){G.sides[0].res.gold+=150;G.sides[0].res.stone+=100}
+ addBuilding(0,"tc",PBASE.x,PBASE.y,true);
+ addBuilding(1,"tc",EBASE.x,EBASE.y,true);
+ for(let i=0;i<3;i++){
+  const p=freeSpot(PBASE.x,PBASE.y+2.6,1.6);addUnit(0,"villager",p.x,p.y);
+  const q=freeSpot(EBASE.x,EBASE.y-2.6,1.6);addUnit(1,"villager",q.x,q.y);
+ }
+ // Kamera aufs eigene Dorfzentrum
+ const c=iso(PBASE.x,PBASE.y,1);G.camX=c.x;G.camY=c.y+58;
+ G.zoom=VW<600?0.92:1.05;
+ showGameUI();
+ renderPanel();updateHUD(true);drawMini();
+ toast("🏰 "+M.name+" gegründet! Dorfbewohner antippen und sammeln lassen.",4200);
+ snd("age");requestWake();
+ saveGame();
+}
+/* ---------- Einheiten-Logik ---------- */
+function unitSpeed(u){
+ let s=UDEF[u.type].speed*(1+0.1*G.sides[u.side].up.spd);
+ if(u.side===0&&shopOn("fastLegs"))s*=1.12;
+ if(u.side===1)s*=0.92+0.08*G.diff;
+ return s;
+}
+function unitDmg(u){
+ let d=UDEF[u.type].dmg*(1+0.2*G.sides[u.side].up.atk)*(1+0.12*G.sides[u.side].age);
+ if(u.side===0&&shopOn("strongSol")&&u.type!=="villager")d*=1.15;
+ if(u.side===1)d*=DIFFS[G.diff].aiStat;
+ return d;
+}
+function passable(x,y,self){
+ if(x<0.6||y<0.6||x>SIZE-0.6||y>SIZE-0.6)return false;
+ if(isWater(x,y))return false;
+ const b=buildingAt(x,y,-0.12);
+ if(b&&!(self&&self.buildT===b.id))return false;
+ return true;
+}
+function losClear(u,x1,y1,x2,y2){
+ const d=Math.hypot(x2-x1,y2-y1),steps=Math.max(1,Math.ceil(d/0.4));
+ for(let i=1;i<steps;i++){
+  const t=i/steps;
+  if(!passable(x1+(x2-x1)*t,y1+(y2-y1)*t,u))return false;
+ }
+ return true;
+}
+function findPath(u,tx,ty){
+ // A* auf dem Kachel-Raster (46x46), Gebäude/Wasser blockieren
+ const blocked=(ix,iy)=>{
+  if(ix<1||iy<1||ix>=SIZE-1||iy>=SIZE-1)return true;
+  const t=G.tiles[iy*SIZE+ix];
+  if(t.water)return true;
+  const b=buildingAt(ix+0.5,iy+0.5,-0.05);
+  return !!b&&!(u.buildT&&b.id===u.buildT);
+ };
+ let gx=clamp(Math.floor(tx),1,SIZE-2),gy=clamp(Math.floor(ty),1,SIZE-2);
+ if(blocked(gx,gy)){
+  let found=false;
+  for(let r=1;r<6&&!found;r++)
+   for(let ix=gx-r;ix<=gx+r&&!found;ix++)
+    for(let iy=gy-r;iy<=gy+r;iy++)
+     if(!blocked(ix,iy)){gx=ix;gy=iy;found=true;break}
+  if(!found)return null;
+ }
+ const sx=clamp(Math.floor(u.x),1,SIZE-2),sy=clamp(Math.floor(u.y),1,SIZE-2);
+ const key=(x,y)=>y*SIZE+x;
+ const open=[{x:sx,y:sy,g:0,f:0,p:null}];
+ const seen=new Map([[key(sx,sy),open[0]]]);
+ const dirs=[[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,1.41],[1,-1,1.41],[-1,1,1.41],[-1,-1,1.41]];
+ let goal=null,guard=0;
+ while(open.length&&guard++<2600){
+  let bi=0;
+  for(let i=1;i<open.length;i++)if(open[i].f<open[bi].f)bi=i;
+  const cur=open.splice(bi,1)[0];
+  if(cur.x===gx&&cur.y===gy){goal=cur;break}
+  for(const[dx,dy,c]of dirs){
+   const nx=cur.x+dx,ny=cur.y+dy;
+   if(blocked(nx,ny))continue;
+   if(dx&&dy&&(blocked(cur.x+dx,cur.y)||blocked(cur.x,cur.y+dy)))continue;
+   const g=cur.g+c,k=key(nx,ny),ex=seen.get(k);
+   if(ex&&ex.g<=g)continue;
+   const node={x:nx,y:ny,g,f:g+Math.hypot(gx-nx,gy-ny),p:cur};
+   seen.set(k,node);open.push(node);
+  }
+ }
+ if(!goal)return null;
+ const pts=[];
+ for(let n=goal;n;n=n.p)pts.push({x:n.x+0.5,y:n.y+0.5});
+ pts.reverse();
+ // Weg glätten: Sichtlinie-Abkürzungen
+ const smooth=[];
+ let from={x:u.x,y:u.y};
+ for(let i=1;i<pts.length;i++){
+  if(!losClear(u,from.x,from.y,pts[i].x,pts[i].y)){
+   smooth.push(pts[i-1]);from=pts[i-1];
+  }
+ }
+ smooth.push({x:tx,y:ty});
+ return smooth;
+}
+function stepDirect(u,tx,ty,dt,stopDist){
+ const dx=tx-u.x,dy=ty-u.y,d=Math.hypot(dx,dy);
+ if(d<=(stopDist||0.15))return true;
+ u.face=Math.atan2(dy,dx);
+ const step=Math.min(Math.max(0.01,d-(stopDist||0)),unitSpeed(u)*dt);
+ const baseA=Math.atan2(dy,dx);
+ for(const off of [0,0.45,-0.45,0.95,-0.95,1.5,-1.5]){
+  const nx=u.x+Math.cos(baseA+off)*step,ny=u.y+Math.sin(baseA+off)*step;
+  if(passable(nx,ny,u)){u.x=nx;u.y=ny;u.wob+=dt*7;return Math.hypot(tx-u.x,ty-u.y)<=(stopDist||0.15)}
+ }
+ return false;
+}
+function moveToward(u,tx,ty,dt,stopDist){
+ const d=Math.hypot(tx-u.x,ty-u.y);
+ if(d<=(stopDist||0.15)){u.path=null;return true}
+ // Nah am Ziel oder freie Sicht: direkt laufen
+ if(d<(stopDist||0)+1.3||losClear(u,u.x,u.y,tx,ty)){
+  u.path=null;
+  return stepDirect(u,tx,ty,dt,stopDist);
+ }
+ u.pathT=(u.pathT||0)-dt;
+ if(!u.path||!u.path.length||Math.hypot(u.pathTx-tx,u.pathTy-ty)>2.5){
+  if(u.pathT>0)return stepDirect(u,tx,ty,dt,stopDist);
+  u.path=findPath(u,tx,ty);u.pathTx=tx;u.pathTy=ty;u.pathT=0.6;
+  if(!u.path)return stepDirect(u,tx,ty,dt,stopDist);
+ }
+ const wp=u.path[0];
+ if(Math.hypot(wp.x-u.x,wp.y-u.y)<0.45){u.path.shift();return false}
+ stepDirect(u,wp.x,wp.y,dt,0.1);
+ return Math.hypot(tx-u.x,ty-u.y)<=(stopDist||0.15);
+}
+function dropoffFor(u){
+ let best=null,bd=1e9;
+ for(const b of G.buildings){
+  if(b.side!==u.side||!b.built)continue;
+  if(b.type!=="tc"&&b.type!=="lumber")continue;
+  const d=dist(u,b);if(d<bd){bd=d;best=b}
+ }
+ return best;
+}
+function orderGather(u,node){
+ u.state="gather";u.node=node.id;u.farm=null;u.atk=null;u.buildT=null;u.defend=false;
+}
+function orderFarm(u,farm){
+ u.state="gather";u.node=null;u.farm=farm.id;u.atk=null;u.buildT=null;u.defend=false;
+}
+function orderMove(u,x,y,attackMove){
+ u.state=attackMove?"attackMove":"move";u.tx=x;u.ty=y;
+ u.node=null;u.farm=null;u.atk=null;u.buildT=null;
+}
+function orderAttack(u,kind,id){
+ u.state="attack";u.atk={kind,id};u.node=null;u.farm=null;u.buildT=null;u.defend=false;
+}
+function orderBuild(u,b){
+ u.state="build";u.buildT=b.id;u.node=null;u.farm=null;u.atk=null;u.defend=false;
+}
+function nearestNode(u,type,maxD){
+ let best=null,bd=maxD||1e9;
+ for(const n of G.nodes){
+  if(n.type!==type||n.amt<=0)continue;
+  const d=dist(u,n);if(d<bd){bd=d;best=n}
+ }
+ return best;
+}
+const NODE_RES={tree:"wood",berry:"food",gold:"gold",stone:"stone"};
+function deposit(u){
+ if(!u.carry||u.carryAmt<=0)return;
+ let amt=u.carryAmt;
+ const drop=dropoffFor(u);
+ if(drop&&drop.type==="lumber")amt=Math.round(amt*1.2);
+ G.sides[u.side].res[u.carry]+=amt;
+ if(u.side===0){
+  G.stats.gathered[u.carry]+=amt;
+  floatText(u.x,u.y-0.6,"+"+amt+" "+RES[u.carry].em,"#ffe9a8");
+  if(u.carry==="gold"&&G.stats.gathered.gold>=1000)unlock("gold1000");
+ }
+ u.carry=null;u.carryAmt=0;
+}
+function updateVillager(u,dt){
+ if(u.fleeT>0){
+  u.fleeT-=dt;
+  const home=tcOf(u.side);
+  if(home)moveToward(u,home.x,home.y+2.4,dt,0.4);
+  return;
+ }
+ u.scanT-=dt;
+ if(u.scanT<=0){
+  u.scanT=0.4;
+  const foe=G.units.find(e=>e.side!==u.side&&e.type!=="villager"&&dist(u,e)<3.2);
+  if(foe){u.fleeT=2.6;return}
+ }
+ if(u.state==="gather"){
+  const cap=10;
+  if(u.carryAmt>=cap){u.state="return";return}
+  let target=null,res=null;
+  if(u.farm){
+   const f=buildingById(u.farm);
+   if(!f||!f.built){u.state="idle";return}
+   target=f;res="food";
+  }else{
+   let n=nodeById(u.node);
+   if(!n||n.amt<=0){
+    n=n?nearestNode(u,n.type,9):null;
+    if(!n){u.state=u.carryAmt>0?"return":"idle";return}
+    u.node=n.id;
+   }
+   target=n;res=NODE_RES[n.type];
+  }
+  const reach=u.farm?1.7:0.95;
+  if(dist(u,target)>reach){moveToward(u,target.x,target.y,dt,reach-0.1);u.gatherT=0;return}
+  u.face=Math.atan2(target.y-u.y,target.x-u.x);
+  let rate=2.3/(1+0.25*G.sides[u.side].up.gath);
+  if(u.side===0&&shopOn("fastVil"))rate*=0.8;
+  if(u.side===1)rate/=DIFFS[G.diff].aiEco;
+  u.gatherT+=dt;
+  if(u.gatherT>=rate){
+   u.gatherT=0;
+   let take=Math.min(2,cap-u.carryAmt);
+   if(!u.farm){
+    const n=nodeById(u.node);
+    take=Math.min(take,n.amt);n.amt-=take;
+    if(n.amt<=0)n.regrow=(n.type==="tree"?75:55);
+   }
+   u.carry=res;u.carryAmt+=take;u.wob+=2;
+   if(u.side===0&&dist(u,{x:PBASE.x,y:PBASE.y})<26)snd(res==="wood"?"chop":"coin");
+   if(u.carryAmt>=cap)u.state="return";
+  }
+  return;
+ }
+ if(u.state==="return"){
+  const drop=dropoffFor(u);
+  if(!drop){u.state="idle";return}
+  if(dist(u,drop)<=BDEF[drop.type].size/2+0.7){
+   deposit(u);
+   u.state=(u.node||u.farm)?"gather":"idle";
+  }else moveToward(u,drop.x,drop.y,dt,BDEF[drop.type].size/2+0.55);
+  return;
+ }
+ if(u.state==="build"){
+  const b=buildingById(u.buildT);
+  if(!b){u.state="idle";return}
+  if(b.built){u.state="idle";if(b.type==="farm"&&u.side===0)orderFarm(u,b);return}
+  const reach=BDEF[b.type].size/2+0.75;
+  if(dist(u,b)>reach){moveToward(u,b.x,b.y,dt,reach-0.1);return}
+  u.face=Math.atan2(b.y-u.y,b.x-u.x);u.wob+=dt*9;
+  b.progress+=dt/BDEF[b.type].build;
+  if(Math.random()<dt*2)burst(b.x+(Math.random()-0.5)*1.4,b.y+(Math.random()-0.5)*1.4,"#d8b878",2,0.7);
+  if(b.progress>=1)finishBuilding(b);
+  return;
+ }
+}
+function finishBuilding(b){
+ b.built=true;b.progress=1;b.hp=b.maxHp;
+ burst(b.x,b.y,"#ffd76e",16,2);
+ if(b.side===0){
+  G.stats.built++;snd("build");
+  toast(BDEF[b.type].em+" "+BDEF[b.type].name+" fertig!");
+  if(G.stats.built>=20)unlock("build20");
+  renderPanel();
+ }
+ for(const u of G.units)if(u.buildT===b.id&&u.state==="build"){
+  u.state="idle";
+  if(b.type==="farm"&&u.side===0)orderFarm(u,b);
+ }
+}
+function damage(target,kind,amount,attackerSide,attackerType){
+ if(!target||target.hp<=0)return;
+ let amt=amount;
+ if(kind==="unit")amt=Math.max(1,amount-0.9*G.sides[target.side].up.arm-0.5*G.sides[target.side].age);
+ if(kind==="building"&&attackerType==="catapult")amt=amount*2.6;
+ if(kind==="building"&&(attackerType==="sword"||attackerType==="rider"))amt=amount*0.75;
+ target.hp-=amt;target.flash=0.15;target.lastHurt=G.time;
+ if(target.side===0&&G.time-(damage._warn||0)>14&&(kind==="building"||target.type==="villager")){
+  damage._warn=G.time;
+  toast("🔔 Achtung: "+(kind==="building"?BDEF[target.type].name:"dein Dorfbewohner")+" wird angegriffen!");
+  G.pings.push({x:target.x,y:target.y,t:0});snd("alarm");
+ }
+ if(target.hp<=0)kill(target,kind,attackerSide,attackerType);
+}
+function kill(t,kind,attackerSide,attackerType){
+ burst(t.x,t.y,t.side===0?M.color:"#e04434",kind==="building"?34:14,kind==="building"?3:2);
+ if(kind==="building")snd("boom");
+ if(attackerType==="catapult"&&attackerSide===0&&kind==="building"){
+  M.catKills++;saveMeta();if(M.catKills>=5)unlock("catapult");
+ }
+ if(kind==="unit"){
+  if(t.side===1&&attackerSide===0){
+   G.stats.kills++;M.kills++;saveMeta();
+   if(M.kills>=100)unlock("kills100");
+  }
+  if(t.side===0){G.stats.lost++;if(t.type==="villager")G.stats.vilLost++}
+  G.units=G.units.filter(u=>u!==t);
+  G.selUnits=G.selUnits.filter(id=>id!==t.id);
+ }else{
+  const wasTC=t.type==="tc";
+  G.buildings=G.buildings.filter(b=>b!==t);
+  if(G.selBuilding===t.id){G.selBuilding=null;renderPanel()}
+  if(wasTC)endGame(t.side===1);
+ }
+}
+function shoot(u,target,kind){
+ G.projectiles.push({x:u.x,y:u.y,z:1,tgt:target,kind,side:u.side,
+  dmg:u.isBuilding?u.dmg:unitDmg(u),type:u.type,speed:u.type==="catapult"?6.5:11,arc:u.type==="catapult"?2.2:0.7,t:0});
+}
+function updateCombat(u,dt){
+ u.cool-=dt;
+ // Ziel suchen
+ if(u.type!=="villager"&&(u.state==="idle"||u.state==="attackMove"||u.defend)){
+  u.scanT-=dt;
+  if(u.scanT<=0){
+   u.scanT=0.35;
+   const aggro=u.state==="attackMove"?7.5:(u.defend?8:5.5);
+   let best=null,bk=null,bd=aggro;
+   for(const e of G.units){
+    if(e.side===u.side)continue;
+    const d=dist(u,e);if(d<bd){bd=d;best=e;bk="unit"}
+   }
+   if(!best&&u.state==="attackMove"){
+    for(const b of G.buildings){
+     if(b.side===u.side||!b.built)continue;
+     const d=dist(u,b)-BDEF[b.type].size/2;
+     if(d<bd){bd=d;best=b;bk="building"}
+    }
+   }
+   if(best){const back=u.state==="attackMove"?{x:u.tx,y:u.ty}:null;
+    orderAttack(u,bk,best.id);u.resume=back;u.defend=false}
+  }
+ }
+ if(u.state==="attack"&&u.atk){
+  const t=u.atk.kind==="unit"?unitById(u.atk.id):buildingById(u.atk.id);
+  if(!t||t.hp<=0){
+   u.atk=null;
+   if(u.resume){u.state="attackMove";u.tx=u.resume.x;u.ty=u.resume.y;u.resume=null}
+   else u.state="idle";
+   return;
+  }
+  const d=dist(u,t)-(u.atk.kind==="building"?BDEF[t.type].size/2:0);
+  const range=UDEF[u.type].range;
+  if(d>range){const half=u.atk.kind==="building"?BDEF[t.type].size/2:0;moveToward(u,t.x,t.y,dt,Math.max(0.2,range+half-0.15));return}
+  u.face=Math.atan2(t.y-u.y,t.x-u.x);
+  if(u.cool<=0){
+   u.cool=UDEF[u.type].rate;u.wob+=3;
+   if(range>1.6){shoot(u,t,u.atk.kind)}
+   else{
+    damage(t,u.atk.kind,unitDmg(u),u.side,u.type);
+    burst(t.x,t.y,"#ffffff",3,0.9);
+    const ptc0=tcOf(0);if(u.side===0||(ptc0&&dist(u,ptc0)<24))snd("hit");
+   }
+  }
+  return;
+ }
+ if(u.state==="move"||u.state==="attackMove"){
+  if(moveToward(u,u.tx,u.ty,dt,0.25)){
+   if(u.state==="attackMove"){
+    // Am Ziel: Dorfzentrum des Gegners angreifen, falls nah
+    const tc=tcOf(1-u.side);
+    if(tc&&dist(u,tc)<9&&u.type!=="villager"){orderAttack(u,"building",tc.id);return}
+   }
+   u.state="idle";
+  }
+ }
+}
+function updateQueues(dt){
+ for(const b of [...G.buildings]){
+  if(!b.built||!b.queue.length)continue;
+  const q=b.queue[0];
+  q.t+=dt;
+  if(q.t<q.total)continue;
+  b.queue.shift();
+  if(q.kind==="unit"){
+   const p=freeSpot(b.x,b.y+BDEF[b.type].size/2+0.6,1.8);
+   const u=addUnit(b.side,q.id,p.x,p.y);
+   if(b.side===0){
+    G.stats.trained++;snd("coin");
+    floatText(p.x,p.y-0.7,UDEF[q.id].em+" bereit!","#b8ffb0");
+    if(G.stats.trained>=50)unlock("army50");
+    renderPanel();
+   }
+   if(u.type==="villager"){
+    const n=nearestNode(u,"berry",12)||nearestNode(u,"tree",12);
+    if(n&&(b.side===1))orderGather(u,n);
+   }
+  }else if(q.kind==="age"){
+   G.sides[b.side].age=q.id;
+   burst(b.x,b.y,"#ffd76e",40,3.4);
+   if(b.side===0){
+    snd("age");toast(AGES[q.id].em+" Willkommen in der "+AGES[q.id].name+"! Neue Gebäude & Würmer frei.",4500);
+    if(q.id===3)unlock("kaiser");
+    renderPanel();
+   }else toast("⚠️ Das rote Imperium ist jetzt in der "+AGES[q.id].name+"!");
+  }else if(q.kind==="upgrade"){
+   G.sides[b.side].up[q.id]++;
+   if(b.side===0){snd("build");toast("🔨 Verbesserung fertig: Stufe "+G.sides[0].up[q.id]);renderPanel()}
+  }
+ }
+}
+function updateBuildings(dt){
+ for(const b of G.buildings){
+  b.flash=Math.max(0,b.flash-dt);
+  if(!b.built)continue;
+  if(b.type==="tower"||b.type==="tc"){
+   b.cool-=dt;
+   if(b.cool<=0){
+    const range=b.type==="tower"?7.5:6.5;
+    let best=null,bd=range;
+    for(const e of G.units){
+     if(e.side===b.side)continue;
+     const d=dist(b,e);if(d<bd){bd=d;best=e}
+    }
+    if(best){
+     b.cool=b.type==="tower"?1.4:1.8;
+     shoot({x:b.x,y:b.y,side:b.side,type:"bow",isBuilding:true,
+      dmg:(b.type==="tower"?13:9)*(1+0.15*G.sides[b.side].age)},best,"unit");
+    }else b.cool=0.3;
+   }
+  }
+  if(b.type==="temple"){
+   for(const u of G.units)
+    if(u.side===b.side&&dist(u,b)<6&&u.hp<u.maxHp)u.hp=Math.min(u.maxHp,u.hp+2.2*dt);
+  }
+ }
+}
+function updateProjectiles(dt){
+ for(const p of [...G.projectiles]){
+  const t=p.tgt;
+  if(!t||t.hp<=0){G.projectiles=G.projectiles.filter(q=>q!==p);continue}
+  const dx=t.x-p.x,dy=t.y-p.y,d=Math.hypot(dx,dy);
+  p.t+=dt;
+  if(d<0.35){
+   G.projectiles=G.projectiles.filter(q=>q!==p);
+   if(p.type==="catapult"){
+    snd("boom");burst(t.x,t.y,"#ff9d3c",18,2.6);
+    for(const e of [...G.units])
+     if(e.side!==p.side&&dist(e,t)<1.5)damage(e,"unit",p.dmg*0.7,p.side,p.type);
+    damage(t,p.kind,p.dmg,p.side,p.type);
+   }else{
+    damage(t,p.kind,p.dmg,p.side,p.type);
+    burst(t.x,t.y,"#ffffff",2,0.7);
+   }
+   continue;
+  }
+  const step=Math.min(d,p.speed*dt);
+  p.x+=dx/d*step;p.y+=dy/d*step;
+  p.z=0.6+Math.sin(Math.min(1,p.t*1.6)*Math.PI)*p.arc;
+ }
+}
+/* ---------- Computer-Imperium ---------- */
+const AI_BUILD=["house","barracks","house","farm","archery","house","tower","stable","smith","farm","house","market","workshop","house","temple","tower","house","farm"];
+function aiPlace(type){
+ const tc=tcOf(1);if(!tc)return null;
+ const size=BDEF[type].size;
+ for(let r=4;r<13;r+=1.2){
+  for(let k=0;k<16;k++){
+   const a=(k/16)*Math.PI*2+r;
+   const x=Math.round(tc.x+Math.cos(a)*r)+0.5,y=Math.round(tc.y+Math.sin(a)*r)+0.5;
+   if(canPlace(1,type,x,y))return{x,y};
+  }
+ }
+ return null;
+}
+function canPlace(side,type,x,y){
+ const s=BDEF[type].size/2;
+ if(x-s<1||y-s<1||x+s>SIZE-1||y+s>SIZE-1)return false;
+ for(let ix=Math.floor(x-s);ix<Math.ceil(x+s);ix++)
+  for(let iy=Math.floor(y-s);iy<Math.ceil(y+s);iy++){
+   const t=tileAt(ix+0.5,iy+0.5);
+   if(!t||t.water)return false;
+  }
+ for(const b of G.buildings){
+  const bs=BDEF[b.type].size/2;
+  if(Math.abs(x-b.x)<s+bs+0.4&&Math.abs(y-b.y)<s+bs+0.4)return false;
+ }
+ return true;
+}
+function trainUnit(building,type){
+ const d=UDEF[type],side=building.side;
+ if(G.sides[side].age<d.age)return false;
+ if(popUsed(side)>=popCap(side))return false;
+ if(!canAfford(side,d.cost))return false;
+ if(building.queue.length>=5)return false;
+ pay(side,d.cost);
+ let t=d.train;
+ if(side===1)t*=DIFFS[G.diff].aiTrain;
+ building.queue.push({kind:"unit",id:type,t:0,total:t});
+ return true;
+}
+function updateAI(dt){
+ const ai=G.ai,d=DIFFS[G.diff],S=G.sides[1],tc=tcOf(1);
+ if(!tc)return;
+ ai.trickleT+=dt;
+ if(ai.trickleT>=10){
+  ai.trickleT=0;
+  S.res.food+=d.trickle;S.res.wood+=d.trickle;
+  S.res.gold+=Math.round(d.trickle/2);S.res.stone+=Math.round(d.trickle/2);
+ }
+ ai.timer-=dt;
+ // Angriffs-Wellen
+ ai.waveT-=dt;
+ const soldiers=G.units.filter(u=>u.side===1&&u.type!=="villager");
+ if(ai.waveT<=0){
+  const need=Math.min(3+ai.wave*2,d.waveSize+ai.wave*2);
+  if(soldiers.length>=Math.min(need,4)||ai.waveT<-75){
+   const ptc=tcOf(0);
+   if(ptc&&soldiers.length){
+    for(const u of soldiers)orderMove(u,ptc.x,ptc.y,true);
+    ai.attacking=true;ai.wave++;
+    ai.waveT=Math.max(95,d.wave*Math.pow(0.86,ai.wave));
+    toast("🔔 Angriffs-Welle "+ai.wave+"! "+soldiers.length+" rote Soldaten kommen!",4500);
+    G.pings.push({x:EBASE.x,y:EBASE.y,t:0});snd("alarm");
+   }else ai.waveT=20;
+  }else ai.waveT=18;
+ }
+ if(ai.timer>0)return;
+ ai.timer=1.1;
+ const villagers=G.units.filter(u=>u.side===1&&u.type==="villager");
+ // Dorfbewohner arbeiten lassen
+ const jobs=["food","wood","food","wood","gold","food","wood","stone","gold","food","wood","stone"];
+ villagers.forEach((u,i)=>{
+  if(u.state!=="idle")return;
+  const farm=G.buildings.find(b=>b.side===1&&b.type==="farm"&&b.built);
+  const res=jobs[i%jobs.length];
+  if(res==="food"&&farm&&i%3===0){orderFarm(u,farm);return}
+  const nodeType={food:"berry",wood:"tree",gold:"gold",stone:"stone"}[res];
+  const n=nearestNode(u,nodeType,30)||nearestNode(u,"tree",30);
+  if(n)orderGather(u,n);
+ });
+ // Neue Dorfbewohner
+ const vilQueued=tc.queue.filter(q=>q.kind==="unit").length;
+ if(villagers.length+vilQueued<10+G.diff*2&&popUsed(1)<popCap(1)-1)trainUnit(tc,"villager");
+ // Bauen
+ const popFull=popUsed(1)>=popCap(1)-2;
+ let want=null;
+ if(popFull)want="house";
+ else if(ai.buildIdx<AI_BUILD.length)want=AI_BUILD[ai.buildIdx];
+ ai.buildT-=1.1;
+ const underConstruction=G.buildings.filter(b=>b.side===1&&!b.built).length;
+ const houseBuilding=G.buildings.some(b=>b.side===1&&b.type==="house"&&!b.built);
+ if(want&&(ai.buildT<=0||(want==="house"&&!houseBuilding))&&underConstruction<2&&S.age>=BDEF[want].age&&canAfford(1,BDEF[want].cost)){
+  const pos=aiPlace(want);
+  if(pos){
+   pay(1,BDEF[want].cost);
+   const b=addBuilding(1,want,pos.x,pos.y,false);
+   const builder=villagers.find(u=>u.state==="gather"||u.state==="idle");
+   if(builder)orderBuild(builder,b);
+   b.autoBuild=true;
+   ai.buildT=[20,16,12,10][G.diff];
+   if(!popFull)ai.buildIdx++;
+  }
+ }
+ // KI-Baustellen schreiten auch ohne Bauarbeiter langsam voran (keine Sackgasse)
+ for(const b of G.buildings)
+  if(b.side===1&&!b.built&&b.autoBuild){
+   b.progress+=1.1/(BDEF[b.type].build*2.2);
+   if(b.progress>=1)finishBuilding(b);
+  }
+ // Zeitalter
+ const nextAge=S.age+1;
+ if(nextAge<=3&&!tc.queue.some(q=>q.kind==="age")){
+  const c=AGES[nextAge].cost;
+  if(S.res.food>c.food+150&&(c.gold?S.res.gold>c.gold+60:true)){
+   pay(1,c);
+   tc.queue.push({kind:"age",id:nextAge,t:0,total:35});
+  }
+ }
+ // Soldaten ausbilden (Reserve für Zeitalter lassen, außer Extrem)
+ const reserve=G.diff>=3?0:120;
+ let solQueued=G.buildings.filter(b=>b.side===1&&b.type!=="tc").reduce((n,b)=>n+b.queue.filter(q=>q.kind==="unit").length,0);
+ const solTarget=Math.round(3+ai.wave*3+G.diff*1.5);
+ for(const b of G.buildings){
+  if(soldiers.length+solQueued>=solTarget)break;
+  if(b.side!==1||!b.built||b.queue.length>=2)continue;
+  const type={barracks:"sword",archery:"bow",stable:"rider",workshop:"catapult"}[b.type];
+  if(!type)continue;
+  if(S.res.food<reserve&&type!=="bow")continue;
+  if(trainUnit(b,type))solQueued++;
+ }
+ // Verbesserungen in der Schmiede
+ const smith=G.buildings.find(b=>b.side===1&&b.type==="smith"&&b.built);
+ if(smith&&!smith.queue.length&&Math.random()<0.3){
+  const up=UPGRADES[Math.floor(Math.random()*UPGRADES.length)];
+  if(S.up[up.id]<3&&canAfford(1,up.cost)){
+   pay(1,up.cost);
+   smith.queue.push({kind:"upgrade",id:up.id,t:0,total:25});
+  }
+ }
+ // Verteidigung: Soldaten zurück, wenn eigenes Dorf angegriffen wird
+ const underAttack=G.buildings.some(b=>b.side===1&&G.time-b.lastHurt<6);
+ if(underAttack&&!ai.attacking){
+  for(const u of soldiers)
+   if(u.state==="idle")orderMove(u,tc.x+(Math.random()-0.5)*5,tc.y+(Math.random()-0.5)*5,true);
+ }
+ if(ai.attacking&&!soldiers.some(u=>u.state==="attack"||u.state==="attackMove"))ai.attacking=false;
+}
+/* ---------- Haupt-Update ---------- */
+function update(dt){
+ if(!G||!G.playing||G.paused||G.over)return;
+ G.time+=dt;
+ updateAI(dt);
+ for(const u of [...G.units]){
+  if(G.over)break;
+  u.flash=Math.max(0,u.flash-dt);
+  if(u.type==="villager"&&(u.state==="gather"||u.state==="return"||u.state==="build"))
+   updateVillager(u,dt);
+  else updateCombat(u,dt);
+ }
+ // Einheiten auseinander schieben
+ const us=G.units;
+ for(let i=0;i<us.length;i++)for(let j=i+1;j<us.length;j++){
+  const a=us[i],b=us[j],dx=b.x-a.x,dy=b.y-a.y,d2=dx*dx+dy*dy;
+  if(d2>0.0001&&d2<0.36){
+   const d=Math.sqrt(d2),push=(0.6-d)*0.32;
+   const nx=a.x-dx/d*push,ny=a.y-dy/d*push;
+   if(passable(nx,ny,a)){a.x=nx;a.y=ny}
+   const mx=b.x+dx/d*push,my=b.y+dy/d*push;
+   if(passable(mx,my,b)){b.x=mx;b.y=my}
+  }
+ }
+ updateQueues(dt);
+ updateBuildings(dt);
+ updateProjectiles(dt);
+ // Rohstoffe wachsen nach
+ for(const n of G.nodes){
+  if(n.amt<=0&&n.regrow>0){
+   n.regrow-=dt;
+   if(n.regrow<=0&&!buildingAt(n.x,n.y,0.3))n.amt=Math.round(n.max*0.7);
+  }
+ }
+ for(const p of G.particles){p.t+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;p.vz-=7*dt;if(p.z<0)p.z=0}
+ G.particles=G.particles.filter(p=>p.t<p.life);
+ for(const f of G.floats)f.t+=dt;
+ G.floats=G.floats.filter(f=>f.t<1.6);
+ for(const p of G.pings)p.t+=dt;
+ G.pings=G.pings.filter(p=>p.t<3);
+ G.hudT-=dt;
+ if(G.hudT<=0){G.hudT=0.25;updateHUD();refreshPanelDynamic()}
+ G.miniT-=dt;
+ if(G.miniT<=0){G.miniT=0.3;drawMini()}
+ G.saveT+=dt;
+ if(G.saveT>6){G.saveT=0;saveGame()}
+}
+function unlock(id){
+ if(M.ach[id])return;
+ M.ach[id]=true;M.coins+=20;saveMeta();
+ const a=ACHS.find(x=>x.id===id);
+ if(a)toast("🏅 Erfolg: "+a.em+" "+a.name+"  (+20 🪙)",4200);
+ snd("coin");
+}
+function fmtTime(s){
+ const m=Math.floor(s/60),ss=Math.floor(s%60);
+ return m+":"+(ss<10?"0":"")+ss;
+}
+function endGame(won){
+ if(G.over)return;
+ G.over=true;G.playing=false;
+ try{localStorage.removeItem("wurmImperiumSave")}catch(e){}
+ let stars=0,reward=0;
+ if(won){
+  stars=1+(G.time<900?1:0)+(G.stats.vilLost===0?1:0);
+  reward=30+G.diff*20+stars*10;
+  M.coins+=reward;M.wins++;
+  if(!M.mapsWon.includes(G.map))M.mapsWon.push(G.map);
+  const key=G.map+"_"+G.diff;
+  if(!M.stars[key]||M.stars[key]<stars)M.stars[key]=stars;
+  unlock("firstWin");
+  if(M.mapsWon.length>=3)unlock("maps3");
+  if(M.mapsWon.length>=8)unlock("maps8");
+  if(G.diff===3)unlock("extrem");
+  if(G.time<720)unlock("fast");
+  if(G.daily)unlock("daily");
+  if(G.stats.vilLost===0)unlock("noVilLoss");
+  snd("win");
+  const tc=tcOf(0);
+  for(let i=0;i<7;i++)
+   setTimeout(()=>{if(G)burst(tc.x+(Math.random()-0.5)*8,tc.y+(Math.random()-0.5)*8,
+    ["#ffd76e","#ff6b9d","#6be0ff","#9dff6b"][i%4],36,4)},i*320);
+ }else snd("lose");
+ saveMeta();
+ $("endTitle").textContent=won?"🏆 Sieg für "+M.name+"!":"💔 Dein Dorfzentrum ist gefallen";
+ $("endSub").textContent=won
+  ?"Das rote Imperium ist besiegt. Du bekommst "+reward+" 🪙 Münzen!"
+  :"Nicht aufgeben! Sammle schneller, baue früher eine Kaserne und mehr Türme.";
+ $("endStars").textContent=won?("⭐".repeat(stars)+"☆".repeat(3-stars)):"";
+ const st=G.stats;
+ $("endStats").innerHTML=
+  "<div>⏱️ Spielzeit<b>"+fmtTime(G.time)+"</b></div>"+
+  "<div>"+AGES[G.sides[0].age].em+" Zeitalter<b>"+AGES[G.sides[0].age].name+"</b></div>"+
+  "<div>🍎🪵🪙🪨 Gesammelt<b>"+(st.gathered.food+st.gathered.wood+st.gathered.gold+st.gathered.stone)+"</b></div>"+
+  "<div>🏗️ Gebäude gebaut<b>"+st.built+"</b></div>"+
+  "<div>🧑‍🌾 Einheiten ausgebildet<b>"+st.trained+"</b></div>"+
+  "<div>🗡️ Gegner besiegt<b>"+st.kills+"</b></div>";
+ $("btnNext").style.display=(won&&G.map<MAPS.length-1)?"":"none";
+ setTimeout(()=>$("endOv").classList.remove("hidden"),won?1400:700);
+}
+/* ---------- Speichern / Fortsetzen ---------- */
+function saveGame(){
+ if(!G||G.over)return;
+ try{
+  const data={map:G.map,diff:G.diff,seed:G.seed,daily:G.daily,time:G.time,uid,
+   sides:G.sides,stats:G.stats,ai:{wave:G.ai.wave,waveT:G.ai.waveT,buildIdx:G.ai.buildIdx},
+   tiles:G.tiles.map(t=>[t.h,t.water?1:0]),
+   nodes:G.nodes,buildings:G.buildings,
+   units:G.units.map(u=>({id:u.id,side:u.side,type:u.type,x:u.x,y:u.y,hp:u.hp,maxHp:u.maxHp}))};
+  localStorage.setItem("wurmImperiumSave",JSON.stringify(data));
+ }catch(e){}
+}
+function hasSave(){try{return !!localStorage.getItem("wurmImperiumSave")}catch(e){return false}}
+function loadGame(){
+ let data=null;
+ try{data=JSON.parse(localStorage.getItem("wurmImperiumSave")||"null")}catch(e){}
+ if(!data)return false;
+ uid=data.uid||1000;
+ G={map:data.map,diff:data.diff,seed:data.seed,daily:data.daily,theme:MAPS[data.map],
+  tiles:data.tiles.map((t,i)=>({x:i%SIZE,y:Math.floor(i/SIZE),h:t[0],water:!!t[1],hash:((i*2654435761)%1000)/1000})),
+  units:[],buildings:data.buildings,nodes:data.nodes,projectiles:[],particles:[],floats:[],pings:[],
+  sides:data.sides,time:data.time,playing:true,paused:false,over:false,
+  selUnits:[],selBuilding:null,placement:null,ghost:null,frameMode:false,
+  camX:0,camY:0,zoom:VW<600?0.92:1.05,speed:1,saveT:0,miniT:0,hudT:0,stats:data.stats,
+  ai:{timer:2,waveT:data.ai.waveT,wave:data.ai.wave,buildIdx:data.ai.buildIdx,trickleT:0,attacking:false}};
+ for(const su of data.units){
+  const u=addUnit(su.side,su.type,su.x,su.y);
+  u.id=su.id;u.hp=su.hp;u.maxHp=su.maxHp;
+ }
+ const tc=tcOf(0)||{x:PBASE.x,y:PBASE.y};
+ const c=iso(tc.x,tc.y,1);G.camX=c.x;G.camY=c.y;
+ showGameUI();renderPanel();updateHUD(true);drawMini();
+ toast("💾 Partie fortgesetzt – weiter geht's!");
+ requestWake();
+ return true;
+}
+/* ---------- HUD & Panel ---------- */
+function showGameUI(){
+ $("menu").classList.add("hidden");
+ $("endOv").classList.add("hidden");
+ $("pauseOv").classList.add("hidden");
+ for(const id of ["hud","mini","quick","zoomBox","panel"])$(id).classList.remove("hidden");
+}
+function showMenu(){
+ if(G&&G.playing&&!G.over)saveGame();
+ for(const id of ["hud","mini","quick","zoomBox","panel"])$(id).classList.add("hidden");
+ $("pauseOv").classList.add("hidden");
+ $("endOv").classList.add("hidden");
+ buildMenu();
+ $("menu").classList.remove("hidden");
+}
+function updateHUD(force){
+ if(!G)return;
+ const r=G.sides[0].res;
+ $("pFood").textContent="🍎 "+Math.floor(r.food);
+ $("pWood").textContent="🪵 "+Math.floor(r.wood);
+ $("pGold").textContent="🪙 "+Math.floor(r.gold);
+ $("pStone").textContent="🪨 "+Math.floor(r.stone);
+ const used=popUsed(0),cap=popCap(0);
+ $("pPop").textContent="👥 "+used+"/"+cap;
+ $("pPop").classList.toggle("warn",used>=cap);
+ $("pAge").textContent=AGES[G.sides[0].age].em+" "+AGES[G.sides[0].age].name+" · "+fmtTime(G.time);
+}
+function selUnitsList(){return G.selUnits.map(unitById).filter(Boolean)}
+function btn(html,cls,fn,disabled,cost,locked){
+ const b=document.createElement("button");
+ b.className="abtn "+(cls||"");b.innerHTML=html;b.disabled=!!disabled;
+ if(cost)b.dataset.cost=JSON.stringify(cost);
+ if(locked)b.dataset.locked="1";
+ b.onclick=()=>{snd("select");fn()};
+ return b;
+}
+function renderPanel(){
+ if(!G)return;
+ const head=$("panelHead"),acts=$("acts");
+ acts.innerHTML="";$("qbar").style.display="none";
+ const side=G.sides[0];
+ // Bauplatz-Vorschau
+ if(G.placement){
+  const d=BDEF[G.placement];
+  head.innerHTML=d.em+" "+d.name+" bauen <span class='sub'>"+costText(d.cost)+"</span>";
+  const ok=G.ghost&&G.ghost.ok;
+  acts.appendChild(btn(ok?"✅ Hier bauen":"👆 Bauplatz antippen","gold",confirmPlacement,!ok));
+  acts.appendChild(btn("✖ Abbrechen","red",()=>{G.placement=null;G.ghost=null;renderPanel()}));
+  const hint=document.createElement("div");hint.className="hint";
+  hint.textContent=G.ghost?(ok?"Grün = geht! Drücke „Hier bauen“.":"Rot = hier geht es nicht (Wasser, Baum oder Gebäude im Weg).")
+   :"Tippe auf die Karte, wo das Gebäude stehen soll.";
+  acts.appendChild(hint);
+  return;
+ }
+ const units=selUnitsList();
+ const b=G.selBuilding?buildingById(G.selBuilding):null;
+ if(b&&b.side===0){
+  const d=BDEF[b.type];
+  head.innerHTML=d.em+" "+d.name+(b.built?"":" <span class='sub'>wird gebaut… "+Math.round(b.progress*100)+"%</span>")+
+   "<span class='hpbar'><i style='width:"+clamp(b.hp/b.maxHp*100,0,100)+"%'></i></span>"+
+   "<span class='sub'>❤️ "+Math.ceil(b.hp)+"</span>";
+  if(b.queue.length){
+   const q=b.queue[0];
+   const label=q.kind==="unit"?UDEF[q.id].em+" "+UDEF[q.id].name
+    :q.kind==="age"?AGES[q.id].em+" "+AGES[q.id].name
+    :UPGRADES.find(u=>u.id===q.id).em+" Verbesserung";
+   head.innerHTML+="<span class='sub'>⏳ "+label+(b.queue.length>1?" (+"+(b.queue.length-1)+")":"")+"</span>";
+   $("qbar").style.display="block";
+   $("qbar").firstElementChild.style.width=clamp(q.t/q.total*100,0,100)+"%";
+   acts.appendChild(btn("✖ Warteschlange leeren","red",()=>{
+    for(const q2 of b.queue){
+     if(q2.kind==="unit")refund(0,UDEF[q2.id].cost);
+     if(q2.kind==="age")refund(0,AGES[q2.id].cost);
+     if(q2.kind==="upgrade")refund(0,UPGRADES.find(u=>u.id===q2.id).cost);
+    }
+    b.queue=[];renderPanel();updateHUD(true);
+   }));
+  }
+  if(b.built){
+   for(const type in UDEF){
+    const u=UDEF[type];
+    if(u.from!==b.type)continue;
+    const locked=side.age<u.age;
+    acts.appendChild(btn(u.em+" "+u.name+"<small>"+(locked?"🔒 ab "+AGES[u.age].name.replace("zeit",""):costText(u.cost))+"</small>",
+     "",()=>{
+      if(popUsed(0)>=popCap(0)){toast("👥 Bevölkerung voll! Baue ein 🏠 Haus.");snd("error");return}
+      if(!trainUnit(b,type)){toast("Nicht genug Rohstoffe!");snd("error");return}
+      renderPanel();updateHUD(true);
+     },locked||!canAfford(0,u.cost),u.cost,locked));
+   }
+   if(b.type==="tc"&&side.age<3){
+    const na=AGES[side.age+1];
+    const busy=b.queue.some(q=>q.kind==="age");
+    acts.appendChild(btn(na.em+" Aufsteigen: "+na.name+"<small>"+costText(na.cost)+"</small>","gold",()=>{
+     if(busy)return;
+     if(!canAfford(0,na.cost)){toast("Nicht genug Rohstoffe für die "+na.name+"!");snd("error");return}
+     pay(0,na.cost);
+     b.queue.push({kind:"age",id:side.age+1,t:0,total:30});
+     toast(na.em+" Aufstieg zur "+na.name+" läuft…");
+     renderPanel();updateHUD(true);
+    },busy||!canAfford(0,na.cost),na.cost));
+   }
+   if(b.type==="smith"||b.type==="barracks"){
+    for(const up of UPGRADES){
+     const lvl=side.up[up.id];
+     if(lvl>=3)continue;
+     acts.appendChild(btn(up.em+" "+up.name+" Stufe "+(lvl+1)+"<small>"+costText(up.cost)+" · "+up.desc+"</small>","blue",()=>{
+      if(!canAfford(0,up.cost)){toast("Nicht genug Rohstoffe!");snd("error");return}
+      pay(0,up.cost);
+      b.queue.push({kind:"upgrade",id:up.id,t:0,total:22});
+      renderPanel();updateHUD(true);
+     },!canAfford(0,up.cost),up.cost));
+    }
+   }
+   if(b.type==="market"){
+    for(const res of ["wood","food","stone"]){
+     acts.appendChild(btn("Verkaufe 100 "+RES[res].em+"<small>→ 70 🪙 Gold</small>","gold",()=>{
+      if(side.res[res]<100){toast("Du hast keine 100 "+RES[res].em);snd("error");return}
+      side.res[res]-=100;side.res.gold+=70;snd("coin");updateHUD(true);renderPanel();
+     },side.res[res]<100));
+    }
+    acts.appendChild(btn("Kaufe 100 🍎<small>→ kostet 70 🪙</small>","gold",()=>{
+     if(side.res.gold<70){toast("Nicht genug Gold!");snd("error");return}
+     side.res.gold-=70;side.res.food+=100;snd("coin");updateHUD(true);renderPanel();
+    },side.res.gold<70));
+   }
+   if(b.type==="temple"){
+    acts.appendChild(btn("✨ Alle Würmer heilen<small>50 🪙 Gold</small>","blue",()=>{
+     if(side.res.gold<50){toast("Nicht genug Gold!");snd("error");return}
+     side.res.gold-=50;
+     for(const u of G.units)if(u.side===0){u.hp=u.maxHp;burst(u.x,u.y,"#9dffb0",5,1)}
+     snd("age");updateHUD(true);renderPanel();
+    },side.res.gold<50));
+   }
+   if(b.type!=="tc"){
+    acts.appendChild(btn("🗑️ Abreißen<small>halbe Kosten zurück</small>","red",()=>{
+     refund(0,BDEF[b.type].cost,0.5);
+     burst(b.x,b.y,"#cccccc",14,2);
+     G.buildings=G.buildings.filter(x=>x!==b);
+     G.selBuilding=null;renderPanel();updateHUD(true);
+    }));
+   }
+  }
+  const hint=document.createElement("div");hint.className="hint";hint.textContent=d.desc;
+  acts.appendChild(hint);
+  return;
+ }
+ if(units.length){
+  const vils=units.filter(u=>u.type==="villager");
+  const sols=units.filter(u=>u.type!=="villager");
+  const names={};
+  for(const u of units)names[u.type]=(names[u.type]||0)+1;
+  head.innerHTML=Object.keys(names).map(t=>UDEF[t].em+" "+names[t]+"× "+UDEF[t].name).join(" · ")+
+   (units.length===1?"<span class='hpbar'><i style='width:"+clamp(units[0].hp/units[0].maxHp*100,0,100)+"%'></i></span><span class='sub'>❤️ "+Math.ceil(units[0].hp)+"</span>":"");
+  if(vils.length){
+   for(const type of BUILD_ORDER){
+    const d=BDEF[type],locked=side.age<d.age;
+    acts.appendChild(btn(d.em+" "+d.name.replace("Bogenschützenstand","Bogen")+"<small>"+(locked?"🔒 "+AGES[d.age].name.replace("zeit",""):costText(d.cost))+"</small>","",()=>{
+     if(locked){toast("🔒 "+d.name+" gibt es ab der "+AGES[d.age].name+"!");snd("error");return}
+     if(!canAfford(0,d.cost)){toast("Nicht genug Rohstoffe für "+d.name+"!");snd("error");return}
+     G.placement=type;G.ghost=null;renderPanel();
+     toast(d.em+" Tippe auf die Karte: Wo soll "+d.name+" stehen?");
+    },locked||!canAfford(0,d.cost),d.cost,locked));
+   }
+  }
+  if(sols.length){
+   acts.appendChild(btn("⚔️ Angriff!<small>alle Soldaten zum Gegner</small>","red wide",attackAll));
+   acts.appendChild(btn("🛡️ Verteidigen<small>zurück zum Dorf</small>","blue wide",defendAll));
+  }
+  acts.appendChild(btn("✋ Stopp","",()=>{
+   for(const u of units){u.state="idle";u.atk=null;u.defend=false}
+   snd("cmd");
+  }));
+  const hint=document.createElement("div");hint.className="hint";
+  hint.textContent=vils.length
+   ?"👆 Tippe auf 🌲 Baum, 🍎 Beeren, 🪙 Gold oder 🪨 Stein zum Sammeln – oder baue oben ein Gebäude."
+   :"👆 Tippe auf einen roten Gegner oder ein rotes Gebäude zum Angreifen, auf den Boden zum Laufen.";
+  acts.appendChild(hint);
+  return;
+ }
+ head.innerHTML="👑 "+M.name+" <span class='sub'>Ziel: rotes Dorfzentrum zerstören!</span>";
+ acts.appendChild(btn("🧑‍🌾 Alle Dorfbewohner","","",false));
+ acts.lastChild.onclick=()=>selectAll("villager");
+ acts.appendChild(btn("🗡️ Alle Soldaten","","",false));
+ acts.lastChild.onclick=()=>selectAll("soldier");
+ acts.appendChild(btn("⚔️ Angriff!","red",attackAll));
+ acts.appendChild(btn("🛡️ Verteidigen","blue",defendAll));
+ const hint=document.createElement("div");hint.className="hint";
+ hint.textContent="👆 Wurm oder Gebäude antippen. Ziehen = Karte bewegen, zwei Finger = zoomen.";
+ acts.appendChild(hint);
+}
+function refreshPanelDynamic(){
+ if(!G||$("panel").classList.contains("hidden"))return;
+ document.querySelectorAll("#acts .abtn[data-cost]").forEach(b=>{
+  try{b.disabled=!!b.dataset.locked||!canAfford(0,JSON.parse(b.dataset.cost))}catch(e){}
+ });
+ const b=G.selBuilding?buildingById(G.selBuilding):null;
+ if(b&&b.queue.length){
+  const q=b.queue[0];
+  $("qbar").style.display="block";
+  $("qbar").firstElementChild.style.width=clamp(q.t/q.total*100,0,100)+"%";
+ }
+}
+function confirmPlacement(){
+ if(!G.placement||!G.ghost||!G.ghost.ok)return;
+ const type=G.placement,d=BDEF[type];
+ if(!canAfford(0,d.cost)){toast("Nicht genug Rohstoffe!");snd("error");return}
+ pay(0,d.cost);
+ const b=addBuilding(0,type,G.ghost.x,G.ghost.y,false);
+ const builders=selUnitsList().filter(u=>u.type==="villager");
+ if(builders.length)for(const u of builders)orderBuild(u,b);
+ else{
+  const v=G.units.find(u=>u.side===0&&u.type==="villager");
+  if(v)orderBuild(v,b);
+ }
+ G.placement=null;G.ghost=null;
+ G.selUnits=[];G.selBuilding=b.id;
+ snd("build");renderPanel();updateHUD(true);
+ toast("🏗️ "+d.name+" wird gebaut!");
+}
+function selectAll(kind){
+ const list=G.units.filter(u=>u.side===0&&(kind==="villager"?u.type==="villager":u.type!=="villager"));
+ if(!list.length){toast(kind==="villager"?"Keine Dorfbewohner da!":"Noch keine Soldaten – baue eine ⚔️ Kaserne!");snd("error");return}
+ G.selUnits=list.map(u=>u.id);G.selBuilding=null;
+ snd("select");renderPanel();
+ toast((kind==="villager"?"🧑‍🌾 ":"🗡️ ")+list.length+" ausgewählt – jetzt Ziel antippen!");
+}
+function attackAll(){
+ const sols=G.units.filter(u=>u.side===0&&u.type!=="villager");
+ if(!sols.length){toast("Noch keine Soldaten – baue eine ⚔️ Kaserne und bilde Schwert-Würmer aus!");snd("error");return}
+ const tc=tcOf(1);
+ if(!tc)return;
+ for(const u of sols)orderMove(u,tc.x,tc.y,true);
+ G.selUnits=sols.map(u=>u.id);G.selBuilding=null;
+ G.pings.push({x:tc.x,y:tc.y,t:0});
+ snd("alarm");renderPanel();
+ toast("⚔️ Angriff! "+sols.length+" Soldaten marschieren zum roten Dorfzentrum!");
+}
+function defendAll(){
+ const sols=G.units.filter(u=>u.side===0&&u.type!=="villager");
+ const tc=tcOf(0);
+ if(!tc)return;
+ for(const u of sols){
+  orderMove(u,tc.x+(Math.random()-0.5)*6,tc.y+2.5+(Math.random()-0.5)*4,true);
+  u.defend=true;
+ }
+ snd("cmd");toast("🛡️ Alle Soldaten verteidigen das Dorf!");
+}
+/* ---------- Zeichnen (isometrisch) ---------- */
+function iso(x,y,h){
+ return{x:(x-y)*32,y:(x+y)*16-(h||0)*11};
+}
+function toScreen(x,y,h){
+ const p=iso(x,y,h||0);
+ return{x:(p.x-G.camX)*G.zoom+VW/2,y:(p.y-G.camY)*G.zoom+VH/2};
+}
+function screenToGrid(sx,sy){
+ const ix=(sx-VW/2)/G.zoom+G.camX,iy=(sy-VH/2)/G.zoom+G.camY;
+ return{x:ix/64+iy/32,y:iy/32-ix/64};
+}
+function shade(hex,f){
+ const n=parseInt(hex.slice(1),16);
+ let r=(n>>16)&255,g=(n>>8)&255,b=n&255;
+ r=clamp(Math.round(r*f),0,255);g=clamp(Math.round(g*f),0,255);b=clamp(Math.round(b*f),0,255);
+ return "rgb("+r+","+g+","+b+")";
+}
+function poly(pts,fill){
+ ctx.beginPath();
+ ctx.moveTo(pts[0].x,pts[0].y);
+ for(let i=1;i<pts.length;i++)ctx.lineTo(pts[i].x,pts[i].y);
+ ctx.closePath();ctx.fillStyle=fill;ctx.fill();
+}
+function drawTiles(now){
+ const th=G.theme;
+ // Hintergrund Wasser
+ ctx.fillStyle=th.lava?"#7a2a12":shade(th.water,0.72);
+ ctx.fillRect(0,0,VW,VH);
+ for(let s=0;s<SIZE*2-1;s++){
+  for(let x=0;x<SIZE;x++){
+   const y=s-x;
+   if(y<0||y>=SIZE)continue;
+   const t=G.tiles[y*SIZE+x];
+   const c=toScreen(x+0.5,y+0.5,t.h);
+   if(c.x<-90||c.x>VW+90||c.y<-90||c.y>VH+90)continue;
+   const w=32*G.zoom,hh=16*G.zoom;
+   const top={x:c.x,y:c.y-hh},right={x:c.x+w,y:c.y},bot={x:c.x,y:c.y+hh},left={x:c.x-w,y:c.y};
+   if(t.water){
+    poly([top,right,bot,left],th.water);
+    if(G.zoom>0.5&&t.hash>0.55){
+     ctx.strokeStyle="rgba(255,255,255,.35)";ctx.lineWidth=1.4;
+     const off=Math.sin(now/700+t.hash*20)*3*G.zoom;
+     ctx.beginPath();
+     ctx.moveTo(c.x-9*G.zoom+off,c.y);
+     ctx.quadraticCurveTo(c.x+off,c.y-3.5*G.zoom,c.x+9*G.zoom+off,c.y);
+     ctx.stroke();
+    }
+    continue;
+   }
+   // Hang-Schattierung: Licht aus Nordwest.
+   const tN=y>0?G.tiles[(y-1)*SIZE+x]:t, tW=x>0?G.tiles[y*SIZE+x-1]:t;
+   const tS=y<SIZE-1?G.tiles[(y+1)*SIZE+x]:t, tE=x<SIZE-1?G.tiles[y*SIZE+x+1]:t;
+   let f=1+(t.h-1)*0.07;
+   if(t.h>tS.h||t.h>tE.h)f*=0.82;          // Front zum Betrachter = dunkel (Hügel)
+   if(t.h<tN.h||t.h<tW.h)f*=1.1;           // Senke hinter Hang = hell
+   const nearWater=(tN.water||tS.water||tE.water||tW.water);
+   const base=nearWater&&t.h<=1?th.sand:th.grass[Math.floor(t.hash*4)%4];
+   poly([top,right,bot,left],shade(base.startsWith("#")?base:"#5da34e",f));
+   // Klippen-Seiten, wenn Nachbar tiefer liegt (macht Hügel klar lesbar)
+   const dropS=t.h-(tS.water?0:tS.h),dropE=t.h-(tE.water?0:tE.h);
+   if(dropS>0){
+    const dpx=dropS*11*G.zoom;
+    poly([left,bot,{x:bot.x,y:bot.y+dpx},{x:left.x,y:left.y+dpx}],shade(th.dark,0.72));
+   }
+   if(dropE>0){
+    const dpx=dropE*11*G.zoom;
+    poly([bot,right,{x:right.x,y:right.y+dpx},{x:bot.x,y:bot.y+dpx}],shade(th.dark,0.52));
+   }
+   // Gras-Tupfer / Blumen
+   if(G.zoom>0.62&&t.hash>0.72&&!nearWater){
+    ctx.fillStyle=t.hash>0.93?"rgba(255,230,120,.9)":"rgba(0,0,0,.13)";
+    ctx.beginPath();
+    ctx.arc(c.x+(t.hash-0.8)*40*G.zoom,c.y+(t.hash-0.85)*16*G.zoom,1.8*G.zoom,0,7);
+    ctx.fill();
+   }
+  }
+ }
+}
+function drawNode(n,now){
+ if(n.amt<=0)return;
+ const t=tileAt(n.x,n.y),p=toScreen(n.x,n.y,t?t.h:1),z=G.zoom;
+ if(p.x<-70||p.x>VW+70||p.y<-90||p.y>VH+70)return;
+ const s=0.65+0.35*(n.amt/n.max);
+ ctx.fillStyle="rgba(0,0,0,.2)";
+ ctx.beginPath();ctx.ellipse(p.x,p.y+3*z,13*z*s,5*z*s,0,0,7);ctx.fill();
+ if(n.type==="tree"){
+  ctx.fillStyle="#6e4a26";
+  ctx.fillRect(p.x-2.4*z,p.y-13*z*s,4.8*z,14*z*s);
+  const sway=Math.sin(now/900+n.seed*5)*1.4*z;
+  ctx.fillStyle=G.theme.tree;
+  for(const[cx,cy,r]of[[0,-24,14],[-9,-16,10],[9,-16,10],[0,-33,10]]){
+   ctx.beginPath();ctx.arc(p.x+(cx+sway)*z*s,p.y+cy*z*s,r*z*s,0,7);ctx.fill();
+  }
+  ctx.fillStyle="rgba(255,255,255,.16)";
+  ctx.beginPath();ctx.arc(p.x-5*z*s+sway,p.y-28*z*s,6*z*s,0,7);ctx.fill();
+ }else if(n.type==="berry"){
+  ctx.fillStyle="#2e7a3a";
+  for(const[cx,cy,r]of[[0,-9,11],[-8,-5,8],[8,-5,8]]){
+   ctx.beginPath();ctx.arc(p.x+cx*z*s,p.y+cy*z*s,r*z*s,0,7);ctx.fill();
+  }
+  ctx.fillStyle="#e83a4a";
+  for(let i=0;i<7;i++){
+   const a=n.seed+i*2.4;
+   ctx.beginPath();
+   ctx.arc(p.x+Math.cos(a)*8*z*s,p.y+(-8+Math.sin(a)*5)*z*s,2.2*z,0,7);ctx.fill();
+  }
+ }else if(n.type==="gold"){
+  ctx.fillStyle="#8a8f96";
+  poly([{x:p.x-13*z,y:p.y+2*z},{x:p.x-6*z,y:p.y-13*z*s},{x:p.x+5*z,y:p.y-16*z*s},{x:p.x+13*z,y:p.y+2*z}],"#8a8f96");
+  poly([{x:p.x-6*z,y:p.y-13*z*s},{x:p.x+5*z,y:p.y-16*z*s},{x:p.x+2*z,y:p.y+2*z},{x:p.x-6*z,y:p.y+2*z}],"#a8adb4");
+  ctx.fillStyle="#ffd76e";
+  for(let i=0;i<6;i++){
+   const a=n.seed+i*1.9;
+   ctx.beginPath();ctx.arc(p.x+Math.cos(a)*7*z,p.y+(-7+Math.sin(a)*5)*z*s,2.4*z,0,7);ctx.fill();
+  }
+ }else{
+  poly([{x:p.x-14*z,y:p.y+3*z},{x:p.x-7*z,y:p.y-12*z*s},{x:p.x+6*z,y:p.y-15*z*s},{x:p.x+14*z,y:p.y+3*z}],"#7d8288");
+  poly([{x:p.x-7*z,y:p.y-12*z*s},{x:p.x+6*z,y:p.y-15*z*s},{x:p.x+3*z,y:p.y+3*z},{x:p.x-5*z,y:p.y+3*z}],"#9aa0a6");
+ }
+}
+function drawBuilding(b,now){
+ const d=BDEF[b.type],t=tileAt(b.x,b.y),z=G.zoom;
+ const p=toScreen(b.x,b.y,t?t.h:1);
+ if(p.x<-140||p.x>VW+140||p.y<-170||p.y>VH+120)return;
+ const age=G.sides[b.side].age;
+ const sideCol=b.side===0?M.color:"#d43a2e";
+ const s=d.size;
+ const hw=s*32*z,hh=s*16*z;
+ const top={x:p.x,y:p.y-hh},right={x:p.x+hw,y:p.y},bot={x:p.x,y:p.y+hh},left={x:p.x-hw,y:p.y};
+ // Boden / Auswahl
+ poly([top,right,bot,left],b.type==="farm"?"rgba(120,90,40,.35)":"rgba(0,0,0,.16)");
+ if(G.selBuilding===b.id){
+  ctx.strokeStyle="#ffe08a";ctx.lineWidth=3;
+  ctx.beginPath();ctx.moveTo(top.x,top.y);ctx.lineTo(right.x,right.y);
+  ctx.lineTo(bot.x,bot.y);ctx.lineTo(left.x,left.y);ctx.closePath();ctx.stroke();
+ }
+ const prog=b.built?1:b.progress;
+ if(b.type==="farm"){
+  poly([top,right,bot,left],shade("#8a6a35",0.95));
+  ctx.strokeStyle="#5da34e";ctx.lineWidth=3.4*z;ctx.lineCap="round";
+  for(let i=-2;i<=2;i++){
+   const grow=prog*(0.6+0.4*Math.sin(now/1600+i));
+   ctx.beginPath();
+   ctx.moveTo(p.x+(i*13-9)*z,p.y+(i*6.5+5)*z);
+   ctx.lineTo(p.x+(i*13+9)*z,p.y+(i*6.5-5-7*grow)*z);
+   ctx.stroke();
+  }
+  ctx.font=Math.round(19*z)+"px serif";ctx.textAlign="center";
+  ctx.fillText("🌾",p.x,p.y-8*z);
+ }else if(b.type==="wall"){
+  const bh=(16+age*3)*z*prog;
+  poly([left,bot,{x:bot.x,y:bot.y-bh},{x:left.x,y:left.y-bh}],"#8a8f96");
+  poly([bot,right,{x:right.x,y:right.y-bh},{x:bot.x,y:bot.y-bh}],"#6e737a");
+  poly([{x:left.x,y:left.y-bh},{x:top.x,y:top.y-bh},{x:right.x,y:right.y-bh},{x:bot.x,y:bot.y-bh}],"#a8adb4");
+  ctx.fillStyle=sideCol;
+  ctx.fillRect(p.x-3*z,p.y-bh-7*z,6*z,7*z);
+ }else{
+  const wallCols=["#b08a5a","#d8c8a8","#c9ccd2","#f0ead8"];
+  const roofCols=["#c9a84c","#8a5a33","#b0402e","#7b3fd4"];
+  const wall=wallCols[age],roof=b.type==="tc"?sideCol:roofCols[age];
+  let bh=(b.type==="tc"?44:b.type==="tower"?58:30)*z*prog;
+  if(b.type==="temple")bh=40*z*prog;
+  const inset=0.78;
+  const L={x:p.x-hw*inset,y:p.y},R={x:p.x+hw*inset,y:p.y},B={x:p.x,y:p.y+hh*inset},Tp={x:p.x,y:p.y-hh*inset};
+  // Wände (links hell = NW-Licht, rechts dunkel)
+  poly([L,B,{x:B.x,y:B.y-bh},{x:L.x,y:L.y-bh}],shade(wall,1.02));
+  poly([B,R,{x:R.x,y:R.y-bh},{x:B.x,y:B.y-bh}],shade(wall,0.74));
+  // Dach
+  const rh=(b.type==="tower"?14:17)*z*prog;
+  const apex={x:p.x,y:p.y-bh-rh};
+  poly([{x:L.x,y:L.y-bh},{x:Tp.x,y:Tp.y-bh},apex],shade(roof,1.12));
+  poly([{x:Tp.x,y:Tp.y-bh},{x:R.x,y:R.y-bh},apex],shade(roof,0.9));
+  poly([{x:R.x,y:R.y-bh},{x:B.x,y:B.y-bh},apex],shade(roof,0.68));
+  poly([{x:B.x,y:B.y-bh},{x:L.x,y:L.y-bh},apex],shade(roof,0.95));
+  if(b.type==="tower"){
+   ctx.fillStyle=sideCol;
+   ctx.beginPath();ctx.moveTo(apex.x,apex.y-12*z);ctx.lineTo(apex.x+13*z,apex.y-8*z);
+   ctx.lineTo(apex.x,apex.y-4*z);ctx.closePath();ctx.fill();
+   ctx.strokeStyle="#5a4028";ctx.lineWidth=2*z;
+   ctx.beginPath();ctx.moveTo(apex.x,apex.y);ctx.lineTo(apex.x,apex.y-13*z);ctx.stroke();
+  }
+  if(b.type==="tc"){
+   ctx.strokeStyle="#5a4028";ctx.lineWidth=2.4*z;
+   ctx.beginPath();ctx.moveTo(apex.x,apex.y);ctx.lineTo(apex.x,apex.y-20*z);ctx.stroke();
+   ctx.fillStyle=sideCol;
+   const wav=Math.sin(now/260)*2.4*z;
+   ctx.beginPath();ctx.moveTo(apex.x,apex.y-20*z);
+   ctx.quadraticCurveTo(apex.x+11*z,apex.y-19*z+wav,apex.x+19*z,apex.y-15*z+wav);
+   ctx.lineTo(apex.x,apex.y-11*z);ctx.closePath();ctx.fill();
+   ctx.font=Math.round(15*z)+"px serif";ctx.textAlign="center";
+   ctx.fillText("👑",apex.x,apex.y-21*z);
+  }
+  // Tür + Fenster + Symbol
+  ctx.fillStyle="#4a3220";
+  const dw=9*z,dh=15*z*prog;
+  ctx.fillRect(p.x-dw/2,p.y+hh*inset-dh-2*z,dw,dh);
+  if(age>=1&&prog>0.7){
+   ctx.fillStyle="#ffe9a8";
+   ctx.fillRect(p.x-hw*0.42,p.y-bh*0.62,6*z,7*z);
+   ctx.fillRect(p.x+hw*0.3,p.y-bh*0.55,6*z,7*z);
+  }
+  if(prog>0.55){
+   ctx.font=Math.round((b.type==="tc"?21:18)*z)+"px serif";ctx.textAlign="center";
+   ctx.fillText(d.em,p.x,p.y-bh*0.42);
+  }
+ }
+ if(!b.built){
+  // Gerüst + Fortschritt
+  ctx.strokeStyle="rgba(120,85,45,.9)";ctx.lineWidth=2.4*z;
+  ctx.strokeRect(p.x-hw*0.8,p.y-hh-26*z*prog,hw*1.6,hh+26*z*prog);
+  ctx.fillStyle="rgba(0,0,0,.55)";
+  ctx.fillRect(p.x-26*z,p.y-hh-40*z,52*z,7*z);
+  ctx.fillStyle="#ffd76e";
+  ctx.fillRect(p.x-25*z,p.y-hh-39*z,50*z*prog,5*z);
+ }
+ if(b.flash>0){
+  ctx.fillStyle="rgba(255,80,60,"+(b.flash*2.2)+")";
+  ctx.beginPath();ctx.ellipse(p.x,p.y-16*z,hw*0.85,hh+20*z,0,0,7);ctx.fill();
+ }
+ if(b.built&&b.hp<b.maxHp&&z>0.55){
+  const w=44*z;
+  ctx.fillStyle="rgba(0,0,0,.55)";ctx.fillRect(p.x-w/2,p.y-hh-34*z,w,6*z);
+  ctx.fillStyle=b.hp/b.maxHp>0.35?"#7ed957":"#ff5e4d";
+  ctx.fillRect(p.x-w/2+1,p.y-hh-33*z,(w-2)*clamp(b.hp/b.maxHp,0,1),4*z);
+ }
+}
+function drawUnit(u,now){
+ const t=tileAt(u.x,u.y),z=G.zoom;
+ const p=toScreen(u.x,u.y,t?t.h:1);
+ if(p.x<-60||p.x>VW+60||p.y<-80||p.y>VH+60)return;
+ const age=G.sides[u.side].age;
+ const col=u.side===0?M.color:"#d43a2e";
+ const moving=u.state!=="idle";
+ const bob=moving?Math.abs(Math.sin(u.wob))*3*z:Math.sin(now/600+u.seed||0)*0.6*z;
+ const big=u.type==="rider"?1.25:u.type==="catapult"?1.3:1;
+ if(G.selUnits.includes(u.id)){
+  ctx.strokeStyle="#ffe08a";ctx.lineWidth=2.6;
+  ctx.beginPath();ctx.ellipse(p.x,p.y+4*z,17*z*big,8*z*big,0,0,7);ctx.stroke();
+ }
+ ctx.fillStyle="rgba(0,0,0,.22)";
+ ctx.beginPath();ctx.ellipse(p.x,p.y+5*z,13*z*big,5.5*z*big,0,0,7);ctx.fill();
+ if(u.type==="catapult"){
+  ctx.strokeStyle="#6e4a26";ctx.lineWidth=4.4*z;ctx.lineCap="round";
+  ctx.beginPath();ctx.moveTo(p.x-14*z,p.y+2*z-bob*0.3);ctx.lineTo(p.x+14*z,p.y+2*z-bob*0.3);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(p.x-10*z,p.y+2*z);ctx.lineTo(p.x,p.y-13*z);ctx.lineTo(p.x+10*z,p.y+2*z);ctx.stroke();
+  const armA=u.cool>UDEF.catapult.rate-0.35?-0.9:0.55;
+  ctx.beginPath();ctx.moveTo(p.x,p.y-11*z);
+  ctx.lineTo(p.x+Math.cos(armA)*19*z,p.y-11*z+Math.sin(armA)*19*z);ctx.stroke();
+  ctx.fillStyle="#7d8288";
+  ctx.beginPath();ctx.arc(p.x+Math.cos(armA)*20*z,p.y-11*z+Math.sin(armA)*20*z,5.4*z,0,7);ctx.fill();
+  for(const wx of[-11,11]){
+   ctx.fillStyle="#4a3220";ctx.beginPath();ctx.arc(p.x+wx*z,p.y+5*z,5*z,0,7);ctx.fill();
+   ctx.fillStyle="#c9a84c";ctx.beginPath();ctx.arc(p.x+wx*z,p.y+5*z,2*z,0,7);ctx.fill();
+  }
+  ctx.fillStyle=col;ctx.fillRect(p.x-3*z,p.y-19*z,6*z,8*z);
+ }else{
+  // Wurmkörper: Segmente entgegen der Laufrichtung
+  const fx=Math.cos(u.face),fy=Math.sin(u.face)*0.55;
+  const skin=u.side===0?"#f2b8a0":"#f0a08e";
+  for(let i=2;i>=0;i--){
+   const sx=p.x-fx*i*7.5*z*big,sy=p.y-fy*i*7.5*z*big-bob*(1-i*0.25)-6*z*big;
+   const r=(8.6-i*1.5)*z*big;
+   ctx.fillStyle=i===0?skin:shade(skin.startsWith("#")?skin:"#f2b8a0",0.92-i*0.05);
+   ctx.beginPath();ctx.arc(sx,sy,r,0,7);ctx.fill();
+   if(i>0){ // Rüstung / Sattel / Kleidung in Volksfarbe
+    ctx.fillStyle=col;
+    ctx.beginPath();ctx.arc(sx,sy-r*0.32,r*0.82,Math.PI*1.05,Math.PI*1.95);ctx.fill();
+   }
+  }
+  const hx=p.x,hy=p.y-bob-6*z*big;
+  // Augen
+  ctx.fillStyle="#26221f";
+  ctx.beginPath();ctx.arc(hx+fx*3.4*z-2.6*z,hy-1.6*z,1.5*z,0,7);ctx.fill();
+  ctx.beginPath();ctx.arc(hx+fx*3.4*z+2.6*z,hy-1.6*z,1.5*z,0,7);ctx.fill();
+  ctx.strokeStyle="#8a4a38";ctx.lineWidth=1.4*z;
+  ctx.beginPath();ctx.arc(hx+fx*3*z,hy+2.6*z,2.8*z,0.15*Math.PI,0.85*Math.PI);ctx.stroke();
+  if(u.type==="villager"){
+   ctx.fillStyle="#e3c46a"; // Strohhut
+   ctx.beginPath();ctx.ellipse(hx,hy-6.4*z,9.5*z,3.4*z,0,0,7);ctx.fill();
+   ctx.beginPath();ctx.arc(hx,hy-6.8*z,5*z,Math.PI,0);ctx.fill();
+   ctx.strokeStyle="#6e4a26";ctx.lineWidth=2.6*z;ctx.lineCap="round";
+   const swing=(u.state==="gather"||u.state==="build")?Math.sin(u.wob*2.4)*5*z:0;
+   ctx.beginPath();ctx.moveTo(hx+8*z,hy+2*z);ctx.lineTo(hx+14*z,hy-6*z+swing);ctx.stroke();
+  }else if(u.type==="sword"||u.type==="rider"){
+   // Helm mit Feder + Schild + Schwert/Lanze (wie Ritter in Wurm-Gott)
+   ctx.fillStyle=age>=2?"#c9ccd2":"#9aa0a6";
+   ctx.beginPath();ctx.arc(hx,hy-2.4*z,8.4*z*big,Math.PI*0.95,Math.PI*2.05);ctx.fill();
+   ctx.fillRect(hx-8.4*z*big,hy-3.4*z,16.8*z*big,3*z);
+   ctx.fillStyle=col;
+   ctx.beginPath();ctx.ellipse(hx,hy-12.5*z*big,3*z,5.5*z,0.35,0,7);ctx.fill();
+   // Schild
+   ctx.fillStyle=col;
+   ctx.beginPath();
+   ctx.moveTo(hx-13*z,hy-3*z);ctx.lineTo(hx-5*z,hy-3*z);ctx.lineTo(hx-5*z,hy+6*z);
+   ctx.quadraticCurveTo(hx-9*z,hy+11*z,hx-13*z,hy+6*z);ctx.closePath();ctx.fill();
+   ctx.strokeStyle="#e8e8e8";ctx.lineWidth=1.6*z;ctx.stroke();
+   ctx.fillStyle="#fff";ctx.font="bold "+Math.round(8*z)+"px sans-serif";ctx.textAlign="center";
+   ctx.fillText("✚",hx-9*z,hy+4*z);
+   // Waffe
+   ctx.strokeStyle="#dfe3e8";ctx.lineWidth=3*z;ctx.lineCap="round";
+   const sw=u.cool>UDEF[u.type].rate-0.3?-7*z:2*z;
+   ctx.beginPath();ctx.moveTo(hx+9*z,hy+3*z);
+   ctx.lineTo(hx+(u.type==="rider"?24:18)*z,hy-8*z+sw);ctx.stroke();
+   ctx.strokeStyle="#6e4a26";ctx.lineWidth=3.4*z;
+   ctx.beginPath();ctx.moveTo(hx+6*z,hy+6*z);ctx.lineTo(hx+10*z,hy+1*z);ctx.stroke();
+  }else if(u.type==="bow"){
+   ctx.fillStyle="#2e6b3a"; // Kapuze
+   ctx.beginPath();ctx.arc(hx,hy-2*z,8.6*z,Math.PI*0.9,Math.PI*2.1);ctx.fill();
+   ctx.strokeStyle="#6e4a26";ctx.lineWidth=2.8*z;ctx.lineCap="round";
+   ctx.beginPath();ctx.arc(hx+11*z,hy,9*z,-1.15,1.15);ctx.stroke();
+   ctx.strokeStyle="rgba(255,255,255,.85)";ctx.lineWidth=1.2*z;
+   ctx.beginPath();
+   ctx.moveTo(hx+11*z+Math.cos(-1.15)*9*z,hy+Math.sin(-1.15)*9*z);
+   ctx.lineTo(hx+11*z+Math.cos(1.15)*9*z,hy+Math.sin(1.15)*9*z);ctx.stroke();
+  }
+ }
+ if(u.carry&&u.carryAmt>0){
+  ctx.font=Math.round(15*z)+"px serif";ctx.textAlign="center";
+  ctx.fillText(RES[u.carry].em,p.x,p.y-24*z*big-bob);
+ }
+ if(u.flash>0){
+  ctx.fillStyle="rgba(255,70,50,"+(u.flash*2.4)+")";
+  ctx.beginPath();ctx.arc(p.x,p.y-8*z,13*z*big,0,7);ctx.fill();
+ }
+ if(u.hp<u.maxHp&&z>0.55){
+  const w=30*z;
+  ctx.fillStyle="rgba(0,0,0,.55)";ctx.fillRect(p.x-w/2,p.y-30*z*big,w,5*z);
+  ctx.fillStyle=u.hp/u.maxHp>0.35?"#7ed957":"#ff5e4d";
+  ctx.fillRect(p.x-w/2+0.5,p.y-29.5*z*big,(w-1)*clamp(u.hp/u.maxHp,0,1),3.6*z);
+ }
+}
+function render(now){
+ ctx.setTransform(DPR,0,0,DPR,0,0);
+ if(!G){ctx.fillStyle="#17351f";ctx.fillRect(0,0,VW,VH);return}
+ drawTiles(now);
+ // Bauplatz-Vorschau
+ if(G.placement&&G.ghost){
+  const s=BDEF[G.placement].size,z=G.zoom;
+  const p=toScreen(G.ghost.x,G.ghost.y,1);
+  const hw=s*32*z,hh=s*16*z;
+  poly([{x:p.x,y:p.y-hh},{x:p.x+hw,y:p.y},{x:p.x,y:p.y+hh},{x:p.x-hw,y:p.y}],
+   G.ghost.ok?"rgba(90,255,110,.4)":"rgba(255,70,50,.45)");
+  ctx.font=Math.round(30*z)+"px serif";ctx.textAlign="center";
+  ctx.fillText(BDEF[G.placement].em,p.x,p.y+8*z);
+ }
+ // Objekte nach Tiefe sortiert
+ const objs=[];
+ for(const n of G.nodes)if(n.amt>0)objs.push({d:n.x+n.y,k:"n",o:n});
+ for(const b of G.buildings)objs.push({d:b.x+b.y+0.4,k:"b",o:b});
+ for(const u of G.units)objs.push({d:u.x+u.y+0.6,k:"u",o:u});
+ objs.sort((a,b)=>a.d-b.d);
+ for(const it of objs){
+  if(it.k==="n")drawNode(it.o,now);
+  else if(it.k==="b")drawBuilding(it.o,now);
+  else drawUnit(it.o,now);
+ }
+ // Geschosse
+ for(const p of G.projectiles){
+  const s=toScreen(p.x,p.y,1);
+  const y=s.y-p.z*16*G.zoom;
+  if(p.type==="catapult"){
+   ctx.fillStyle="#5a4a3a";ctx.beginPath();ctx.arc(s.x,y,5.5*G.zoom,0,7);ctx.fill();
+  }else{
+   ctx.strokeStyle="#3a2c1c";ctx.lineWidth=2.2*G.zoom;ctx.lineCap="round";
+   ctx.beginPath();ctx.moveTo(s.x-6*G.zoom,y+3*G.zoom);ctx.lineTo(s.x+6*G.zoom,y-3*G.zoom);ctx.stroke();
+   ctx.fillStyle="#e8e8e8";ctx.beginPath();ctx.arc(s.x+7*G.zoom,y-3.5*G.zoom,2.2*G.zoom,0,7);ctx.fill();
+  }
+ }
+ // Partikel
+ for(const p of G.particles){
+  const s=toScreen(p.x,p.y,1);
+  ctx.globalAlpha=clamp(1-p.t/p.life,0,1);
+  ctx.fillStyle=p.color;
+  ctx.beginPath();ctx.arc(s.x,s.y-p.z*15*G.zoom,p.r*G.zoom,0,7);ctx.fill();
+ }
+ ctx.globalAlpha=1;
+ // Schwebende Texte (klein, halbtransparent)
+ ctx.textAlign="center";
+ for(const f of G.floats){
+  const s=toScreen(f.x,f.y,1);
+  ctx.globalAlpha=clamp(1.2-f.t,0,0.92);
+  ctx.font="bold "+Math.round(14*G.zoom)+"px sans-serif";
+  ctx.fillStyle="rgba(0,0,0,.45)";
+  const w=ctx.measureText(f.txt).width+12;
+  ctx.beginPath();ctx.roundRect(s.x-w/2,s.y-34*G.zoom-f.t*22,w,20*G.zoom,9);ctx.fill();
+  ctx.fillStyle=f.color;
+  ctx.fillText(f.txt,s.x,s.y-20*G.zoom-f.t*22);
+ }
+ ctx.globalAlpha=1;
+ // Ziel-Markierung / Minimap-Ping in der Welt
+ for(const p of G.pings){
+  const s=toScreen(p.x,p.y,1);
+  ctx.strokeStyle="rgba(255,90,70,"+clamp(1-p.t/3,0,1)+")";
+  ctx.lineWidth=3;
+  ctx.beginPath();ctx.ellipse(s.x,s.y,(14+p.t*26)*G.zoom,(7+p.t*13)*G.zoom,0,0,7);ctx.stroke();
+ }
+ if(G.marker&&performance.now()-G.marker.t<650){
+  const s=toScreen(G.marker.x,G.marker.y,1);
+  const k=(performance.now()-G.marker.t)/650;
+  ctx.strokeStyle=G.marker.color;ctx.lineWidth=3;
+  ctx.beginPath();ctx.ellipse(s.x,s.y,(8+k*16)*G.zoom,(4+k*8)*G.zoom,0,0,7);ctx.stroke();
+ }
+}
+function drawMini(){
+ if(!G)return;
+ const mc=$("mini"),m=mc.getContext("2d"),S=mc.width,cell=S/SIZE;
+ m.fillStyle=G.theme.water;m.fillRect(0,0,S,S);
+ for(let y=0;y<SIZE;y++)for(let x=0;x<SIZE;x++){
+  const t=G.tiles[y*SIZE+x];
+  if(t.water)continue;
+  m.fillStyle=G.theme.grass[0];
+  m.globalAlpha=0.75+t.h*0.1;
+  m.fillRect(x*cell,y*cell,cell+0.5,cell+0.5);
+ }
+ m.globalAlpha=1;
+ for(const n of G.nodes){
+  if(n.amt<=0)continue;
+  m.fillStyle=n.type==="gold"?"#ffd76e":n.type==="stone"?"#c9ccd2":n.type==="berry"?"#ff5e7a":G.theme.tree;
+  m.fillRect(n.x*cell-1.4,n.y*cell-1.4,2.8,2.8);
+ }
+ for(const b of G.buildings){
+  m.fillStyle=b.side===0?M.color:"#ff4030";
+  const s=b.type==="tc"?9:5;
+  m.fillRect(b.x*cell-s/2,b.y*cell-s/2,s,s);
+  m.strokeStyle="#fff";m.lineWidth=1;m.strokeRect(b.x*cell-s/2,b.y*cell-s/2,s,s);
+ }
+ for(const u of G.units){
+  m.fillStyle=u.side===0?"#ffffff":"#ffb0a0";
+  m.beginPath();m.arc(u.x*cell,u.y*cell,u.type==="villager"?2:2.7,0,7);m.fill();
+ }
+ // Sichtfenster
+ m.strokeStyle="rgba(255,224,138,.95)";m.lineWidth=2;
+ m.beginPath();
+ [[0,0],[VW,0],[VW,VH],[0,VH]].forEach(([sx,sy],i)=>{
+  const g=screenToGrid(sx,sy);
+  if(i===0)m.moveTo(g.x*cell,g.y*cell);else m.lineTo(g.x*cell,g.y*cell);
+ });
+ m.closePath();m.stroke();
+ for(const p of G.pings){
+  m.strokeStyle="rgba(255,70,50,"+clamp(1-p.t/3,0,1)+")";m.lineWidth=3;
+  m.beginPath();m.arc(p.x*cell,p.y*cell,5+p.t*9,0,7);m.stroke();
+ }
+}
+function clampCam(){
+ if(!G)return;
+ G.camX=clamp(G.camX,-SIZE*32-260,SIZE*32+260);
+ G.camY=clamp(G.camY,-320,SIZE*32+320);
+}
+function centerOn(x,y){
+ const c=iso(x,y,1);G.camX=c.x;G.camY=c.y;clampCam();drawMini();
+}
+/* ---------- Steuerung: Ziehen = Karte, Tippen = Befehl ---------- */
+const pointers=new Map();
+let dragStart=null,pinchStart=null,frameStart=null,lastTap={t:0,id:null};
+cv.addEventListener("contextmenu",e=>e.preventDefault());
+document.addEventListener("contextmenu",e=>{if(e.target===cv)e.preventDefault()});
+cv.addEventListener("pointerdown",e=>{
+ if(!G||G.over)return;
+ cv.setPointerCapture(e.pointerId);
+ pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(pointers.size===2){
+  const p=[...pointers.values()];
+  pinchStart={d:Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y),zoom:G.zoom,
+   mx:(p[0].x+p[1].x)/2,my:(p[0].y+p[1].y)/2,camX:G.camX,camY:G.camY};
+  dragStart=null;frameStart=null;$("frameRect").style.display="none";
+ }else if(pointers.size===1){
+  if(G.frameMode){
+   frameStart={x:e.clientX,y:e.clientY};
+  }else{
+   dragStart={x:e.clientX,y:e.clientY,camX:G.camX,camY:G.camY,moved:false,t:performance.now()};
+  }
+ }
+});
+cv.addEventListener("pointermove",e=>{
+ if(!G||!pointers.has(e.pointerId))return;
+ pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(pointers.size===2&&pinchStart){
+  const p=[...pointers.values()];
+  const d=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);
+  const mx=(p[0].x+p[1].x)/2,my=(p[0].y+p[1].y)/2;
+  G.zoom=clamp(pinchStart.zoom*d/Math.max(20,pinchStart.d),0.38,2.3);
+  G.camX=pinchStart.camX-(mx-pinchStart.mx)/G.zoom;
+  G.camY=pinchStart.camY-(my-pinchStart.my)/G.zoom;
+  clampCam();
+ }else if(frameStart){
+  const r=$("frameRect");
+  r.style.display="block";
+  r.style.left=Math.min(frameStart.x,e.clientX)+"px";
+  r.style.top=Math.min(frameStart.y,e.clientY)+"px";
+  r.style.width=Math.abs(e.clientX-frameStart.x)+"px";
+  r.style.height=Math.abs(e.clientY-frameStart.y)+"px";
+ }else if(dragStart){
+  const dx=e.clientX-dragStart.x,dy=e.clientY-dragStart.y;
+  if(Math.hypot(dx,dy)>9)dragStart.moved=true;
+  if(dragStart.moved){
+   G.camX=dragStart.camX-dx/G.zoom;
+   G.camY=dragStart.camY-dy/G.zoom;
+   clampCam();
+  }
+ }
+});
+function endPointer(e){
+ const wasPinch=pointers.size>=2;
+ pointers.delete(e.pointerId);
+ if(wasPinch){pinchStart=null;dragStart=null;return}
+ if(frameStart){
+  const x1=Math.min(frameStart.x,e.clientX),x2=Math.max(frameStart.x,e.clientX);
+  const y1=Math.min(frameStart.y,e.clientY),y2=Math.max(frameStart.y,e.clientY);
+  $("frameRect").style.display="none";
+  frameStart=null;G.frameMode=false;$("qFrame").classList.remove("on");
+  if(x2-x1>14&&y2-y1>14){
+   const list=G.units.filter(u=>{
+    if(u.side!==0)return false;
+    const s=toScreen(u.x,u.y,1);
+    return s.x>=x1&&s.x<=x2&&s.y>=y1-14&&s.y<=y2;
+   });
+   if(list.length){
+    G.selUnits=list.map(u=>u.id);G.selBuilding=null;
+    snd("select");renderPanel();
+    toast("⬚ "+list.length+" Würmer ausgewählt!");
+   }else toast("⬚ Keine eigenen Würmer im Rahmen.");
+  }
+  return;
+ }
+ if(dragStart&&!dragStart.moved&&performance.now()-dragStart.t<700){
+  handleTap(e.clientX,e.clientY);
+ }
+ dragStart=null;
+}
+cv.addEventListener("pointerup",endPointer);
+cv.addEventListener("pointercancel",e=>{pointers.delete(e.pointerId);dragStart=null;frameStart=null;pinchStart=null;$("frameRect").style.display="none"});
+cv.addEventListener("wheel",e=>{
+ if(!G)return;
+ e.preventDefault();
+ G.zoom=clamp(G.zoom*(e.deltaY<0?1.12:0.89),0.38,2.3);
+ clampCam();
+},{passive:false});
+function pickAt(sx,sy){
+ // Einheiten zuerst (nächste am Finger)
+ let bestU=null,bd=40;
+ for(const u of G.units){
+  const s=toScreen(u.x,u.y,1);
+  const d=Math.hypot(s.x-sx,s.y+8*G.zoom-sy);
+  if(d<bd){bd=d;bestU=u}
+ }
+ if(bestU)return{kind:"unit",o:bestU};
+ let bestB=null;bd=1e9;
+ for(const b of G.buildings){
+  const s=toScreen(b.x,b.y,1);
+  const hw=BDEF[b.type].size*32*G.zoom,hh=BDEF[b.type].size*16*G.zoom;
+  if(Math.abs(s.x-sx)<hw&&sy>s.y-hh-46*G.zoom&&sy<s.y+hh){
+   const d=Math.hypot(s.x-sx,s.y-sy);
+   if(d<bd){bd=d;bestB=b}
+  }
+ }
+ if(bestB)return{kind:"building",o:bestB};
+ let bestN=null;bd=38;
+ for(const n of G.nodes){
+  if(n.amt<=0)continue;
+  const s=toScreen(n.x,n.y,1);
+  const d=Math.hypot(s.x-sx,s.y-8*G.zoom-sy);
+  if(d<bd){bd=d;bestN=n}
+ }
+ if(bestN)return{kind:"node",o:bestN};
+ const g=screenToGrid(sx,sy);
+ return{kind:"ground",x:clamp(g.x,0.7,SIZE-0.7),y:clamp(g.y,0.7,SIZE-0.7)};
+}
+function handleTap(sx,sy){
+ if(!G||G.over||G.paused)return;
+ const pick=pickAt(sx,sy);
+ const sel=selUnitsList();
+ // Bauplatz setzen
+ if(G.placement){
+  const g=screenToGrid(sx,sy);
+  const size=BDEF[G.placement].size;
+  const gx=Math.round(g.x-size/2)+size/2,gy=Math.round(g.y-size/2)+size/2;
+  G.ghost={x:gx,y:gy,ok:canPlace(0,G.placement,gx,gy)};
+  snd(G.ghost.ok?"cmd":"error");
+  renderPanel();
+  return;
+ }
+ // Befehle an ausgewählte Einheiten
+ if(sel.length){
+  if(pick.kind==="unit"&&pick.o.side===1){
+   for(const u of sel)orderAttack(u,"unit",pick.o.id);
+   G.marker={x:pick.o.x,y:pick.o.y,t:performance.now(),color:"#ff5e4d"};
+   snd("cmd");toast("⚔️ Angriff auf "+UDEF[pick.o.type].name+"!");
+   return;
+  }
+  if(pick.kind==="building"&&pick.o.side===1){
+   for(const u of sel)orderAttack(u,"building",pick.o.id);
+   G.marker={x:pick.o.x,y:pick.o.y,t:performance.now(),color:"#ff5e4d"};
+   snd("cmd");toast("⚔️ Angriff auf "+BDEF[pick.o.type].name+"!");
+   return;
+  }
+  if(pick.kind==="node"){
+   const vils=sel.filter(u=>u.type==="villager");
+   if(vils.length){
+    for(const u of vils)orderGather(u,pick.o);
+    G.marker={x:pick.o.x,y:pick.o.y,t:performance.now(),color:"#7ed957"};
+    snd("cmd");
+    toast({tree:"🪓 Holz fällen!",berry:"🍎 Nahrung sammeln!",gold:"⛏️ Gold abbauen!",stone:"⛏️ Stein abbauen!"}[pick.o.type]);
+    return;
+   }
+  }
+  if(pick.kind==="building"&&pick.o.side===0){
+   const b=pick.o,vils=sel.filter(u=>u.type==="villager");
+   if(vils.length&&!b.built){
+    for(const u of vils)orderBuild(u,b);
+    snd("cmd");toast("🏗️ Weiter bauen!");
+    return;
+   }
+   if(vils.length&&b.type==="farm"&&b.built){
+    for(const u of vils)orderFarm(u,b);
+    snd("cmd");toast("🌾 Auf der Farm Nahrung sammeln!");
+    return;
+   }
+   // sonst Gebäude auswählen (unten)
+  }else if(pick.kind==="ground"){
+   if(isWater(pick.x,pick.y)){toast("🌊 Da ist Wasser – Würmer können nicht schwimmen!");snd("error");return}
+   sel.forEach((u,i)=>{
+    const a=i*2.4,off=sel.length>1?0.55:0;
+    orderMove(u,clamp(pick.x+Math.cos(a)*off,0.7,SIZE-0.7),
+     clamp(pick.y+Math.sin(a)*off,0.7,SIZE-0.7),u.type!=="villager");
+   });
+   G.marker={x:pick.x,y:pick.y,t:performance.now(),color:"#7ed957"};
+   snd("cmd");
+   return;
+  }
+ }
+ // Auswählen
+ if(pick.kind==="unit"&&pick.o.side===0){
+  const now=performance.now();
+  if(lastTap.id===pick.o.id&&now-lastTap.t<420){
+   const list=G.units.filter(u=>u.side===0&&u.type===pick.o.type);
+   G.selUnits=list.map(u=>u.id);
+   toast(UDEF[pick.o.type].em+" Alle "+list.length+" "+UDEF[pick.o.type].name+" ausgewählt!");
+  }else{
+   G.selUnits=[pick.o.id];
+  }
+  lastTap={t:now,id:pick.o.id};
+  G.selBuilding=null;snd("select");renderPanel();
+  return;
+ }
+ if(pick.kind==="building"){
+  if(pick.o.side===0){
+   G.selBuilding=pick.o.id;G.selUnits=[];snd("select");renderPanel();
+  }else{
+   toast("🔴 Rotes "+BDEF[pick.o.type].name+" – ❤️ "+Math.ceil(pick.o.hp)+" · Soldaten auswählen und antippen zum Angreifen!");
+  }
+  return;
+ }
+ if(pick.kind==="node"){
+  const names={tree:"🌲 Baum – gibt 🪵 Holz",berry:"🍎 Beeren – geben 🍎 Nahrung",gold:"🪙 Goldmine – gibt 🪙 Gold",stone:"🪨 Steinbruch – gibt 🪨 Stein"};
+  toast(names[pick.o.type]+" ("+Math.ceil(pick.o.amt)+" übrig). Dorfbewohner auswählen und antippen!");
+  return;
+ }
+ G.selUnits=[];G.selBuilding=null;renderPanel();
+}
+/* Minimap antippen */
+$("mini").addEventListener("pointerdown",e=>{
+ if(!G)return;
+ e.preventDefault();
+ const r=$("mini").getBoundingClientRect();
+ const x=(e.clientX-r.left)/r.width*SIZE,y=(e.clientY-r.top)/r.height*SIZE;
+ centerOn(clamp(x,1,SIZE-1),clamp(y,1,SIZE-1));
+ snd("select");
+});
+/* ---------- Menü ---------- */
+function mapUnlocked(i){
+ if(i<4)return true;
+ return M.mapsWon.length>=i-3;
+}
+function buildMenu(){
+ $("empName").value=M.name;
+ $("coinLbl").textContent="🪙 "+M.coins+" Münzen";
+ $("coinLbl2").textContent="· du hast 🪙 "+M.coins;
+ $("mSound").textContent=M.sound?"🔊":"🔇";
+ const col=$("colors");col.innerHTML="<span style='font-weight:800'>🎨 Farbe:</span>";
+ for(const c of COLORS){
+  const b=document.createElement("button");
+  b.className="sw"+(M.color===c?" on":"");b.style.background=c;
+  b.setAttribute("aria-label","Volksfarbe "+c);
+  b.onclick=()=>{M.color=c;saveMeta();buildMenu();snd("select")};
+  col.appendChild(b);
+ }
+ const df=$("diffs");df.innerHTML="";
+ DIFFS.forEach((d,i)=>{
+  const b=document.createElement("button");
+  b.className="seg"+(M.diff===i?" on":"");
+  b.textContent=d.em+" "+d.name;
+  b.onclick=()=>{M.diff=i;saveMeta();buildMenu();snd("select")};
+  df.appendChild(b);
+ });
+ const mp=$("maps");mp.innerHTML="";
+ MAPS.forEach((m,i)=>{
+  const b=document.createElement("button");
+  const unlocked=mapUnlocked(i);
+  let best=0;
+  for(let d=0;d<4;d++)best=Math.max(best,M.stars[i+"_"+d]||0);
+  b.className="map"+(M.map===i?" on":"");
+  b.disabled=!unlocked;
+  b.innerHTML="<span class='em'>"+(unlocked?m.em:"🔒")+"</span>"+m.name+
+   "<br><span class='st'>"+(best?"⭐".repeat(best)+"☆".repeat(3-best):unlocked?"▶ offen":"🔒")+"</span>";
+  b.onclick=()=>{M.map=i;saveMeta();buildMenu();snd("select")};
+  mp.appendChild(b);
+ });
+ const sh=$("shop");sh.innerHTML="";
+ for(const item of SHOP){
+  const owned=shopOn(item.id);
+  const div=document.createElement("div");div.className="shopitem";
+  div.innerHTML="<span style='font-size:26px'>"+item.em+"</span><div class='grow'><b>"+item.name+"</b><br>"+item.desc+"</div>";
+  const b=document.createElement("button");
+  b.className="buy"+(owned?" owned":"");
+  b.textContent=owned?"✅ An (aus?)":"🪙 "+item.price;
+  b.onclick=()=>{
+   if(owned){M.shop[item.id]=false;toast(item.em+" "+item.name+" ist jetzt AUS.")}
+   else if(M.coins>=item.price){
+    M.coins-=item.price;M.shop[item.id]=true;
+    toast(item.em+" "+item.name+" gekauft und AN!");snd("coin");
+   }else{toast("🪙 Nicht genug Münzen – gewinne Partien für mehr!");snd("error");return}
+   saveMeta();buildMenu();
+  };
+  div.appendChild(b);sh.appendChild(div);
+ }
+ const ac=$("achs");ac.innerHTML="";
+ for(const a of ACHS){
+  const got=!!M.ach[a.id];
+  const div=document.createElement("div");
+  div.className="ach"+(got?" got":"");
+  div.innerHTML="<span style='font-size:26px'>"+(got?a.em:"🔒")+"</span><div class='grow'><b>"+a.name+"</b><br>"+a.desc+"</div>"+
+   (got?"<span>🏅</span>":"<span style='opacity:.7'>+20 🪙</span>");
+  ac.appendChild(div);
+ }
+ $("btnContinue").classList.toggle("hidden",!hasSave());
+}
+function dailySeed(){
+ const d=new Date();
+ return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();
+}
+$("empName").addEventListener("change",()=>{
+ M.name=$("empName").value.trim()||"Wurmhausen";saveMeta();
+});
+$("btnStart").onclick=()=>{
+ M.name=$("empName").value.trim()||"Wurmhausen";saveMeta();
+ startGame(M.map,M.diff,(Math.random()*1e9)|0);
+};
+$("btnDaily").onclick=()=>{
+ M.name=$("empName").value.trim()||"Wurmhausen";saveMeta();
+ const seed=dailySeed();
+ startGame(seed%MAPS.length,M.diff,seed*7+13,{daily:true});
+ toast("📅 Tages-Karte: "+MAPS[seed%MAPS.length].name+" – viel Glück!",4000);
+};
+$("btnRandom").onclick=()=>{
+ M.name=$("empName").value.trim()||"Wurmhausen";saveMeta();
+ const map=(Math.random()*MAPS.length)|0;
+ M.map=map;saveMeta();
+ startGame(map,M.diff,(Math.random()*1e9)|0);
+ toast("🎲 Zufalls-Karte: "+MAPS[map].name,4000);
+};
+$("btnContinue").onclick=()=>{if(!loadGame())toast("Kein Spielstand gefunden.")};
+function reloadBypass(){
+ try{location.replace(location.pathname+"?neu="+Date.now())}
+ catch(e){location.reload()}
+}
+$("mReload").onclick=reloadBypass;
+$("btnReload").onclick=reloadBypass;
+function toggleSound(){
+ M.sound=!M.sound;saveMeta();
+ $("btnSound").textContent=M.sound?"🔊":"🔇";
+ $("mSound").textContent=M.sound?"🔊":"🔇";
+ if(M.sound)snd("coin");
+ toast(M.sound?"🔊 Ton an":"🔇 Ton aus");
+}
+$("mSound").onclick=toggleSound;
+$("btnSound").onclick=toggleSound;
+/* ---------- HUD-Knöpfe ---------- */
+$("btnPause").onclick=()=>{
+ if(!G||G.over)return;
+ G.paused=true;$("pauseOv").classList.remove("hidden");saveGame();
+};
+$("btnResume").onclick=()=>{G.paused=false;$("pauseOv").classList.add("hidden")};
+$("btnRestart").onclick=()=>{
+ $("pauseOv").classList.add("hidden");
+ startGame(G.map,G.diff,(Math.random()*1e9)|0,{daily:G.daily});
+};
+$("btnToMenu").onclick=showMenu;
+$("btnMenu").onclick=showMenu;
+$("btnSpeed").onclick=()=>{
+ if(!G)return;
+ G.speed=G.speed>=3?1:G.speed+1;
+ $("btnSpeed").innerHTML="▶️<small>"+G.speed+"×</small>";
+ toast("⏩ Spieltempo "+G.speed+"×");
+};
+$("qAtk").onclick=attackAll;
+$("qDef").onclick=defendAll;
+$("qVil").onclick=()=>selectAll("villager");
+$("qSol").onclick=()=>selectAll("soldier");
+$("qFrame").onclick=()=>{
+ G.frameMode=!G.frameMode;
+ $("qFrame").classList.toggle("on",G.frameMode);
+ toast(G.frameMode?"⬚ Jetzt ein Rechteck um deine Würmer ziehen!":"⬚ Rahmen aus – Ziehen bewegt die Karte.");
+};
+$("qZoomIn").onclick=()=>{G.zoom=clamp(G.zoom*1.25,0.38,2.3);clampCam()};
+$("qZoomOut").onclick=()=>{G.zoom=clamp(G.zoom/1.25,0.38,2.3);clampCam()};
+$("btnAgain").onclick=()=>{
+ $("endOv").classList.add("hidden");
+ startGame(G.map,G.diff,(Math.random()*1e9)|0,{daily:G.daily});
+};
+$("btnNext").onclick=()=>{
+ $("endOv").classList.add("hidden");
+ const next=Math.min(MAPS.length-1,G.map+1);
+ M.map=next;saveMeta();
+ startGame(next,G.diff,(Math.random()*1e9)|0);
+};
+$("btnEndMenu").onclick=showMenu;
+document.addEventListener("keydown",e=>{
+ if(!G||$("menu").classList.contains("hidden")===false)return;
+ const step=90/G.zoom;
+ if(e.key==="ArrowLeft"||e.key==="a")G.camX-=step;
+ if(e.key==="ArrowRight"||e.key==="d")G.camX+=step;
+ if(e.key==="ArrowUp"||e.key==="w")G.camY-=step;
+ if(e.key==="ArrowDown"||e.key==="s")G.camY+=step;
+ if(e.key==="+"||e.key==="=")G.zoom=clamp(G.zoom*1.15,0.38,2.3);
+ if(e.key==="-")G.zoom=clamp(G.zoom/1.15,0.38,2.3);
+ if(e.key===" "){e.preventDefault();$("btnPause").onclick()}
+ clampCam();
+});
+/* ---------- Wake Lock ---------- */
+let wakeLock=null;
+async function requestWake(){
+ try{
+  if("wakeLock" in navigator&&document.visibilityState==="visible")
+   wakeLock=await navigator.wakeLock.request("screen");
+ }catch(e){}
+}
+document.addEventListener("visibilitychange",()=>{
+ if(document.visibilityState==="visible"&&G&&G.playing)requestWake();
+ if(document.visibilityState==="hidden"&&G&&G.playing&&!G.over)saveGame();
+});
+window.addEventListener("beforeunload",()=>{if(G&&G.playing&&!G.over)saveGame()});
+/* ---------- Hauptschleife ---------- */
+let lastT=performance.now();
+function loop(now){
+ requestAnimationFrame(loop);
+ let dt=Math.min(0.05,(now-lastT)/1000);
+ lastT=now;
+ if(G&&G.playing&&!G.paused&&!G.over){
+  const steps=G.speed;
+  for(let i=0;i<steps;i++)update(dt);
+ }
+ render(now);
+}
+/* Start: Vorschau-Karte hinter dem Menü */
+(function init(){
+ $("btnSound").textContent=M.sound?"🔊":"🔇";
+ const gm=genMap(M.map,12345);
+ G={map:M.map,diff:M.diff,seed:12345,daily:false,tiles:gm.tiles,theme:gm.theme,
+  units:[],buildings:[],nodes:[],projectiles:[],particles:[],floats:[],pings:[],
+  sides:[newSide(false),newSide(true)],time:0,playing:false,paused:false,over:false,
+  selUnits:[],selBuilding:null,placement:null,ghost:null,frameMode:false,
+  camX:0,camY:0,zoom:VW<600?0.8:0.95,speed:1,saveT:0,miniT:0,hudT:0,
+  stats:{gathered:{food:0,wood:0,gold:0,stone:0},built:0,trained:0,kills:0,lost:0,vilLost:0},
+  ai:{timer:2,waveT:9999,wave:0,buildIdx:0,trickleT:0,attacking:false}};
+ G.nodes=placeNodes(M.map,gm.rnd);
+ addBuilding(0,"tc",PBASE.x,PBASE.y,true);
+ addBuilding(1,"tc",EBASE.x,EBASE.y,true);
+ addBuilding(0,"house",PBASE.x-3.5,PBASE.y+1,true);
+ addBuilding(0,"barracks",PBASE.x+3.5,PBASE.y+2,true);
+ for(let i=0;i<5;i++){
+  const p=freeSpot(PBASE.x,PBASE.y+2.6,2.4);
+  addUnit(0,i<3?"villager":"sword",p.x,p.y);
+ }
+ const c=iso(PBASE.x,PBASE.y,1);G.camX=c.x;G.camY=c.y+40;
+ buildMenu();
+ requestAnimationFrame(loop);
+})();
+/* Test-Haken (für Balance-Simulation, nicht sichtbar) */
+window.WurmImperium={get G(){return G},startGame,update,orderGather,orderMove,orderAttack,
+ orderBuild,orderFarm,attackAll,defendAll,trainUnit,canPlace,addBuilding,nearestNode,
+ tcOf,popCap,popUsed,canAfford,pay,BDEF,UDEF,DIFFS,MAPS,saveGame,loadGame,render,drawMini,handleTap,selectAll,confirmPlacement};
+</script>
+</body>
+</html>
