@@ -1,0 +1,1898 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>Wurm-Gott</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:#062a33;color:#f4f1df;
+    font-family:ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+  button{font:inherit;color:inherit;background:none;border:none;cursor:pointer;min-height:36px}
+  button:focus-visible{outline:3px solid #ffd34d;outline-offset:2px}
+  #stage{position:fixed;inset:0}
+  #game{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+  /* ---------- HUD ---------- */
+  #hud{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;gap:6px;
+    padding:calc(6px + env(safe-area-inset-top,0px)) 8px 6px;
+    background:linear-gradient(180deg,rgba(4,32,38,.88),rgba(4,32,38,.55) 80%,transparent);
+    pointer-events:none;z-index:5}
+  #hud>*{pointer-events:auto}
+  .hudBtn{flex:0 0 auto;min-width:38px;height:38px;padding:0 8px;border-radius:12px;
+    background:rgba(10,54,60,.85);border:1px solid rgba(255,211,77,.35);font-size:17px;line-height:1;
+    display:flex;align-items:center;justify-content:center;gap:4px}
+  .hudBtn:active{background:rgba(30,90,96,.95)}
+  #reloadBtn{font-size:12px;font-weight:700;color:#ffd34d;min-width:0}
+  #manaWrap{flex:1 1 auto;min-width:56px}
+  #manaLabel{font-size:11px;font-weight:800;letter-spacing:.02em;text-shadow:0 1px 2px #000;white-space:nowrap}
+  #manaBar{height:10px;border-radius:6px;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.35);overflow:hidden;margin-top:2px}
+  #manaFill{height:100%;width:20%;border-radius:6px;background:linear-gradient(90deg,#7b5cff,#c86bff,#ff7ad9);transition:width .25s}
+  .popCount{flex:0 0 auto;font-size:14px;font-weight:800;background:rgba(10,54,60,.85);
+    border:1px solid rgba(255,255,255,.22);border-radius:12px;height:38px;display:flex;align-items:center;padding:0 8px;white-space:nowrap}
+  #clock{flex:0 0 auto;font-size:12px;font-weight:700;opacity:.9;text-shadow:0 1px 2px #000}
+  /* ---------- Minimap ---------- */
+  #minimapWrap{position:absolute;top:calc(56px + env(safe-area-inset-top,0px));right:8px;z-index:5;
+    border-radius:12px;overflow:hidden;border:2px solid rgba(255,211,77,.55);
+    box-shadow:0 4px 14px rgba(0,0,0,.45);background:#07303c;touch-action:none}
+  #minimap{display:block;width:92px;height:92px}
+  /* ---------- Toast (klein, oben, halbtransparent) ---------- */
+  #toast{position:absolute;top:calc(58px + env(safe-area-inset-top,0px));left:8px;z-index:6;max-width:min(58vw,300px);
+    background:rgba(6,38,44,.72);border:1px solid rgba(255,211,77,.4);border-radius:12px;
+    padding:6px 9px;font-size:12.5px;font-weight:600;line-height:1.3;opacity:0;transform:translateY(-6px);
+    transition:opacity .3s,transform .3s;pointer-events:none}
+  #toast.show{opacity:1;transform:none}
+  /* ---------- Zoom ---------- */
+  #zoomBtns{position:absolute;right:8px;bottom:calc(196px + env(safe-area-inset-bottom,0px));z-index:5;
+    display:flex;flex-direction:column;gap:8px}
+  #zoomBtns button{width:44px;height:44px;border-radius:50%;font-size:22px;font-weight:800;
+    background:rgba(10,54,60,.88);border:1px solid rgba(255,211,77,.45);box-shadow:0 3px 10px rgba(0,0,0,.4)}
+  /* ---------- Werkzeugleiste ---------- */
+  #toolbar{position:absolute;left:0;right:0;bottom:0;z-index:5;
+    padding:6px 6px calc(64px + env(safe-area-inset-bottom,0px));
+    background:linear-gradient(0deg,rgba(4,32,38,.92) 55%,rgba(4,32,38,.55) 85%,transparent)}
+  #tools{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;max-width:900px;margin:0 auto}
+  .tool{min-height:54px;border-radius:14px;background:rgba(13,64,70,.92);
+    border:2px solid rgba(255,255,255,.18);display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:0;padding:3px 1px;line-height:1.05}
+  .tool .ic{font-size:21px;line-height:1.1}
+  .tool .lb{font-size:10px;letter-spacing:-.02em;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  .tool .co{font-size:9px;font-weight:800;color:#d9b8ff;white-space:nowrap}
+  .tool.sel{border-color:#ffd34d;background:rgba(94,72,10,.95);box-shadow:0 0 0 2px rgba(255,211,77,.45),0 4px 12px rgba(0,0,0,.4)}
+  .tool.poor{opacity:.42;filter:grayscale(.7)}
+  .tool:active{transform:scale(.96)}
+  /* ---------- Overlays / Menü ---------- */
+  .overlay{position:absolute;inset:0;z-index:10;display:flex;align-items:flex-start;justify-content:center;
+    background:rgba(3,22,28,.62);overflow-y:auto;padding:calc(10px + env(safe-area-inset-top,0px)) 10px calc(76px + env(safe-area-inset-bottom,0px))}
+  .overlay[hidden]{display:none}
+  .panel{width:100%;max-width:560px;background:linear-gradient(180deg,#0b3d46,#072b33);
+    border:2px solid rgba(255,211,77,.5);border-radius:22px;padding:16px 16px 20px;
+    box-shadow:0 18px 50px rgba(0,0,0,.6);margin:auto 0}
+  .panel h1{margin:0;font-size:34px;letter-spacing:.01em;text-align:center}
+  .panel h1 .gold{color:#ffd34d}
+  .sub{text-align:center;opacity:.88;font-size:14px;margin:4px 0 12px;line-height:1.4}
+  .panel h2{font-size:16px;margin:18px 0 8px;color:#ffd34d}
+  .howto{background:rgba(0,0,0,.28);border-radius:14px;padding:10px 12px;font-size:13.5px;line-height:1.55}
+  .howto b{color:#ffe9a3}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .bigBtn{flex:1 1 160px;min-height:54px;border-radius:16px;font-size:18px;font-weight:900;
+    background:linear-gradient(180deg,#ffc93d,#f09a12);color:#3a2400;border:2px solid #ffe9a3;
+    box-shadow:0 6px 16px rgba(0,0,0,.4)}
+  .bigBtn:active{transform:scale(.98)}
+  .secBtn{min-height:46px;border-radius:14px;padding:0 14px;font-weight:800;font-size:14px;
+    background:rgba(255,255,255,.1);border:1.5px solid rgba(255,255,255,.3)}
+  .secBtn:active{background:rgba(255,255,255,.2)}
+  .coinBadge{font-weight:900;font-size:16px;background:rgba(0,0,0,.35);border-radius:999px;padding:8px 14px;border:1px solid rgba(255,211,77,.5)}
+  .seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+  .seg button{min-height:44px;border-radius:12px;font-weight:800;font-size:13.5px;
+    background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.2);padding:2px}
+  .seg button.sel{border-color:#ffd34d;background:rgba(94,72,10,.9);color:#ffe9a3}
+  #levelGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+  .lvl{min-height:64px;border-radius:14px;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.2);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:4px 2px;line-height:1.15}
+  .lvl .num{font-size:19px;font-weight:900}
+  .lvl .nm{font-size:9.5px;font-weight:700;opacity:.9;text-align:center}
+  .lvl .st{font-size:11px;letter-spacing:1px;color:#ffd34d;min-height:13px}
+  .lvl.sel{border-color:#ffd34d;background:rgba(94,72,10,.9)}
+  .lvl.locked{opacity:.45}
+  .card{background:rgba(0,0,0,.28);border-radius:14px;padding:10px 12px;margin-bottom:8px;
+    display:flex;gap:10px;align-items:center}
+  .card .grow{flex:1 1 auto;min-width:0}
+  .card .t{font-weight:800;font-size:14.5px}
+  .card .d{font-size:12.5px;opacity:.85;line-height:1.35;margin-top:1px}
+  .pips{font-size:13px;letter-spacing:2px;color:#ffd34d}
+  .buyBtn{flex:0 0 auto;min-height:44px;min-width:78px;border-radius:12px;font-weight:900;font-size:14px;
+    background:linear-gradient(180deg,#ffc93d,#f09a12);color:#3a2400;border:1.5px solid #ffe9a3;padding:0 10px}
+  .buyBtn[disabled]{opacity:.4;filter:grayscale(.8)}
+  .prog{height:8px;border-radius:5px;background:rgba(255,255,255,.15);overflow:hidden;margin-top:6px}
+  .prog>i{display:block;height:100%;background:linear-gradient(90deg,#57d95e,#ffd34d);border-radius:5px}
+  .claimBtn{flex:0 0 auto;min-height:44px;border-radius:12px;font-weight:900;padding:0 12px;
+    background:linear-gradient(180deg,#7be382,#35a84b);color:#06280f;border:1.5px solid #c9f5cf}
+  .claimBtn[disabled]{background:rgba(255,255,255,.1);color:#cfd8d2;border-color:rgba(255,255,255,.2)}
+  #endTitle{font-size:32px;text-align:center;margin:0}
+  #endStars{text-align:center;font-size:40px;letter-spacing:8px;color:#ffd34d;min-height:50px;text-shadow:0 3px 10px rgba(0,0,0,.5)}
+  #endText{text-align:center;font-size:15px;line-height:1.55;margin:6px 0 16px}
+  .foot{text-align:center;font-size:12px;opacity:.7;margin-top:14px}
+  /* ---------- Querformat / Tablet ---------- */
+  @media (orientation:landscape){
+    #toolbar{padding:5px 6px calc(6px + env(safe-area-inset-bottom,0px))}
+    #tools{grid-template-columns:repeat(11,minmax(0,1fr));max-width:1100px}
+    .tool{min-height:50px}
+    .tool .ic{font-size:19px}
+    #zoomBtns{bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+    #minimap{width:76px;height:76px}
+    .overlay{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}
+  }
+  @media (max-width:430px){
+    #clock{display:none}
+    .popCount{font-size:13px;padding:0 6px}
+    #reloadBtn{padding:0 6px}
+    #minimap{width:78px;height:78px}
+    .panel h1{font-size:29px}
+  }
+  @media (min-width:900px){
+    #minimap{width:120px;height:120px}
+    .tool .ic{font-size:24px}
+    .tool .lb{font-size:11.5px}
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="game" aria-label="Spielfeld: isometrische Inselwelt"></canvas>
+
+  <div id="hud">
+    <button class="hudBtn" id="menuBtn" aria-label="Menü öffnen">☰</button>
+    <div id="manaWrap">
+      <div id="manaLabel">🔮 Mana <span id="manaNum">0</span></div>
+      <div id="manaBar"><div id="manaFill"></div></div>
+    </div>
+    <div class="popCount" title="Deine Würmer">🟢 <span id="popMe">0</span></div>
+    <div class="popCount" title="Rote Würmer">🔴 <span id="popFoe">0</span></div>
+    <div id="clock">⏱ 0:00</div>
+    <button class="hudBtn" id="pauseBtn" aria-label="Pause">⏸</button>
+    <button class="hudBtn" id="soundBtn" aria-label="Ton an oder aus">🔊</button>
+    <button class="hudBtn" id="reloadBtn" aria-label="Neu laden">v1 🔄</button>
+  </div>
+
+  <div id="toast" role="status"></div>
+
+  <div id="minimapWrap" title="Karte – tippen zum Springen"><canvas id="minimap" width="184" height="184"></canvas></div>
+
+  <div id="zoomBtns">
+    <button id="zoomIn" aria-label="Vergrößern">＋</button>
+    <button id="zoomOut" aria-label="Verkleinern">－</button>
+  </div>
+
+  <div id="toolbar"><div id="tools" role="toolbar" aria-label="Göttliche Werkzeuge"></div></div>
+
+  <!-- Menü -->
+  <div class="overlay" id="menuOverlay">
+    <div class="panel">
+      <h1>🪱 <span class="gold">Wurm-Gott</span> ⚡</h1>
+      <p class="sub">Du bist der Gott der grünen Würmer. Forme die Welt,<br>lass dein Volk wachsen – und lösche das rote Volk aus!</p>
+      <div class="howto">
+        <b>So geht's:</b> Mit ⬆️ <b>Heben</b> und ⬇️ <b>Senken</b> machst du Land <b>flach</b> – wische einfach mit dem Finger darüber.
+        Auf flachem Land bauen deine Würmer Häuser. <b>Größere flache Fläche = größeres Haus = mehr Würmer = mehr Mana 🔮.</b>
+        Mit 🚩 <b>Magnet</b> rufst du sie an einen Ort, mit Wundern wie ⚡ Blitz, 🌋 Vulkan oder 🌊 Flut triffst du die Roten.
+        Vorsicht: Der rote Gott formt auch Land und wirkt Wunder! Häuser stürzen ein, wenn das Land nicht mehr flach ist – und im Wasser ertrinken Würmer.
+        <b>Sieg:</b> Kein roter Wurm mehr übrig.
+      </div>
+
+      <h2>🌍 Welt wählen</h2>
+      <div id="levelGrid"></div>
+      <h2>💪 Schwierigkeit</h2>
+      <div class="seg" id="diffSeg"></div>
+
+      <div class="row" style="margin-top:16px">
+        <button class="bigBtn" id="startBtn">▶ Welt betreten</button>
+        <span class="coinBadge">🪙 <span id="coinNum">0</span></span>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="secBtn" id="dailyBtn" style="flex:1 1 200px">📅 Tages-Welt spielen (+100 🪙 bei Sieg)</button>
+        <button class="secBtn" id="continueBtn" hidden>↩ Weiterspielen</button>
+      </div>
+
+      <h2>🛒 Gaben-Shop <span style="font-size:12px;opacity:.8">(dauerhaft)</span></h2>
+      <div id="shopList"></div>
+
+      <h2>🏅 Erfolge</h2>
+      <div id="achList"></div>
+
+      <div class="row" style="margin-top:14px">
+        <button class="secBtn" id="menuSoundBtn">🔊 Ton: an</button>
+        <button class="secBtn" id="menuReloadBtn">v1 🔄 Neu laden</button>
+      </div>
+      <p class="foot">Steuerung: 1 Finger = Werkzeug · ✋ = Karte schieben · 2 Finger = schieben &amp; zoomen · Minimap antippen = dorthin springen</p>
+    </div>
+  </div>
+
+  <!-- Ende -->
+  <div class="overlay" id="endOverlay" hidden>
+    <div class="panel">
+      <h2 id="endTitle">🏆 Sieg!</h2>
+      <div id="endStars"></div>
+      <p id="endText"></p>
+      <div class="row">
+        <button class="bigBtn" id="nextBtn">▶ Nächste Welt</button>
+        <button class="secBtn" id="againBtn">🔁 Nochmal</button>
+        <button class="secBtn" id="endMenuBtn">☰ Menü</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause -->
+  <div class="overlay" id="pauseOverlay" hidden>
+    <div class="panel" style="max-width:380px">
+      <h2 id="endTitle2" style="text-align:center;font-size:28px;margin:0 0 14px">⏸ Pause</h2>
+      <div class="row">
+        <button class="bigBtn" id="resumeBtn">▶ Weiter</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="secBtn" id="pauseMenuBtn" style="flex:1">☰ Menü</button>
+        <button class="secBtn" id="pauseRestartBtn" style="flex:1">🔁 Neustart</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+"use strict";
+/* =====================================================================
+   Wurm-Gott – eigenes Götterspiel (inspiriert von klassischen
+   Populous-artigen Spielen, komplett eigene Grafiken & Namen).
+   Die Simulation unten ist reine Logik ohne DOM und per Node testbar.
+   ===================================================================== */
+var WG = (function () {
+  var N = 36;                 // Kartenkantenlänge in Feldern
+  var MAXH = 7, MINH = -2;    // Höhenbereich
+
+  var DIFFS = {
+    leicht:  { label:"Leicht",  aiEvery:3.6, enemyMana:0.72, playerMana:1.3,  miracleDelay:200, miracleCd:130, enemyStart:4,  miracles:["lightning","swamp"],              knightAt:999, armageddonAt:9999 },
+    mittel:  { label:"Mittel",  aiEvery:2.0, enemyMana:0.95, playerMana:1.1,  miracleDelay:130, miracleCd:85,  enemyStart:6,  miracles:["lightning","swamp","quake"],       knightAt:55,  armageddonAt:9999 },
+    schwer:  { label:"Schwer",  aiEvery:1.3,enemyMana:1.2,  playerMana:1.0,  miracleDelay:80,  miracleCd:55,  enemyStart:8,  miracles:["lightning","swamp","quake","volcano","knight"], knightAt:40, armageddonAt:9999 },
+    extrem:  { label:"Extrem",  aiEvery:0.8, enemyMana:1.55, playerMana:0.95, miracleDelay:45,  miracleCd:34,  enemyStart:11, miracles:["lightning","swamp","quake","volcano","flood","knight"], knightAt:30, armageddonAt:1.7 }
+  };
+  var DIFF_KEYS = ["leicht","mittel","schwer","extrem"];
+
+  /* 12 Welten: Terrain-Parameter + Farbwelt (palette) */
+  var LEVELS = [
+    { name:"Grüne Hügel",   icon:"🌱", amp:2.6, water:0.55, rough:1.0, enemyMul:0.8,  palette:"grass",  desc:"Sanfte Hügel, viel Platz zum Üben." },
+    { name:"Sandinseln",    icon:"🏝️", amp:2.2, water:1.15, rough:1.1, enemyMul:0.9,  palette:"sand",   desc:"Viele Inseln – hebe Land aus dem Meer!" },
+    { name:"Flussland",     icon:"🏞️", amp:2.8, water:0.8,  rough:1.2, enemyMul:1.0,  palette:"grass",  desc:"Ein Fluss trennt die Völker.", river:true },
+    { name:"Wüstenoase",    icon:"🌵", amp:1.9, water:0.35, rough:0.8, enemyMul:1.05, palette:"desert", desc:"Flach und trocken – ideal zum Bauen." },
+    { name:"Sumpfland",     icon:"🐸", amp:2.0, water:1.0,  rough:1.3, enemyMul:1.1,  palette:"swamp",  desc:"Nasses, niedriges Land. Vorsicht Flut!" },
+    { name:"Vulkaninsel",   icon:"🌋", amp:3.0, water:0.7,  rough:1.2, enemyMul:1.15, palette:"lava",   desc:"Ein Berg in der Mitte – wer nimmt ihn?", volcano:true },
+    { name:"Herbstwald",    icon:"🍂", amp:3.1, water:0.6,  rough:1.25,enemyMul:1.2,  palette:"autumn", desc:"Hügeliges Waldland." },
+    { name:"Fjordküste",    icon:"⛵", amp:3.6, water:1.0,  rough:1.4, enemyMul:1.25, palette:"fjord",  desc:"Steile Küsten, schmale Täler.", river:true },
+    { name:"Schneefelder",  icon:"❄️", amp:2.7, water:0.6,  rough:1.1, enemyMul:1.3,  palette:"snow",   desc:"Kalt, aber flach genug für große Häuser." },
+    { name:"Dschungel",     icon:"🌴", amp:3.3, water:0.85, rough:1.45,enemyMul:1.4,  palette:"jungle", desc:"Wild und uneben – viel Formarbeit." },
+    { name:"Aschelande",    icon:"🔥", amp:3.4, water:0.5,  rough:1.5, enemyMul:1.55, palette:"lava",   desc:"Der rote Gott ist hier stark.", volcano:true },
+    { name:"Götterthron",   icon:"👑", amp:3.8, water:0.9,  rough:1.6, enemyMul:1.75, palette:"royal",  desc:"Die letzte Welt. Alles oder nichts!" }
+  ];
+
+  var TOOLS = [
+    { id:"move",       icon:"✋", label:"Bewegen",    cost:0 },
+    { id:"raise",      icon:"⬆️", label:"Heben",      cost:1 },
+    { id:"lower",      icon:"⬇️", label:"Senken",     cost:1 },
+    { id:"magnet",     icon:"🚩", label:"Magnet",     cost:10 },
+    { id:"lightning",  icon:"⚡", label:"Blitz",      cost:35 },
+    { id:"swamp",      icon:"🐸", label:"Sumpf",      cost:30 },
+    { id:"volcano",    icon:"🌋", label:"Vulkan",     cost:70 },
+    { id:"flood",      icon:"🌊", label:"Flut",       cost:80 },
+    { id:"quake",      icon:"🌍", label:"Beben",      cost:55 },
+    { id:"knight",     icon:"🛡️", label:"Ritter",     cost:60 },
+    { id:"armageddon", icon:"☄️", label:"Armageddon", cost:120 }
+  ];
+  function toolCost(id){ for (var i=0;i<TOOLS.length;i++) if (TOOLS[i].id===id) return TOOLS[i].cost; return 0; }
+
+  /* ---------- Zufall mit Seed ---------- */
+  function mulberry32(seed){
+    var a = seed >>> 0;
+    return function(){
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function clamp(v,a,b){ return v<a?a:(v>b?b:v); }
+  function idx(x,y){ return y*N+x; }
+  function inB(x,y){ return x>=0 && y>=0 && x<N && y<N; }
+
+  /* ---------- Welt erzeugen ---------- */
+  function createWorld(opts){
+    opts = opts || {};
+    var levelIdx = clamp(opts.level|0, 0, LEVELS.length-1);
+    var lvl = LEVELS[levelIdx];
+    var diffKey = DIFFS[opts.difficulty] ? opts.difficulty : "leicht";
+    var diff = DIFFS[diffKey];
+    var seed = (opts.seed != null ? opts.seed : 12345) >>> 0;
+    var rng = mulberry32(seed);
+    var bonuses = opts.bonuses || {};
+    var w = {
+      n:N, level:levelIdx, lvl:lvl, difficulty:diffKey, diff:diff, seed:seed,
+      heights:new Array(N*N), swamp:{}, waterLevel:0, floodUntil:-1,
+      worms:[], houses:[], nextId:1, time:0,
+      mana:[70 + (bonuses.startMana||0), 45],
+      flags:[null,null], effects:[], events:[],
+      armageddon:false, winner:null, winReason:"",
+      aiTimer:3, aiMiracleAt:diff.miracleDelay, aiKnightAt:60,
+      bonuses:{ shapeMul:bonuses.shapeMul||1, regenMul:bonuses.regenMul||1, knightMul:bonuses.knightMul||1 },
+      stats:{ houses:[0,0], miracles:[0,0], kills:[0,0], maxPop:[0,0], knights:[0,0], armageddons:0 },
+      rng:rng
+    };
+    /* Höhenkarte: grobes Rauschen, bilinear geglättet, Inselrand sinkt ab */
+    var C = 9, coarse = [];
+    for (var i=0;i<C*C;i++) coarse.push(rng());
+    function noise(x,y){
+      var fx = x/(N-1)*(C-1), fy = y/(N-1)*(C-1);
+      var x0 = Math.min(C-2, Math.floor(fx)), y0 = Math.min(C-2, Math.floor(fy));
+      var tx = fx-x0, ty = fy-y0;
+      tx = tx*tx*(3-2*tx); ty = ty*ty*(3-2*ty);
+      var a=coarse[y0*C+x0], b=coarse[y0*C+x0+1], c=coarse[(y0+1)*C+x0], d=coarse[(y0+1)*C+x0+1];
+      return a+(b-a)*tx+(c-a)*ty+(a-b-c+d)*tx*ty;
+    }
+    for (var y=0;y<N;y++) for (var x=0;x<N;x++){
+      var dx=(x-N/2+0.5)/(N/2), dy=(y-N/2+0.5)/(N/2);
+      var edge = Math.max(Math.abs(dx),Math.abs(dy));
+      var h = 0.65 + noise(x,y)*lvl.amp*lvl.rough - lvl.water - Math.max(0,edge-0.72)*7;
+      if (lvl.river){
+        var rd = Math.abs((x+y) - (N-1)) / N;           /* Diagonale als Fluss */
+        if (rd < 0.09) h = Math.min(h, -1 + rd*8);
+      }
+      if (lvl.volcano){
+        var vd = Math.hypot(x-N/2+0.5, y-N/2+0.5);
+        if (vd < 6) h = Math.max(h, 5.5 - vd*0.75);
+      }
+      w.heights[idx(x,y)] = clamp(Math.round(h), MINH, MAXH);
+    }
+    /* Startplateaus: Spieler südwestlich, Rot nordöstlich */
+    var starts = [{x:9,y:26},{x:26,y:9}];
+    w.starts = starts;
+    for (var s=0;s<2;s++){
+      for (var yy=0;yy<N;yy++) for (var xx=0;xx<N;xx++){
+        var d = Math.hypot(xx-starts[s].x, yy-starts[s].y);
+        if (d<=4.2) w.heights[idx(xx,yy)] = 2;
+        else if (d<=5.4) w.heights[idx(xx,yy)] = Math.max(1, Math.min(w.heights[idx(xx,yy)],1));
+      }
+    }
+    for (var p=0;p<6;p++) spawnWorm(w,0,starts[0].x+(rng()-0.5)*4,starts[0].y+(rng()-0.5)*4);
+    for (var e=0;e<diff.enemyStart;e++) spawnWorm(w,1,starts[1].x+(rng()-0.5)*4,starts[1].y+(rng()-0.5)*4);
+    w.stats.maxPop = [totalPop(w,0), totalPop(w,1)];
+    return w;
+  }
+
+  function hAt(w,x,y){
+    x = clamp(Math.round(x),0,N-1); y = clamp(Math.round(y),0,N-1);
+    return w.heights[idx(x,y)];
+  }
+  function isLand(w,x,y){ return hAt(w,x,y) > w.waterLevel; }
+  function isSwamp(w,x,y){
+    var k = idx(clamp(Math.round(x),0,N-1), clamp(Math.round(y),0,N-1));
+    return w.swamp[k] != null && w.swamp[k] > w.time;
+  }
+  /* Wie viele gleich hohe Landfelder um (x,y)? -> Hausgröße */
+  function flatCount(w,x,y){
+    var h = hAt(w,x,y), c = 0;
+    for (var dy=-2;dy<=2;dy++) for (var dx=-2;dx<=2;dx++){
+      var xx=x+dx, yy=y+dy;
+      if (inB(xx,yy) && w.heights[idx(xx,yy)]===h && h>w.waterLevel) c++;
+    }
+    return c;
+  }
+  function houseSizeFor(w,x,y){
+    var c = flatCount(w,x,y);
+    return c>=20?4 : c>=13?3 : c>=8?2 : 1;
+  }
+  var HOUSE_CAP = [0,3,6,10,16];
+
+  function spawnWorm(w,team,x,y,knight){
+    var worm = {
+      id:w.nextId++, team:team, x:x, y:y,
+      hp: knight?260*w.bonuses.knightMul:30, maxHp: knight?260*w.bonuses.knightMul:30,
+      knight:!!knight, tx:x, ty:y, age:0, wanderT:0, settleT:1+w.rng()*2, targetT:0, hurtT:0
+    };
+    w.worms.push(worm);
+    return worm;
+  }
+  function totalPop(w,team){
+    var s = 0, i;
+    for (i=0;i<w.worms.length;i++) if (w.worms[i].team===team) s++;
+    for (i=0;i<w.houses.length;i++) if (w.houses[i].team===team) s += Math.floor(w.houses[i].pop);
+    return s;
+  }
+  function freeWorms(w,team){
+    var s=0; for (var i=0;i<w.worms.length;i++) if (w.worms[i].team===team) s++;
+    return s;
+  }
+  function addEffect(w,type,x,y,ttl,r){
+    w.effects.push({type:type,x:x,y:y,t:0,ttl:ttl,r:r||2});
+    if (w.effects.length>60) w.effects.splice(0,w.effects.length-60);
+  }
+  function say(w,team,msg){ w.events.push({team:team,msg:msg}); if (w.events.length>20) w.events.shift(); }
+
+  /* ---------- Häuser prüfen / einstürzen ---------- */
+  function houseStillValid(w,house){
+    if (hAt(w,house.x,house.y) !== house.h) return false;
+    if (house.h <= w.waterLevel) return false;
+    if (isSwamp(w,house.x,house.y)) return false;
+    var dirs=[[1,0],[-1,0],[0,1],[0,-1]];
+    for (var i=0;i<4;i++){
+      var xx=house.x+dirs[i][0], yy=house.y+dirs[i][1];
+      if (inB(xx,yy) && Math.abs(w.heights[idx(xx,yy)]-house.h) > 1) return false;
+    }
+    return true;
+  }
+  function collapseHouse(w,house,deadly){
+    var occupants = Math.floor(house.pop);
+    addEffect(w,"collapse",house.x,house.y,1.1,1.4);
+    if (!deadly){
+      for (var i=0;i<occupants;i++){
+        var a = w.rng()*Math.PI*2;
+        spawnWorm(w,house.team,house.x+Math.cos(a)*0.9,house.y+Math.sin(a)*0.9);
+      }
+    }
+    house.pop = 0; house.hp = 0; house.dead = true;
+  }
+  function validateHouses(w){
+    for (var i=w.houses.length-1;i>=0;i--){
+      var h = w.houses[i];
+      if (!h.dead && !houseStillValid(w,h)){
+        var deadly = hAt(w,h.x,h.y) <= w.waterLevel;
+        collapseHouse(w,h,deadly);
+        if (h.team===0) say(w,0, deadly ? "🌊 Ein Haus ist überflutet!" : "🏚️ Ein Haus ist eingestürzt – Land nicht mehr flach!");
+      }
+      if (h.dead || h.hp<=0) w.houses.splice(i,1);
+    }
+  }
+
+  /* ---------- Land formen (smartes Einebnen) ---------- */
+  function shapeLand(w,team,gx,gy,dir){
+    gx = clamp(Math.round(gx),0,N-1); gy = clamp(Math.round(gy),0,N-1);
+    var center = w.heights[idx(gx,gy)];
+    if (dir>0 && center>=MAXH) return {ok:false,msg:"Höher geht es nicht!"};
+    if (dir<0 && center<=MINH) return {ok:false,msg:"Tiefer geht es nicht!"};
+    var target = center + dir, changed = 0;
+    for (var dy=-2;dy<=2;dy++) for (var dx=-2;dx<=2;dx++){
+      if (Math.hypot(dx,dy) > 1.8) continue;
+      var xx=gx+dx, yy=gy+dy;
+      if (!inB(xx,yy)) continue;
+      var h = w.heights[idx(xx,yy)];
+      if (dir>0 && h<target){ w.heights[idx(xx,yy)] = h+1; changed++; }
+      if (dir<0 && h>target){ w.heights[idx(xx,yy)] = h-1; changed++; }
+    }
+    if (!changed) return {ok:false,msg:"Hier ändert sich nichts."};
+    addEffect(w, dir>0?"raise":"lower", gx, gy, 0.55, 1.9);
+    validateHouses(w);
+    return {ok:true,changed:changed};
+  }
+
+  /* ---------- Wunder / Werkzeuge anwenden ---------- */
+  function applyTool(w,team,tool,gx,gy){
+    if (w.winner!=null) return {ok:false,msg:"Das Spiel ist vorbei."};
+    gx = clamp(gx,0,N-1); gy = clamp(gy,0,N-1);
+    var cost = toolCost(tool);
+    if (tool==="raise"||tool==="lower") cost = 1.2 * (team===0 ? w.bonuses.shapeMul : 1);
+    if (w.mana[team] < cost) return {ok:false,msg:"🔮 Nicht genug Mana ("+Math.ceil(cost)+" nötig) – mehr Würmer = mehr Mana!",needMana:true};
+    var i, worm, house, d;
+    function pay(){ w.mana[team] -= cost; if (tool!=="raise"&&tool!=="lower"&&tool!=="magnet"&&tool!=="move") w.stats.miracles[team]++; }
+
+    if (tool==="move") return {ok:true};
+    if (tool==="raise"||tool==="lower"){
+      var r = shapeLand(w,team,gx,gy, tool==="raise"?1:-1);
+      if (r.ok) pay();
+      return r;
+    }
+    if (tool==="magnet"){
+      pay(); w.flags[team] = {x:gx,y:gy};
+      addEffect(w,"magnet",gx,gy,1.2,2.2);
+      return {ok:true,msg: team===0 ? "🚩 Deine Würmer laufen zur Fahne!" : ""};
+    }
+    if (tool==="lightning"){
+      pay(); addEffect(w,"lightning",gx,gy,0.7,1.8);
+      for (i=w.worms.length-1;i>=0;i--){ worm=w.worms[i];
+        if (Math.hypot(worm.x-gx,worm.y-gy)<=1.8){ worm.hp -= worm.knight?90:999; if (worm.hp<=0) w.stats.kills[team]++; } }
+      for (i=0;i<w.houses.length;i++){ house=w.houses[i];
+        if (Math.hypot(house.x-gx,house.y-gy)<=1.8) damageHouse(w,house,85,team); }
+      validateHouses(w);
+      return {ok:true,msg: team===0?"⚡ Blitz eingeschlagen!":"⚡ Der rote Gott schleudert Blitze!"};
+    }
+    if (tool==="swamp"){
+      pay(); addEffect(w,"swamp",gx,gy,1.4,2.4);
+      for (var dy=-2;dy<=2;dy++) for (var dx=-2;dx<=2;dx++){
+        var xx=Math.round(gx)+dx, yy=Math.round(gy)+dy;
+        if (inB(xx,yy) && Math.hypot(dx,dy)<=2.2 && w.heights[idx(xx,yy)]>w.waterLevel)
+          w.swamp[idx(xx,yy)] = w.time + 28;
+      }
+      validateHouses(w);
+      return {ok:true,msg: team===0?"🐸 Sumpf! Wer hineinläuft, geht unter.":"🐸 Der rote Gott verwandelt Land in Sumpf!"};
+    }
+    if (tool==="volcano"){
+      pay(); addEffect(w,"volcano",gx,gy,3.2,3.4);
+      for (i=w.worms.length-1;i>=0;i--){ worm=w.worms[i];
+        if (Math.hypot(worm.x-gx,worm.y-gy)<=2.4){ worm.hp -= 999; w.stats.kills[team]++; } }
+      for (i=w.houses.length-1;i>=0;i--){ house=w.houses[i];
+        if (Math.hypot(house.x-gx,house.y-gy)<=2.6) collapseHouse(w,house,true); }
+      for (var vy=-3;vy<=3;vy++) for (var vx=-3;vx<=3;vx++){
+        var px=Math.round(gx)+vx, py=Math.round(gy)+vy;
+        if (!inB(px,py)) continue;
+        var vd=Math.hypot(vx,vy);
+        if (vd<=3.4) w.heights[idx(px,py)] = clamp(Math.max(w.heights[idx(px,py)], Math.round(6-vd*1.5)), MINH, MAXH);
+      }
+      validateHouses(w);
+      return {ok:true,msg: team===0?"🌋 Vulkan! Alles in der Nähe ist zerstört.":"🌋 Der rote Gott lässt einen Vulkan ausbrechen!"};
+    }
+    if (tool==="flood"){
+      pay(); w.waterLevel = 1; w.floodUntil = w.time + 18;
+      addEffect(w,"flood",N/2,N/2,2.5,N/2);
+      validateHouses(w);
+      return {ok:true,msg: team===0?"🌊 Flut! Niedriges Land steht unter Wasser.":"🌊 Der rote Gott schickt eine Flut! Rette deine Würmer auf hohes Land!"};
+    }
+    if (tool==="quake"){
+      pay(); addEffect(w,"quake",gx,gy,1.6,3.8);
+      for (var qy=-3;qy<=3;qy++) for (var qx=-3;qx<=3;qx++){
+        var qxx=Math.round(gx)+qx, qyy=Math.round(gy)+qy;
+        if (!inB(qxx,qyy) || Math.hypot(qx,qy)>3.6) continue;
+        var dh = w.rng()<0.5?-1:1;
+        w.heights[idx(qxx,qyy)] = clamp(w.heights[idx(qxx,qyy)]+dh, MINH, MAXH);
+      }
+      for (i=0;i<w.houses.length;i++){ house=w.houses[i];
+        if (Math.hypot(house.x-gx,house.y-gy)<=3.6) damageHouse(w,house,45,team); }
+      validateHouses(w);
+      return {ok:true,msg: team===0?"🌍 Erdbeben! Häuser wackeln und stürzen.":"🌍 Der rote Gott lässt die Erde beben!"};
+    }
+    if (tool==="knight"){
+      var best=null, bd=1e9;
+      for (i=0;i<w.worms.length;i++){ worm=w.worms[i];
+        if (worm.team!==team || worm.knight) continue;
+        d=Math.hypot(worm.x-gx,worm.y-gy); if (d<bd){bd=d;best=worm;} }
+      if (!best){
+        var bigHouse=null;
+        for (i=0;i<w.houses.length;i++){ house=w.houses[i];
+          if (house.team===team && house.pop>=3 && (!bigHouse||house.pop>bigHouse.pop)) bigHouse=house; }
+        if (!bigHouse) return {ok:false,msg:"🛡️ Kein Wurm verfügbar – du brauchst einen freien Wurm oder ein Haus mit mindestens 3 Würmern."};
+        bigHouse.pop-=1;
+        best=spawnWorm(w,team,bigHouse.x,bigHouse.y+1);
+      }
+      pay();
+      best.knight = true;
+      best.maxHp = 260*(team===0?w.bonuses.knightMul:1); best.hp = best.maxHp;
+      best.targetT = 0;
+      w.stats.knights[team]++;
+      addEffect(w,"knight",best.x,best.y,1.4,1.6);
+      return {ok:true,msg: team===0?"🛡️ Ein Ritter erhebt sich und zieht gegen die Roten!":"🛡️ Der rote Gott schickt einen Ritter!"};
+    }
+    if (tool==="armageddon"){
+      if (w.armageddon) return {ok:false,msg:"☄️ Armageddon läuft schon!"};
+      pay(); w.armageddon = true; if (team===0) w.stats.armageddons++;
+      addEffect(w,"armageddon",N/2,N/2,3,6);
+      for (i=w.houses.length-1;i>=0;i--){
+        house=w.houses[i];
+        var occ=Math.floor(house.pop);
+        for (var k=0;k<occ && freeWorms(w,house.team)<140;k++)
+          spawnWorm(w,house.team,house.x+(w.rng()-0.5)*1.6,house.y+(w.rng()-0.5)*1.6);
+        w.houses.splice(i,1);
+      }
+      w.flags[0]={x:N/2-1.5,y:N/2}; w.flags[1]={x:N/2+1.5,y:N/2};
+      return {ok:true,msg:"☄️ ARMAGEDDON! Alle Würmer kämpfen in der Mitte – bis nur ein Volk übrig ist!"};
+    }
+    return {ok:false,msg:"Unbekanntes Werkzeug."};
+  }
+  function damageHouse(w,house,dmg,byTeam){
+    house.hp -= dmg;
+    if (house.hp<=0 && !house.dead){
+      collapseHouse(w,house,false);
+      if (byTeam!=null && house.team!==byTeam) w.stats.kills[byTeam]++;
+    }
+  }
+
+  /* ---------- Siedeln ---------- */
+  function canFound(w,x,y){
+    var cx=Math.round(x), cy=Math.round(y);
+    if (!inB(cx,cy)) return false;
+    var h=w.heights[idx(cx,cy)];
+    if (h<=w.waterLevel || isSwamp(w,cx,cy)) return false;
+    var dirs=[[1,0],[-1,0],[0,1],[0,-1]];
+    for (var i=0;i<4;i++){
+      var xx=cx+dirs[i][0], yy=cy+dirs[i][1];
+      if (!inB(xx,yy) || w.heights[idx(xx,yy)]!==h) return false;
+    }
+    for (var j=0;j<w.houses.length;j++){
+      if (Math.hypot(w.houses[j].x-cx,w.houses[j].y-cy) < 2.05) return false;
+    }
+    return true;
+  }
+  function foundHouse(w,worm){
+    var cx=Math.round(worm.x), cy=Math.round(worm.y);
+    var size=houseSizeFor(w,cx,cy);
+    var house={ id:w.nextId++, team:worm.team, x:cx, y:cy, h:hAt(w,cx,cy),
+      size:size, cap:HOUSE_CAP[size], pop:1, hp:45+size*32, maxHp:45+size*32,
+      spawnT:3, age:0, dead:false };
+    w.houses.push(house);
+    w.stats.houses[worm.team]++;
+    worm.hp=0; worm.settled=true;
+    addEffect(w,"build",cx,cy,0.9,1.3);
+    if (worm.team===0 && w.stats.houses[0]===1) say(w,0,"🏠 Erstes Haus gebaut! Mache mehr Land flach, dann wächst dein Volk.");
+    return house;
+  }
+
+  /* ---------- Zielwahl für Würmer ---------- */
+  function pickTarget(w,worm){
+    var goal=null;
+    if (w.armageddon) goal={x:N/2+(worm.team===0?-1:1), y:N/2};
+    else if (worm.knight){
+      var best=null,bd=1e9,i,d;
+      for (i=0;i<w.houses.length;i++) if (w.houses[i].team!==worm.team){
+        d=Math.hypot(w.houses[i].x-worm.x,w.houses[i].y-worm.y); if(d<bd){bd=d;best=w.houses[i];} }
+      if (!best) for (i=0;i<w.worms.length;i++) if (w.worms[i].team!==worm.team && w.worms[i].hp>0){
+        d=Math.hypot(w.worms[i].x-worm.x,w.worms[i].y-worm.y); if(d<bd){bd=d;best=w.worms[i];} }
+      if (best){ worm.tx=best.x; worm.ty=best.y; return; }
+      goal={x:N/2,y:N/2};
+    }
+    else if (w.flags[worm.team]) goal=w.flags[worm.team];
+    var bestX=worm.x,bestY=worm.y,bestScore=-1e9;
+    for (var c=0;c<14;c++){
+      var cx,cy;
+      if (goal){ cx=goal.x+(w.rng()-0.5)*6; cy=goal.y+(w.rng()-0.5)*6; }
+      else { var a=w.rng()*Math.PI*2, r=2+w.rng()*5.5; cx=worm.x+Math.cos(a)*r; cy=worm.y+Math.sin(a)*r; }
+      cx=clamp(cx,0.5,N-1.5); cy=clamp(cy,0.5,N-1.5);
+      var score=w.rng()*1.5;
+      if (isLand(w,cx,cy)) score+=4; else score-=12;
+      if (isSwamp(w,cx,cy)) score-=9;
+      if (canFound(w,cx,cy)) score+=5;
+      score+=flatCount(w,Math.round(cx),Math.round(cy))*0.12;
+      for (var j=0;j<w.houses.length;j++){
+        var hd=Math.hypot(w.houses[j].x-cx,w.houses[j].y-cy);
+        if (hd<2.2) score-= (w.houses[j].team===worm.team?2.5:6);
+      }
+      if (goal) score-=Math.hypot(cx-goal.x,cy-goal.y)*0.55;
+      if (score>bestScore){bestScore=score;bestX=cx;bestY=cy;}
+    }
+    worm.tx=bestX; worm.ty=bestY;
+  }
+
+  /* ---------- Gegner-Gott (KI) ---------- */
+  function densestHouse(w,team){
+    var best=null,bs=-1;
+    for (var i=0;i<w.houses.length;i++){
+      if (w.houses[i].team!==team) continue;
+      var s=0;
+      for (var j=0;j<w.houses.length;j++)
+        if (w.houses[j].team===team && Math.hypot(w.houses[j].x-w.houses[i].x,w.houses[j].y-w.houses[i].y)<5)
+          s+=w.houses[j].pop;
+      if (s>bs){bs=s;best=w.houses[i];}
+    }
+    return best;
+  }
+  function aiThink(w){
+    var diff=w.diff, team=1;
+    var myPop=totalPop(w,1), foePop=totalPop(w,0);
+    /* Wunder wirken */
+    if (w.time>=w.aiMiracleAt && foePop>=8){
+      var target=densestHouse(w,0);
+      if (target){
+        var options=diff.miracles.slice();
+        /* Armageddon nur, wenn Rot klar vorne liegt */
+        if (myPop>foePop*diff.armageddonAt && w.time>240 && w.mana[1]>=toolCost("armageddon")) options=["armageddon"];
+        else if (myPop>=diff.knightAt && w.time>=w.aiKnightAt && w.mana[1]>=toolCost("knight") && w.rng()<0.4) options=["knight"];
+        var pick=options[Math.floor(w.rng()*options.length)];
+        if (pick==="flood" && (w.waterLevel>0 || densestHouse(w,1) && densestHouse(w,1).h<=1)) pick="lightning";
+        if (w.mana[1]>=toolCost(pick)){
+          var r=applyTool(w,1,pick,target.x,target.y);
+          if (r.ok){
+            w.aiMiracleAt=w.time+diff.miracleCd*(0.8+w.rng()*0.5);
+            if (pick==="knight") w.aiKnightAt=w.time+150;
+            if (r.msg) say(w,1,r.msg);
+            return;
+          }
+        }
+      }
+    }
+    /* Magnet setzen: freie Würmer Richtung Mitte / Gegner schicken */
+    if (freeWorms(w,1)>=5 && w.mana[1]>=toolCost("magnet") && w.rng()<0.35){
+      var push = myPop>foePop*0.9 ? 0.62 : 0.45;
+      var fx=w.starts[1].x+(w.starts[0].x-w.starts[1].x)*push+(w.rng()-0.5)*5;
+      var fy=w.starts[1].y+(w.starts[0].y-w.starts[1].y)*push+(w.rng()-0.5)*5;
+      applyTool(w,1,"magnet",clamp(fx,1,N-2),clamp(fy,1,N-2));
+      return;
+    }
+    /* Land formen: rund um eigene Siedlung einebnen und Richtung Mitte ausdehnen */
+    var anchor=null;
+    if (w.houses.length){
+      var mine=w.houses.filter(function(h){return h.team===1;});
+      if (mine.length) anchor=mine[Math.floor(w.rng()*mine.length)];
+    }
+    if (!anchor && w.worms.length){
+      var mw=w.worms.filter(function(x){return x.team===1;});
+      if (mw.length) anchor=mw[Math.floor(w.rng()*mw.length)];
+    }
+    if (!anchor) return;
+    var toCenterX=(N/2-anchor.x), toCenterY=(N/2-anchor.y);
+    var len=Math.hypot(toCenterX,toCenterY)||1;
+    var reach=2.5+w.rng()*4.5;
+    var gx=clamp(Math.round(anchor.x+toCenterX/len*reach+(w.rng()-0.5)*4),0,N-1);
+    var gy=clamp(Math.round(anchor.y+toCenterY/len*reach+(w.rng()-0.5)*4),0,N-1);
+    var h=hAt(w,gx,gy);
+    if (h<2) applyTool(w,1,"raise",gx,gy);
+    else if (h>2) applyTool(w,1,"lower",gx,gy);
+    else {
+      /* Plateau schon flach: Rand daneben auf Höhe 2 bringen */
+      var dirs=[[2,0],[-2,0],[0,2],[0,-2],[2,2],[-2,-2],[2,-2],[-2,2]];
+      for (var i=0;i<dirs.length;i++){
+        var xx=gx+dirs[i][0], yy=gy+dirs[i][1];
+        if (!inB(xx,yy)) continue;
+        var hh=hAt(w,xx,yy);
+        if (hh<2){ applyTool(w,1,"raise",xx,yy); return; }
+        if (hh>2){ applyTool(w,1,"lower",xx,yy); return; }
+      }
+      applyTool(w,1,"raise",gx,gy);
+    }
+  }
+
+  /* ---------- Simulation ---------- */
+  function tick(w,dt){
+    if (w.winner!=null) { updateEffects(w,dt); return; }
+    w.time+=dt;
+    var i,j,worm,house;
+    /* Flut endet */
+    if (w.waterLevel>0 && w.time>=w.floodUntil){
+      w.waterLevel=0; say(w,0,"🌊 Die Flut zieht sich zurück.");
+    }
+    /* Mana aus Bevölkerung – regeneriert immer (keine Sackgasse) */
+    for (var t=0;t<2;t++){
+      var pop=totalPop(w,t);
+      if (pop>w.stats.maxPop[t]) w.stats.maxPop[t]=pop;
+      var rate=0.7+pop*0.025;
+      if (t===0) rate*=w.diff.playerMana*w.bonuses.regenMul;
+      else rate*=w.diff.enemyMana*w.lvl.enemyMul;
+      w.mana[t]=Math.min(320,w.mana[t]+rate*dt);
+    }
+    /* Häuser wachsen, stoßen neue Würmer aus */
+    for (i=w.houses.length-1;i>=0;i--){
+      house=w.houses[i]; house.age+=dt;
+      if (!w.armageddon){
+        if (house.pop<house.cap) house.pop=Math.min(house.cap,house.pop+dt*(0.018+house.size*0.02));
+        else {
+          house.spawnT-=dt;
+          if (house.spawnT<=0){
+            house.spawnT=5;
+            if (freeWorms(w,house.team)<140){
+              house.pop-=3;
+              var nw=spawnWorm(w,house.team,house.x+(w.rng()-0.5)*1.8,house.y+(w.rng()-0.5)*1.8);
+              nw.settleT=2.5+w.rng()*2;
+              pickTarget(w,nw);
+            }
+          }
+        }
+      }
+      if (house.hp<=0 || house.dead) w.houses.splice(i,1);
+    }
+    /* Gegner-Gott */
+    w.aiTimer-=dt;
+    if (w.aiTimer<=0){ w.aiTimer=w.diff.aiEvery*(0.8+w.rng()*0.4); aiThink(w); }
+
+    /* Würmer */
+    for (i=w.worms.length-1;i>=0;i--){
+      worm=w.worms[i];
+      if (worm.hp<=0){ w.worms.splice(i,1); continue; }
+      worm.age+=dt; worm.hurtT=Math.max(0,worm.hurtT-dt);
+      var inWater=!isLand(w,worm.x,worm.y);
+      var inSwamp=isSwamp(w,worm.x,worm.y);
+      if (inWater){ worm.hp-=11*dt; worm.hurtT=0.2; }
+      if (inSwamp){ worm.hp-=16*dt; worm.hurtT=0.2; }
+      if (!inWater && !inSwamp && worm.hurtT<=0) worm.hp=Math.min(worm.maxHp,worm.hp+1.2*dt);
+      if (worm.hp<=0){ addEffect(w,"splash",worm.x,worm.y,0.7,1); w.worms.splice(i,1); continue; }
+
+      /* Kampf: nächster Gegner */
+      var foe=null,fd=1e9;
+      for (j=0;j<w.worms.length;j++){
+        var o=w.worms[j];
+        if (o.team===worm.team||o.hp<=0) continue;
+        var d=Math.hypot(o.x-worm.x,o.y-worm.y);
+        if (d<fd){fd=d;foe=o;}
+      }
+      var foeHouse=null,hd=1e9;
+      if (worm.knight||w.armageddon){
+        for (j=0;j<w.houses.length;j++){
+          house=w.houses[j];
+          if (house.team===worm.team) continue;
+          var dh=Math.hypot(house.x-worm.x,house.y-worm.y);
+          if (dh<hd){hd=dh;foeHouse=house;}
+        }
+      }
+      var fighting=false;
+      if (foe && fd<1.0){
+        fighting=true;
+        var dps=worm.knight?20:6.5;
+        foe.hp-=dps*dt; foe.hurtT=0.3;
+        if (foe.hp<=0) w.stats.kills[worm.team]++;
+        if (w.rng()<dt*3) addEffect(w,"hit",foe.x,foe.y,0.35,0.7);
+      } else if (foeHouse && hd<1.35){
+        fighting=true;
+        damageHouse(w,foeHouse,(worm.knight?15*(worm.team===0?w.bonuses.knightMul:1):5)*dt,worm.team);
+        if (w.rng()<dt*3) addEffect(w,"hit",foeHouse.x,foeHouse.y,0.35,0.9);
+      }
+      if (fighting) continue;
+
+      /* Siedeln / Haus beitreten */
+      worm.settleT-=dt;
+      if (!worm.knight && !w.armageddon && worm.settleT<=0 && !inWater && !inSwamp){
+        worm.settleT=0.6;
+        if (worm.age>2 && canFound(w,worm.x,worm.y)){
+          foundHouse(w,worm);
+          w.worms.splice(i,1);
+          continue;
+        }
+        var joined=false;
+        for (j=0;j<w.houses.length;j++){
+          house=w.houses[j];
+          if (house.team===worm.team && house.pop<house.cap-0.5 &&
+              Math.hypot(house.x-worm.x,house.y-worm.y)<1.7){
+            house.pop+=1; worm.hp=0; worm.settled=true; joined=true; break;
+          }
+        }
+        if (joined){ w.worms.splice(i,1); continue; }
+      }
+
+      /* Bewegen */
+      worm.wanderT-=dt; worm.targetT-=dt;
+      var distT=Math.hypot(worm.tx-worm.x,worm.ty-worm.y);
+      if (distT<0.45 || worm.wanderT<=0 || (worm.knight&&worm.targetT<=0)){
+        pickTarget(w,worm);
+        worm.wanderT=5+w.rng()*5; worm.targetT=1.2;
+        distT=Math.hypot(worm.tx-worm.x,worm.ty-worm.y);
+      }
+      if (distT>0.05){
+        var speed=(worm.knight?2.1:1.55)*(inSwamp?0.4:inWater?0.55:1);
+        var vx=(worm.tx-worm.x)/distT, vy=(worm.ty-worm.y)/distT;
+        /* Wasser meiden (außer Armageddon/Ritter auf dem Weg zum Ziel) */
+        if (!inWater && !w.armageddon){
+          var ax=worm.x+vx*0.8, ay=worm.y+vy*0.8;
+          if (!isLand(w,ax,ay) || isSwamp(w,ax,ay)){
+            var turned=false;
+            var angs=[1.1,-1.1,2.2,-2.2];
+            for (var a=0;a<angs.length;a++){
+              var ca=Math.cos(angs[a]),sa=Math.sin(angs[a]);
+              var rx=vx*ca-vy*sa, ry=vx*sa+vy*ca;
+              if (isLand(w,worm.x+rx*0.8,worm.y+ry*0.8) && !isSwamp(w,worm.x+rx*0.8,worm.y+ry*0.8)){
+                vx=rx;vy=ry;turned=true;break;
+              }
+            }
+            if (!turned){ pickTarget(w,worm); worm.wanderT=3; }
+          }
+        }
+        worm.x=clamp(worm.x+vx*speed*dt,0.3,N-1.3);
+        worm.y=clamp(worm.y+vy*speed*dt,0.3,N-1.3);
+        worm.dirX=vx; worm.dirY=vy;
+      }
+    }
+    /* Tote Häuser aufräumen */
+    for (i=w.houses.length-1;i>=0;i--) if (w.houses[i].dead||w.houses[i].hp<=0) w.houses.splice(i,1);
+    updateEffects(w,dt);
+    /* Sieg / Niederlage */
+    if (w.time>12){
+      var p0=totalPop(w,0), p1=totalPop(w,1);
+      if (p1<=0 && p0>0){ w.winner=0; w.winReason="Das rote Volk ist ausgelöscht!"; }
+      else if (p0<=0 && p1>0){ w.winner=1; w.winReason="Dein Volk ist ausgelöscht …"; }
+      else if (p0<=0 && p1<=0){ w.winner=1; w.winReason="Beide Völker sind gefallen."; }
+    }
+  }
+  function updateEffects(w,dt){
+    for (var i=w.effects.length-1;i>=0;i--){
+      w.effects[i].t+=dt;
+      if (w.effects[i].t>=w.effects[i].ttl) w.effects.splice(i,1);
+    }
+  }
+  function simulate(w,seconds,step){
+    step=step||0.1;
+    var n=Math.round(seconds/step);
+    for (var i=0;i<n && w.winner==null;i++) tick(w,step);
+    return w;
+  }
+
+  return {
+    N:N, LEVELS:LEVELS, DIFFS:DIFFS, DIFF_KEYS:DIFF_KEYS, TOOLS:TOOLS, HOUSE_CAP:HOUSE_CAP,
+    createWorld:createWorld, tick:tick, simulate:simulate, applyTool:applyTool,
+    shapeLand:shapeLand, totalPop:totalPop, freeWorms:freeWorms,
+    hAt:hAt, isLand:isLand, isSwamp:isSwamp, flatCount:flatCount,
+    houseSizeFor:houseSizeFor, canFound:canFound, toolCost:toolCost, clamp:clamp
+  };
+})();
+if (typeof module!=="undefined" && module.exports) module.exports=WG;
+
+/* =====================================================================
+   Darstellung, Touch-Steuerung und Menüs (nur im Browser)
+   ===================================================================== */
+if (typeof document!=="undefined") (function(){
+  "use strict";
+  var N=WG.N, clamp=WG.clamp;
+  function $(id){ return document.getElementById(id); }
+  var canvas=$("game"), ctx=canvas.getContext("2d");
+  var mini=$("minimap"), mctx=mini.getContext("2d");
+  var DPR=1, VW=0, VH=0;
+
+  /* ---------- Spielstand (lokal) ---------- */
+  var SAVE_KEY="wurm-gott-v1";
+  var profile={
+    unlocked:1, stars:{}, coins:30, difficulty:"leicht", sound:true, selectedLevel:0,
+    shop:{mana:0,shape:0,regen:0,knight:0},
+    stats:{wins:0,houses:0,miracles:0,knights:0,armageddons:0,maxPop:0,dailyWins:0},
+    claimed:{}, dailyClaimed:""
+  };
+  try{
+    var raw=localStorage.getItem(SAVE_KEY);
+    if (raw){
+      var loaded=JSON.parse(raw);
+      for (var k in loaded) profile[k]=loaded[k];
+      profile.shop=Object.assign({mana:0,shape:0,regen:0,knight:0},loaded.shop||{});
+      profile.stats=Object.assign({wins:0,houses:0,miracles:0,knights:0,armageddons:0,maxPop:0,dailyWins:0},loaded.stats||{});
+    }
+  }catch(e){}
+  function save(){ try{ localStorage.setItem(SAVE_KEY,JSON.stringify(profile)); }catch(e){} }
+  function bonuses(){
+    return {
+      startMana:40*(profile.shop.mana||0),
+      shapeMul:Math.pow(0.75,profile.shop.shape||0),
+      regenMul:1+0.25*(profile.shop.regen||0),
+      knightMul:1+0.4*(profile.shop.knight||0)
+    };
+  }
+
+  var SHOP=[
+    {id:"mana",  icon:"🔮", name:"Start-Mana",        desc:"+40 Mana zu Spielbeginn (je Stufe)",        max:3, costs:[40,80,150]},
+    {id:"shape", icon:"⛰️", name:"Günstiges Formen",  desc:"Heben & Senken 25 % günstiger (je Stufe)",  max:3, costs:[50,100,180]},
+    {id:"regen", icon:"💧", name:"Mana-Quelle",       desc:"+25 % Mana-Regeneration (je Stufe)",        max:3, costs:[60,120,200]},
+    {id:"knight",icon:"🛡️", name:"Starker Ritter",    desc:"Ritter +40 % Leben & Schaden (je Stufe)",   max:3, costs:[50,110,190]}
+  ];
+  var ACH=[
+    {id:"win1",   icon:"🏆", name:"Erster Sieg",       desc:"Gewinne 1 Welt",                    target:1,   reward:30,  get:function(s){return s.wins;}},
+    {id:"win5",   icon:"👑", name:"Wurm-Gott",         desc:"Gewinne 5 Welten",                  target:5,   reward:100, get:function(s){return s.wins;}},
+    {id:"win12",  icon:"🌌", name:"Herr aller Welten", desc:"Gewinne 12 Welten",                 target:12,  reward:250, get:function(s){return s.wins;}},
+    {id:"houses", icon:"🏠", name:"Baumeister",        desc:"Baue insgesamt 50 Häuser",          target:50,  reward:60,  get:function(s){return s.houses;}},
+    {id:"pop",    icon:"🪱", name:"Großes Volk",       desc:"Erreiche 80 Würmer in einer Welt",  target:80,  reward:80,  get:function(s){return s.maxPop;}},
+    {id:"miracles",icon:"⚡",name:"Wunderwirker",      desc:"Wirke insgesamt 25 Wunder",         target:25,  reward:60,  get:function(s){return s.miracles;}},
+    {id:"knight", icon:"🛡️", name:"Ritterschlag",      desc:"Erschaffe 5 Ritter",                target:5,   reward:50,  get:function(s){return s.knights;}},
+    {id:"arma",   icon:"☄️", name:"Weltenende",        desc:"Löse 1× Armageddon aus",            target:1,   reward:70,  get:function(s){return s.armageddons;}},
+    {id:"daily",  icon:"📅", name:"Tages-Gott",        desc:"Gewinne 3 Tages-Welten",            target:3,   reward:90,  get:function(s){return s.dailyWins;}}
+  ];
+
+  /* ---------- Zustand ---------- */
+  var world=null, playing=false, paused=false, menuOpen=true, ended=false;
+  var isDaily=false, currentLevel=0, rewarded=false;
+  var selectedTool="raise";
+  var cam={x:0,y:0,zoom:0.85};
+  var brushCell=null, particles=[];
+  var committed={houses:0,miracles:0,knights:0,armageddons:0};
+  var toastTimer=null, lastToastAt=0;
+
+  var PALETTES={
+    grass: {top:["#a9cc6e","#74c653","#57ab45","#478f3d","#6f7f52","#8b8d84","#eef2f2"],side:"#8a6238",side2:"#6e4c2a",water:"#1b7fa8",tree:"#2e7d32"},
+    sand:  {top:["#f2dd9e","#ecd28f","#e3c67e","#d4ae62","#b98f4e","#9a7a52","#e8e2d2"],side:"#b98d54",side2:"#96703e",water:"#1593b8",tree:"#2e9e5b"},
+    desert:{top:["#f4d488","#eec27a","#e5ad5e","#d89448","#c07a3e","#9a6a44","#e8ddc8"],side:"#b57e42",side2:"#8f612e",water:"#1b8fb0",tree:"#4a8f3c"},
+    swamp: {top:["#c9c27a","#8fae4e","#6f9a44","#557f3c","#4a6b42","#5d6b58","#dfe4da"],side:"#6b5636",side2:"#52402a",water:"#2a7a72",tree:"#3c6b34"},
+    lava:  {top:["#a87a52","#7d5f46","#63493a","#4e3a32","#3c2f2c","#2e2a28","#57504c"],side:"#4a3428",side2:"#36261e",water:"#14607e",tree:"#3a3230"},
+    autumn:{top:["#dcc27e","#c9a24e","#b57f3a","#9a6534","#7d5a3a","#8b8578","#f0e8da"],side:"#7d5630",side2:"#5f4024",water:"#1b7a9e",tree:"#c96a2a"},
+    fjord: {top:["#b9cf8e","#6fae62","#4f9455","#3f7d4c","#5d7a5e","#7d8a8a","#eef4f4"],side:"#6e5a40",side2:"#54432e",water:"#106b8f",tree:"#245c38"},
+    snow:  {top:["#e8eef2","#eef4f6","#e6eef2","#dbe6ee","#c9d6e2","#b4c4d4","#ffffff"],side:"#8a9aa8",side2:"#6e7f8f",water:"#2a7aa8",tree:"#2a5c46"},
+    jungle:{top:["#a8d97a","#5cb84a","#3f9e3e","#2f8438","#2a6b3c","#4a6b4a","#dfe8da"],side:"#6e4c2a",side2:"#52381e",water:"#0f8a7a",tree:"#1e6b2e"},
+    royal: {top:["#cfc49a","#8a7ac9","#6f5fb8","#5a4a9e","#4a3f7d","#6b5f8a","#f2e8c9"],side:"#54406e",side2:"#3f2f54",water:"#2a4a9e",tree:"#3c2f6b"}
+  };
+  function palette(){ return PALETTES[world.lvl.palette]||PALETTES.grass; }
+  function hash2(x,y){ var h=Math.sin(x*127.1+y*311.7+world.level*74.7)*43758.5453; return h-Math.floor(h); }
+
+  /* ---------- Ton (WebAudio, eigene Töne) ---------- */
+  var audioCtx=null;
+  function tone(freq,dur,type,vol,slideTo,delay){
+    if (!profile.sound) return;
+    try{
+      if (!audioCtx) audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+      if (audioCtx.state==="suspended") audioCtx.resume();
+      var t0=audioCtx.currentTime+(delay||0);
+      var o=audioCtx.createOscillator(), g=audioCtx.createGain();
+      o.type=type||"sine"; o.frequency.setValueAtTime(freq,t0);
+      if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(30,slideTo),t0+dur);
+      g.gain.setValueAtTime(vol||0.12,t0);
+      g.gain.exponentialRampToValueAtTime(0.001,t0+dur);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(t0); o.stop(t0+dur+0.05);
+    }catch(e){}
+  }
+  function sfx(name){
+    if (name==="shape") tone(140,0.12,"triangle",0.1,90);
+    else if (name==="select") tone(660,0.06,"sine",0.06);
+    else if (name==="magnet") tone(880,0.18,"sine",0.1,1320);
+    else if (name==="lightning"){ tone(1400,0.25,"sawtooth",0.12,120); tone(90,0.4,"triangle",0.16,45,0.05); }
+    else if (name==="swamp") tone(220,0.4,"sine",0.12,70);
+    else if (name==="volcano"){ tone(70,0.9,"sawtooth",0.16,38); tone(180,0.6,"triangle",0.1,60,0.1); }
+    else if (name==="flood") tone(300,0.8,"sine",0.12,620);
+    else if (name==="quake") tone(55,0.8,"triangle",0.2,34);
+    else if (name==="knight"){ tone(523,0.14,"square",0.07); tone(784,0.2,"square",0.07,null,0.12); }
+    else if (name==="armageddon"){ tone(196,0.5,"sawtooth",0.14,98); tone(147,0.7,"sawtooth",0.14,73,0.25); }
+    else if (name==="error") tone(180,0.15,"square",0.06,140);
+    else if (name==="win"){ [523,659,784,1047].forEach(function(f,i){ tone(f,0.32,"triangle",0.13,null,i*0.16); }); }
+    else if (name==="lose"){ [392,330,262,196].forEach(function(f,i){ tone(f,0.36,"triangle",0.12,null,i*0.2); }); }
+    else if (name==="coin"){ tone(988,0.1,"square",0.07); tone(1319,0.22,"square",0.07,null,0.09); }
+  }
+
+  /* ---------- Meldungen: klein & oben ---------- */
+  function toast(msg,force){
+    if (!msg) return;
+    var now=Date.now();
+    if (!force && now-lastToastAt<900) return;
+    lastToastAt=now;
+    var el=$("toast"); el.textContent=msg; el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer=setTimeout(function(){ el.classList.remove("show"); },3400);
+  }
+
+  /* ---------- Kamera / Projektion ---------- */
+  function tileW(){ return 62*cam.zoom; }
+  function tileH(){ return 31*cam.zoom; }
+  function stepH(){ return 15*cam.zoom; }
+  function iso(x,y,h){
+    return { x: cam.x + (x-y)*tileW()/2, y: cam.y + (x+y)*tileH()/2 - (h||0)*stepH() };
+  }
+  function centerOn(gx,gy){
+    var p=iso(gx,gy,2);
+    cam.x += VW/2 - p.x;
+    cam.y += VH*0.46 - p.y;
+  }
+  function clampCam(){
+    var m=260;
+    cam.x=clamp(cam.x, -N*tileW()*0.75-m, VW+m);
+    cam.y=clamp(cam.y, -N*tileH()*0.4-m, VH+m);
+  }
+  function zoomAt(sx,sy,factor){
+    var nz=clamp(cam.zoom*factor,0.4,2.3);
+    var k=nz/cam.zoom;
+    cam.x=sx-(sx-cam.x)*k; cam.y=sy-(sy-cam.y)*k;
+    cam.zoom=nz; clampCam();
+  }
+  function pickCell(sx,sy){
+    var best=null,bs=-1e9;
+    for (var y=0;y<N;y++) for (var x=0;x<N;x++){
+      var h=Math.max(WG.hAt(world,x,y),world.waterLevel);
+      var p=iso(x,y,h);
+      var d=Math.abs(sx-p.x)/(tileW()/2)+Math.abs(sy-p.y)/(tileH()/2);
+      if (d<=1.25){
+        var score=(x+y)*10+h-d*4;
+        if (score>bs){ bs=score; best={x:x,y:y}; }
+      }
+    }
+    return best;
+  }
+  function resize(){
+    DPR=Math.min(2,window.devicePixelRatio||1);
+    VW=window.innerWidth; VH=window.innerHeight;
+    canvas.width=Math.round(VW*DPR); canvas.height=Math.round(VH*DPR);
+    ctx.setTransform(DPR,0,0,DPR,0,0);
+  }
+  window.addEventListener("resize",resize);
+  window.addEventListener("orientationchange",function(){ setTimeout(resize,120); });
+
+  /* ---------- Zeichnen ---------- */
+  function diamond(p,w2,h2){
+    ctx.beginPath();
+    ctx.moveTo(p.x,p.y-h2); ctx.lineTo(p.x+w2,p.y); ctx.lineTo(p.x,p.y+h2); ctx.lineTo(p.x-w2,p.y);
+    ctx.closePath();
+  }
+  function drawTree(p,u,color,kind){
+    ctx.strokeStyle="#5a4028"; ctx.lineWidth=Math.max(1.5,3*u);
+    ctx.beginPath(); ctx.moveTo(p.x,p.y); ctx.lineTo(p.x,p.y-9*u); ctx.stroke();
+    ctx.fillStyle=color;
+    if (kind==="pine"){
+      for (var i=0;i<3;i++){
+        var wdt=(11-i*2.6)*u, yy=p.y-(7+i*6)*u;
+        ctx.beginPath(); ctx.moveTo(p.x-wdt,yy); ctx.lineTo(p.x+wdt,yy); ctx.lineTo(p.x,yy-9*u); ctx.closePath(); ctx.fill();
+      }
+    } else if (kind==="cactus"){
+      ctx.strokeStyle=color; ctx.lineWidth=Math.max(2,5*u); ctx.lineCap="round";
+      ctx.beginPath(); ctx.moveTo(p.x,p.y); ctx.lineTo(p.x,p.y-16*u);
+      ctx.moveTo(p.x,p.y-9*u); ctx.lineTo(p.x-6*u,p.y-9*u); ctx.lineTo(p.x-6*u,p.y-14*u);
+      ctx.moveTo(p.x,p.y-11*u); ctx.lineTo(p.x+6*u,p.y-11*u); ctx.lineTo(p.x+6*u,p.y-16*u); ctx.stroke();
+    } else {
+      ctx.beginPath(); ctx.arc(p.x,p.y-14*u,8.5*u,0,7); ctx.fill();
+      ctx.beginPath(); ctx.arc(p.x-6*u,p.y-9*u,5.5*u,0,7); ctx.fill();
+      ctx.beginPath(); ctx.arc(p.x+6*u,p.y-9*u,5.5*u,0,7); ctx.fill();
+    }
+  }
+  function drawHouse(house,time){
+    var p=iso(house.x,house.y,house.h);
+    var u=cam.zoom*(0.72+house.size*0.21);
+    var w2=21*u, h2=10.5*u, wall=15*u;
+    var roof=house.team===0?"#2e9e4f":"#c93a32";
+    var roofDark=house.team===0?"#1f7539":"#96261f";
+    /* Schatten */
+    ctx.fillStyle="rgba(0,0,0,.22)";
+    ctx.beginPath(); ctx.ellipse(p.x,p.y+3*u,w2*1.05,h2*0.9,0,0,7); ctx.fill();
+    /* Wände */
+    ctx.fillStyle="#e6cf9f";
+    ctx.beginPath(); ctx.moveTo(p.x-w2,p.y); ctx.lineTo(p.x,p.y+h2); ctx.lineTo(p.x,p.y+h2-wall); ctx.lineTo(p.x-w2,p.y-wall); ctx.closePath(); ctx.fill();
+    ctx.fillStyle="#f6e7c4";
+    ctx.beginPath(); ctx.moveTo(p.x+w2,p.y); ctx.lineTo(p.x,p.y+h2); ctx.lineTo(p.x,p.y+h2-wall); ctx.lineTo(p.x+w2,p.y-wall); ctx.closePath(); ctx.fill();
+    /* Dach */
+    var apex={x:p.x,y:p.y-wall-15*u};
+    ctx.fillStyle=roofDark;
+    ctx.beginPath(); ctx.moveTo(p.x-w2-3*u,p.y-wall); ctx.lineTo(p.x,p.y+h2-wall); ctx.lineTo(apex.x,apex.y); ctx.closePath(); ctx.fill();
+    ctx.fillStyle=roof;
+    ctx.beginPath(); ctx.moveTo(p.x+w2+3*u,p.y-wall); ctx.lineTo(p.x,p.y+h2-wall); ctx.lineTo(apex.x,apex.y); ctx.closePath(); ctx.fill();
+    /* Tür + Fenster */
+    ctx.fillStyle="#5a3a1e";
+    ctx.fillRect(p.x-3*u,p.y+h2-wall+2*u,6*u,wall-3*u);
+    ctx.fillStyle="#ffe9a3";
+    ctx.fillRect(p.x-w2*0.62,p.y-wall+4*u,4.5*u,4.5*u);
+    ctx.fillRect(p.x+w2*0.42,p.y-wall+4*u,4.5*u,4.5*u);
+    if (house.size>=3){ ctx.fillRect(p.x-w2*0.3,p.y-wall+8*u,4*u,4*u); ctx.fillRect(p.x+w2*0.14,p.y-wall+8*u,4*u,4*u); }
+    /* Fahne */
+    ctx.strokeStyle="#4a3420"; ctx.lineWidth=Math.max(1,1.8*u);
+    ctx.beginPath(); ctx.moveTo(apex.x,apex.y); ctx.lineTo(apex.x,apex.y-11*u); ctx.stroke();
+    ctx.fillStyle=house.team===0?"#57d95e":"#ff5148";
+    var wave=Math.sin(time*5+house.id)*1.6*u;
+    ctx.beginPath(); ctx.moveTo(apex.x,apex.y-11*u); ctx.lineTo(apex.x+10*u,apex.y-8.5*u+wave); ctx.lineTo(apex.x,apex.y-6*u); ctx.closePath(); ctx.fill();
+    /* Bewohner-Punkte */
+    var occ=Math.floor(house.pop);
+    ctx.fillStyle="rgba(255,255,255,.9)";
+    for (var i=0;i<Math.min(occ,8);i++){
+      ctx.beginPath(); ctx.arc(p.x+(i-(Math.min(occ,8)-1)/2)*5*u,p.y+h2+5*u,1.7*u,0,7); ctx.fill();
+    }
+    if (house.hp<house.maxHp){
+      ctx.fillStyle="rgba(0,0,0,.5)"; ctx.fillRect(p.x-14*u,apex.y-20*u,28*u,4.5*u);
+      ctx.fillStyle="#ffd34d"; ctx.fillRect(p.x-14*u,apex.y-20*u,28*u*clamp(house.hp/house.maxHp,0,1),4.5*u);
+    }
+    /* Rauch */
+    if (Math.random()<0.05 && particles.length<160)
+      particles.push({x:p.x+8*u,y:apex.y+4*u,vx:3,vy:-13,life:1.6,t:0,r:3.2*u,color:"rgba(240,240,240,",grow:5});
+  }
+  function drawWorm(worm,time){
+    var h=Math.max(WG.hAt(world,worm.x,worm.y),world.waterLevel);
+    var p=iso(worm.x,worm.y,h);
+    var u=cam.zoom*(worm.knight?1.55:1);
+    var bob=Math.abs(Math.sin(time*7+worm.id*1.7))*2.2*u;
+    var body=worm.team===0?"#57d95e":"#ff5148";
+    var dark=worm.team===0?"#2e9e4f":"#c93a32";
+    ctx.fillStyle="rgba(0,0,0,.25)";
+    ctx.beginPath(); ctx.ellipse(p.x,p.y+2*u,9*u,4*u,0,0,7); ctx.fill();
+    var dx=worm.dirX||0, dy=worm.dirY||0;
+    var sx=(dx-dy)*0.7, sy=(dx+dy)*0.35;
+    for (var i=2;i>=0;i--){
+      ctx.fillStyle=i===0?body:dark;
+      ctx.beginPath();
+      ctx.arc(p.x-sx*i*5.5*u, p.y-bob*0.4-i*1.2*u-sy*i*5.5*u-(i===0?bob:0), (i===0?6.4:5.4)*u,0,7);
+      ctx.fill();
+    }
+    /* Auge */
+    var ex=p.x+2.4*u, ey=p.y-bob-2*u;
+    ctx.fillStyle="#fff"; ctx.beginPath(); ctx.arc(ex,ey,2.6*u,0,7); ctx.fill();
+    ctx.fillStyle="#1c2420"; ctx.beginPath(); ctx.arc(ex+0.9*u,ey,1.3*u,0,7); ctx.fill();
+    if (worm.knight){
+      ctx.fillStyle="#c9d2da";
+      ctx.beginPath(); ctx.arc(p.x,p.y-bob-3.4*u,6.8*u,Math.PI,0); ctx.fill();
+      ctx.fillRect(p.x-6.8*u,p.y-bob-3.6*u,13.6*u,2.2*u);
+      ctx.strokeStyle=worm.team===0?"#57d95e":"#ff5148"; ctx.lineWidth=3*u; ctx.lineCap="round";
+      ctx.beginPath(); ctx.moveTo(p.x,p.y-bob-10*u); ctx.quadraticCurveTo(p.x-7*u,p.y-bob-13*u,p.x-10*u,p.y-bob-8*u); ctx.stroke();
+      ctx.fillStyle="#8a97a3";
+      ctx.beginPath(); ctx.moveTo(p.x+7*u,p.y-bob-6*u); ctx.lineTo(p.x+13*u,p.y-bob-4*u);
+      ctx.lineTo(p.x+12*u,p.y-bob+5*u); ctx.lineTo(p.x+8*u,p.y-bob+7*u); ctx.closePath(); ctx.fill();
+      ctx.fillStyle=worm.team===0?"#2e9e4f":"#c93a32";
+      ctx.fillRect(p.x+9.2*u,p.y-bob-4*u,2*u,8*u);
+    }
+    if (worm.hp<worm.maxHp){
+      ctx.fillStyle="rgba(0,0,0,.5)"; ctx.fillRect(p.x-9*u,p.y-16*u-bob,18*u,3.4*u);
+      ctx.fillStyle=worm.team===0?"#57d95e":"#ff5148";
+      ctx.fillRect(p.x-9*u,p.y-16*u-bob,18*u*clamp(worm.hp/worm.maxHp,0,1),3.4*u);
+    }
+  }
+
+  function drawEffect(e,time){
+    var p=iso(e.x,e.y,Math.max(WG.hAt(world,e.x,e.y),world.waterLevel));
+    var prog=e.t/e.ttl, alpha=1-prog, u=cam.zoom;
+    ctx.save();
+    if (e.type==="lightning"){
+      ctx.globalAlpha=Math.min(1,alpha*2);
+      ctx.strokeStyle="#fff6b8"; ctx.lineWidth=4.5*u; ctx.lineJoin="round";
+      ctx.shadowColor="#ffd34d"; ctx.shadowBlur=18;
+      ctx.beginPath();
+      var lx=p.x+26*u;
+      ctx.moveTo(lx,-10);
+      for (var i=1;i<=6;i++){
+        var yy=p.y*i/6;
+        lx+=(Math.sin(i*12.9+e.x)*22- (p.x+26*u-p.x)/6)*u*0.55;
+        ctx.lineTo(i===6?p.x:lx,yy);
+      }
+      ctx.stroke();
+      ctx.fillStyle="rgba(255,240,170,.75)";
+      ctx.beginPath(); ctx.ellipse(p.x,p.y,34*u,15*u,0,0,7); ctx.fill();
+    } else if (e.type==="volcano"){
+      for (var v=0;v<26;v++){
+        var a=hash2(v,e.x*3)*Math.PI*2, sp=(0.3+hash2(v*2,e.y)*0.9);
+        var tt=(e.t*sp+v*0.13)%1;
+        var px=p.x+Math.cos(a)*tt*64*u, py=p.y-tt*86*u+tt*tt*70*u;
+        ctx.globalAlpha=alpha*(1-tt);
+        ctx.fillStyle=v%3?"#ff7a2a":"#ffd34d";
+        ctx.beginPath(); ctx.arc(px,py,(4.5-tt*2.4)*u,0,7); ctx.fill();
+      }
+      ctx.globalAlpha=alpha*0.8; ctx.fillStyle="#ff5a1e";
+      ctx.beginPath(); ctx.ellipse(p.x,p.y-4*u,20*u,8*u,0,0,7); ctx.fill();
+    } else if (e.type==="armageddon"){
+      for (var m=0;m<7;m++){
+        var mt=(e.t*0.7+m*0.16)%1;
+        var mx=VW*(0.15+m*0.12)-mt*130, my=-30+mt*(VH*0.62);
+        ctx.globalAlpha=alpha*(1-mt*0.4);
+        ctx.strokeStyle="#ffb347"; ctx.lineWidth=3.4;
+        ctx.beginPath(); ctx.moveTo(mx+52,my-70); ctx.lineTo(mx,my); ctx.stroke();
+        ctx.fillStyle="#ffe9a3"; ctx.beginPath(); ctx.arc(mx,my,5,0,7); ctx.fill();
+      }
+    } else if (e.type==="flood"){
+      ctx.globalAlpha=alpha*0.35; ctx.fillStyle="#2a9ad8";
+      ctx.fillRect(0,VH*(1-prog*0.5),VW,VH);
+    } else {
+      var colors={raise:"#ffe9a3",lower:"#c9a86a",magnet:"#ffd34d",swamp:"#9ae65e",quake:"#d8c9a8",
+        collapse:"#cbb894",build:"#a8ffb0",knight:"#ffe9a3",hit:"#ffffff",splash:"#9ad8ff"};
+      var col=colors[e.type]||"#ffffff";
+      ctx.globalAlpha=alpha*0.9;
+      ctx.strokeStyle=col; ctx.lineWidth=3*u;
+      ctx.beginPath(); ctx.ellipse(p.x,p.y,(10+prog*e.r*26)*u,(5+prog*e.r*13)*u,0,0,7); ctx.stroke();
+      if (e.type==="raise"||e.type==="lower"){
+        ctx.fillStyle=col; ctx.font="900 "+Math.round(20*u)+"px system-ui"; ctx.textAlign="center";
+        ctx.fillText(e.type==="raise"?"⬆":"⬇",p.x,p.y-14*u-prog*18*u);
+      }
+      if (e.type==="hit"){
+        ctx.fillStyle="#fff"; ctx.font="900 "+Math.round(15*u)+"px system-ui"; ctx.textAlign="center";
+        ctx.fillText("✦",p.x,p.y-12*u);
+      }
+    }
+    ctx.restore();
+  }
+
+  function draw(time){
+    var pal=palette();
+    var grad=ctx.createLinearGradient(0,0,0,VH);
+    grad.addColorStop(0,"#0a4a63"); grad.addColorStop(0.55,pal.water); grad.addColorStop(1,"#06303f");
+    ctx.fillStyle=grad; ctx.fillRect(0,0,VW,VH);
+    /* sanfte Wolken-Schatten auf dem Wasser */
+    ctx.fillStyle="rgba(255,255,255,.05)";
+    for (var c=0;c<5;c++){
+      var cx=((c*337+time*9)%(VW+360))-180, cy=70+c*VH/5.2;
+      ctx.beginPath(); ctx.ellipse(cx,cy,150,34,0,0,7); ctx.fill();
+    }
+    var houseCells={};
+    world.houses.forEach(function(h){ houseCells[h.x+","+h.y]=true; });
+    var w2=tileW()/2, h2=tileH()/2;
+    for (var s=0;s<=2*(N-1);s++){
+      for (var x=Math.max(0,s-(N-1));x<=Math.min(N-1,s);x++){
+        var y=s-x;
+        var h=WG.hAt(world,x,y);
+        var isWater=h<=world.waterLevel;
+        var topH=isWater?world.waterLevel:h;
+        var p=iso(x,y,topH);
+        if (p.x<-90||p.x>VW+90||p.y<-110||p.y>VH+90) continue;
+        if (isWater){
+          diamond(p,w2+0.6,h2+0.6);
+          var sh=0.5+0.5*Math.sin(time*1.6+x*0.8+y*0.6);
+          ctx.fillStyle=world.waterLevel>0?"rgba(42,154,216,.92)":"rgba(27,127,168,.88)";
+          if (pal.water) ctx.fillStyle=pal.water;
+          ctx.globalAlpha=0.82+sh*0.14; ctx.fill(); ctx.globalAlpha=1;
+          if (hash2(x,y)>0.72){
+            ctx.strokeStyle="rgba(255,255,255,.4)"; ctx.lineWidth=1.4;
+            ctx.beginPath();
+            ctx.moveTo(p.x-w2*0.4,p.y+Math.sin(time*2+x)*1.6);
+            ctx.quadraticCurveTo(p.x,p.y-3,p.x+w2*0.4,p.y+Math.sin(time*2+y)*1.6);
+            ctx.stroke();
+          }
+          continue;
+        }
+        /* Seitenflächen */
+        var hS=y+1<N?WG.hAt(world,x,y+1):world.waterLevel;
+        var hE=x+1<N?WG.hAt(world,x+1,y):world.waterLevel;
+        var dropL=stepH()*Math.max(0.45,h-Math.min(hS,world.waterLevel+0.4));
+        var dropR=stepH()*Math.max(0.45,h-Math.min(hE,world.waterLevel+0.4));
+        ctx.fillStyle=pal.side;
+        ctx.beginPath(); ctx.moveTo(p.x-w2,p.y); ctx.lineTo(p.x,p.y+h2);
+        ctx.lineTo(p.x,p.y+h2+dropL); ctx.lineTo(p.x-w2,p.y+dropL); ctx.closePath(); ctx.fill();
+        ctx.fillStyle=pal.side2;
+        ctx.beginPath(); ctx.moveTo(p.x+w2,p.y); ctx.lineTo(p.x,p.y+h2);
+        ctx.lineTo(p.x,p.y+h2+dropR); ctx.lineTo(p.x+w2,p.y+dropR); ctx.closePath(); ctx.fill();
+        /* Oberseite */
+        diamond(p,w2+0.6,h2+0.6);
+        ctx.fillStyle=pal.top[clamp(h-1,0,6)];
+        ctx.fill();
+        if ((x+y)%2===0){ ctx.fillStyle="rgba(255,255,255,.05)"; ctx.fill(); }
+        /* Bauland sanft aufhellen: alle Nachbarn gleich hoch */
+        var flat=(x>0&&WG.hAt(world,x-1,y)===h)&&(x<N-1&&WG.hAt(world,x+1,y)===h)&&
+                 (y>0&&WG.hAt(world,x,y-1)===h)&&(y<N-1&&WG.hAt(world,x,y+1)===h);
+        if (flat && !houseCells[x+","+y]){
+          ctx.fillStyle="rgba(255,255,220,.13)"; ctx.fill();
+        }
+        ctx.strokeStyle="rgba(0,0,0,.13)"; ctx.lineWidth=1; ctx.stroke();
+        if (WG.isSwamp(world,x,y)){
+          diamond(p,w2*0.92,h2*0.92);
+          ctx.fillStyle="rgba(86,140,52,.88)"; ctx.fill();
+          ctx.fillStyle="rgba(190,255,140,.75)";
+          for (var b=0;b<3;b++){
+            var bx=p.x+(hash2(x*3+b,y)-0.5)*w2, by=p.y+(hash2(x,y*3+b)-0.5)*h2;
+            ctx.beginPath(); ctx.arc(bx,by,(1.6+Math.sin(time*3+b+x)*0.7)*cam.zoom,0,7); ctx.fill();
+          }
+          continue;
+        }
+        /* Deko */
+        var hh=hash2(x,y);
+        var nearHouse=houseCells[x+","+y]||houseCells[(x+1)+","+y]||houseCells[(x-1)+","+y]||houseCells[x+","+(y+1)]||houseCells[x+","+(y-1)];
+        if (!nearHouse && h>=2 && h<=5 && hh<0.075 && !flat){
+          var kind=(world.lvl.palette==="snow"||world.lvl.palette==="fjord")?"pine":
+                   (world.lvl.palette==="desert"||world.lvl.palette==="sand")&&hh<0.04?"cactus":"round";
+          drawTree(p,cam.zoom,pal.tree,kind);
+        } else if (!nearHouse && h>=5 && hh<0.2){
+          ctx.fillStyle="rgba(90,95,100,.9)";
+          ctx.beginPath();
+          ctx.moveTo(p.x-7*cam.zoom,p.y+2*cam.zoom); ctx.lineTo(p.x-2*cam.zoom,p.y-7*cam.zoom);
+          ctx.lineTo(p.x+5*cam.zoom,p.y-4*cam.zoom); ctx.lineTo(p.x+8*cam.zoom,p.y+3*cam.zoom);
+          ctx.closePath(); ctx.fill();
+        } else if (h===1 && hh>0.9){
+          ctx.fillStyle="rgba(255,255,255,.55)";
+          ctx.beginPath(); ctx.arc(p.x,p.y,2*cam.zoom,0,7); ctx.fill();
+        }
+      }
+    }
+    /* Magnet-Fahnen */
+    for (var t=0;t<2;t++){
+      var f=world.flags[t];
+      if (!f) continue;
+      var fp=iso(f.x,f.y,Math.max(WG.hAt(world,f.x,f.y),world.waterLevel));
+      var pulse=1+Math.sin(time*4)*0.12;
+      ctx.strokeStyle=t===0?"#ffd34d":"#ff8a80"; ctx.lineWidth=2.4;
+      ctx.beginPath(); ctx.ellipse(fp.x,fp.y,20*cam.zoom*pulse,10*cam.zoom*pulse,0,0,7); ctx.stroke();
+      ctx.strokeStyle="#4a3420"; ctx.lineWidth=2.6*cam.zoom;
+      ctx.beginPath(); ctx.moveTo(fp.x,fp.y); ctx.lineTo(fp.x,fp.y-30*cam.zoom); ctx.stroke();
+      ctx.fillStyle=t===0?"#ffd34d":"#ff5148";
+      ctx.beginPath(); ctx.moveTo(fp.x,fp.y-30*cam.zoom);
+      ctx.lineTo(fp.x+17*cam.zoom,fp.y-25*cam.zoom+Math.sin(time*6)*2);
+      ctx.lineTo(fp.x,fp.y-20*cam.zoom); ctx.closePath(); ctx.fill();
+    }
+    /* Häuser + Würmer nach Tiefe */
+    var ents=[];
+    world.houses.forEach(function(h){ ents.push({k:h.x+h.y,h:h}); });
+    world.worms.forEach(function(wm){ ents.push({k:wm.x+wm.y,w:wm}); });
+    ents.sort(function(a,b){ return a.k-b.k; });
+    ents.forEach(function(e){ if (e.h) drawHouse(e.h,time); else drawWorm(e.w,time); });
+    /* Partikel */
+    particles=particles.filter(function(pt){ return pt.t<pt.life; });
+    particles.forEach(function(pt){
+      ctx.globalAlpha=(1-pt.t/pt.life)*0.55;
+      ctx.fillStyle=pt.color+"0.8)";
+      ctx.beginPath(); ctx.arc(pt.x,pt.y,pt.r+pt.t*(pt.grow||0),0,7); ctx.fill();
+    });
+    ctx.globalAlpha=1;
+    /* Effekte */
+    world.effects.forEach(function(e){ drawEffect(e,time); });
+    /* Pinsel-Vorschau */
+    if (brushCell && playing && !menuOpen && selectedTool!=="move"){
+      var bh=Math.max(WG.hAt(world,brushCell.x,brushCell.y),world.waterLevel);
+      var bp=iso(brushCell.x,brushCell.y,bh);
+      ctx.strokeStyle="#ffd34d"; ctx.lineWidth=2.6;
+      diamond(bp,w2*1.7,h2*1.7); ctx.stroke();
+      ctx.fillStyle="rgba(255,211,77,.16)"; ctx.fill();
+    }
+    if (world.waterLevel>0){
+      ctx.fillStyle="rgba(20,110,190,.10)"; ctx.fillRect(0,0,VW,VH);
+    }
+  }
+
+  function drawMinimap(){
+    var S=mini.width, cell=S/N, pal=palette();
+    mctx.fillStyle=pal.water; mctx.fillRect(0,0,S,S);
+    for (var y=0;y<N;y++) for (var x=0;x<N;x++){
+      var h=WG.hAt(world,x,y);
+      if (h<=world.waterLevel) continue;
+      mctx.fillStyle=pal.top[clamp(h-1,0,6)];
+      mctx.fillRect(x*cell,y*cell,cell+0.6,cell+0.6);
+      if (WG.isSwamp(world,x,y)){ mctx.fillStyle="#5a8c34"; mctx.fillRect(x*cell,y*cell,cell+0.6,cell+0.6); }
+    }
+    world.houses.forEach(function(h){
+      mctx.fillStyle=h.team===0?"#1f7539":"#a8231a";
+      mctx.fillRect(h.x*cell-1.6,h.y*cell-1.6,cell+3.2,cell+3.2);
+      mctx.fillStyle=h.team===0?"#57d95e":"#ff5148";
+      mctx.fillRect(h.x*cell-0.6,h.y*cell-0.6,cell+1.2,cell+1.2);
+    });
+    world.worms.forEach(function(wm){
+      mctx.fillStyle=wm.team===0?"#b6ffb0":"#ffc4be";
+      mctx.beginPath(); mctx.arc((wm.x+0.5)*cell,(wm.y+0.5)*cell,wm.knight?3.4:2,0,7); mctx.fill();
+    });
+    for (var t=0;t<2;t++) if (world.flags[t]){
+      mctx.fillStyle=t===0?"#ffd34d":"#ff5148";
+      mctx.beginPath(); mctx.arc((world.flags[t].x+0.5)*cell,(world.flags[t].y+0.5)*cell,3.6,0,7); mctx.fill();
+    }
+    /* Kamera-Mitte */
+    var a=(VW/2-cam.x)/(tileW()/2), b=(VH*0.46-cam.y)/(tileH()/2);
+    var gx=(a+b)/2, gy=(b-a)/2;
+    mctx.strokeStyle="#ffd34d"; mctx.lineWidth=2.4;
+    mctx.beginPath(); mctx.arc(clamp(gx,0,N)*cell,clamp(gy,0,N)*cell,9,0,7); mctx.stroke();
+  }
+
+  /* ---------- Werkzeugleiste ---------- */
+  var toolBtns={};
+  function buildTools(){
+    var wrap=$("tools"); wrap.innerHTML="";
+    WG.TOOLS.forEach(function(tool){
+      var b=document.createElement("button");
+      b.className="tool"; b.setAttribute("aria-label",tool.label+(tool.cost?" – kostet "+tool.cost+" Mana":""));
+      b.innerHTML='<span class="ic">'+tool.icon+'</span><span class="lb"'+(tool.label.length>8?' style="font-size:7.5px;letter-spacing:-.04em"':'')+'>'+tool.label+'</span>'+
+        '<span class="co">'+(tool.cost?("🔮 "+tool.cost):"frei")+'</span>';
+      b.addEventListener("click",function(){
+        selectedTool=tool.id; sfx("select"); updateTools();
+        if (tool.id==="armageddon") toast("☄️ Armageddon: Tippe auf die Welt, dann kämpfen alle in der Mitte!",true);
+        else if (tool.id==="knight") toast("🛡️ Tippe auf die Welt – dein Ritter zieht gegen die Roten.",true);
+        else if (tool.id==="flood") toast("🌊 Tippe auf die Welt – niedriges Land wird überflutet.",true);
+      });
+      wrap.appendChild(b);
+      toolBtns[tool.id]=b;
+    });
+    updateTools();
+  }
+  function updateTools(){
+    WG.TOOLS.forEach(function(tool){
+      var b=toolBtns[tool.id]; if (!b) return;
+      b.classList.toggle("sel",tool.id===selectedTool);
+      b.classList.toggle("poor",!!world && world.mana[0]<tool.cost);
+    });
+  }
+
+  /* ---------- Werkzeug anwenden ---------- */
+  var lastShapeAt=0;
+  function useToolAt(sx,sy,isDrag){
+    if (!playing||paused||menuOpen||ended) return;
+    var cell=pickCell(sx,sy);
+    if (!cell) return;
+    brushCell=cell;
+    var tool=selectedTool;
+    if (isDrag && tool!=="raise" && tool!=="lower" && tool!=="magnet") return;
+    var now=Date.now();
+    if ((tool==="raise"||tool==="lower")){
+      if (now-lastShapeAt<170) return;
+      lastShapeAt=now;
+    }
+    if (tool==="magnet" && isDrag && now-lastShapeAt<120) return;
+    if (tool==="magnet") lastShapeAt=now;
+    var beforeMana=world.mana[0];
+    var r=WG.applyTool(world,0,tool,cell.x,cell.y);
+    if (r.ok){
+      sfx(tool==="raise"||tool==="lower"?"shape":tool);
+      if (r.msg && tool!=="magnet") toast(r.msg,true);
+      else if (r.msg && !isDrag) toast(r.msg,true);
+      if (tool==="volcano"||tool==="lightning"||tool==="quake"){
+        for (var i=0;i<14;i++) particles.push({
+          x:sx+(Math.random()-0.5)*50,y:sy+(Math.random()-0.5)*24,
+          vx:(Math.random()-0.5)*36,vy:-30-Math.random()*46,
+          life:0.9,t:0,r:3.4,color:tool==="lightning"?"rgba(255,240,170,":"rgba(200,180,150,",grow:4});
+      }
+    } else {
+      if (!isDrag || r.needMana){ toast(r.msg,true); sfx("error"); }
+      if (r.needMana && isDrag) lastShapeAt=now+500;
+    }
+    if (beforeMana!==world.mana[0]) updateHUD(true);
+    updateTools();
+  }
+
+  /* ---------- Touch / Maus ---------- */
+  var pointers=new Map(), pinchPrev=null, panning=null;
+  canvas.addEventListener("pointerdown",function(ev){
+    ev.preventDefault();
+    canvas.setPointerCapture(ev.pointerId);
+    pointers.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
+    if (pointers.size===2){
+      var pts=Array.from(pointers.values());
+      pinchPrev={d:Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y),
+                 cx:(pts[0].x+pts[1].x)/2, cy:(pts[0].y+pts[1].y)/2};
+      panning=null;
+      return;
+    }
+    if (selectedTool==="move" || !playing || menuOpen){
+      panning={x:ev.clientX,y:ev.clientY};
+    } else {
+      useToolAt(ev.clientX,ev.clientY,false);
+    }
+  });
+  canvas.addEventListener("pointermove",function(ev){
+    if (!pointers.has(ev.pointerId)){
+      if (ev.pointerType==="mouse"){
+        var cell=pickCell(ev.clientX,ev.clientY);
+        if (cell) brushCell=cell;
+      }
+      return;
+    }
+    ev.preventDefault();
+    pointers.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
+    if (pointers.size===2 && pinchPrev){
+      var pts=Array.from(pointers.values());
+      var d=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
+      var cx=(pts[0].x+pts[1].x)/2, cy=(pts[0].y+pts[1].y)/2;
+      cam.x+=cx-pinchPrev.cx; cam.y+=cy-pinchPrev.cy;
+      if (pinchPrev.d>0) zoomAt(cx,cy,d/pinchPrev.d);
+      pinchPrev={d:d,cx:cx,cy:cy};
+      clampCam();
+      return;
+    }
+    if (panning){
+      cam.x+=ev.clientX-panning.x; cam.y+=ev.clientY-panning.y;
+      panning={x:ev.clientX,y:ev.clientY};
+      clampCam();
+    } else if (pointers.size===1){
+      useToolAt(ev.clientX,ev.clientY,true);
+    }
+  });
+  function endPointer(ev){
+    pointers.delete(ev.pointerId);
+    if (pointers.size<2) pinchPrev=null;
+    if (pointers.size===0){ panning=null; }
+    else if (pointers.size===1){
+      var pt=Array.from(pointers.values())[0];
+      panning={x:pt.x,y:pt.y};
+    }
+  }
+  canvas.addEventListener("pointerup",endPointer);
+  canvas.addEventListener("pointercancel",endPointer);
+  canvas.addEventListener("wheel",function(ev){
+    ev.preventDefault();
+    zoomAt(ev.clientX,ev.clientY,ev.deltaY<0?1.12:0.89);
+  },{passive:false});
+  canvas.addEventListener("contextmenu",function(ev){ ev.preventDefault(); });
+  document.addEventListener("gesturestart",function(ev){ ev.preventDefault(); });
+
+  /* Minimap antippen */
+  var miniDown=false;
+  function miniJump(ev){
+    var r=mini.getBoundingClientRect();
+    var gx=(ev.clientX-r.left)/r.width*N, gy=(ev.clientY-r.top)/r.height*N;
+    centerOn(clamp(gx,0,N-1),clamp(gy,0,N-1));
+    clampCam();
+  }
+  $("minimapWrap").addEventListener("pointerdown",function(ev){
+    ev.preventDefault(); miniDown=true; miniJump(ev);
+  });
+  $("minimapWrap").addEventListener("pointermove",function(ev){ if (miniDown) miniJump(ev); });
+  window.addEventListener("pointerup",function(){ miniDown=false; });
+  $("zoomIn").addEventListener("click",function(){ zoomAt(VW/2,VH*0.46,1.25); sfx("select"); });
+  $("zoomOut").addEventListener("click",function(){ zoomAt(VW/2,VH*0.46,0.8); sfx("select"); });
+
+  /* ---------- HUD ---------- */
+  var hudCache={};
+  function setText(id,val){
+    if (hudCache[id]!==val){ hudCache[id]=val; $(id).textContent=val; }
+  }
+  function fmtTime(sec){
+    var m=Math.floor(sec/60), s=Math.floor(sec%60);
+    return m+":"+(s<10?"0":"")+s;
+  }
+  function updateHUD(force){
+    if (!world) return;
+    setText("manaNum",String(Math.floor(world.mana[0])));
+    $("manaFill").style.width=clamp(world.mana[0]/200*100,0,100)+"%";
+    setText("popMe",String(WG.totalPop(world,0)));
+    setText("popFoe",String(WG.totalPop(world,1)));
+    setText("clock","⏱ "+fmtTime(world.time));
+    setText("pauseBtn",paused?"▶":"⏸");
+    setText("soundBtn",profile.sound?"🔊":"🔇");
+    updateTools();
+  }
+
+  /* ---------- Statistik übernehmen ---------- */
+  function commitStats(){
+    if (!world||!playing) return;
+    var st=world.stats;
+    profile.stats.houses+=Math.max(0,st.houses[0]-committed.houses);
+    profile.stats.miracles+=Math.max(0,st.miracles[0]-committed.miracles);
+    profile.stats.knights+=Math.max(0,st.knights[0]-committed.knights);
+    profile.stats.armageddons+=Math.max(0,st.armageddons-committed.armageddons);
+    profile.stats.maxPop=Math.max(profile.stats.maxPop,st.maxPop[0]);
+    committed={houses:st.houses[0],miracles:st.miracles[0],knights:st.knights[0],armageddons:st.armageddons};
+    save();
+  }
+
+  /* ---------- Wake Lock ---------- */
+  var wakeLock=null;
+  function requestWake(){
+    try{
+      if (navigator.wakeLock && !wakeLock){
+        navigator.wakeLock.request("screen").then(function(wl){
+          wakeLock=wl;
+          wl.addEventListener("release",function(){ wakeLock=null; });
+        }).catch(function(){});
+      }
+    }catch(e){}
+  }
+  document.addEventListener("visibilitychange",function(){
+    if (document.hidden){
+      if (playing && !ended && !menuOpen && !paused) setPaused(true);
+    } else if (playing && !paused) requestWake();
+  });
+
+  /* ---------- Neu laden (Cache vorbei, Spielstand bleibt) ---------- */
+  function reloadFresh(){
+    toast("🔄 Lade neueste Version …",true);
+    var done=false;
+    function go(){
+      if (done) return; done=true;
+      var url=location.pathname+"?v="+Date.now();
+      location.replace(url);
+    }
+    try{
+      var jobs=[];
+      if (window.caches && caches.keys) jobs.push(caches.keys().then(function(keys){
+        return Promise.all(keys.map(function(k){ return caches.delete(k); }));
+      }));
+      if (navigator.serviceWorker && navigator.serviceWorker.getRegistration)
+        jobs.push(navigator.serviceWorker.getRegistration().then(function(reg){
+          if (reg) return reg.update();
+        }));
+      Promise.race([Promise.all(jobs),new Promise(function(res){ setTimeout(res,1200); })]).then(go).catch(go);
+    }catch(e){ go(); }
+    setTimeout(go,1800);
+  }
+  $("reloadBtn").addEventListener("click",reloadFresh);
+  $("menuReloadBtn").addEventListener("click",reloadFresh);
+
+  /* ---------- Spiel starten / beenden ---------- */
+  function todayKey(){
+    var d=new Date();
+    return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();
+  }
+  function startGame(levelIdx,daily){
+    commitStats();
+    currentLevel=levelIdx; isDaily=!!daily;
+    var seed;
+    if (daily){
+      var key=todayKey(), h=0;
+      for (var i=0;i<key.length;i++) h=(h*31+key.charCodeAt(i))>>>0;
+      seed=h;
+    } else {
+      seed=(levelIdx*7919+104729+(Date.now()%100000))>>>0;
+    }
+    world=WG.createWorld({level:levelIdx,difficulty:profile.difficulty,seed:seed,bonuses:bonuses()});
+    playing=true; paused=false; ended=false; rewarded=false;
+    committed={houses:0,miracles:0,knights:0,armageddons:0};
+    particles=[];
+    selectedTool="raise";
+    cam.zoom=clamp(VW/560,0.62,1.18);
+    cam.x=VW/2; cam.y=VH*0.4;
+    centerOn(world.starts[0].x,world.starts[0].y);
+    clampCam();
+    menuOpen=false;
+    $("menuOverlay").hidden=true;
+    $("endOverlay").hidden=true;
+    $("pauseOverlay").hidden=true;
+    buildTools(); updateHUD(true); drawMinimap();
+    requestWake();
+    var lvl=WG.LEVELS[levelIdx];
+    toast((daily?"📅 Tages-Welt: ":"")+lvl.icon+" "+lvl.name+" ("+WG.DIFFS[profile.difficulty].label+") – mache Land flach, dann bauen deine Würmer!",true);
+    sfx("magnet");
+  }
+  function onGameEnd(){
+    ended=true;
+    commitStats();
+    var won=world.winner===0;
+    var stars=0, coins=0, extra="";
+    if (won && !rewarded){
+      rewarded=true;
+      stars=1;
+      if (world.time<420) stars++;
+      if (world.stats.maxPop[0]>=world.stats.maxPop[1] || world.time<270) stars++;
+      coins=30+currentLevel*5+stars*10;
+      profile.coins+=coins;
+      profile.stats.wins++;
+      if (!isDaily){
+        var prev=profile.stars[currentLevel]||0;
+        profile.stars[currentLevel]=Math.max(prev,stars);
+        profile.unlocked=Math.max(profile.unlocked,Math.min(WG.LEVELS.length,currentLevel+2));
+        if (currentLevel+1<WG.LEVELS.length) extra=" Neue Welt freigeschaltet: "+WG.LEVELS[currentLevel+1].icon+" "+WG.LEVELS[currentLevel+1].name+"!";
+      } else if (profile.dailyClaimed!==todayKey()){
+        profile.dailyClaimed=todayKey();
+        profile.coins+=100; coins+=100;
+        profile.stats.dailyWins++;
+        extra=" Tages-Bonus: +100 🪙!";
+      } else {
+        extra=" (Tages-Bonus heute schon geholt.)";
+      }
+      save();
+    }
+    $("endTitle").textContent=won?"🏆 Sieg!":"💀 Niederlage";
+    $("endStars").textContent=won?("★".repeat(stars)+"☆".repeat(3-stars)):"";
+    $("endText").innerHTML=(won
+      ? "Das rote Volk ist ausgelöscht – du bist ein wahrer Wurm-Gott! 🪱⚡<br>⏱ "+fmtTime(world.time)+
+        " · 🟢 max. "+world.stats.maxPop[0]+" Würmer · 🏠 "+world.stats.houses[0]+" Häuser gebaut<br><b>+"+coins+" 🪙</b>"+extra
+      : world.winReason+"<br>⏱ "+fmtTime(world.time)+" · 🟢 max. "+world.stats.maxPop[0]+
+        " Würmer · 🏠 "+world.stats.houses[0]+" Häuser gebaut<br>"+
+        "Tipp: Mache früh große flache Flächen – große Häuser bringen viele Würmer und viel Mana. "+
+        "Senke das Land unter roten Häusern ab oder überflute es mit 🌊 Flut!");
+    $("nextBtn").hidden=!(won && !isDaily && currentLevel+1<WG.LEVELS.length);
+    $("endOverlay").hidden=false;
+    sfx(won?"win":"lose");
+    if (won) setTimeout(function(){ sfx("coin"); },700);
+    renderMenu();
+  }
+  $("nextBtn").addEventListener("click",function(){ startGame(currentLevel+1,false); });
+  $("againBtn").addEventListener("click",function(){ startGame(currentLevel,isDaily); });
+  $("endMenuBtn").addEventListener("click",function(){
+    $("endOverlay").hidden=true; openMenu();
+  });
+
+  /* ---------- Pause / Menü ---------- */
+  function setPaused(v){
+    if (!playing||ended) return;
+    paused=v;
+    $("pauseOverlay").hidden=!v;
+    updateHUD(true);
+    if (!v) requestWake();
+  }
+  $("pauseBtn").addEventListener("click",function(){ setPaused(!paused); sfx("select"); });
+  $("resumeBtn").addEventListener("click",function(){ setPaused(false); });
+  $("pauseRestartBtn").addEventListener("click",function(){ startGame(currentLevel,isDaily); });
+  $("pauseMenuBtn").addEventListener("click",function(){
+    $("pauseOverlay").hidden=true; paused=false; openMenu();
+  });
+  $("menuBtn").addEventListener("click",function(){ sfx("select"); openMenu(); });
+  function openMenu(){
+    commitStats();
+    menuOpen=true;
+    renderMenu();
+    $("menuOverlay").hidden=false;
+  }
+  function closeMenuToGame(){
+    menuOpen=false;
+    $("menuOverlay").hidden=true;
+    requestWake();
+  }
+  $("continueBtn").addEventListener("click",closeMenuToGame);
+  $("startBtn").addEventListener("click",function(){ startGame(profile.selectedLevel||0,false); });
+  $("dailyBtn").addEventListener("click",function(){
+    var d=new Date();
+    var dayOfYear=Math.floor((d-new Date(d.getFullYear(),0,0))/86400000);
+    startGame(dayOfYear%WG.LEVELS.length,true);
+  });
+  function toggleSound(){
+    profile.sound=!profile.sound; save();
+    updateHUD(true); renderMenu();
+    if (profile.sound) sfx("select");
+  }
+  $("soundBtn").addEventListener("click",toggleSound);
+  $("menuSoundBtn").addEventListener("click",toggleSound);
+
+  /* ---------- Menü rendern ---------- */
+  function renderMenu(){
+    $("coinNum").textContent=profile.coins;
+    $("menuSoundBtn").textContent=profile.sound?"🔊 Ton: an":"🔇 Ton: aus";
+    $("continueBtn").hidden=!(playing && !ended);
+    /* Level */
+    var grid=$("levelGrid"); grid.innerHTML="";
+    WG.LEVELS.forEach(function(lvl,i){
+      var locked=i>=profile.unlocked;
+      var b=document.createElement("button");
+      b.className="lvl"+(i===(profile.selectedLevel||0)?" sel":"")+(locked?" locked":"");
+      var st=profile.stars[i]||0;
+      b.innerHTML='<span class="num">'+(locked?"🔒":lvl.icon+" "+(i+1))+'</span>'+
+        '<span class="nm">'+lvl.name+'</span>'+
+        '<span class="st">'+(locked?"":("★".repeat(st)+"☆".repeat(3-st)))+'</span>';
+      b.setAttribute("aria-label","Welt "+(i+1)+": "+lvl.name+(locked?" (gesperrt)":""));
+      b.addEventListener("click",function(){
+        if (locked){ toast("🔒 Gewinne erst die Welt davor!",true); sfx("error"); return; }
+        profile.selectedLevel=i; save(); sfx("select"); renderMenu();
+        toast(lvl.icon+" "+lvl.name+" – "+lvl.desc,true);
+      });
+      grid.appendChild(b);
+    });
+    /* Schwierigkeit */
+    var seg=$("diffSeg"); seg.innerHTML="";
+    WG.DIFF_KEYS.forEach(function(key){
+      var b=document.createElement("button");
+      b.textContent={leicht:"🌱 Leicht",mittel:"⚔️ Mittel",schwer:"🔥 Schwer",extrem:"💀 Extrem"}[key];
+      b.className=key===profile.difficulty?"sel":"";
+      b.addEventListener("click",function(){
+        profile.difficulty=key; save(); sfx("select"); renderMenu();
+      });
+      seg.appendChild(b);
+    });
+    /* Shop */
+    var shop=$("shopList"); shop.innerHTML="";
+    SHOP.forEach(function(item){
+      var lvl=profile.shop[item.id]||0;
+      var maxed=lvl>=item.max;
+      var cost=maxed?null:item.costs[lvl];
+      var card=document.createElement("div"); card.className="card";
+      card.innerHTML='<div style="font-size:26px">'+item.icon+'</div>'+
+        '<div class="grow"><div class="t">'+item.name+' <span class="pips">'+
+        "●".repeat(lvl)+"○".repeat(item.max-lvl)+'</span></div>'+
+        '<div class="d">'+item.desc+'</div></div>';
+      var buy=document.createElement("button");
+      buy.className="buyBtn";
+      buy.textContent=maxed?"MAX":"🪙 "+cost;
+      buy.disabled=maxed||profile.coins<cost;
+      buy.addEventListener("click",function(){
+        if (profile.coins<cost) return;
+        profile.coins-=cost;
+        profile.shop[item.id]=lvl+1;
+        save(); sfx("coin"); renderMenu();
+        toast(item.icon+" "+item.name+" Stufe "+(lvl+1)+" – wirkt ab der nächsten Welt!",true);
+      });
+      card.appendChild(buy);
+      shop.appendChild(card);
+    });
+    /* Erfolge */
+    var ach=$("achList"); ach.innerHTML="";
+    ACH.forEach(function(a){
+      var val=a.get(profile.stats);
+      var done=val>=a.target;
+      var claimed=!!profile.claimed[a.id];
+      var card=document.createElement("div"); card.className="card";
+      card.innerHTML='<div style="font-size:26px">'+a.icon+'</div>'+
+        '<div class="grow"><div class="t">'+a.name+'</div>'+
+        '<div class="d">'+a.desc+' · '+Math.min(val,a.target)+"/"+a.target+'</div>'+
+        '<div class="prog"><i style="width:'+clamp(val/a.target*100,0,100)+'%"></i></div></div>';
+      var btn=document.createElement("button");
+      btn.className="claimBtn";
+      btn.textContent=claimed?"✔ Geholt":done?("🪙 "+a.reward):"🪙 "+a.reward;
+      btn.disabled=!done||claimed;
+      btn.addEventListener("click",function(){
+        profile.claimed[a.id]=true;
+        profile.coins+=a.reward;
+        save(); sfx("coin"); renderMenu();
+        toast("🏅 Erfolg „"+a.name+"“: +"+a.reward+" 🪙",true);
+      });
+      card.appendChild(btn);
+      ach.appendChild(card);
+    });
+  }
+
+  /* ---------- Hauptschleife ---------- */
+  var lastTs=0, simAcc=0, miniAt=0, hudAt=0;
+  function loop(ts){
+    requestAnimationFrame(loop);
+    var dt=Math.min(0.1,(ts-lastTs)/1000||0.016);
+    lastTs=ts;
+    var time=ts/1000;
+    if (world){
+      if (playing && !paused && !menuOpen && !ended){
+        simAcc+=dt;
+        var guard=0;
+        while (simAcc>=0.05 && guard<6){
+          WG.tick(world,0.05);
+          simAcc-=0.05; guard++;
+          /* Ereignisse (z. B. roter Gott) klein oben zeigen */
+          while (world.events.length){
+            var ev=world.events.shift();
+            toast(ev.msg);
+            if (ev.team===1) sfx("error");
+          }
+          if (world.winner!=null){ onGameEnd(); break; }
+        }
+        if (simAcc>0.3) simAcc=0;
+      } else if (!playing){
+        /* Lebendige Welt hinter dem Menü */
+        WG.tick(world,dt*0.55);
+        world.events.length=0;
+        if (world.winner!=null) initDemo();
+      }
+      particles.forEach(function(pt){ pt.t+=dt; pt.x+=pt.vx*dt; pt.y+=pt.vy*dt; });
+      draw(time);
+      if (ts-miniAt>260){ miniAt=ts; drawMinimap(); }
+      if (ts-hudAt>180){ hudAt=ts; updateHUD(); }
+    }
+  }
+  function initDemo(){
+    world=WG.createWorld({level:profile.selectedLevel||0,difficulty:profile.difficulty,seed:424242,bonuses:bonuses()});
+    cam.zoom=clamp(VW/620,0.55,1.05);
+    cam.x=VW/2; cam.y=VH*0.36;
+    centerOn(N/2,N/2);
+  }
+
+  /* ---------- Start ---------- */
+  resize();
+  if ((profile.selectedLevel||0)>=profile.unlocked) profile.selectedLevel=0;
+  initDemo();
+  buildTools();
+  renderMenu();
+  updateHUD(true);
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
