@@ -73,7 +73,11 @@ public class ServerState {
         e.game = game == null ? this.game : game;
         e.type = type == null ? "event" : type;
         e.data = data == null ? "{}" : data;
-        if (e.data.length() > 80000) e.data = e.data.substring(0, 80000);
+        // Spielstand-Snapshots (Wurm-Gott/Imperium) sind größer als Züge:
+        if (e.data.length() > 600000) e.data = e.data.substring(0, 600000);
+        // Nur den neuesten Snapshot je Spiel behalten (Speicher/Polling klein halten)
+        if (e.type.endsWith("-snap") || e.type.endsWith("-init"))
+            events.removeIf(old -> old.game.equals(e.game) && old.type.equals(e.type));
         events.add(e);
         while (events.size() > 500) events.remove(0);
         return e;

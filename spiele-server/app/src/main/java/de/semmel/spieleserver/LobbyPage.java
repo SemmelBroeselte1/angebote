@@ -36,11 +36,13 @@ button{background:#168039;color:#fff;border:0;font-weight:700}button.alt{backgro
       <option value="wuermer-duell">🪱 Würmer-Duell</option>
       <option value="brettspiele">🎲 Brettspiele / Mensch ärgere Dich nicht / Dame</option>
       <option value="burg-wuermer">🏰 Burg-Würmer</option>
+      <option value="wurm-gott">👑 Wurm-Gott (2 Götter)</option>
+      <option value="wurm-imperium">🏰 Wurm-Imperium (2 Imperien)</option>
     </select>
   </label>
   <button id="ready" class="alt">✅ Bereit</button>
   <button id="openGame">▶ Spiel öffnen</button>
-  <div class="small">Beide öffnen dasselbe Spiel. Alle drei Spiele laufen Handy gegen Handy über dieses Host-Handy (1. Spieler 🔵, 2. Spieler 🔴).</div>
+  <div class="small">Beide öffnen dasselbe Spiel. Alle Spiele laufen Handy gegen Handy über dieses Host-Handy. Spieler 1 startet die Welt/Partie, Spieler 2 steigt automatisch ein.</div>
 </div>
 
 <div class="card">
@@ -65,7 +67,9 @@ let lastSeq=0, ready=false, joining=false;
 const gameUrls={
  'wuermer-duell':location.origin+'/game/wuermer-duell.html',
  'brettspiele':location.origin+'/game/brettspiele.html',
- 'burg-wuermer':location.origin+'/game/burg-wuermer.html'
+ 'burg-wuermer':location.origin+'/game/burg-wuermer.html',
+ 'wurm-gott':location.origin+'/game/wurm-gott.html',
+ 'wurm-imperium':location.origin+'/game/wurm-imperium.html'
 };
 async function api(path,body){
   const r=await fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});

@@ -36,3 +36,23 @@ vom Host-Handy (gleiche Herkunft, `/api/...` erlaubt).
   Danach rechnet nur der Schütze den nächsten Zug aus und schickt `wd-sync`
   mit dem neuen Stand – so bleibt alles synchron, kein Singleplayer/AI im MP.
 - Munition ist pro Team getrennt. Neues Duell startet der 1. Spieler (🎲).
+
+## Wurm-Gott + Wurm-Imperium (App v2.6)
+
+Beide Echtzeit-Spiele laufen host-autoritativ: Spieler 1 (1. in der Lobby)
+rechnet die Partie, Spieler 2 schickt Befehle und bekommt den Spielstand
+als Snapshot (Seiten getauscht, damit jeder sein Volk/Imperium als seins
+sieht). Kein Computer-Gegner im Multiplayer, gleicher Start für beide
+(Gott: 6 Würmer + 70 Mana; Imperium: 200/200/100/100, keine Shop-Vorteile).
+
+- **Wurm-Gott** (`/game/wurm-gott.html`): `wg-init` (Welt + Spielstand),
+  `wg-snap` (Spielstand ca. alle 0,65 s), `wg-cmd` `{tool,x,y}` (Werkzeug/
+  Wunder des 2. Spielers, Host wendet als Volk 2 an), `wg-want`, `wg-pause`.
+  Spieler 1 wählt Welt/Schwierigkeit und startet, Spieler 2 steigt ein.
+- **Wurm-Imperium** (`/game/wurm-imperium.html`): `wi-init` (Karte + Stand),
+  `wi-snap`, `wi-cmd` `{k: order|build|train|age|upgrade|queueClear|sell|
+  buyFood|heal|demolish|stop|attackAll|defendAll|auto, …}` (Host prüft
+  Besitz/Kosten und führt für Seite 2 aus), `wi-want`, `wi-pause`.
+  Auto-Arbeit läuft für beide Seiten (jeder schaltet seine eigene).
+- Server behält nur den neuesten `*-init`/`*-snap` je Spiel, Datenlimit
+  600.000 Zeichen für Snapshots.
