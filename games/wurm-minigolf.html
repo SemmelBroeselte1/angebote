@@ -69,6 +69,10 @@ button:active{transform:scale(.96)}
   border-radius:14px;padding:13px;margin-top:12px;box-shadow:0 4px 0 #9c3a1a;
 }
 .bigbtn.green{background:var(--accent2);box-shadow:0 4px 0 #1c5c27}
+.bigbtn.purple{background:#7a4fd0;box-shadow:0 4px 0 #4c2a8a}
+.randstats{text-align:center;color:var(--muted);font-size:13px;font-weight:700;margin-top:8px;min-height:18px}
+.verbtn{margin-top:10px;background:rgba(255,255,255,.22);color:#fff;border-radius:999px;
+  padding:6px 12px;font-weight:800;font-size:13px;min-height:36px}
 .skinrow{display:flex;gap:8px;flex-wrap:wrap}
 .skin{
   width:52px;height:52px;border-radius:50%;border:3px solid transparent;position:relative;
@@ -157,6 +161,7 @@ summary{font-weight:700;cursor:pointer;padding:8px 0;min-height:36px}
     <div class="wormface" aria-hidden="true">🐛</div>
     <h1>Wurm-Minigolf</h1>
     <p>Der Wurm ist der Ball! Ziehen, zielen, loslassen – ab ins Loch. ⛳</p>
+    <button class="verbtn" id="reloadBtn" aria-label="Spiel neu laden, Update holen">v2 🔄 Neu laden</button>
   </div>
 
   <section class="card" aria-label="Einstellungen">
@@ -172,6 +177,8 @@ summary{font-weight:700;cursor:pointer;padding:8px 0;min-height:36px}
     </div>
     <button class="bigbtn green" id="continueBtn">▶ Weiter geht’s</button>
     <button class="bigbtn" id="dailyBtn">📅 Tages-Bahn</button>
+    <button class="bigbtn purple" id="randomBtn">🎲 Zufalls-Bahn · Endlos</button>
+    <div class="randstats" id="randStats"></div>
   </section>
 
   <section class="card" aria-label="Bahnen">
@@ -199,6 +206,7 @@ summary{font-weight:700;cursor:pointer;padding:8px 0;min-height:36px}
         <li>💨 <b>Wind</b> (ab Mittel) schiebt den Wurm zur Seite. Pfeil oben zeigt wohin.</li>
         <li>Bei <b>2 Spielern</b> schießt ihr abwechselnd, jeder mit eigenem Wurm. Weniger Schläge gewinnt.</li>
         <li>🪙 Münzen für geschaffte Bahnen – damit gibt’s neue Wurmfarben.</li>
+        <li>🎲 <b>Zufalls-Bahn · Endlos:</b> Jede Bahn wird neu erfunden – Wände, Sand, Wasser, Pilze und Schieber. Immer lösbar, nie dieselbe Bahn zweimal hintereinander. Schaffst du viele hintereinander, wächst deine Serie!</li>
       </ul>
     </details>
   </section>
@@ -281,6 +289,167 @@ var HOLES=[
 /* Bahn 23: festes Hindernis statt Mover mit range 0 -> als Wand behandeln */
 HOLES[22].walls.push([182,540,36,20]); HOLES[22].movers=[];
 
+/* ================= Zufalls-Bahnen (Endlos) =================
+   Jede Bahn wird um einen freien Weg vom Start zum Loch gebaut:
+   Wände lassen eine Lücke am Weg, Wasser/Pilze bleiben daneben,
+   Schieber fahren zeitweise weg. Zusätzlich prüft eine Wegsuche
+   (BFS über ein Raster), dass Start -> Loch wirklich erreichbar ist. */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function distToSeg(px,py,x1,y1,x2,y2){
+  var dx=x2-x1,dy=y2-y1,L2=dx*dx+dy*dy;
+  var t=L2?Math.max(0,Math.min(1,((px-x1)*dx+(py-y1)*dy)/L2)):0;
+  return Math.hypot(px-(x1+t*dx),py-(y1+t*dy));
+}
+function distToPath(px,py,path){
+  var m=1e9;
+  for(var i=0;i<path.length-1;i++)m=Math.min(m,distToSeg(px,py,path[i][0],path[i][1],path[i+1][0],path[i+1][1]));
+  return m;
+}
+function pathXatY(path,y){
+  for(var i=0;i<path.length-1;i++){
+    var a=path[i],b=path[i+1];
+    if((y<=a[1]&&y>=b[1])||(y>=a[1]&&y<=b[1])){
+      var t=(a[1]===b[1])?0:(y-a[1])/(b[1]-a[1]);
+      return a[0]+t*(b[0]-a[0]);
+    }
+  }
+  return path[path.length-1][0];
+}
+function validateRandomHole(hole){
+  /* Start und Loch frei? */
+  function pointBlocked(x,y,pad){
+    var i,z;
+    var walls=hole.walls||[];
+    for(i=0;i<walls.length;i++){z=walls[i];
+      if(x>z[0]-pad&&x<z[0]+z[2]+pad&&y>z[1]-pad&&y<z[1]+z[3]+pad)return true;}
+    var water=hole.water||[];
+    for(i=0;i<water.length;i++)if(inZone(x,y,water[i]))return true;
+    var bump=hole.bump||[];
+    for(i=0;i<bump.length;i++)if(Math.hypot(x-bump[i][0],y-bump[i][1])<bump[i][2]+pad)return true;
+    return false;
+  }
+  if(pointBlocked(hole.s[0],hole.s[1],15)||pointBlocked(hole.h[0],hole.h[1],15))return false;
+  /* Wegsuche im 10er-Raster, Wurm-Radius als Abstand */
+  var step=10,x0=BORDER+13,x1=W-BORDER-13,y0=BORDER+13,y1=H-BORDER-13;
+  var cols=Math.floor((x1-x0)/step)+1,rows=Math.floor((y1-y0)/step)+1;
+  function cellOf(x,y){
+    return[Math.max(0,Math.min(cols-1,Math.round((x-x0)/step))),
+           Math.max(0,Math.min(rows-1,Math.round((y-y0)/step)))];
+  }
+  var start=cellOf(hole.s[0],hole.s[1]),goal=cellOf(hole.h[0],hole.h[1]);
+  var seen={},queue=[start];seen[start[0]+","+start[1]]=true;
+  while(queue.length){
+    var c=queue.shift();
+    if(c[0]===goal[0]&&c[1]===goal[1])return true;
+    var dirs=[[1,0],[-1,0],[0,1],[0,-1]];
+    for(var d=0;d<4;d++){
+      var nx=c[0]+dirs[d][0],ny=c[1]+dirs[d][1];
+      if(nx<0||ny<0||nx>=cols||ny>=rows)continue;
+      var key=nx+","+ny;if(seen[key])continue;
+      var px=x0+nx*step,py=y0+ny*step;
+      var isGoal=(nx===goal[0]&&ny===goal[1]);
+      if(!isGoal&&pointBlocked(px,py,14))continue;
+      seen[key]=true;queue.push([nx,ny]);
+    }
+  }
+  return false;
+}
+function makeRandomHole(seed){
+  var diff=save.diff;
+  var P={
+    leicht:{walls:[1,2],sand:1,water:[0,1],bump:2,movers:0,gap:138},
+    mittel:{walls:[2,3],sand:2,water:1,bump:3,movers:[0,1],gap:118},
+    schwer:{walls:[3,3],sand:2,water:[1,2],bump:4,movers:1,gap:102},
+    extrem:{walls:[3,4],sand:2,water:2,bump:5,movers:[1,2],gap:90}
+  }[diff]||{walls:2,sand:1,water:1,bump:3,movers:0,gap:118};
+  function pickCount(rnd,v){return Array.isArray(v)?v[0]+Math.floor(rnd()*(v[1]-v[0]+1)):v;}
+  var namesA=["Zufalls","Wurm","Regenbogen","Pilz","Apfel","Wolken","Kleeblatt","Sonnen","Mond","Sternen"];
+  var namesB=["wiese","kurve","garten","hügel","insel","pfad","ecke","tal","berg","strand"];
+  for(var attempt=0;attempt<60;attempt++){
+    var rnd=mulberry32((seed+attempt*2654435761)>>>0);
+    function rr(a,b){return a+rnd()*(b-a);}
+    function ri(a,b){return Math.floor(rr(a,b+1));}
+    var sx=ri(75,325),hx=ri(75,325);
+    var start=[sx,ri(552,578)],holePos=[hx,ri(66,96)];
+    /* freier Weg: Start -> Zwischenpunkte -> Loch */
+    var path=[start];
+    [468,378,288,198].forEach(function(y){
+      var prev=path[path.length-1];
+      var x=Math.max(62,Math.min(338,prev[0]+rr(-150,150)));
+      path.push([Math.round(x),y+ri(-14,14)]);
+    });
+    path.push(holePos);
+    var hole={name:namesA[ri(0,namesA.length-1)]+"-"+namesB[ri(0,namesB.length-1)],
+      par:3,s:start,h:holePos,walls:[],sand:[],water:[],bump:[],movers:[],random:true,seed:seed};
+    /* Wände mit Lücke am Weg */
+    var wallYs=[455,365,275,185].slice();
+    for(var i=wallYs.length-1;i>0;i--){var j=Math.floor(rnd()*(i+1));var tmp=wallYs[i];wallYs[i]=wallYs[j];wallYs[j]=tmp;}
+    var nWalls=pickCount(rnd,P.walls);
+    wallYs.slice(0,nWalls).sort(function(a,b){return b-a;}).forEach(function(y){
+      var gap=P.gap+ri(-8,14);
+      var cx=Math.max(BORDER+gap/2+6,Math.min(W-BORDER-gap/2-6,pathXatY(path,y)+rr(-20,20)));
+      var gl=cx-gap/2,gr=cx+gap/2;
+      if(gl-BORDER>28)hole.walls.push([BORDER,y,Math.round(gl-BORDER),17]);
+      if(W-BORDER-gr>28)hole.walls.push([Math.round(gr),y,Math.round(W-BORDER-gr),17]);
+    });
+    /* Sand / Wasser: daneben, nie auf dem Weg */
+    function placeZone(list,count,isWater){
+      var placed=0,tries=0;
+      while(placed<count&&tries<80){
+        tries++;
+        var w=ri(92,152),h=ri(56,92);
+        var cx=rr(78,322),cy=rr(140,500);
+        if(distToPath(cx,cy,path)<w*0.42+42)continue;
+        if(Math.hypot(cx-start[0],cy-start[1])<118)continue;
+        if(Math.hypot(cx-holePos[0],cy-holePos[1])<118)continue;
+        var clash=false;
+        hole.sand.concat(hole.water).forEach(function(z){
+          if(Math.hypot(cx-(z[0]+z[2]/2),cy-(z[1]+z[3]/2))<96)clash=true;
+        });
+        if(clash)continue;
+        list.push([Math.round(cx-w/2),Math.round(cy-h/2),w,h,"e"]);
+        placed++;
+      }
+    }
+    placeZone(hole.sand,P.sand,false);
+    placeZone(hole.water,pickCount(rnd,P.water),true);
+    /* Pilze: neben dem Weg */
+    var nBump=P.bump,bt=0;
+    while(hole.bump.length<nBump&&bt<90){
+      bt++;
+      var bx=rr(58,342),by=rr(125,520),br=ri(15,21);
+      if(distToPath(bx,by,path)<br+44)continue;
+      if(Math.hypot(bx-start[0],by-start[1])<82)continue;
+      if(Math.hypot(bx-holePos[0],by-holePos[1])<82)continue;
+      var bclash=false;
+      hole.bump.forEach(function(b){if(Math.hypot(bx-b[0],by-b[1])<58)bclash=true;});
+      hole.walls.forEach(function(wl){
+        if(bx>wl[0]-br-4&&bx<wl[0]+wl[2]+br+4&&by>wl[1]-br-4&&by<wl[1]+wl[3]+br+4)bclash=true;
+      });
+      if(bclash)continue;
+      hole.bump.push([Math.round(bx),Math.round(by),br]);
+    }
+    /* Schieber kreuzen den Weg, fahren aber immer wieder weg */
+    var nMov=pickCount(rnd,P.movers);
+    [322,228].slice(0,nMov).forEach(function(y){
+      var range=ri(64,90);
+      var cx=Math.max(BORDER+24+range,Math.min(W-BORDER-24-range,pathXatY(path,y)));
+      hole.movers.push({x:Math.round(cx-23),y:y,w:46,h:20,axis:"x",range:range,
+        speed:rr(1.05,1.65),phase:rr(0,6.28)});
+    });
+    /* Wind ab Mittel manchmal */
+    if(diff!=="leicht"&&rnd()<0.65){
+      var ang=rr(0,Math.PI*2),mag=rr(70,140);
+      hole.wind=[Math.round(Math.cos(ang)*mag),Math.round(Math.sin(ang)*mag*0.45)];
+    }
+    hole.par=Math.min(5,3+(nWalls>=3?1:0)+(hole.water.length>=2?1:0)+(nMov>=2?1:0));
+    if(validateRandomHole(hole))return hole;
+  }
+  /* Notfall-Bahn (sollte nie nötig sein): offen und lösbar */
+  return{name:"Zufalls-Wiese",par:3,s:[200,560],h:[200,90],walls:[[BORDER,310,120,17],[260,310,120,17]],
+    sand:[[55,180,90,60,"e"]],water:[],bump:[[320,450,18]],movers:[],random:true,seed:seed};
+}
+
 var ACHS=[
  {id:"first",icon:"⛳",label:"Erste Bahn geschafft"},
  {id:"ace",icon:"🎯",label:"Hole-in-One! (1 Schlag)"},
@@ -291,13 +460,16 @@ var ACHS=[
  {id:"splash",icon:"💧",label:"Platsch! Im Wasser gelandet"},
  {id:"duel",icon:"⚔️",label:"2-Spieler-Duell gespielt"},
  {id:"daily",icon:"📅",label:"Tages-Bahn geschafft"},
- {id:"goldskin",icon:"✨",label:"Gold-Wurm freigeschaltet"}
+ {id:"goldskin",icon:"✨",label:"Gold-Wurm freigeschaltet"},
+ {id:"rand10",icon:"🎲",label:"10 Zufalls-Bahnen geschafft"},
+ {id:"randstreak5",icon:"🔥",label:"5 Zufalls-Bahnen in Serie"}
 ];
 
 /* ================= Speicher ================= */
 var SAVE_KEY="wurm-minigolf-v1";
 var save={diff:"leicht",players:1,sound:true,coins:0,skin:"gruen",owned:["gruen"],
-  stars:{},best:{},done:{},ach:{},dailyDone:"",totalDone:0,lastHole:1};
+  stars:{},best:{},done:{},ach:{},dailyDone:"",totalDone:0,lastHole:1,
+  randTotal:0,randBest:0,randStreak:0,randCountedSeed:0};
 try{
   var raw=localStorage.getItem(SAVE_KEY);
   if(raw){var p=JSON.parse(raw);for(var k in p)save[k]=p[k];}
@@ -367,6 +539,8 @@ function renderMenu(){
   $("continueBtn").textContent="▶ Bahn "+next+": "+HOLES[next-1].name;
   var today=new Date();var ds=today.getFullYear()+"-"+(today.getMonth()+1)+"-"+today.getDate();
   $("dailyBtn").textContent="📅 Tages-Bahn"+(save.dailyDone===ds?" ✓ (Bonus geholt)":" (+30 🪙 Bonus)");
+  $("randStats").textContent="🎲 Zufalls-Bahnen geschafft: "+(save.randTotal||0)+
+    " · Serie: "+(save.randStreak||0)+" · Rekord: "+(save.randBest||0);
 
   $("starTotal").textContent="· "+DIFFS[save.diff].label+" ⭐ "+totalStars(save.diff)+" / "+(HOLES.length*3);
   var grid=$("levelGrid");grid.innerHTML="";
@@ -424,6 +598,18 @@ $("soundBtn2").onclick=toggleSound;
 $("continueBtn").onclick=function(){
   var n=save.lastHole||1;if(!isUnlocked(n-1))n=1;startHole(n-1,false);
 };
+$("randomBtn").onclick=function(){startRandomHole();};
+$("reloadBtn").onclick=function(){
+  $("reloadBtn").textContent="⏳ Lädt neu …";
+  function go(){location.replace(location.pathname+"?v="+Date.now());}
+  try{
+    var jobs=[];
+    if(window.caches)caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k);}));}).then(go,go);
+    else go();
+    if(navigator.serviceWorker&&navigator.serviceWorker.getRegistrations)
+      navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){r.update();});});
+  }catch(e){go();}
+};
 $("dailyBtn").onclick=function(){
   var t=new Date();
   var seed=t.getFullYear()*372+(t.getMonth()+1)*31+t.getDate();
@@ -444,10 +630,16 @@ function parOf(hole){return hole.par+DIFFS[save.diff].parBonus;}
 function maxStrokes(hole){return parOf(hole)+7;}
 
 function startHole(idx,isDaily){
-  var hole=HOLES[idx];
-  save.lastHole=idx+1;persist();
+  startGame(HOLES[idx],{idx:idx,daily:!!isDaily,random:false});
+}
+function startRandomHole(){
+  var seed=((Date.now()^Math.floor(Math.random()*4294967296))>>>0)||1;
+  startGame(makeRandomHole(seed),{idx:-1,daily:false,random:true,seed:seed});
+}
+function startGame(hole,opts){
+  if(!opts.random){save.lastHole=opts.idx+1;persist();}
   G={
-    idx:idx,hole:hole,daily:!!isDaily,
+    idx:opts.idx,hole:hole,daily:!!opts.daily,random:!!opts.random,seed:opts.seed||0,
     balls:[],turn:0,aim:null,particles:[],finished:false,sinkAnim:0,
     windNow:[0,0],gustPhase:Math.random()*10
   };
@@ -463,7 +655,9 @@ function startHole(idx,isDaily){
   $("game").style.display="flex";
   $("result").style.display="none";
   resizeCanvas();updateHud();
-  toast("⛳ Bahn "+(idx+1)+": "+hole.name+" · Par "+parOf(hole)+(isDaily?" · 📅 Tages-Bahn":""));
+  toast(opts.random
+    ?"🎲 Zufalls-Bahn: "+hole.name+" · Par "+parOf(hole)+" · Serie "+(save.randStreak||0)
+    :"⛳ Bahn "+(opts.idx+1)+": "+hole.name+" · Par "+parOf(hole)+(opts.daily?" · 📅 Tages-Bahn":""));
   if(!rafId){lastTs=performance.now();rafId=requestAnimationFrame(loop);}
 }
 function showMenu(){
@@ -473,7 +667,11 @@ function showMenu(){
   G=null;renderMenu();window.scrollTo(0,0);
 }
 $("menuBtn").onclick=showMenu;
-$("restartBtn").onclick=function(){if(G)startHole(G.idx,G.daily);};
+$("restartBtn").onclick=function(){
+  if(!G)return;
+  if(G.random)startGame(G.hole,{idx:-1,random:true,seed:G.seed});
+  else startHole(G.idx,G.daily);
+};
 
 function curBall(){return G.balls[G.turn];}
 function ballMoving(b){return Math.hypot(b.vx,b.vy)>1;}
@@ -482,7 +680,8 @@ function anyMoving(){return G.balls.some(ballMoving);}
 function updateHud(){
   if(!G)return;
   var hole=G.hole,html="";
-  html+='<span class="hudchip">⛳ Bahn '+(G.idx+1)+"/"+HOLES.length+" · "+hole.name+"</span>";
+  html+='<span class="hudchip">'+(G.random?"🎲 Zufalls-Bahn · "+hole.name:"⛳ Bahn "+(G.idx+1)+"/"+HOLES.length+" · "+hole.name)+"</span>";
+  if(G.random)html+='<span class="hudchip">🔥 Serie '+(save.randStreak||0)+"</span>";
   html+='<span class="hudchip">Par '+parOf(hole)+"</span>";
   html+='<span class="hudchip">'+DIFFS[save.diff].label+"</span>";
   var w=windVector();
@@ -678,10 +877,19 @@ function finishHole(){
   var stars=0;
   if(best!==null){
     stars=starsEarned(best);
-    var key=starKey(save.diff,G.idx);
-    if(stars>(save.stars[key]||0))save.stars[key]=stars;
-    if(!save.best[key]||best<save.best[key])save.best[key]=best;
-    if(!save.done[key]){save.done[key]=true;}
+    if(!G.random){
+      var key=starKey(save.diff,G.idx);
+      if(stars>(save.stars[key]||0))save.stars[key]=stars;
+      if(!save.best[key]||best<save.best[key])save.best[key]=best;
+      if(!save.done[key]){save.done[key]=true;}
+    }else if(save.randCountedSeed!==G.seed){
+      save.randCountedSeed=G.seed;
+      save.randTotal=(save.randTotal||0)+1;
+      save.randStreak=(save.randStreak||0)+1;
+      if(save.randStreak>(save.randBest||0))save.randBest=save.randStreak;
+      if(save.randTotal>=10)grantAch("rand10");
+      if(save.randStreak>=5)grantAch("randstreak5");
+    }
     save.totalDone=(save.totalDone||0)+1;
     coinsGain=10+stars*5+(best===1?50:0);
     grantAch("first");
@@ -698,6 +906,8 @@ function finishHole(){
       grantAch("daily");
     }
     save.coins+=coinsGain;
+  }else if(G.random){
+    save.randStreak=0;
   }
   persist();
   /* Ergebnis anzeigen */
@@ -723,20 +933,26 @@ function finishHole(){
     }
   }
   if(coinsGain>0)body+="<p>🪙 +"+coinsGain+" Münzen</p>";
+  if(G.random)body+="<p>🎲 Serie: <b>"+(save.randStreak||0)+"</b> · Rekord: "+(save.randBest||0)+
+    " · Zufalls-Bahnen geschafft: "+(save.randTotal||0)+"</p>";
   $("resTitle").textContent=title;
   var sh="";
   for(var s=0;s<3;s++)sh+='<span class="'+(s<stars?"":"off")+'">★</span>';
   $("resStars").innerHTML=best!==null?sh:"";
   $("resBody").innerHTML=body;
-  $("resNext").textContent=G.idx>=HOLES.length-1?"🏁 Menü":"Nächste ▶";
+  $("resNext").textContent=G.random?"🎲 Neue Bahn":(G.idx>=HOLES.length-1?"🎲 Endlos weiter":"Nächste ▶");
   $("result").style.display="flex";
   if(coinsGain>0)setTimeout(sndCoin,500);
 }
 $("resMenu").onclick=showMenu;
-$("resRetry").onclick=function(){if(G)startHole(G.idx,G.daily);};
+$("resRetry").onclick=function(){
+  if(!G)return;
+  if(G.random)startGame(G.hole,{idx:-1,random:true,seed:G.seed});
+  else startHole(G.idx,G.daily);
+};
 $("resNext").onclick=function(){
   if(!G)return;
-  if(G.idx>=HOLES.length-1)showMenu();
+  if(G.random||G.idx>=HOLES.length-1)startRandomHole();
   else startHole(G.idx+1,false);
 };
 
@@ -776,7 +992,7 @@ function draw(){
     ctx.fillRect(BORDER,BORDER+i*((H-2*BORDER)/8),W-2*BORDER,(H-2*BORDER)/8+1);
   }
   /* Deko: Blumen & Grasbüschel (fest pro Bahn) */
-  var rnd=seededRand(G.idx*7919+13);
+  var rnd=seededRand((G.random?G.seed%100000:G.idx*7919)+13);
   for(var d=0;d<26;d++){
     var dx=BORDER+12+rnd()*(W-2*BORDER-24),dy=BORDER+12+rnd()*(H-2*BORDER-24);
     if(rnd()<0.4){
