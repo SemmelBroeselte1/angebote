@@ -181,7 +181,7 @@
     <div id="clock">⏱ 0:00</div>
     <button class="hudBtn" id="pauseBtn" aria-label="Pause">⏸</button>
     <button class="hudBtn" id="soundBtn" aria-label="Ton an oder aus">🔊</button>
-    <button class="hudBtn" id="reloadBtn" aria-label="Neu laden">v22 🔄</button>
+    <button class="hudBtn" id="reloadBtn" aria-label="Neu laden">v23 🔄</button>
   </div>
 
   <div id="peopleInfo" role="button" title="Antippen: Kamera springt zu deinem Ritter">🟢 Deine Leute: 0</div>
@@ -212,6 +212,7 @@
       <details class="howtoBox" id="howtoBox">
         <summary>❓ So geht's <span>– antippen zum Aufklappen</span></summary>
         <div class="howto">
+        <b>Hügel oder Tal?</b> Wie bei Populous: <b>helle Kuppe + dunkle Front zum Betrachter = Hügel</b>, <b>dunkle Sohle = Tal/Senke</b>. Jede Höhe hat ihre eigene Farbe, Stufen haben eine dunkle Kante – flaches Bauland ist gleichmäßig hell.<br>
         <b>So geht's:</b> Mit ⬆️ <b>Heben</b> und ⬇️ <b>Senken</b> machst du Land <b>flach</b> – wische einfach mit dem Finger darüber.
         Auf flachem Land bauen deine Würmer Häuser. <b>Größere flache Fläche = größeres Haus = mehr Würmer = mehr Mana 🔮.</b>
         Jedes Haus fängt als kleine <b>Hütte</b> an. Machst du die flache Fläche drumherum größer, <b>wächst es Stufe für Stufe</b>:
@@ -274,7 +275,7 @@
 
       <div class="row" style="margin-top:14px">
         <button class="secBtn" id="menuSoundBtn">🔊 Ton: an</button>
-        <button class="secBtn" id="menuReloadBtn">v22 🔄 Neu laden</button>
+        <button class="secBtn" id="menuReloadBtn">v23 🔄 Neu laden</button>
       </div>
       <p class="foot">Steuerung: ✋ Ziehen verschiebt immer die Karte · Werkzeug unten wählen, 1 Tipp = 🎯 Wunder-Vorschau mit Wirkbereich, Doppel-Tipp = Aktion ausführen (Finger drauf lassen + wischen formt weiter) · 2 Finger = schieben &amp; zoomen · auch gezoomt kannst du bis in jede Weltecke scrollen · Minimap antippen = dorthin springen</p>
     </div>
@@ -1886,7 +1887,7 @@ if (typeof document!=="undefined") (function(){
     lava:  {top:["#a87a52","#7d5f46","#63493a","#4e3a32","#3c2f2c","#2e2a28","#57504c"],side:"#4a3428",side2:"#36261e",water:"#14607e",tree:"#3a3230"},
     autumn:{top:["#dcc27e","#c9a24e","#b57f3a","#9a6534","#7d5a3a","#8b8578","#f0e8da"],side:"#7d5630",side2:"#5f4024",water:"#1b7a9e",tree:"#c96a2a"},
     fjord: {top:["#b9cf8e","#6fae62","#4f9455","#3f7d4c","#5d7a5e","#7d8a8a","#eef4f4"],side:"#6e5a40",side2:"#54432e",water:"#106b8f",tree:"#245c38"},
-    snow:  {top:["#e8eef2","#eef4f6","#e6eef2","#dbe6ee","#c9d6e2","#b4c4d4","#ffffff"],side:"#8a9aa8",side2:"#6e7f8f",water:"#2a7aa8",tree:"#2a5c46"},
+    snow:  {top:["#a9c2d6","#bccfe0","#cfdfec","#e0ecf4","#eef5f9","#f7fbfd","#ffffff"],side:"#8a9aa8",side2:"#6e7f8f",water:"#2a7aa8",tree:"#2a5c46"},
     jungle:{top:["#a8d97a","#5cb84a","#3f9e3e","#2f8438","#2a6b3c","#4a6b4a","#dfe8da"],side:"#6e4c2a",side2:"#52381e",water:"#0f8a7a",tree:"#1e6b2e"},
     royal: {top:["#cfc49a","#8a7ac9","#6f5fb8","#5a4a9e","#4a3f7d","#6b5f8a","#f2e8c9"],side:"#54406e",side2:"#3f2f54",water:"#2a4a9e",tree:"#3c2f6b"}
   };
@@ -2952,6 +2953,10 @@ if (typeof document!=="undefined") (function(){
         var flat=(x>0&&WG.hAt(world,x-1,y)===h)&&(x<N-1&&WG.hAt(world,x+1,y)===h)&&
                  (y>0&&WG.hAt(world,x,y-1)===h)&&(y<N-1&&WG.hAt(world,x,y+1)===h);
         var buildable=flat && h>wl && !houseCells[x+","+y] && !WG.isBlocked(world,x,y);
+        /* Relief: Gipfel heller, Talsohle dunkler (wie Populous-Licht) */
+        var nAvg=((x>0?WG.hAt(world,x-1,y):h)+(x<N-1?WG.hAt(world,x+1,y):h)+
+                  (y>0?WG.hAt(world,x,y-1):h)+(y<N-1?WG.hAt(world,x,y+1):h))/4;
+        var relief=clamp(1+(h-nAvg)*0.16,0.78,1.22);
         /* 3×3 Stützpunkte der glatten Fläche über diesem Feld */
         var pts=[];
         for (var j=0;j<3;j++){ pts.push([]);
@@ -2972,9 +2977,11 @@ if (typeof document!=="undefined") (function(){
           var st=subN===1?2:1;
           var a=pts[sj*st][si*st], b=pts[sj*st][si*st+st], c=pts[sj*st+st][si*st+st], d=pts[sj*st+st][si*st];
           var avgH=(a.raw+b.raw+c.raw+d.raw)/4;
-          /* Hang-Schattierung: Licht von Nordwest, wie bei Populous */
+          /* Hang-Schattierung wie bei Populous, deutlich stärker:
+             Licht von Nordwest – Hänge zur Sonne hell, Hänge zu dir
+             (Süd/Ost) klar dunkel. So liest man Hügel vs. Tal sofort. */
           var dhdx=((b.raw+c.raw)-(a.raw+d.raw)), dhdy=((d.raw+c.raw)-(a.raw+b.raw));
-          var shade=clamp(1+(dhdx+dhdy)*0.17,0.7,1.24);
+          var shade=clamp(1+dhdx*0.34+dhdy*0.46,0.5,1.42)*relief;
           var col;
           if (avgH<=wl+0.03 && !isLava){
             /* Wasserfläche, sanft bewegt */
@@ -2984,8 +2991,11 @@ if (typeof document!=="undefined") (function(){
             var glow=0.5+0.5*Math.sin(time*3.2+x*1.7+y*2.3+si+sj);
             col=rgbCss(mixRGB([198,58,14],[255,150,50],glow*0.75),clamp(shade,0.85,1.1));
           } else {
-            var tt=clamp(avgH-1,0,5.999), ti=Math.floor(tt);
-            var base=mixRGB(topRGB[ti],topRGB[Math.min(6,ti+1)],tt-ti);
+            /* Klare Höhenstufen statt Farbverlauf: Jede Höhe hat ihre
+               eigene Farbe, der Übergang am Hang wird zur sichtbaren
+               Stufe – genau daran erkennt man bei Populous die Höhe. */
+            var ti=clamp(Math.floor(avgH+0.001)-1,0,6);
+            var base=topRGB[ti];
             if (avgH<wl+0.5) base=mixRGB(base,sandRGB,clamp((wl+0.5-avgH)/0.5,0,1)*0.65);
             if (isSwamp) base=mixRGB(base,[92,146,58],0.72);
             col=rgbCss(base,shade*(buildable?1.09:1));
@@ -2995,22 +3005,38 @@ if (typeof document!=="undefined") (function(){
           ctx.moveTo(a.sx,a.sy); ctx.lineTo(b.sx,b.sy); ctx.lineTo(c.sx,c.sy); ctx.lineTo(d.sx,d.sy);
           ctx.closePath(); ctx.fill(); ctx.stroke();
         }
-        /* Höhenlinien: Kante zu tieferem Nachbarn dunkel, zu höherem hell –
-           so sieht man Hügel und Senken auf einen Blick. */
+        /* Stufenkanten wie bei Populous: Wo es zum Nachbarn runtergeht,
+           eine dunkle Wandfläche + kräftige Kantenlinie; wo es hochgeht,
+           eine helle Kante. Hügel = helle Kuppe mit dunkler Front,
+           Tal = dunkle Sohle mit heller Gegenkante. */
         if (h>wl && !isLava){
           var eH=(x<N-1)?WG.hAt(world,x+1,y):h, sH=(y<N-1)?WG.hAt(world,x,y+1):h;
-          ctx.lineWidth=Math.max(1.2,1.7*cam.zoom); ctx.lineCap="round";
+          ctx.lineCap="round";
+          function stepEdge(p1,p2,diff){
+            if (!diff) return;
+            if (diff>0){
+              /* Abhang zu dir: dunkle Stufenwand unter der Kante */
+              var drop=Math.min(diff,2)*stepH()*0.62;
+              ctx.fillStyle="rgba(52,36,16,.5)";
+              ctx.beginPath();
+              ctx.moveTo(p1.x,p1.y); ctx.lineTo(p2.x,p2.y);
+              ctx.lineTo(p2.x,p2.y+drop); ctx.lineTo(p1.x,p1.y+drop);
+              ctx.closePath(); ctx.fill();
+              ctx.strokeStyle="rgba(46,32,12,.78)";
+              ctx.lineWidth=Math.max(1.6,2.4*cam.zoom);
+            } else {
+              ctx.strokeStyle="rgba(255,255,238,.72)";
+              ctx.lineWidth=Math.max(1.4,2.1*cam.zoom);
+            }
+            ctx.beginPath(); ctx.moveTo(p1.x,p1.y); ctx.lineTo(p2.x,p2.y); ctx.stroke();
+          }
           if (eH!==h){
-            var e1=iso(x+0.5,y-0.5,Math.max(smoothH(x+0.5,y-0.5),wl));
-            var e2=iso(x+0.5,y+0.5,Math.max(smoothH(x+0.5,y+0.5),wl));
-            ctx.strokeStyle=eH<h?"rgba(66,48,18,.42)":"rgba(255,255,240,.4)";
-            ctx.beginPath(); ctx.moveTo(e1.x,e1.y); ctx.lineTo(e2.x,e2.y); ctx.stroke();
+            stepEdge(iso(x+0.5,y-0.5,Math.max(smoothH(x+0.5,y-0.5),wl)),
+                     iso(x+0.5,y+0.5,Math.max(smoothH(x+0.5,y+0.5),wl)), h-eH);
           }
           if (sH!==h){
-            var s1=iso(x-0.5,y+0.5,Math.max(smoothH(x-0.5,y+0.5),wl));
-            var s2p=iso(x+0.5,y+0.5,Math.max(smoothH(x+0.5,y+0.5),wl));
-            ctx.strokeStyle=sH<h?"rgba(66,48,18,.42)":"rgba(255,255,240,.4)";
-            ctx.beginPath(); ctx.moveTo(s1.x,s1.y); ctx.lineTo(s2p.x,s2p.y); ctx.stroke();
+            stepEdge(iso(x-0.5,y+0.5,Math.max(smoothH(x-0.5,y+0.5),wl)),
+                     iso(x+0.5,y+0.5,Math.max(smoothH(x+0.5,y+0.5),wl)), h-sH);
           }
         }
         if (h<=wl && !isLava){
@@ -3238,6 +3264,11 @@ if (typeof document!=="undefined") (function(){
       if (h<=world.waterLevel) continue;
       mctx.fillStyle=pal.top[clamp(h-1,0,6)];
       mctx.fillRect(x*cell,y*cell,cell+0.6,cell+0.6);
+      /* Hangschatten auch auf der Minimap: Abhang dunkel, Anstieg hell */
+      var me=(x<N-1)?WG.hAt(world,x+1,y):h, ms=(y<N-1)?WG.hAt(world,x,y+1):h;
+      var mrel=(h-me)+(h-ms);
+      if (mrel>0){ mctx.fillStyle="rgba(40,28,10,"+Math.min(0.5,0.2*mrel)+")"; mctx.fillRect(x*cell,y*cell,cell+0.6,cell+0.6); }
+      else if (mrel<0){ mctx.fillStyle="rgba(255,255,240,"+Math.min(0.4,-0.16*mrel)+")"; mctx.fillRect(x*cell,y*cell,cell+0.6,cell+0.6); }
       if (WG.isSwamp(world,x,y)){ mctx.fillStyle="#5a8c34"; mctx.fillRect(x*cell,y*cell,cell+0.6,cell+0.6); }
     }
     for (var rk in world.rocks){
