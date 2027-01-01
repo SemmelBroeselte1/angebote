@@ -141,7 +141,7 @@
     <span class="pill" id="hudCoins">🪙 0</span>
     <button class="iconbtn" id="soundBtn" aria-label="Ton an oder aus">🔊</button>
     <button class="iconbtn" id="pauseBtn" aria-label="Pause">⏸</button>
-    <button id="versionBtn" aria-label="Neu laden">v1 🔄 Neu laden</button>
+    <button id="versionBtn" aria-label="Neu laden">v2 🔄 Neu laden</button>
   </div>
   <div id="boardWrap">
     <div id="board"></div>
@@ -180,6 +180,7 @@
       <li>🌸 Blumen passen zu allen Blumen, 🌱 Jahreszeiten zu allen Jahreszeiten.</li>
       <li>Schnelle Paare hintereinander geben <b>Combo-Punkte</b>. Räume alle Steine ab, um zu gewinnen!</li>
       <li>💡 Tipp zeigt ein Paar, 🔀 Mischen verteilt die restlichen Steine neu (immer lösbar), ↩️ macht den letzten Zug rückgängig.</li>
+      <li>✨ <b>Zug-Garantie:</b> Gibt es keinen Zug mehr, tauscht das Spiel automatisch und gratis Steine – es geht immer weiter, auch bei 🔀 0.</li>
     </ul>
   </div>
 </div>
@@ -222,10 +223,10 @@ function shuffleArr(a,rng){for(let i=a.length-1;i>0;i--){const j=Math.floor(rng(
 function fmtTime(s){s=Math.floor(s);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")}
 
 const DIFFS=[
-  {name:"Leicht", lo:36, hi:58,  parPerTile:7,  types:14},
-  {name:"Mittel", lo:60, hi:88,  parPerTile:9,  types:20},
-  {name:"Schwer", lo:92, hi:124, parPerTile:11, types:27},
-  {name:"Extrem", lo:124,hi:144, parPerTile:13, types:34}
+  {name:"Leicht", lo:36, hi:58,  parPerTile:7,  types:10},
+  {name:"Mittel", lo:60, hi:88,  parPerTile:9,  types:14},
+  {name:"Schwer", lo:92, hi:124, parPerTile:11, types:18},
+  {name:"Extrem", lo:124,hi:144, parPerTile:13, types:22}
 ];
 function tileCount(diff,level){const d=DIFFS[diff];return d.lo+Math.round((d.hi-d.lo)*(level-1)/11/2)*2}
 
@@ -366,7 +367,7 @@ function buildPairFaces(diff,N,rng){
   for(let i=0;i<4;i++)allTypes.push(["wind",i]);
   for(let i=0;i<3;i++)allTypes.push(["dragon",i]);
   shuffleArr(allTypes,rng);
-  const typeCount=Math.min(34,Math.max(DIFFS[diff].types,Math.ceil(rest/2)));
+  const typeCount=Math.min(34,DIFFS[diff].types,rest);
   const types=allTypes.slice(0,typeCount);
   let idx=0;
   while(pairs.length<P){
@@ -494,22 +495,54 @@ let G=null;
 let menuDiff=0;
 function todayStr(){const d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()}
 
+/* Brett-Qualität: Zufalls-Partien simulieren, Bretter mit früher Sackgasse aussortieren */
+function availablePairs(tiles){
+  const rem=tiles.filter(t=>!t.removed);
+  const by={};
+  for(const t of rem)if(isFreePos(t,rem)){(by[t.face.match]=by[t.face.match]||[]).push(t)}
+  const out=[];
+  for(const k in by)for(let i=0;i<by[k].length;i++)for(let j=i+1;j<by[k].length;j++)out.push([by[k][i],by[k][j]]);
+  return out;
+}
+function boardQuality(tiles,seed){
+  let wins=0,earlyDead=0,removedSum=0;
+  const sims=tiles.length>110?5:8;
+  for(let s=0;s<sims;s++){
+    const sim=tiles.map(t=>({gx:t.gx,gy:t.gy,z:t.z,face:t.face,removed:false}));
+    const rng=mulberry32(hashStr(seed+"-q"+s));
+    let removed=0;
+    while(true){
+      if(removed>=sim.length){wins++;break}
+      const pairs=availablePairs(sim);
+      if(!pairs.length){if(removed<=12)earlyDead++;break}
+      const pair=pairs[Math.floor(rng()*pairs.length)];
+      pair[0].removed=true;pair[1].removed=true;removed+=2;
+    }
+    removedSum+=removed;
+  }
+  return {wins:wins,earlyDead:earlyDead,score:wins*1000-earlyDead*300+removedSum};
+}
 function startLevel(diff,level,opts){
   opts=opts||{};
   const daily=!!opts.daily;
   const shapeIdx=daily?(hashStr("shape"+todayStr())%12):((level-1+diff*5)%12);
   const N=tileCount(diff,level);
   const seedStr=daily?("daily-"+todayStr()):(diff+"-"+level);
-  let tiles=null;
-  for(let tries=0;tries<30&&!tiles;tries++){
+  let tiles=null,best=null,bestScore=-1e18;
+  for(let tries=0;tries<40&&!tiles;tries++){
     const rng=mulberry32(hashStr(seedStr+"#"+tries));
     const positions=makeLayout(shapeIdx,N,rng);
     if(positions.length!==N)continue;
     const pairFaces=buildPairFaces(diff,N,rng);
     const assignment=assignSolvable(positions,pairFaces,rng);
     if(!assignment)continue;
-    tiles=positions.map((p,i)=>({id:i,gx:p.gx,gy:p.gy,z:p.z,face:assignment.get(p),removed:false,el:null}));
+    const cand=positions.map((p,i)=>({id:i,gx:p.gx,gy:p.gy,z:p.z,face:assignment.get(p),removed:false,el:null}));
+    const q=boardQuality(cand,seedStr+"#"+tries);
+    if(q.score>bestScore){bestScore=q.score;best=cand}
+    const needWins=diff===0?2:1;
+    if(q.earlyDead===0&&q.wins>=needWins)tiles=cand;
   }
+  if(!tiles)tiles=best;
   if(!tiles){toast("Level konnte nicht erzeugt werden 😕");return}
   G={diff:diff,level:level,daily:daily,shapeIdx:shapeIdx,tiles:tiles,total:N,
      selected:null,hintPair:[],history:[],score:0,combo:0,lastMatchSec:-99,
@@ -639,11 +672,98 @@ function removePair(a,b){
   if(remainingTiles().length===0){setTimeout(winLevel,450);return}
   checkNoMoves(false);
 }
+function redistributeRemaining(){
+  /* Restliche Gesichter lösbar neu verteilen. Steinzahl bleibt gleich.
+     Klappt das auf den aktuellen Plätzen nicht (z. B. nur 1 freier Stein),
+     bekommen die Steine Plätze einer frischen Form. */
+  const rem=remainingTiles();
+  if(rem.length<2)return false;
+  const byMatch={};
+  for(const t of rem){(byMatch[t.face.match]=byMatch[t.face.match]||[]).push(t.face)}
+  const pairFaces=[];
+  for(const k in byMatch){
+    const arr=byMatch[k];
+    for(let i=0;i+1<arr.length;i+=2)pairFaces.push([arr[i],arr[i+1]]);
+  }
+  const rng=mulberry32((Math.random()*4294967296)>>>0);
+  let assignment=assignSolvable(rem,pairFaces,rng,400);
+  if(!assignment){
+    for(let tries=0;tries<40&&!assignment;tries++){
+      const positions=makeLayout(G.shapeIdx,rem.length,rng);
+      if(positions.length!==rem.length)continue;
+      const a2=assignSolvable(positions,pairFaces,rng,200);
+      if(!a2)continue;
+      const shuffled=shuffleArr(rem.slice(),rng);
+      positions.forEach((pp,i)=>{shuffled[i].gx=pp.gx;shuffled[i].gy=pp.gy;shuffled[i].z=pp.z});
+      assignment=new Map();
+      positions.forEach((pp,i)=>assignment.set(shuffled[i],a2.get(pp)));
+    }
+  }
+  if(!assignment){
+    /* Letzter Notfall (z. B. 4 Steine in einem Stapel): flache Reihen,
+       deren Enden immer frei sind – Steinzahl bleibt gleich. */
+    const cols=Math.ceil(rem.length/2),positions=[];
+    for(let i=0;i<rem.length;i++)
+      positions.push({gx:(i%cols)*2,gy:Math.floor(i/cols)*2,z:0});
+    const a2=assignSolvable(positions,pairFaces,rng,200);
+    if(a2){
+      const shuffled=shuffleArr(rem.slice(),rng);
+      positions.forEach((pp,i)=>{shuffled[i].gx=pp.gx;shuffled[i].gy=pp.gy;shuffled[i].z=pp.z});
+      assignment=new Map();
+      positions.forEach((pp,i)=>assignment.set(shuffled[i],a2.get(pp)));
+    }
+  }
+  if(!assignment)return false;
+  for(const t of rem){t.face=assignment.get(t);if(t.el)t.el.innerHTML=faceHTML(t.face)}
+  G.selected=null;G.hintPair=[];G.combo=0;
+  refreshTiles();
+  return !!findHintPair();
+}
+function guaranteeMove(){
+  /* Kein Zug mehr: Gesichter freier Steine mit blockierten Partnern tauschen,
+     sodass gleich mehrere freie Paare entstehen. Kein Stein wird entfernt,
+     kein Mischen verbraucht – Züge sind danach garantiert möglich.
+     Ist nur ein Stein frei, werden die restlichen Steine gratis neu verteilt. */
+  const rem=remainingTiles();
+  if(rem.length<2||findHintPair())return false;
+  const free=freeTiles();
+  if(free.length>=2){
+    const used=new Set();
+    let firstPair=null;
+    for(const a of free){
+      if(used.has(a))continue;
+      const mate=free.find(t=>t!==a&&!used.has(t)&&t.face.match===a.face.match);
+      if(mate){used.add(a);used.add(mate);if(!firstPair)firstPair=[a,mate];continue}
+      const partner=rem.find(t=>free.indexOf(t)<0&&t.face.match===a.face.match);
+      if(!partner)continue;
+      const b=free.find(t=>t!==a&&!used.has(t)&&t.face.match!==a.face.match);
+      if(!b)continue;
+      const tmp=b.face;b.face=partner.face;partner.face=tmp;
+      if(b.el)b.el.innerHTML=faceHTML(b.face);
+      if(partner.el)partner.el.innerHTML=faceHTML(partner.face);
+      used.add(a);used.add(b);
+      if(!firstPair)firstPair=[a,b];
+    }
+    if(firstPair&&findHintPair()){
+      G.selected=null;G.hintPair=firstPair;
+      refreshTiles();
+      setTimeout(()=>{if(G&&G.hintPair.length){G.hintPair=[];refreshTiles()}},3500);
+      return true;
+    }
+  }
+  return redistributeRemaining();
+}
 function checkNoMoves(silent){
   if(!G||G.over)return;
   if(remainingTiles().length>0&&!findHintPair()){
+    if(guaranteeMove()){
+      $("shuffleBtn").classList.remove("pulse");
+      $("restartBtn").classList.remove("pulse");
+      if(!silent)toast("✨ Zug-Garantie: gratis getauscht – die beiden leuchtenden Steine passen!",3600);
+      sndCoin();
+      return;
+    }
     $("shuffleBtn").classList.add("pulse");
-    if(S.shuffles<=0)$("restartBtn").classList.add("pulse");
     if(!silent)toast("Kein Zug mehr möglich! 🔀 Mischen hilft.",3200);
   }else{
     $("shuffleBtn").classList.remove("pulse");
@@ -653,7 +773,7 @@ function checkNoMoves(silent){
 function useHint(){
   if(!G||G.over)return;
   const pair=findHintPair();
-  if(!pair){toast("Kein Zug mehr möglich – 🔀 Mischen!");checkNoMoves(false);return}
+  if(!pair){checkNoMoves(false);return}
   if(S.hints<=0){toast("Keine Tipps mehr – im ☰ Menü-Shop gibt es neue 🛒",2800);sndError();return}
   S.hints--;G.hintsUsed++;save();
   G.hintPair=pair;G.selected=null;
@@ -665,36 +785,11 @@ function useShuffle(){
   const rem=remainingTiles();
   if(rem.length<2)return;
   if(S.shuffles<=0){toast("Kein Mischen mehr – im ☰ Menü-Shop gibt es neues 🛒",2800);sndError();return}
-  // Restliche Gesichter zu passenden Paaren gruppieren
-  const byMatch={};
-  for(const t of rem){(byMatch[t.face.match]=byMatch[t.face.match]||[]).push(t.face)}
-  const pairFaces=[];
-  for(const k in byMatch){
-    const arr=byMatch[k];
-    for(let i=0;i+1<arr.length;i+=2)pairFaces.push([arr[i],arr[i+1]]);
-  }
-  const rng=mulberry32((Math.random()*4294967296)>>>0);
-  let assignment=assignSolvable(rem,pairFaces,rng,400);
-  if(!assignment){
-    // Notfall: Positionen als frische lösbare Form neu verteilen
-    for(let tries=0;tries<30&&!assignment;tries++){
-      const positions=makeLayout(G.shapeIdx,rem.length,rng);
-      if(positions.length!==rem.length)continue;
-      const a2=assignSolvable(positions,pairFaces,rng,200);
-      if(!a2)continue;
-      const shuffled=shuffleArr(rem.slice(),rng);
-      positions.forEach((p,i)=>{shuffled[i].gx=p.gx;shuffled[i].gy=p.gy;shuffled[i].z=p.z});
-      assignment=new Map();
-      positions.forEach((p,i)=>assignment.set(shuffled[i],a2.get(p)));
-    }
-  }
-  if(!assignment){toast("Mischen gerade nicht möglich 😕");return}
+  if(!redistributeRemaining()){toast("Mischen gerade nicht möglich 😕");return}
   S.shuffles--;G.shufflesUsed++;save();
-  for(const t of rem){t.face=assignment.get(t);if(t.el)t.el.innerHTML=faceHTML(t.face)}
-  G.selected=null;G.hintPair=[];G.history=[];G.combo=0;
   $("shuffleBtn").classList.remove("pulse");
   $("restartBtn").classList.remove("pulse");
-  sndCoin();refreshTiles();updateHUD();
+  sndCoin();updateHUD();
   toast("🔀 Neu verteilt – garantiert lösbar!");
 }
 function useUndo(){
