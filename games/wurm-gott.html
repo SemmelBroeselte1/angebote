@@ -160,7 +160,7 @@
     <div id="clock">⏱ 0:00</div>
     <button class="hudBtn" id="pauseBtn" aria-label="Pause">⏸</button>
     <button class="hudBtn" id="soundBtn" aria-label="Ton an oder aus">🔊</button>
-    <button class="hudBtn" id="reloadBtn" aria-label="Neu laden">v2 🔄</button>
+    <button class="hudBtn" id="reloadBtn" aria-label="Neu laden">v3 🔄</button>
   </div>
 
   <div id="peopleInfo" role="status">🟢 Deine Leute: 0</div>
@@ -183,12 +183,16 @@
       <div class="howto">
         <b>So geht's:</b> Mit ⬆️ <b>Heben</b> und ⬇️ <b>Senken</b> machst du Land <b>flach</b> – wische einfach mit dem Finger darüber.
         Auf flachem Land bauen deine Würmer Häuser. <b>Größere flache Fläche = größeres Haus = mehr Würmer = mehr Mana 🔮.</b>
-        Machst du die flache Fläche um ein Haus größer, <b>wächst das Haus mit</b> (bis 🏰 Burg, Platz für 24).
+        Jedes Haus fängt als kleine <b>Hütte</b> an. Machst du die flache Fläche drumherum größer, <b>wächst es Stufe für Stufe</b>:
+        Hütte → Haus → Großes Haus → Herrenhaus → 🏰 <b>Burg</b> (Platz für 24). Jede Stufe ist <b>sichtbar größer und braucht mehr Grundfläche</b> (farbige Fläche am Boden) –
+        kleinere Häuser, die im Weg stehen, werden <b>verdrängt</b>: Ihre Bewohner kommen heraus und müssen anderswo neu bauen.
         Über jedem Haus steht <b>Bewohner/Platz</b> – ist es voll, zieht bald einer aus und gründet ein neues Haus.
         Mit 🚪 <b>Rausrufen</b> holst du die Bewohner aus einem deiner Häuser (aufs Haus tippen), mit 🚩 <b>Magnet</b> rufst du sie an einen Ort.
         🛡️ <b>Ritter:</b> Knopf wählen (60 🔮) und auf die Welt tippen – ein eigener Wurm wird Ritter.
         Normale Würmer kämpfen nur, wenn sie einem Roten begegnen; <b>nur der Ritter zieht gezielt los und greift rote Häuser an</b>.
         Mit Wundern wie ⚡ Blitz, 🌋 Vulkan oder 🌊 Flut triffst du die Roten.
+        🪨 <b>Felsen</b> blockieren Bauen und Wege – mit ⬇️ <b>Senken</b> trägst du sie Stück für Stück ab (⚡ Blitz und 🌍 Beben knacken sie auch).
+        🌋 <b>Lava</b> ist tödlich für Würmer und Häuser! Mit ⬆️ <b>Heben</b> schüttest du sie zu, dann kühlt sie zu Fels ab; Vulkan-Lava kühlt nach einer Weile von selbst ab.
         Vorsicht: Der rote Gott formt auch Land und wirkt Wunder! Häuser stürzen ein, wenn das Land nicht mehr flach ist – und im Wasser ertrinken Würmer.
         <b>Sieg:</b> Kein roter Wurm mehr übrig.
       </div>
@@ -215,7 +219,7 @@
 
       <div class="row" style="margin-top:14px">
         <button class="secBtn" id="menuSoundBtn">🔊 Ton: an</button>
-        <button class="secBtn" id="menuReloadBtn">v2 🔄 Neu laden</button>
+        <button class="secBtn" id="menuReloadBtn">v3 🔄 Neu laden</button>
       </div>
       <p class="foot">Steuerung: 1 Finger = Werkzeug · ✋ = Karte schieben · 2 Finger = schieben &amp; zoomen · Minimap antippen = dorthin springen</p>
     </div>
@@ -326,7 +330,7 @@ var WG = (function () {
     var bonuses = opts.bonuses || {};
     var w = {
       n:N, level:levelIdx, lvl:lvl, difficulty:diffKey, diff:diff, seed:seed,
-      heights:new Array(N*N), swamp:{}, waterLevel:0, floodUntil:-1,
+      heights:new Array(N*N), swamp:{}, rocks:{}, lava:{}, waterLevel:0, floodUntil:-1,
       worms:[], houses:[], nextId:1, time:0,
       mana:[70 + (bonuses.startMana||0), 45],
       flags:[null,null], effects:[], events:[],
@@ -371,6 +375,45 @@ var WG = (function () {
         else if (d<=5.4) w.heights[idx(xx,yy)] = Math.max(1, Math.min(w.heights[idx(xx,yy)],1));
       }
     }
+    /* Hindernisse: 🪨 Felsen (blockieren Bauen/Wege) und 🌋 Lava (tödlich).
+       Nie auf den Startplateaus, damit beide Völker fair anfangen. */
+    function farFromStarts(x,y,d){
+      return Math.hypot(x-starts[0].x,y-starts[0].y)>d && Math.hypot(x-starts[1].x,y-starts[1].y)>d;
+    }
+    var rockClusters = lvl.volcano?10:7, rc, rx, ry, tries;
+    for (rc=0;rc<rockClusters;rc++){
+      for (tries=0;tries<40;tries++){
+        rx=2+Math.floor(rng()*(N-4)); ry=2+Math.floor(rng()*(N-4));
+        if (!farFromStarts(rx,ry,7.5) || w.heights[idx(rx,ry)]<1) continue;
+        var cells=2+Math.floor(rng()*4);
+        for (var ci=0;ci<cells;ci++){
+          var cx2=clamp(rx+Math.round((rng()-0.5)*3),1,N-2), cy2=clamp(ry+Math.round((rng()-0.5)*3),1,N-2);
+          if (farFromStarts(cx2,cy2,6.5) && w.heights[idx(cx2,cy2)]>=1)
+            w.rocks[idx(cx2,cy2)] = 1+Math.floor(rng()*3);
+        }
+        break;
+      }
+    }
+    if (lvl.volcano){
+      /* Krater-Lava in der Mitte + Lava-Seen */
+      for (var ly=0;ly<N;ly++) for (var lx=0;lx<N;lx++){
+        var ld=Math.hypot(lx-N/2+0.5,ly-N/2+0.5);
+        if (ld<1.9){ w.lava[idx(lx,ly)]=1e9; delete w.rocks[idx(lx,ly)]; }
+        else if (ld<2.9 && rng()<0.6) w.rocks[idx(lx,ly)]=2+Math.floor(rng()*2);
+      }
+      for (var pool=0;pool<2;pool++){
+        for (tries=0;tries<40;tries++){
+          rx=3+Math.floor(rng()*(N-6)); ry=3+Math.floor(rng()*(N-6));
+          if (!farFromStarts(rx,ry,8) || w.heights[idx(rx,ry)]<1) continue;
+          for (var py2=-1;py2<=1;py2++) for (var px2=-1;px2<=1;px2++){
+            if (Math.hypot(px2,py2)<=1.3 && farFromStarts(rx+px2,ry+py2,7)){
+              w.lava[idx(rx+px2,ry+py2)]=1e9; delete w.rocks[idx(rx+px2,ry+py2)];
+            }
+          }
+          break;
+        }
+      }
+    }
     for (var p=0;p<6;p++) spawnWorm(w,0,starts[0].x+(rng()-0.5)*4,starts[0].y+(rng()-0.5)*4);
     for (var e=0;e<diff.enemyStart;e++) spawnWorm(w,1,starts[1].x+(rng()-0.5)*4,starts[1].y+(rng()-0.5)*4);
     w.stats.maxPop = [totalPop(w,0), totalPop(w,1)];
@@ -386,12 +429,21 @@ var WG = (function () {
     var k = idx(clamp(Math.round(x),0,N-1), clamp(Math.round(y),0,N-1));
     return w.swamp[k] != null && w.swamp[k] > w.time;
   }
+  function rockAt(w,x,y){
+    var k = idx(clamp(Math.round(x),0,N-1), clamp(Math.round(y),0,N-1));
+    return w.rocks[k] || 0;
+  }
+  function isLava(w,x,y){
+    var k = idx(clamp(Math.round(x),0,N-1), clamp(Math.round(y),0,N-1));
+    return w.lava[k] != null && w.lava[k] > w.time;
+  }
+  function isBlocked(w,x,y){ return rockAt(w,x,y)>0 || isLava(w,x,y); }
   /* Wie viele gleich hohe Landfelder um (x,y)? -> Hausgröße */
   function flatCount(w,x,y){
     var h = hAt(w,x,y), c = 0;
     for (var dy=-3;dy<=3;dy++) for (var dx=-3;dx<=3;dx++){
       var xx=x+dx, yy=y+dy;
-      if (inB(xx,yy) && w.heights[idx(xx,yy)]===h && h>w.waterLevel) c++;
+      if (inB(xx,yy) && w.heights[idx(xx,yy)]===h && h>w.waterLevel && !isBlocked(w,xx,yy)) c++;
     }
     return c;
   }
@@ -401,6 +453,80 @@ var WG = (function () {
   }
   var HOUSE_CAP = [0,3,6,10,16,24];
   var HOUSE_NAME = ["","Hütte","Haus","Großes Haus","Herrenhaus","🏰 Burg"];
+  /* Grundfläche in Feldern: Jede Stufe braucht sichtbar mehr Platz.
+     Wächst ein Haus, verdrängt es kleinere Häuser in seiner Grundfläche;
+     deren Bewohner kommen heraus und müssen anderswo neu bauen. */
+  var HOUSE_RADIUS = [0,0.75,1.0,1.35,1.7,2.15];
+  function houseRadius(size){ return HOUSE_RADIUS[clamp(size|0,1,5)]; }
+  function displaceHouse(w,house,byHouse){
+    var occupants=Math.floor(house.pop), spawned=0;
+    addEffect(w,"collapse",house.x,house.y,1.1,houseRadius(house.size)+0.5);
+    var dx=house.x-byHouse.x, dy=house.y-byHouse.y, d=Math.hypot(dx,dy)||1;
+    dx/=d; dy/=d;
+    for (var i=0;i<occupants;i++){
+      if (freeWorms(w,house.team)>=160) break;
+      var side=(i-(occupants-1)/2)*0.55;
+      var wx=house.x+dx*(houseRadius(byHouse.size)+0.7)-dy*side+(w.rng()-0.5)*0.5;
+      var wy=house.y+dy*(houseRadius(byHouse.size)+0.7)+dx*side+(w.rng()-0.5)*0.5;
+      var nw=spawnWorm(w,house.team,clamp(wx,0.5,N-1.5),clamp(wy,0.5,N-1.5));
+      nw.noJoinT=12; nw.settleT=3+w.rng()*3;
+      nw.tx=clamp(house.x+dx*6-dy*side,0.5,N-1.5);
+      nw.ty=clamp(house.y+dy*6+dx*side,0.5,N-1.5);
+      nw.wanderT=4+w.rng()*3; spawned++;
+    }
+    house.pop=0; house.hp=0; house.dead=true;
+    return spawned;
+  }
+  /* Eine Stufe wachsen (oder schrumpfen). Gibt true zurück, wenn sich die Größe änderte. */
+  function growHouse(w,house){
+    var want=houseSizeFor(w,house.x,house.y);
+    if (want>house.size){
+      var next=house.size+1, i, other, dist, blockers=[], displaced=[];
+      for (i=0;i<w.houses.length;i++){
+        other=w.houses[i];
+        if (other===house||other.dead) continue;
+        dist=Math.hypot(other.x-house.x,other.y-house.y);
+        if (dist < houseRadius(next)+houseRadius(other.size)*0.65){
+          if (other.size>=next) blockers.push(other); else displaced.push(other);
+        }
+      }
+      if (blockers.length) return false; /* gleich großes/größeres Haus steht im Weg */
+      var evicted=0, ownLost=0;
+      for (i=0;i<displaced.length;i++){
+        if (displaced[i].team===0 && house.team!==0) ownLost++;
+        evicted+=displaceHouse(w,displaced[i],house);
+      }
+      house.size=next; house.cap=HOUSE_CAP[next]; house.maxHp=45+next*38;
+      house.hp=Math.min(house.maxHp,house.hp+38);
+      addEffect(w,"build",house.x,house.y,1.2,houseRadius(next)+0.6);
+      if (house.team===0){
+        say(w,0,"🏠 Ein Haus ist gewachsen: "+HOUSE_NAME[next]+" – Platz für "+house.cap+" Würmer!"+
+          (displaced.length?(" Es hat "+displaced.length+" kleinere"+(displaced.length>1?" Häuser":"s Haus")+
+            " verdrängt – "+evicted+" Bewohner müssen neu bauen."):""));
+      } else if (ownLost>0){
+        say(w,0,"⚠️ Eine rote "+HOUSE_NAME[next].replace("🏰 ","")+" ist gewachsen und hat "+ownLost+
+          " deiner kleineren Häuser verdrängt – deine Würmer müssen neu bauen!");
+      }
+      return true;
+    }
+    if (want<house.size){
+      house.size--; house.cap=HOUSE_CAP[house.size]; house.maxHp=45+house.size*38;
+      if (house.hp>house.maxHp) house.hp=house.maxHp;
+      var excess=Math.floor(house.pop-house.cap);
+      if (excess>0){
+        house.pop=house.cap;
+        for (var k=0;k<excess;k++){
+          var a=w.rng()*Math.PI*2;
+          var nw=spawnWorm(w,house.team,house.x+Math.cos(a)*(houseRadius(house.size)+0.6),
+                           house.y+Math.sin(a)*(houseRadius(house.size)+0.6));
+          nw.noJoinT=7; nw.settleT=1.5; pickTarget(w,nw);
+        }
+        if (house.team===0) say(w,0,"🏚️ Ein Haus ist kleiner geworden – "+excess+" Würmer müssen neu bauen.");
+      }
+      return true;
+    }
+    return false;
+  }
 
   function spawnWorm(w,team,x,y,knight){
     var worm = {
@@ -441,6 +567,7 @@ var WG = (function () {
     if (hAt(w,house.x,house.y) !== house.h) return false;
     if (house.h <= w.waterLevel) return false;
     if (isSwamp(w,house.x,house.y)) return false;
+    if (isBlocked(w,house.x,house.y)) return false;
     var dirs=[[1,0],[-1,0],[0,1],[0,-1]];
     for (var i=0;i<4;i++){
       var xx=house.x+dirs[i][0], yy=house.y+dirs[i][1];
@@ -474,6 +601,23 @@ var WG = (function () {
   /* ---------- Land formen (smartes Einebnen) ---------- */
   function shapeLand(w,team,gx,gy,dir){
     gx = clamp(Math.round(gx),0,N-1); gy = clamp(Math.round(gy),0,N-1);
+    if (isLava(w,gx,gy)){
+      if (dir>0){ /* Lava mit Erde zuschütten -> kühlt zu Fels ab */
+        delete w.lava[idx(gx,gy)]; w.rocks[idx(gx,gy)]=2;
+        addEffect(w,"raise",gx,gy,0.7,1.9); validateHouses(w);
+        return {ok:true,changed:1,msg:team===0?"🌋 Lava abgekühlt – jetzt ist es Fels. Mit ⬇️ Senken kannst du ihn abtragen.":""};
+      }
+      return {ok:false,msg:"🌋 Lava! Mit ⬆️ Heben kannst du sie zuschütten und abkühlen."};
+    }
+    if (rockAt(w,gx,gy)>0){
+      if (dir<0){ /* Fels Stück für Stück abtragen */
+        var left=rockAt(w,gx,gy)-1;
+        if (left<=0) delete w.rocks[idx(gx,gy)]; else w.rocks[idx(gx,gy)]=left;
+        addEffect(w,"lower",gx,gy,0.6,1.6); validateHouses(w);
+        return {ok:true,changed:1,msg:team===0?(left>0?"🪨 Fels abgetragen – noch "+left+"× ⬇️ Senken.":"🪨 Fels weg! Hier kannst du jetzt bauen."):""};
+      }
+      return {ok:false,msg:"🪨 Felsen im Weg! Mit ⬇️ Senken trägst du ihn Stück für Stück ab."};
+    }
     var center = w.heights[idx(gx,gy)];
     if (dir>0 && center>=MAXH) return {ok:false,msg:"Höher geht es nicht!"};
     if (dir<0 && center<=MINH) return {ok:false,msg:"Tiefer geht es nicht!"};
@@ -482,6 +626,7 @@ var WG = (function () {
       if (Math.hypot(dx,dy) > 1.8) continue;
       var xx=gx+dx, yy=gy+dy;
       if (!inB(xx,yy)) continue;
+      if (isBlocked(w,xx,yy)) continue;
       var h = w.heights[idx(xx,yy)];
       if (dir>0 && h<target){ w.heights[idx(xx,yy)] = h+1; changed++; }
       if (dir<0 && h>target){ w.heights[idx(xx,yy)] = h-1; changed++; }
@@ -536,6 +681,8 @@ var WG = (function () {
     }
     if (tool==="lightning"){
       pay(); addEffect(w,"lightning",gx,gy,0.7,1.8);
+      var rk=idx(Math.round(gx),Math.round(gy));
+      if (w.rocks[rk]){ if (w.rocks[rk]<=1) delete w.rocks[rk]; else w.rocks[rk]--; }
       for (i=w.worms.length-1;i>=0;i--){ worm=w.worms[i];
         if (Math.hypot(worm.x-gx,worm.y-gy)<=1.8){ worm.hp -= worm.knight?90:999; if (worm.hp<=0) w.stats.kills[team]++; } }
       for (i=0;i<w.houses.length;i++){ house=w.houses[i];
@@ -547,7 +694,7 @@ var WG = (function () {
       pay(); addEffect(w,"swamp",gx,gy,1.4,2.4);
       for (var dy=-2;dy<=2;dy++) for (var dx=-2;dx<=2;dx++){
         var xx=Math.round(gx)+dx, yy=Math.round(gy)+dy;
-        if (inB(xx,yy) && Math.hypot(dx,dy)<=2.2 && w.heights[idx(xx,yy)]>w.waterLevel)
+        if (inB(xx,yy) && Math.hypot(dx,dy)<=2.2 && w.heights[idx(xx,yy)]>w.waterLevel && !isBlocked(w,xx,yy))
           w.swamp[idx(xx,yy)] = w.time + 28;
       }
       validateHouses(w);
@@ -564,12 +711,15 @@ var WG = (function () {
         if (!inB(px,py)) continue;
         var vd=Math.hypot(vx,vy);
         if (vd<=3.4) w.heights[idx(px,py)] = clamp(Math.max(w.heights[idx(px,py)], Math.round(6-vd*1.5)), MINH, MAXH);
+        if (vd<=1.6){ w.lava[idx(px,py)] = w.time+45; delete w.rocks[idx(px,py)]; delete w.swamp[idx(px,py)]; }
+        else if (vd<=3.2 && w.rng()<0.55){ w.rocks[idx(px,py)] = 1+Math.floor(w.rng()*3); }
       }
       validateHouses(w);
-      return {ok:true,msg: team===0?"🌋 Vulkan! Alles in der Nähe ist zerstört.":"🌋 Der rote Gott lässt einen Vulkan ausbrechen!"};
+      return {ok:true,msg: team===0?"🌋 Vulkan! Lava bleibt zurück – sie kühlt nach einer Weile zu Fels ab.":"🌋 Der rote Gott lässt einen Vulkan ausbrechen! Vorsicht, Lava!"};
     }
     if (tool==="flood"){
       pay(); w.waterLevel = 1; w.floodUntil = w.time + 18;
+      for (var lk in w.lava){ if (w.lava[lk]<1e8){ delete w.lava[lk]; w.rocks[lk]=2; } }
       addEffect(w,"flood",N/2,N/2,2.5,N/2);
       validateHouses(w);
       return {ok:true,msg: team===0?"🌊 Flut! Niedriges Land steht unter Wasser.":"🌊 Der rote Gott schickt eine Flut! Rette deine Würmer auf hohes Land!"};
@@ -580,7 +730,13 @@ var WG = (function () {
         var qxx=Math.round(gx)+qx, qyy=Math.round(gy)+qy;
         if (!inB(qxx,qyy) || Math.hypot(qx,qy)>3.6) continue;
         var dh = w.rng()<0.5?-1:1;
-        w.heights[idx(qxx,qyy)] = clamp(w.heights[idx(qxx,qyy)]+dh, MINH, MAXH);
+        if (!isBlocked(w,qxx,qyy)) w.heights[idx(qxx,qyy)] = clamp(w.heights[idx(qxx,qyy)]+dh, MINH, MAXH);
+        var qk=idx(qxx,qyy);
+        if (w.rocks[qk] && w.rng()<0.6){ if (w.rocks[qk]<=1) delete w.rocks[qk]; else w.rocks[qk]--; }
+      }
+      if (w.rng()<0.35){
+        var fk=idx(Math.round(gx),Math.round(gy));
+        w.lava[fk]=w.time+30; delete w.rocks[fk];
       }
       for (i=0;i<w.houses.length;i++){ house=w.houses[i];
         if (Math.hypot(house.x-gx,house.y-gy)<=3.6) damageHouse(w,house,45,team); }
@@ -637,23 +793,24 @@ var WG = (function () {
     var cx=Math.round(x), cy=Math.round(y);
     if (!inB(cx,cy)) return false;
     var h=w.heights[idx(cx,cy)];
-    if (h<=w.waterLevel || isSwamp(w,cx,cy)) return false;
+    if (h<=w.waterLevel || isSwamp(w,cx,cy) || isBlocked(w,cx,cy)) return false;
     var dirs=[[1,0],[-1,0],[0,1],[0,-1]];
     for (var i=0;i<4;i++){
       var xx=cx+dirs[i][0], yy=cy+dirs[i][1];
-      if (!inB(xx,yy) || w.heights[idx(xx,yy)]!==h) return false;
+      if (!inB(xx,yy) || w.heights[idx(xx,yy)]!==h || isBlocked(w,xx,yy)) return false;
     }
     for (var j=0;j<w.houses.length;j++){
-      if (Math.hypot(w.houses[j].x-cx,w.houses[j].y-cy) < 2.05) return false;
+      if (Math.hypot(w.houses[j].x-cx,w.houses[j].y-cy) <
+          houseRadius(1)+houseRadius(w.houses[j].size)+0.35) return false;
     }
     return true;
   }
   function foundHouse(w,worm){
     var cx=Math.round(worm.x), cy=Math.round(worm.y);
-    var size=houseSizeFor(w,cx,cy);
+    var size=1; /* Immer als Hütte anfangen und Stufe für Stufe wachsen */
     var house={ id:w.nextId++, team:worm.team, x:cx, y:cy, h:hAt(w,cx,cy),
-      size:size, cap:HOUSE_CAP[size], pop:1, hp:45+size*32, maxHp:45+size*32,
-      spawnT:3, growT:1, age:0, dead:false };
+      size:size, cap:HOUSE_CAP[size], pop:1, hp:45+size*38, maxHp:45+size*38,
+      spawnT:3, growT:3, age:0, dead:false };
     w.houses.push(house);
     w.stats.houses[worm.team]++;
     worm.hp=0; worm.settled=true;
@@ -685,11 +842,12 @@ var WG = (function () {
       var score=w.rng()*1.5;
       if (isLand(w,cx,cy)) score+=4; else score-=12;
       if (isSwamp(w,cx,cy)) score-=9;
+      if (isLava(w,cx,cy)) score-=25; else if (rockAt(w,cx,cy)>0) score-=10;
       if (canFound(w,cx,cy)) score+=5;
       score+=flatCount(w,Math.round(cx),Math.round(cy))*0.12;
       for (var j=0;j<w.houses.length;j++){
         var hd=Math.hypot(w.houses[j].x-cx,w.houses[j].y-cy);
-        if (hd<2.2) score-= (w.houses[j].team===worm.team?2.5:6);
+        if (hd<houseRadius(w.houses[j].size)+1.3) score-= (w.houses[j].team===worm.team?2.5:6);
       }
       if (goal) score-=Math.hypot(cx-goal.x,cy-goal.y)*0.55;
       if (score>bestScore){bestScore=score;bestX=cx;bestY=cy;}
@@ -780,6 +938,10 @@ var WG = (function () {
     if (w.winner!=null) { updateEffects(w,dt); return; }
     w.time+=dt;
     var i,j,worm,house;
+    /* Lava kühlt zu Fels ab (natürliche Lava-Seen bleiben) */
+    for (var lk2 in w.lava){
+      if (w.lava[lk2]<=w.time){ delete w.lava[lk2]; w.rocks[lk2]=2; }
+    }
     /* Flut endet */
     if (w.waterLevel>0 && w.time>=w.floodUntil){
       w.waterLevel=0; say(w,0,"🌊 Die Flut zieht sich zurück.");
@@ -798,18 +960,10 @@ var WG = (function () {
       house=w.houses[i]; house.age+=dt;
       if (!w.armageddon){
         /* Haus wächst/schrumpft mit der flachen Fläche drumherum */
-        house.growT=(house.growT==null?1:house.growT)-dt;
+        house.growT=(house.growT==null?1.6:house.growT)-dt;
         if (house.growT<=0){
-          house.growT=1;
-          var wantSize=houseSizeFor(w,house.x,house.y);
-          if (wantSize!==house.size){
-            var grew=wantSize>house.size;
-            house.size=wantSize; house.cap=HOUSE_CAP[wantSize];
-            house.maxHp=45+wantSize*32;
-            if (grew){ house.hp=Math.min(house.maxHp,house.hp+32); addEffect(w,"build",house.x,house.y,1,1.6);
-              if (house.team===0) say(w,0,"🏠 Ein Haus ist gewachsen: "+HOUSE_NAME[wantSize]+" – jetzt Platz für "+house.cap+" Würmer!"); }
-            else if (house.hp>house.maxHp) house.hp=house.maxHp;
-          }
+          house.growT=house.size>=4?7:house.size===3?5:3; /* große Stufen brauchen Zeit */
+          growHouse(w,house); /* eine Stufe; verdrängt kleinere Häuser in der Grundfläche */
         }
         if (house.pop<house.cap){ house.pop=Math.min(house.cap,house.pop+dt*(0.02+house.size*0.018)); house.spawnT=3; }
         else {
@@ -840,9 +994,11 @@ var WG = (function () {
       worm.age+=dt; worm.hurtT=Math.max(0,worm.hurtT-dt); worm.noJoinT=Math.max(0,(worm.noJoinT||0)-dt);
       var inWater=!isLand(w,worm.x,worm.y);
       var inSwamp=isSwamp(w,worm.x,worm.y);
-      if (inWater){ worm.hp-=11*dt; worm.hurtT=0.2; }
+      var inLava=isLava(w,worm.x,worm.y);
+      if (inLava){ worm.hp-=42*dt; worm.hurtT=0.2; if (w.rng()<dt*4) addEffect(w,"hit",worm.x,worm.y,0.35,0.8); }
+      if (inWater && !inLava){ worm.hp-=11*dt; worm.hurtT=0.2; }
       if (inSwamp){ worm.hp-=16*dt; worm.hurtT=0.2; }
-      if (!inWater && !inSwamp && worm.hurtT<=0) worm.hp=Math.min(worm.maxHp,worm.hp+1.2*dt);
+      if (!inWater && !inSwamp && !inLava && worm.hurtT<=0) worm.hp=Math.min(worm.maxHp,worm.hp+1.2*dt);
       if (worm.hp<=0){ addEffect(w,"splash",worm.x,worm.y,0.7,1); w.worms.splice(i,1); continue; }
 
       /* Kampf: nächster Gegner */
@@ -869,7 +1025,7 @@ var WG = (function () {
         foe.hp-=dps*dt; foe.hurtT=0.3;
         if (foe.hp<=0) w.stats.kills[worm.team]++;
         if (w.rng()<dt*3) addEffect(w,"hit",foe.x,foe.y,0.35,0.7);
-      } else if (foeHouse && hd<1.35){
+      } else if (foeHouse && hd<houseRadius(foeHouse.size)+0.8){
         fighting=true;
         damageHouse(w,foeHouse,(worm.knight?15*(worm.team===0?w.bonuses.knightMul:1):5)*dt,worm.team);
         if (w.rng()<dt*3) addEffect(w,"hit",foeHouse.x,foeHouse.y,0.35,0.9);
@@ -878,7 +1034,7 @@ var WG = (function () {
 
       /* Siedeln / Haus beitreten */
       worm.settleT-=dt;
-      if (!worm.knight && !w.armageddon && worm.settleT<=0 && !inWater && !inSwamp){
+      if (!worm.knight && !w.armageddon && worm.settleT<=0 && !inWater && !inSwamp && !isBlocked(w,worm.x,worm.y)){
         worm.settleT=0.6;
         if (worm.age>2 && canFound(w,worm.x,worm.y)){
           foundHouse(w,worm);
@@ -889,7 +1045,7 @@ var WG = (function () {
         for (j=0;j<w.houses.length && !(worm.noJoinT>0);j++){
           house=w.houses[j];
           if (house.team===worm.team && house.pop<house.cap-0.5 &&
-              Math.hypot(house.x-worm.x,house.y-worm.y)<1.7){
+              Math.hypot(house.x-worm.x,house.y-worm.y)<houseRadius(house.size)+0.85){
             house.pop+=1; worm.hp=0; worm.settled=true; joined=true; break;
           }
         }
@@ -905,18 +1061,18 @@ var WG = (function () {
         distT=Math.hypot(worm.tx-worm.x,worm.ty-worm.y);
       }
       if (distT>0.05){
-        var speed=(worm.knight?2.1:1.55)*(inSwamp?0.4:inWater?0.55:1);
+        var speed=(worm.knight?2.1:1.55)*(inSwamp?0.4:inWater?0.55:rockAt(w,worm.x,worm.y)>0?0.45:1);
         var vx=(worm.tx-worm.x)/distT, vy=(worm.ty-worm.y)/distT;
         /* Wasser meiden (außer Armageddon/Ritter auf dem Weg zum Ziel) */
         if (!inWater && !w.armageddon){
           var ax=worm.x+vx*0.8, ay=worm.y+vy*0.8;
-          if (!isLand(w,ax,ay) || isSwamp(w,ax,ay)){
+          if (!isLand(w,ax,ay) || isSwamp(w,ax,ay) || isBlocked(w,ax,ay)){
             var turned=false;
             var angs=[1.1,-1.1,2.2,-2.2];
             for (var a=0;a<angs.length;a++){
               var ca=Math.cos(angs[a]),sa=Math.sin(angs[a]);
               var rx=vx*ca-vy*sa, ry=vx*sa+vy*ca;
-              if (isLand(w,worm.x+rx*0.8,worm.y+ry*0.8) && !isSwamp(w,worm.x+rx*0.8,worm.y+ry*0.8)){
+              if (isLand(w,worm.x+rx*0.8,worm.y+ry*0.8) && !isSwamp(w,worm.x+rx*0.8,worm.y+ry*0.8) && !isBlocked(w,worm.x+rx*0.8,worm.y+ry*0.8)){
                 vx=rx;vy=ry;turned=true;break;
               }
             }
@@ -956,9 +1112,10 @@ var WG = (function () {
     N:N, LEVELS:LEVELS, DIFFS:DIFFS, DIFF_KEYS:DIFF_KEYS, TOOLS:TOOLS, HOUSE_CAP:HOUSE_CAP,
     createWorld:createWorld, tick:tick, simulate:simulate, applyTool:applyTool,
     shapeLand:shapeLand, totalPop:totalPop, freeWorms:freeWorms,
-    hAt:hAt, isLand:isLand, isSwamp:isSwamp, flatCount:flatCount,
+    hAt:hAt, isLand:isLand, isSwamp:isSwamp, rockAt:rockAt, isLava:isLava, isBlocked:isBlocked, flatCount:flatCount,
     houseSizeFor:houseSizeFor, canFound:canFound, toolCost:toolCost, clamp:clamp,
-    peopleInfo:peopleInfo, HOUSE_NAME:HOUSE_NAME
+    peopleInfo:peopleInfo, HOUSE_NAME:HOUSE_NAME, HOUSE_RADIUS:HOUSE_RADIUS,
+    houseRadius:houseRadius, growHouse:growHouse
   };
 })();
 if (typeof module!=="undefined" && module.exports) module.exports=WG;
@@ -1163,62 +1320,215 @@ if (typeof document!=="undefined") (function(){
       ctx.beginPath(); ctx.arc(p.x+6*u,p.y-9*u,5.5*u,0,7); ctx.fill();
     }
   }
+  function drawRock(p,size,x,y){
+    var u=cam.zoom, s2=0.75+size*0.38, seed=hash2(x*7,y*13);
+    ctx.fillStyle="rgba(0,0,0,.25)";
+    ctx.beginPath(); ctx.ellipse(p.x,p.y+3*u,17*s2*u,7*s2*u,0,0,7); ctx.fill();
+    /* Großer Felsbrocken mit Facetten */
+    var pts=[[-16,2],[-13,-10],[-5,-19],[4,-22],[13,-13],[16,1],[7,5],[-6,5]];
+    ctx.fillStyle="#8d9299";
+    ctx.beginPath();
+    pts.forEach(function(pt,i){ var px=p.x+(pt[0]+(seed-0.5)*3)*s2*u, py=p.y+pt[1]*s2*u;
+      if (i===0) ctx.moveTo(px,py); else ctx.lineTo(px,py); });
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle="#aab0b7";
+    ctx.beginPath();
+    ctx.moveTo(p.x-13*s2*u,p.y-10*s2*u); ctx.lineTo(p.x-5*s2*u,p.y-19*s2*u);
+    ctx.lineTo(p.x+4*s2*u,p.y-22*s2*u); ctx.lineTo(p.x+2*s2*u,p.y-6*s2*u);
+    ctx.lineTo(p.x-7*s2*u,p.y-3*s2*u); ctx.closePath(); ctx.fill();
+    ctx.fillStyle="#6e747c";
+    ctx.beginPath();
+    ctx.moveTo(p.x+4*s2*u,p.y-22*s2*u); ctx.lineTo(p.x+13*s2*u,p.y-13*s2*u);
+    ctx.lineTo(p.x+16*s2*u,p.y+1*s2*u); ctx.lineTo(p.x+7*s2*u,p.y+5*s2*u);
+    ctx.lineTo(p.x+2*s2*u,p.y-6*s2*u); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle="rgba(50,55,60,.55)"; ctx.lineWidth=Math.max(1,1.3*u);
+    ctx.beginPath(); ctx.moveTo(p.x-5*s2*u,p.y-19*s2*u); ctx.lineTo(p.x-2*s2*u,p.y-8*s2*u);
+    ctx.lineTo(p.x-6*s2*u,p.y+2*s2*u); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(p.x+4*s2*u,p.y-22*s2*u); ctx.lineTo(p.x+2*s2*u,p.y-6*s2*u); ctx.stroke();
+    /* Kleine Steine daneben */
+    ctx.fillStyle="#7d838b";
+    ctx.beginPath(); ctx.ellipse(p.x-15*s2*u,p.y+4*u,5*s2*u,3*s2*u,0,0,7); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(p.x+15*s2*u,p.y+5*u,4*s2*u,2.6*s2*u,0,0,7); ctx.fill();
+  }
   function drawHouse(house,time){
     var p=iso(house.x,house.y,house.h);
-    var u=cam.zoom*(0.66+house.size*0.19);
-    var w2=21*u, h2=10.5*u, wall=15*u;
+    var u=cam.zoom, size=house.size;
     var roof=house.team===0?"#2e9e4f":"#c93a32";
     var roofDark=house.team===0?"#1f7539":"#96261f";
-    /* Schatten */
+    var flag=house.team===0?"#57d95e":"#ff5148";
+    /* Grundfläche: wächst mit jeder Stufe sichtbar mit */
+    var r=WG.houseRadius(size);
+    var c1=iso(house.x-r,house.y-r,house.h), c2=iso(house.x+r,house.y-r,house.h),
+        c3=iso(house.x+r,house.y+r,house.h), c4=iso(house.x-r,house.y+r,house.h);
+    ctx.fillStyle=house.team===0?"rgba(87,217,94,.20)":"rgba(255,81,72,.20)";
+    ctx.strokeStyle=house.team===0?"rgba(46,158,79,.75)":"rgba(201,58,50,.75)";
+    ctx.lineWidth=Math.max(1,1.6*u);
+    ctx.beginPath(); ctx.moveTo(c1.x,c1.y); ctx.lineTo(c2.x,c2.y); ctx.lineTo(c3.x,c3.y); ctx.lineTo(c4.x,c4.y); ctx.closePath();
+    ctx.fill(); ctx.stroke();
     ctx.fillStyle="rgba(0,0,0,.22)";
-    ctx.beginPath(); ctx.ellipse(p.x,p.y+3*u,w2*1.05,h2*0.9,0,0,7); ctx.fill();
-    /* Wände */
-    ctx.fillStyle="#e6cf9f";
-    ctx.beginPath(); ctx.moveTo(p.x-w2,p.y); ctx.lineTo(p.x,p.y+h2); ctx.lineTo(p.x,p.y+h2-wall); ctx.lineTo(p.x-w2,p.y-wall); ctx.closePath(); ctx.fill();
-    ctx.fillStyle="#f6e7c4";
-    ctx.beginPath(); ctx.moveTo(p.x+w2,p.y); ctx.lineTo(p.x,p.y+h2); ctx.lineTo(p.x,p.y+h2-wall); ctx.lineTo(p.x+w2,p.y-wall); ctx.closePath(); ctx.fill();
-    /* Dach */
-    var apex={x:p.x,y:p.y-wall-15*u};
-    ctx.fillStyle=roofDark;
-    ctx.beginPath(); ctx.moveTo(p.x-w2-3*u,p.y-wall); ctx.lineTo(p.x,p.y+h2-wall); ctx.lineTo(apex.x,apex.y); ctx.closePath(); ctx.fill();
-    ctx.fillStyle=roof;
-    ctx.beginPath(); ctx.moveTo(p.x+w2+3*u,p.y-wall); ctx.lineTo(p.x,p.y+h2-wall); ctx.lineTo(apex.x,apex.y); ctx.closePath(); ctx.fill();
-    /* Tür + Fenster */
-    ctx.fillStyle="#5a3a1e";
-    ctx.fillRect(p.x-3*u,p.y+h2-wall+2*u,6*u,wall-3*u);
-    ctx.fillStyle="#ffe9a3";
-    ctx.fillRect(p.x-w2*0.62,p.y-wall+4*u,4.5*u,4.5*u);
-    ctx.fillRect(p.x+w2*0.42,p.y-wall+4*u,4.5*u,4.5*u);
-    if (house.size>=3){ ctx.fillRect(p.x-w2*0.3,p.y-wall+8*u,4*u,4*u); ctx.fillRect(p.x+w2*0.14,p.y-wall+8*u,4*u,4*u); }
-    /* Fahne */
-    ctx.strokeStyle="#4a3420"; ctx.lineWidth=Math.max(1,1.8*u);
-    ctx.beginPath(); ctx.moveTo(apex.x,apex.y); ctx.lineTo(apex.x,apex.y-11*u); ctx.stroke();
-    ctx.fillStyle=house.team===0?"#57d95e":"#ff5148";
-    var wave=Math.sin(time*5+house.id)*1.6*u;
-    ctx.beginPath(); ctx.moveTo(apex.x,apex.y-11*u); ctx.lineTo(apex.x+10*u,apex.y-8.5*u+wave); ctx.lineTo(apex.x,apex.y-6*u); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(p.x,p.y+4*u,(16+size*7)*u,(8+size*3.4)*u,0,0,7); ctx.fill();
+
+    function isoBox(cx,cy,w2,wall,left,right){
+      /* cx,cy = Bodenmitte (Bildschirm), w2 = halbe Breite */
+      var h2=w2*0.5;
+      ctx.fillStyle=left;
+      ctx.beginPath(); ctx.moveTo(cx-w2,cy); ctx.lineTo(cx,cy+h2); ctx.lineTo(cx,cy+h2-wall); ctx.lineTo(cx-w2,cy-wall); ctx.closePath(); ctx.fill();
+      ctx.fillStyle=right;
+      ctx.beginPath(); ctx.moveTo(cx+w2,cy); ctx.lineTo(cx,cy+h2); ctx.lineTo(cx,cy+h2-wall); ctx.lineTo(cx+w2,cy-wall); ctx.closePath(); ctx.fill();
+      return h2;
+    }
+    function pyramidRoof(cx,cy,w2,wall,roofH){
+      var h2=w2*0.5, apex={x:cx,y:cy-wall-roofH};
+      ctx.fillStyle=roofDark;
+      ctx.beginPath(); ctx.moveTo(cx-w2-3*u,cy-wall); ctx.lineTo(cx,cy+h2-wall); ctx.lineTo(apex.x,apex.y); ctx.closePath(); ctx.fill();
+      ctx.fillStyle=roof;
+      ctx.beginPath(); ctx.moveTo(cx+w2+3*u,cy-wall); ctx.lineTo(cx,cy+h2-wall); ctx.lineTo(apex.x,apex.y); ctx.closePath(); ctx.fill();
+      return apex;
+    }
+    function win(x,y,w,h){ ctx.fillStyle="#ffe9a3"; ctx.fillRect(x,y,w,h); }
+    function door(cx,cy,wall,w2){
+      ctx.fillStyle="#5a3a1e";
+      ctx.beginPath();
+      ctx.moveTo(cx-w2/2,cy); ctx.lineTo(cx-w2/2,cy-wall*0.62);
+      ctx.quadraticCurveTo(cx,cy-wall*0.85,cx+w2/2,cy-wall*0.62);
+      ctx.lineTo(cx+w2/2,cy); ctx.closePath(); ctx.fill();
+    }
+    function turret(cx,cy,tw,th){
+      ctx.fillStyle="#b9b3a4";
+      ctx.fillRect(cx-tw/2,cy-th,tw,th);
+      ctx.fillStyle="#8f897b"; ctx.fillRect(cx-tw/2,cy-th,tw*0.45,th);
+      ctx.fillStyle=roof;
+      ctx.beginPath(); ctx.moveTo(cx-tw*0.72,cy-th); ctx.lineTo(cx+tw*0.72,cy-th); ctx.lineTo(cx,cy-th-tw*1.15); ctx.closePath(); ctx.fill();
+      win(cx-1.6*u,cy-th+th*0.3,3.2*u,5*u);
+    }
+    function banner(x,y,len){
+      ctx.strokeStyle="#4a3420"; ctx.lineWidth=Math.max(1,1.8*u);
+      ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x,y-len); ctx.stroke();
+      ctx.fillStyle=flag;
+      var wave=Math.sin(time*5+house.id)*1.6*u;
+      ctx.beginPath(); ctx.moveTo(x,y-len); ctx.lineTo(x+11*u,y-len+3*u+wave); ctx.lineTo(x,y-len+6.5*u); ctx.closePath(); ctx.fill();
+      return y-len;
+    }
+
+    var apexY;
+    if (size===1){
+      /* Kleine runde Hütte mit Strohdach */
+      var w2=13*u, wall=10*u;
+      ctx.fillStyle="#d9bd85";
+      ctx.beginPath(); ctx.ellipse(p.x,p.y,w2,w2*0.5,0,0,Math.PI); ctx.fill();
+      ctx.fillRect(p.x-w2,p.y-wall,w2*2,wall);
+      ctx.fillStyle="#c8a869"; ctx.fillRect(p.x-w2,p.y-wall,w2*0.8,wall);
+      ctx.fillStyle="#b98a3e";
+      ctx.beginPath(); ctx.moveTo(p.x-w2-4*u,p.y-wall); ctx.lineTo(p.x+w2+4*u,p.y-wall); ctx.lineTo(p.x,p.y-wall-17*u); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle="rgba(120,80,25,.55)"; ctx.lineWidth=Math.max(1,1.3*u);
+      for (var s1=-2;s1<=2;s1++){ ctx.beginPath(); ctx.moveTo(p.x+s1*5*u,p.y-wall-1*u); ctx.lineTo(p.x+s1*1.6*u,p.y-wall-15*u); ctx.stroke(); }
+      door(p.x,p.y+5*u,wall+4*u,7*u);
+      apexY=p.y-wall-17*u;
+    } else if (size===2){
+      var w2b=19*u, wallb=16*u;
+      isoBox(p.x,p.y,w2b,wallb,"#e6cf9f","#f6e7c4");
+      var ap2=pyramidRoof(p.x,p.y,w2b,wallb,15*u);
+      door(p.x,p.y+w2b*0.5,wallb,7*u);
+      win(p.x-w2b*0.62,p.y-wallb+4*u,4.5*u,4.5*u);
+      win(p.x+w2b*0.42,p.y-wallb+4*u,4.5*u,4.5*u);
+      apexY=ap2.y;
+    } else if (size===3){
+      /* Großes Haus: zwei Stockwerke, Anbau, Schornstein */
+      var w2c=26*u, wallc=24*u;
+      isoBox(p.x+13*u,p.y+3*u,12*u,13*u,"#e0c48f","#f0dcb2");
+      pyramidRoof(p.x+13*u,p.y+3*u,12*u,13*u,10*u);
+      isoBox(p.x,p.y,w2c,wallc,"#e6cf9f","#f8ecc9");
+      ctx.strokeStyle="rgba(140,105,55,.5)"; ctx.lineWidth=Math.max(1,1.4*u);
+      ctx.beginPath(); ctx.moveTo(p.x-w2c,p.y-wallc/2); ctx.lineTo(p.x,p.y+w2c*0.5-wallc/2); ctx.lineTo(p.x+w2c,p.y-wallc/2); ctx.stroke();
+      var ap3=pyramidRoof(p.x,p.y,w2c,wallc,18*u);
+      ctx.fillStyle="#9a8d78"; ctx.fillRect(p.x+9*u,ap3.y+6*u,6*u,12*u);
+      door(p.x,p.y+w2c*0.5,wallc,8*u);
+      win(p.x-w2c*0.68,p.y-wallc+4*u,5*u,5*u); win(p.x-w2c*0.34,p.y-wallc+6*u,5*u,5*u);
+      win(p.x+w2c*0.3,p.y-wallc+6*u,5*u,5*u);  win(p.x+w2c*0.62,p.y-wallc+4*u,5*u,5*u);
+      win(p.x-w2c*0.55,p.y-wallc/2+3*u,5*u,5*u); win(p.x+w2c*0.45,p.y-wallc/2+3*u,5*u,5*u);
+      apexY=ap3.y;
+    } else if (size===4){
+      /* Herrenhaus: Stein, zwei Seitentürme, viele Fenster */
+      var w2d=33*u, walld=30*u;
+      turret(p.x-w2d-2*u,p.y+4*u,13*u,42*u);
+      turret(p.x+w2d+2*u,p.y+4*u,13*u,42*u);
+      isoBox(p.x,p.y,w2d,walld,"#cfc4ae","#e8dfca");
+      ctx.strokeStyle="rgba(110,100,80,.45)"; ctx.lineWidth=Math.max(1,1.3*u);
+      for (var f4=1;f4<=2;f4++){
+        ctx.beginPath(); ctx.moveTo(p.x-w2d,p.y-walld*f4/3); ctx.lineTo(p.x,p.y+w2d*0.5-walld*f4/3); ctx.lineTo(p.x+w2d,p.y-walld*f4/3); ctx.stroke();
+      }
+      var ap4=pyramidRoof(p.x,p.y,w2d,walld,21*u);
+      door(p.x,p.y+w2d*0.5,walld,10*u);
+      for (var i4=0;i4<3;i4++){
+        win(p.x-w2d*0.78+i4*w2d*0.3,p.y-walld+5*u+i4*2.2*u,5.5*u,6*u);
+        win(p.x+w2d*0.18+i4*w2d*0.3,p.y-walld+9.5*u-i4*2.2*u,5.5*u,6*u);
+        win(p.x-w2d*0.7+i4*w2d*0.3,p.y-walld*0.55+i4*2.2*u,5.5*u,6*u);
+        win(p.x+w2d*0.25+i4*w2d*0.3,p.y-walld*0.42-i4*2.2*u,5.5*u,6*u);
+      }
+      apexY=ap4.y;
+    } else {
+      /* 🏰 Burg: Bergfried mit Zinnen, vier Türme, großes Tor */
+      var w2e=42*u, walle=36*u;
+      turret(p.x-w2e+2*u,p.y-16*u,15*u,52*u);
+      turret(p.x+w2e-2*u,p.y-16*u,15*u,52*u);
+      isoBox(p.x,p.y,w2e,walle,"#b9b3a4","#d8d2c2");
+      /* Steinreihen */
+      ctx.strokeStyle="rgba(90,85,70,.4)"; ctx.lineWidth=Math.max(1,1.3*u);
+      for (var f5=1;f5<=3;f5++){
+        ctx.beginPath(); ctx.moveTo(p.x-w2e,p.y-walle*f5/4); ctx.lineTo(p.x,p.y+w2e*0.5-walle*f5/4); ctx.lineTo(p.x+w2e,p.y-walle*f5/4); ctx.stroke();
+      }
+      /* Zinnenkranz */
+      ctx.fillStyle="#a49d8c";
+      var topY=p.y-walle;
+      for (var z5=0;z5<7;z5++){
+        var zx=p.x-w2e+z5*(w2e*2/6);
+        var zy=topY+Math.abs(z5-3)*w2e*0.5/3;
+        ctx.fillRect(zx-3.4*u,zy-8*u,6.8*u,8*u);
+      }
+      /* Bergfried in der Mitte */
+      isoBox(p.x,p.y-14*u,17*u,34*u,"#c4bda9","#e2dbc8");
+      ctx.fillStyle="#a49d8c";
+      for (var z6=0;z6<5;z6++){
+        var kx=p.x-17*u+z6*(34*u/4), ky=p.y-14*u-34*u+Math.abs(z6-2)*4.2*u;
+        ctx.fillRect(kx-3*u,ky-7*u,6*u,7*u);
+      }
+      win(p.x-8*u,p.y-38*u,5*u,7*u); win(p.x+4*u,p.y-38*u,5*u,7*u);
+      turret(p.x-w2e-3*u,p.y+8*u,17*u,58*u);
+      turret(p.x+w2e+3*u,p.y+8*u,17*u,58*u);
+      door(p.x,p.y+w2e*0.5,walle,15*u);
+      ctx.strokeStyle="#3d2812"; ctx.lineWidth=Math.max(1,1.6*u);
+      ctx.beginPath(); ctx.moveTo(p.x,p.y+w2e*0.5); ctx.lineTo(p.x,p.y+w2e*0.5-walle*0.72); ctx.stroke();
+      win(p.x-w2e*0.72,p.y-walle+8*u,5.5*u,7*u); win(p.x+w2e*0.6,p.y-walle+8*u,5.5*u,7*u);
+      win(p.x-w2e*0.55,p.y-walle*0.5,5.5*u,7*u); win(p.x+w2e*0.45,p.y-walle*0.5,5.5*u,7*u);
+      /* Team-Banner am Tor */
+      ctx.fillStyle=flag;
+      ctx.beginPath(); ctx.moveTo(p.x-13*u,p.y+w2e*0.5-walle*0.78); ctx.lineTo(p.x-6*u,p.y+w2e*0.5-walle*0.78);
+      ctx.lineTo(p.x-9.5*u,p.y+w2e*0.5-walle*0.42); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(p.x+6*u,p.y+w2e*0.5-walle*0.78); ctx.lineTo(p.x+13*u,p.y+w2e*0.5-walle*0.78);
+      ctx.lineTo(p.x+9.5*u,p.y+w2e*0.5-walle*0.42); ctx.closePath(); ctx.fill();
+      apexY=p.y-14*u-34*u-7*u;
+    }
+    var flagTop=banner(p.x,apexY,12*u);
+
     /* Bewohner/Platz über dem Haus */
     var occ=Math.floor(house.pop);
     var label=occ+"/"+house.cap+(house.pop>=house.cap?" 🚶"+Math.max(0,Math.ceil(house.spawnT))+"s":"");
     ctx.font="800 "+Math.max(10,12.5*u)+"px system-ui,sans-serif";
     ctx.textAlign="center";
     var lw=ctx.measureText(label).width+10*u;
+    var ly=flagTop-19*u;
     ctx.fillStyle=house.pop>=house.cap?"rgba(120,72,0,.82)":"rgba(4,32,38,.72)";
     ctx.beginPath();
-    if (ctx.roundRect) ctx.roundRect(p.x-lw/2,apex.y-27*u,lw,17*u,8*u); else ctx.rect(p.x-lw/2,apex.y-27*u,lw,17*u);
+    if (ctx.roundRect) ctx.roundRect(p.x-lw/2,ly,lw,17*u,8*u); else ctx.rect(p.x-lw/2,ly,lw,17*u);
     ctx.fill();
-    ctx.fillStyle="#fff"; ctx.fillText(label,p.x,apex.y-14.5*u);
-    /* Bewohner-Punkte */
-    ctx.fillStyle="rgba(255,255,255,.9)";
-    for (var i=0;i<Math.min(occ,8);i++){
-      ctx.beginPath(); ctx.arc(p.x+(i-(Math.min(occ,8)-1)/2)*5*u,p.y+h2+5*u,1.7*u,0,7); ctx.fill();
-    }
+    ctx.fillStyle="#fff"; ctx.fillText(label,p.x,ly+12.5*u);
     if (house.hp<house.maxHp){
-      ctx.fillStyle="rgba(0,0,0,.5)"; ctx.fillRect(p.x-14*u,apex.y-33*u,28*u,4.5*u);
-      ctx.fillStyle="#ffd34d"; ctx.fillRect(p.x-14*u,apex.y-33*u,28*u*clamp(house.hp/house.maxHp,0,1),4.5*u);
+      ctx.fillStyle="rgba(0,0,0,.5)"; ctx.fillRect(p.x-14*u,ly-7*u,28*u,4.5*u);
+      ctx.fillStyle="#ffd34d"; ctx.fillRect(p.x-14*u,ly-7*u,28*u*clamp(house.hp/house.maxHp,0,1),4.5*u);
     }
-    /* Rauch */
-    if (Math.random()<0.05 && particles.length<160)
-      particles.push({x:p.x+8*u,y:apex.y+4*u,vx:3,vy:-13,life:1.6,t:0,r:3.2*u,color:"rgba(240,240,240,",grow:5});
+    /* Rauch (nicht bei der Burg) */
+    if (size>=2 && size<=4 && Math.random()<0.05 && particles.length<160)
+      particles.push({x:p.x+8*u,y:apexY+8*u,vx:3,vy:-13,life:1.6,t:0,r:3.2*u,color:"rgba(240,240,240,",grow:5});
   }
   function drawWorm(worm,time){
     var h=Math.max(WG.hAt(world,worm.x,worm.y),world.waterLevel);
@@ -1377,7 +1687,7 @@ if (typeof document!=="undefined") (function(){
         /* Bauland sanft aufhellen: alle Nachbarn gleich hoch */
         var flat=(x>0&&WG.hAt(world,x-1,y)===h)&&(x<N-1&&WG.hAt(world,x+1,y)===h)&&
                  (y>0&&WG.hAt(world,x,y-1)===h)&&(y<N-1&&WG.hAt(world,x,y+1)===h);
-        if (flat && !houseCells[x+","+y]){
+        if (flat && !houseCells[x+","+y] && !WG.isBlocked(world,x,y)){
           ctx.fillStyle="rgba(255,255,220,.13)"; ctx.fill();
         }
         ctx.strokeStyle="rgba(0,0,0,.13)"; ctx.lineWidth=1; ctx.stroke();
@@ -1391,6 +1701,28 @@ if (typeof document!=="undefined") (function(){
           }
           continue;
         }
+        if (WG.isLava(world,x,y)){
+          diamond(p,w2*0.98,h2*0.98);
+          var glow=0.5+0.5*Math.sin(time*3.2+x*1.7+y*2.3);
+          ctx.fillStyle="#e64a12"; ctx.fill();
+          diamond(p,w2*0.78,h2*0.78);
+          ctx.fillStyle=glow>0.5?"#ff7a1e":"#f25c16"; ctx.fill();
+          diamond(p,w2*0.45,h2*0.45);
+          ctx.fillStyle="#ffb347"; ctx.globalAlpha=0.55+glow*0.4; ctx.fill(); ctx.globalAlpha=1;
+          ctx.strokeStyle="rgba(90,20,0,.65)"; ctx.lineWidth=Math.max(1,1.6*cam.zoom);
+          ctx.beginPath();
+          ctx.moveTo(p.x-w2*0.55,p.y); ctx.lineTo(p.x-w2*0.15,p.y+h2*0.3); ctx.lineTo(p.x+w2*0.3,p.y-h2*0.15);
+          ctx.moveTo(p.x-w2*0.1,p.y-h2*0.5); ctx.lineTo(p.x+w2*0.15,p.y+h2*0.1); ctx.lineTo(p.x+w2*0.6,p.y+h2*0.35);
+          ctx.stroke();
+          for (var lb=0;lb<2;lb++){
+            var lbx=p.x+(hash2(x*5+lb,y)-0.5)*w2*1.1, lby=p.y+(hash2(x,y*5+lb)-0.5)*h2;
+            ctx.fillStyle="rgba(255,220,120,.9)";
+            ctx.beginPath(); ctx.arc(lbx,lby,(1.8+Math.sin(time*4+lb*2+x)*0.9)*cam.zoom,0,7); ctx.fill();
+          }
+          continue;
+        }
+        var rockSize=WG.rockAt(world,x,y);
+        if (rockSize>0){ drawRock(p,rockSize,x,y); continue; }
         /* Deko */
         var hh=hash2(x,y);
         var nearHouse=houseCells[x+","+y]||houseCells[(x+1)+","+y]||houseCells[(x-1)+","+y]||houseCells[x+","+(y+1)]||houseCells[x+","+(y-1)];
@@ -1464,11 +1796,20 @@ if (typeof document!=="undefined") (function(){
       mctx.fillRect(x*cell,y*cell,cell+0.6,cell+0.6);
       if (WG.isSwamp(world,x,y)){ mctx.fillStyle="#5a8c34"; mctx.fillRect(x*cell,y*cell,cell+0.6,cell+0.6); }
     }
+    for (var rk in world.rocks){
+      var rxi=rk%N, ryi=Math.floor(rk/N);
+      mctx.fillStyle="#9aa0a7"; mctx.fillRect(rxi*cell,ryi*cell,cell+0.6,cell+0.6);
+    }
+    for (var lk in world.lava){
+      if (!WG.isLava(world,lk%N,Math.floor(lk/N))) continue;
+      mctx.fillStyle="#ff6a1e"; mctx.fillRect((lk%N)*cell,Math.floor(lk/N)*cell,cell+0.6,cell+0.6);
+    }
     world.houses.forEach(function(h){
+      var hr=WG.houseRadius(h.size)*cell;
       mctx.fillStyle=h.team===0?"#1f7539":"#a8231a";
-      mctx.fillRect(h.x*cell-1.6,h.y*cell-1.6,cell+3.2,cell+3.2);
+      mctx.fillRect((h.x+0.5)*cell-hr,(h.y+0.5)*cell-hr,hr*2,hr*2);
       mctx.fillStyle=h.team===0?"#57d95e":"#ff5148";
-      mctx.fillRect(h.x*cell-0.6,h.y*cell-0.6,cell+1.2,cell+1.2);
+      mctx.fillRect((h.x+0.5)*cell-hr*0.62,(h.y+0.5)*cell-hr*0.62,hr*1.24,hr*1.24);
     });
     world.worms.forEach(function(wm){
       mctx.fillStyle=wm.team===0?"#b6ffb0":"#ffc4be";
