@@ -167,7 +167,7 @@
     <div id="clock">⏱ 0:00</div>
     <button class="hudBtn" id="pauseBtn" aria-label="Pause">⏸</button>
     <button class="hudBtn" id="soundBtn" aria-label="Ton an oder aus">🔊</button>
-    <button class="hudBtn" id="reloadBtn" aria-label="Neu laden">v7 🔄</button>
+    <button class="hudBtn" id="reloadBtn" aria-label="Neu laden">v8 🔄</button>
   </div>
 
   <div id="peopleInfo" role="status">🟢 Deine Leute: 0</div>
@@ -228,9 +228,9 @@
 
       <div class="row" style="margin-top:14px">
         <button class="secBtn" id="menuSoundBtn">🔊 Ton: an</button>
-        <button class="secBtn" id="menuReloadBtn">v7 🔄 Neu laden</button>
+        <button class="secBtn" id="menuReloadBtn">v8 🔄 Neu laden</button>
       </div>
-      <p class="foot">Steuerung: 1 Finger = Werkzeug · ✋ = Karte schieben · 2 Finger = schieben &amp; zoomen · Minimap antippen = dorthin springen</p>
+      <p class="foot">Steuerung: ✋ Verschieben ist Standard · Doppel-Tipp wechselt Werkzeug ↔ Verschieben · 1 Finger = Werkzeug · 2 Finger = schieben &amp; zoomen · Minimap antippen = dorthin springen</p>
     </div>
   </div>
 
@@ -1289,7 +1289,8 @@ if (typeof document!=="undefined") (function(){
   /* ---------- Zustand ---------- */
   var world=null, playing=false, paused=false, menuOpen=true, ended=false;
   var isDaily=false, currentLevel=0, rewarded=false;
-  var selectedTool="raise";
+  var selectedTool="move"; /* ✋ Verschieben ist Standard */
+  var lastTool="raise";
   var cam={x:0,y:0,zoom:0.85};
   var brushCell=null, particles=[];
   var committed={houses:0,miracles:0,knights:0,armageddons:0};
@@ -1991,7 +1992,9 @@ if (typeof document!=="undefined") (function(){
       b.innerHTML='<span class="ic">'+tool.icon+'</span><span class="lb"'+(tool.label.length>8?' style="font-size:7.5px;letter-spacing:-.04em"':'')+'>'+tool.label+'</span>'+
         '<span class="co">'+(tool.cost?("🔮 "+tool.cost):"frei")+'</span>';
       b.addEventListener("click",function(){
-        selectedTool=tool.id; sfx("select"); updateTools();
+        selectedTool=tool.id;
+        if (tool.id!=="move") lastTool=tool.id;
+        sfx("select"); updateTools();
         if (tool.id==="armageddon") toast("☄️ Armageddon: Tippe auf die Welt, dann kämpfen alle in der Mitte!",true);
         else if (tool.id==="knight") toast("🛡️ Ritter (60 🔮): Tippe auf die Welt – ein eigener Wurm wird Ritter und greift rote Häuser an. Normale Würmer kämpfen nur bei Begegnung.",true);
         else if (tool.id==="evacuate") toast("🚪 Tippe auf eins deiner Häuser – die Bewohner kommen raus (1 bleibt drin).",true);
@@ -2048,7 +2051,7 @@ if (typeof document!=="undefined") (function(){
   }
 
   /* ---------- Touch / Maus ---------- */
-  var pointers=new Map(), pinchPrev=null, panning=null, downAt=null;
+  var pointers=new Map(), pinchPrev=null, panning=null, downAt=null, lastTap=null;
   canvas.addEventListener("pointerdown",function(ev){
     ev.preventDefault();
     canvas.setPointerCapture(ev.pointerId);
@@ -2096,6 +2099,23 @@ if (typeof document!=="undefined") (function(){
     }
   });
   function endPointer(ev){
+    /* Doppel-Tipp: zwischen ✋ Verschieben (Standard) und letztem Werkzeug wechseln */
+    if (downAt && playing && !menuOpen && pointers.size===1 &&
+        Math.hypot(ev.clientX-downAt.x,ev.clientY-downAt.y)<9 && Date.now()-downAt.t<450){
+      var nowTap=Date.now();
+      if (lastTap && nowTap-lastTap.t<380 && Math.hypot(ev.clientX-lastTap.x,ev.clientY-lastTap.y)<44){
+        lastTap=null; downAt=null;
+        selectedTool = selectedTool==="move" ? lastTool : "move";
+        updateTools(); sfx("select");
+        var lbl=selectedTool;
+        WG.TOOLS.forEach(function(t){ if (t.id===selectedTool) lbl=t.icon+" "+t.label; });
+        toast(lbl+(selectedTool==="move"?" – Karte schieben, Haus antippen zeigt Details":" – Doppel-Tipp zurück zu ✋ Verschieben"),true);
+        pointers.delete(ev.pointerId);
+        if (pointers.size===0) panning=null;
+        return;
+      }
+      lastTap={x:ev.clientX,y:ev.clientY,t:nowTap};
+    }
     /* Kurzes Antippen mit ✋ auf ein Haus: Größe/Fläche/Bewohner zeigen */
     if (downAt && selectedTool==="move" && playing && !menuOpen && pointers.size===1 &&
         Math.hypot(ev.clientX-downAt.x,ev.clientY-downAt.y)<9 && Date.now()-downAt.t<450){
@@ -2253,7 +2273,7 @@ if (typeof document!=="undefined") (function(){
     playing=true; paused=false; ended=false; rewarded=false;
     committed={houses:0,miracles:0,knights:0,armageddons:0};
     particles=[];
-    selectedTool="raise";
+    selectedTool="move"; lastTool="raise";
     cam.zoom=clamp(VW/560,0.62,1.18);
     cam.x=VW/2; cam.y=VH*0.4;
     centerOn(world.starts[0].x,world.starts[0].y);
@@ -2265,7 +2285,7 @@ if (typeof document!=="undefined") (function(){
     buildTools(); updateHUD(true); drawMinimap();
     requestWake();
     var lvl=WG.LEVELS[levelIdx];
-    toast((daily?"📅 Tages-Welt: ":"")+lvl.icon+" "+lvl.name+" ("+WG.DIFFS[profile.difficulty].label+") – mache Land flach, dann bauen deine Würmer!",true);
+    toast((daily?"📅 Tages-Welt: ":"")+lvl.icon+" "+lvl.name+" ("+WG.DIFFS[profile.difficulty].label+") – ✋ Verschieben ist an. Werkzeug wählen oder Doppel-Tipp wechselt!",true);
     sfx("magnet");
   }
   function onGameEnd(){
