@@ -162,7 +162,7 @@
     <span class="pill" id="hudCoins">🪙 0</span>
     <button class="iconbtn" id="soundBtn" aria-label="Ton an oder aus">🔊</button>
     <button class="iconbtn" id="pauseBtn" aria-label="Pause">⏸</button>
-    <button id="versionBtn" aria-label="Neu laden">v4 🔄 Neu laden</button>
+    <button id="versionBtn" aria-label="Neu laden">v5 🔄 Neu laden</button>
   </div>
   <div id="boardWrap">
     <div id="board"><div id="boardInner"></div></div>
@@ -206,9 +206,9 @@
       <li>🌸 Blumen passen zu allen Blumen, 🌱 Jahreszeiten zu allen Jahreszeiten.</li>
       <li>Schnelle Paare hintereinander geben <b>Combo-Punkte</b>. Räume alle Steine ab, um zu gewinnen!</li>
       <li>💡 Tipp zeigt ein Paar, 🔀 Mischen verteilt die restlichen Steine neu (immer lösbar), ↩️ macht den letzten Zug rückgängig.</li>
-      <li>✨ <b>Zug-Garantie:</b> Gibt es keinen Zug mehr, tauscht das Spiel automatisch und gratis Steine – es geht immer weiter, auch bei 🔀 0.</li>
+      <li>🧱 <b>Sackgasse:</b> Ja, das kann passieren – dann geht wirklich kein Zug mehr und <b>die Steine ändern sich nie von selbst</b>. Jedes Brett ist am Start lösbar, aber eine falsche Reihenfolge kann in die Sackgasse führen. Dann hilft 🔀 Mischen (verteilt den Rest neu), ↩️ Zurück oder 🎲 Neustart.</li>
       <li>🔍 <b>Zoom:</b> Mit zwei Fingern auseinanderziehen (Pinch) oder ＋/－ unten rechts. Gezoomt kannst du das Brett mit einem Finger verschieben, Tippen auf die Prozentzahl setzt zurück. Im Querformat sind die Steine jetzt deutlich größer.</li>
-      <li>👑 <b>Extrem ist jetzt wirklich extrem:</b> immer 144 Steine, alle 34 Stein-Arten, höhere Stapel und extra knifflig ausgewählte Bretter. Blockierte Steine sind kaum abgedunkelt, 💡 Tipp zeigt nur <b>einen</b> Stein und die Zug-Garantie schafft nur ein einziges Paar – ohne es zu markieren. Jedes Extrem-Brett ist neu gewürfelt und garantiert lösbar.</li>
+      <li>👑 <b>Extrem ist jetzt wirklich extrem:</b> immer 144 Steine, alle 34 Stein-Arten, höhere Stapel und extra knifflig ausgewählte Bretter. Blockierte Steine sind kaum abgedunkelt, 💡 Tipp zeigt nur <b>einen</b> Stein. Jedes Extrem-Brett ist neu gewürfelt und garantiert lösbar.</li>
     </ul>
   </div>
 </div>
@@ -815,59 +815,20 @@ function redistributeRemaining(){
   refreshTiles();
   return !!findHintPair();
 }
-function guaranteeMove(){
-  /* Kein Zug mehr: Gesichter freier Steine mit blockierten Partnern tauschen,
-     sodass gleich mehrere freie Paare entstehen. Kein Stein wird entfernt,
-     kein Mischen verbraucht – Züge sind danach garantiert möglich.
-     Ist nur ein Stein frei, werden die restlichen Steine gratis neu verteilt. */
-  const rem=remainingTiles();
-  if(rem.length<2||findHintPair())return false;
-  const free=freeTiles();
-  if(free.length>=2){
-    const extrem=G.diff===3;
-    const used=new Set();
-    let firstPair=null;
-    for(const a of free){
-      if(used.has(a))continue;
-      const mate=free.find(t=>t!==a&&!used.has(t)&&t.face.match===a.face.match);
-      if(mate){used.add(a);used.add(mate);if(!firstPair)firstPair=[a,mate];continue}
-      const partner=rem.find(t=>free.indexOf(t)<0&&t.face.match===a.face.match);
-      if(!partner)continue;
-      const b=free.find(t=>t!==a&&!used.has(t)&&t.face.match!==a.face.match);
-      if(!b)continue;
-      const tmp=b.face;b.face=partner.face;partner.face=tmp;
-      if(b.el)b.el.innerHTML=faceHTML(b.face);
-      if(partner.el)partner.el.innerHTML=faceHTML(partner.face);
-      used.add(a);used.add(b);
-      if(!firstPair)firstPair=[a,b];
-      if(extrem)break; /* Extrem: genau ein Paar, mehr Hilfe gibt es nicht */
-    }
-    if(firstPair&&findHintPair()){
-      G.selected=null;G.hintPair=extrem?[]:firstPair;
-      refreshTiles();
-      setTimeout(()=>{if(G&&G.hintPair.length){G.hintPair=[];refreshTiles()}},3500);
-      return true;
-    }
-  }
-  return redistributeRemaining();
-}
 function checkNoMoves(silent){
   if(!G||G.over)return;
-  if(remainingTiles().length>0&&!findHintPair()){
-    if(guaranteeMove()){
-      $("shuffleBtn").classList.remove("pulse");
-      $("restartBtn").classList.remove("pulse");
-      if(!silent)toast(G.diff===3
-        ?"✨ Zug-Garantie: Ein Paar geht jetzt – finde es selbst! 👑"
-        :"✨ Zug-Garantie: gratis getauscht – die beiden leuchtenden Steine passen!",3600);
-      sndCoin();
-      return;
-    }
-    $("shuffleBtn").classList.add("pulse");
-    if(!silent)toast("Kein Zug mehr möglich! 🔀 Mischen hilft.",3200);
-  }else{
-    $("shuffleBtn").classList.remove("pulse");
-    $("restartBtn").classList.remove("pulse");
+  const stuck=remainingTiles().length>0&&!findHintPair();
+  $("shuffleBtn").classList.toggle("pulse",stuck&&S.shuffles>0);
+  $("undoBtn").classList.toggle("pulse",stuck&&S.undos>0&&G.history.length>0);
+  $("restartBtn").classList.toggle("pulse",stuck);
+  if(stuck&&!silent){
+    const opts=[];
+    if(S.shuffles>0)opts.push("🔀 Mischen");
+    if(S.undos>0&&G.history.length)opts.push("↩️ Zurück");
+    opts.push("🎲 Neustart");
+    toast("🧱 Sackgasse – kein Zug mehr! Die Steine bleiben, wie sie sind. Hilft: "
+      +opts.join(" · ")+(S.shuffles<=0?" (Mischen gibt es im ☰ Shop)":""),4600);
+    sndError();
   }
 }
 function useHint(){
@@ -888,8 +849,7 @@ function useShuffle(){
   if(S.shuffles<=0){toast("Kein Mischen mehr – im ☰ Menü-Shop gibt es neues 🛒",2800);sndError();return}
   if(!redistributeRemaining()){toast("Mischen gerade nicht möglich 😕");return}
   S.shuffles--;G.shufflesUsed++;save();
-  $("shuffleBtn").classList.remove("pulse");
-  $("restartBtn").classList.remove("pulse");
+  checkNoMoves(true);
   sndCoin();updateHUD();
   toast("🔀 Neu verteilt – garantiert lösbar!");
 }
@@ -901,7 +861,7 @@ function useUndo(){
   S.undos--;G.undosUsed++;save();
   G.tiles[h.a].removed=false;G.tiles[h.b].removed=false;
   G.score=Math.max(0,G.score-h.gain);G.combo=0;G.selected=null;G.hintPair=[];
-  $("shuffleBtn").classList.remove("pulse");
+  checkNoMoves(true);
   sndSelect();refreshTiles();updateHUD();
   toast("↩️ Zug zurückgenommen");
 }
