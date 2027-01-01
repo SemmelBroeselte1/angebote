@@ -174,7 +174,7 @@
     <div id="clock">⏱ 0:00</div>
     <button class="hudBtn" id="pauseBtn" aria-label="Pause">⏸</button>
     <button class="hudBtn" id="soundBtn" aria-label="Ton an oder aus">🔊</button>
-    <button class="hudBtn" id="reloadBtn" aria-label="Neu laden">v11 🔄</button>
+    <button class="hudBtn" id="reloadBtn" aria-label="Neu laden">v12 🔄</button>
   </div>
 
   <div id="peopleInfo" role="status">🟢 Deine Leute: 0</div>
@@ -213,7 +213,7 @@
         Mit Wundern wie ⚡ Blitz, 🌋 Vulkan oder 🌊 Flut triffst du die Roten.
         🪨 <b>Felsen</b> blockieren Bauen und Wege – mit ⬇️ <b>Senken</b> trägst du sie Stück für Stück ab (⚡ Blitz und 🌍 Beben knacken sie auch).
         🌋 <b>Lava</b> ist tödlich für Würmer und Häuser! Mit ⬆️ <b>Heben</b> schüttest du sie zu, dann kühlt sie zu Fels ab; Vulkan-Lava kühlt nach einer Weile von selbst ab.
-        Vorsicht: Der rote Gott formt auch Land und wirkt Wunder! Häuser stürzen ein, wenn das Land nicht mehr flach ist – und im Wasser ertrinken Würmer.
+        Vorsicht: Der rote Gott formt auch Land und wirkt Wunder – wo er baut, siehst du seine <b>🔴 rote Götterhand</b> über der Oberfläche und einen pulsierenden Ring auf der Minimap! Häuser stürzen ein, wenn das Land nicht mehr flach ist – und im Wasser ertrinken Würmer.
         ☄️ <b>Armageddon</b> (120 🔮): Alle Häuser öffnen sich und <b>alle Würmer marschieren zum Endkampf in die Mitte</b> – dort entsteht eine flache Arena. Wer übrig bleibt, gewinnt!
         <b>Sieg:</b> Kein roter Wurm mehr übrig.
       </div>
@@ -240,7 +240,7 @@
 
       <div class="row" style="margin-top:14px">
         <button class="secBtn" id="menuSoundBtn">🔊 Ton: an</button>
-        <button class="secBtn" id="menuReloadBtn">v11 🔄 Neu laden</button>
+        <button class="secBtn" id="menuReloadBtn">v12 🔄 Neu laden</button>
       </div>
       <p class="foot">Steuerung: ✋ Ziehen verschiebt immer die Karte · Werkzeug unten wählen, dann Doppel-Tipp auf die Welt = Aktion ausführen (Finger drauf lassen + wischen formt weiter) · 1 Tipp allein macht nichts · 2 Finger = schieben &amp; zoomen · Minimap antippen = dorthin springen</p>
     </div>
@@ -648,7 +648,7 @@ var WG = (function () {
     if (isLava(w,gx,gy)){
       if (dir>0){ /* Lava mit Erde zuschütten -> kühlt zu Fels ab */
         delete w.lava[idx(gx,gy)]; w.rocks[idx(gx,gy)]=2;
-        addEffect(w,"raise",gx,gy,0.7,1.9); validateHouses(w);
+        addEffect(w,team===1?"godraise":"raise",gx,gy,team===1?1.15:0.7,1.9); validateHouses(w);
         return {ok:true,changed:1,msg:team===0?"🌋 Lava abgekühlt – jetzt ist es Fels. Mit ⬇️ Senken kannst du ihn abtragen.":""};
       }
       return {ok:false,msg:"🌋 Lava! Mit ⬆️ Heben kannst du sie zuschütten und abkühlen."};
@@ -657,7 +657,7 @@ var WG = (function () {
       if (dir<0){ /* Fels Stück für Stück abtragen */
         var left=rockAt(w,gx,gy)-1;
         if (left<=0) delete w.rocks[idx(gx,gy)]; else w.rocks[idx(gx,gy)]=left;
-        addEffect(w,"lower",gx,gy,0.6,1.6); validateHouses(w);
+        addEffect(w,team===1?"godlower":"lower",gx,gy,team===1?1.15:0.6,1.6); validateHouses(w);
         return {ok:true,changed:1,msg:team===0?(left>0?"🪨 Fels abgetragen – noch "+left+"× ⬇️ Senken.":"🪨 Fels weg! Hier kannst du jetzt bauen."):""};
       }
       return {ok:false,msg:"🪨 Felsen im Weg! Mit ⬇️ Senken trägst du ihn Stück für Stück ab."};
@@ -676,7 +676,14 @@ var WG = (function () {
       if (dir<0 && h>target){ w.heights[idx(xx,yy)] = h-1; changed++; }
     }
     if (!changed) return {ok:false,msg:"Hier ändert sich nichts."};
-    addEffect(w, dir>0?"raise":"lower", gx, gy, 0.55, 1.9);
+    /* 🔴 Gegner-Gott baut sichtbar an der Oberfläche: rote Götterhand */
+    if (team===1){
+      addEffect(w, dir>0?"godraise":"godlower", gx, gy, 1.15, 1.9);
+      if (w.time>(w.aiBuildMsgAt||0)){
+        w.aiBuildMsgAt=w.time+50;
+        say(w,1,"🔴 Der rote Gott formt Land und baut seine Siedlung aus!");
+      }
+    } else addEffect(w, dir>0?"raise":"lower", gx, gy, 0.55, 1.9);
     validateHouses(w);
     return {ok:true,changed:changed};
   }
@@ -2027,6 +2034,28 @@ if (typeof document!=="undefined") (function(){
         var sx3=hash2(sp,7)*VW, sy3=wy-6-hash2(sp,13)*46*(1-prog);
         ctx.beginPath(); ctx.arc(sx3,sy3,1.6+hash2(sp,3)*2.4,0,7); ctx.fill();
       }
+    } else if (e.type==="godraise"||e.type==="godlower"){
+      /* 🔴 Rote Götterhand des Gegner-Gottes über der Baustelle */
+      var bobY=Math.sin(prog*Math.PI)*-7*u;
+      ctx.globalAlpha=alpha*0.95;
+      ctx.strokeStyle="#ff5148"; ctx.lineWidth=3.2*u;
+      ctx.beginPath(); ctx.ellipse(p.x,p.y,(12+prog*e.r*24)*u,(6+prog*e.r*12)*u,0,0,7); ctx.stroke();
+      ctx.strokeStyle="rgba(255,180,170,.85)"; ctx.lineWidth=1.8*u;
+      ctx.beginPath(); ctx.ellipse(p.x,p.y,(8+prog*e.r*17)*u,(4+prog*e.r*8.5)*u,0,0,7); ctx.stroke();
+      /* Lichtstrahl von oben */
+      var beam=ctx.createLinearGradient(0,p.y-74*u,0,p.y);
+      beam.addColorStop(0,"rgba(255,81,72,0)");
+      beam.addColorStop(1,"rgba(255,81,72,"+(0.4*alpha).toFixed(3)+")");
+      ctx.fillStyle=beam;
+      ctx.beginPath();
+      ctx.moveTo(p.x-5*u,p.y-74*u); ctx.lineTo(p.x+5*u,p.y-74*u);
+      ctx.lineTo(p.x+17*u,p.y); ctx.lineTo(p.x-17*u,p.y); ctx.closePath(); ctx.fill();
+      ctx.font=Math.round(27*u)+"px system-ui"; ctx.textAlign="center";
+      ctx.shadowColor="#ff5148"; ctx.shadowBlur=13*u;
+      ctx.fillText("✋",p.x,p.y-34*u+bobY);
+      ctx.shadowBlur=0;
+      ctx.fillStyle="#ffb0a8"; ctx.font="900 "+Math.round(17*u)+"px system-ui";
+      ctx.fillText(e.type==="godraise"?"⬆":"⬇",p.x+17*u,p.y-30*u+bobY);
     } else {
       var colors={raise:"#ffe9a3",lower:"#c9a86a",magnet:"#ffd34d",swamp:"#9ae65e",quake:"#d8c9a8",
         collapse:"#cbb894",build:"#a8ffb0",knight:"#ffe9a3",hit:"#ffffff",splash:"#9ad8ff"};
@@ -2295,6 +2324,15 @@ if (typeof document!=="undefined") (function(){
       mctx.fillStyle=t===0?"#ffd34d":"#ff5148";
       mctx.beginPath(); mctx.arc((world.flags[t].x+0.5)*cell,(world.flags[t].y+0.5)*cell,3.6,0,7); mctx.fill();
     }
+    /* 🔴 Baustelle des roten Gottes pulsiert auf der Karte */
+    world.effects.forEach(function(e){
+      if (e.type!=="godraise"&&e.type!=="godlower") return;
+      var pr=1-e.t/e.ttl;
+      mctx.strokeStyle="rgba(255,81,72,"+(0.35+0.6*pr).toFixed(3)+")"; mctx.lineWidth=2.6;
+      mctx.beginPath(); mctx.arc((e.x+0.5)*cell,(e.y+0.5)*cell,4+(1-pr)*7,0,7); mctx.stroke();
+      mctx.fillStyle="#ff5148";
+      mctx.beginPath(); mctx.arc((e.x+0.5)*cell,(e.y+0.5)*cell,2.6,0,7); mctx.fill();
+    });
     /* Kamera-Mitte */
     var a=(VW/2-cam.x)/(tileW()/2), b=(VH*0.46-cam.y)/(tileH()/2);
     var gx=(a+b)/2, gy=(b-a)/2;
