@@ -1,4 +1,4 @@
-const CACHE = "angebote-v311";
+const CACHE = "angebote-v312";
 const ASSETS = ['games/worms-of-the-sky.html','games/wurm-imperium.html','games/wurm-gott.html','games/wurm-arena.html','games/mahjong.html','games/baum-wurm.html','games/burg-wuermer.html','games/becher-wuermer.html','games/wurm-rettung.html','games/suessigkeiten-tausch.html','games/blasen-werfer.html','games/sandwurm-orbit.html','games/gluecks-slots.html','games/wallachen.html','games/schafkopf.html','games/wurm-lauf.html','games/farb-sortierer.html','games/wurm-minigolf.html','games/papierflieger-wurf.html','games/wurm-bus-out.html','games/wurm-tower-defense.html','games/wurm-labyrinth.html','games/mauer-quest.html','games/stapel-turm.html','games/wurm-weltall.html','games/ball-shooter.html',
   "./",
   "./index.html",

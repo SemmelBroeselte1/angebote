@@ -138,7 +138,7 @@ details ul{margin:4px 0 8px;padding-left:20px}
     <button class="hbtn" id="camBtn" title="Ansicht wechseln (C): Verfolger / Cockpit, Bomben-View abbrechen">👁 Verfolger</button>
     <button class="hbtn" id="muteBtn" title="Ton an/aus">🔊</button>
     <button class="hbtn" id="pauseBtn" title="Pause">⏸</button>
-    <button class="hbtn" id="reloadBtn" title="Neu laden">v7 🔄</button>
+    <button class="hbtn" id="reloadBtn" title="Neu laden">v8 🔄</button>
   </div>
   <div id="objective" class="pill"></div>
   <button id="finishBtn">🏁 Mission abschließen</button>
@@ -236,7 +236,7 @@ details ul{margin:4px 0 8px;padding-left:20px}
     <h2>🏆 Erfolge</h2>
     <div id="achs"></div>
   </div>
-  <p style="text-align:center;color:#2c3622;font-weight:bold">Worms of the Sky · v7 · <span id="standTxt"></span> · <button class="hbtn" id="reloadBtn2">🔄 Neu laden</button></p>
+  <p style="text-align:center;color:#2c3622;font-weight:bold">Worms of the Sky · v8 · <span id="standTxt"></span> · <button class="hbtn" id="reloadBtn2">🔄 Neu laden</button></p>
 </div></div>
 
 <div class="overlay" id="pauseOv"><div class="card">
@@ -438,7 +438,7 @@ function renderMenu(){
  var m=MISSIONS[selMission];
  $("misDesc").innerHTML="<b>Mission "+(selMission+1)+": "+m.t+"</b> – "+m.d+" Belohnung: 🪙 "+Math.round(m.coins*DIFFS[save.diff].coins);
  var today=new Date().toISOString().slice(0,10);
- $("standTxt").textContent="Stand: 01.01.2027, 23:17 Uhr";
+ $("standTxt").textContent="Stand: 01.01.2027, 23:20 Uhr";
  $("dailyInfo").textContent=save.dailyDone===today?"✅ Tages-Mission heute schon geschafft – morgen gibt es eine neue!":"Heute: "+MISSIONS[dailyIndex()].t+" (doppelte Münzen!)";
  var sh=$("shop");sh.innerHTML="";
  SHOP.forEach(function(it){var lvl=save.up[it.id],cost=lvl>=5?null:80*(lvl+1);
@@ -691,9 +691,9 @@ function spawnSmoke(x,y,z,n,dark,spread,life,size){
   G.parts.push({kind:"smoke",seed:Math.random()*10,
    x:x+(Math.random()-0.5)*(spread||5),y:y+(Math.random()-0.5)*3,z:z+(Math.random()-0.5)*(spread||5),
    vx:(Math.random()-0.5)*3+G.windX*0.35,vy:2.5+Math.random()*3.5,vz:(Math.random()-0.5)*3+G.windZ*0.35,
-   life:(life||2.2)*(0.7+Math.random()*0.6),max:life||2.2,
-   size:(size||6)*(0.7+Math.random()*0.7),grow:5+Math.random()*5,dark:dark});}
- if(G.parts.length>460)G.parts.splice(0,G.parts.length-460);
+   life:(life||1.6)*(0.7+Math.random()*0.5),max:life||1.6,
+   size:(size||4)*(0.55+Math.random()*0.5),grow:1.6+Math.random()*1.8,dark:dark});}
+ if(G.parts.length>260)G.parts.splice(0,G.parts.length-260);
 }
 function dropBomb(){if(!G||!G.running||G.paused||G.over||G.onGround)return;
  if(G.bombs<=0){toast("💣 Keine Bomben mehr! Zu Hause landen zum Auffüllen.");return}
@@ -708,11 +708,11 @@ function explode(x,y,z,big,color){
  for(var i=0;i<(big?46:22);i++){var a=Math.random()*Math.PI*2,sp=6+Math.random()*(big?42:24);
   G.parts.push({x:x,y:y,z:z,vx:Math.cos(a)*sp,vy:Math.random()*26,vz:Math.sin(a)*sp,life:0.7+Math.random()*0.9,max:1.6,
    size:(big?7:4)+Math.random()*7,color:color||(Math.random()<0.5?"#ff8c2e":"#ffd24c")});}
- spawnSmoke(x,y+3,z,big?26:14,0.85,big?16:9,big?3.6:2.6,big?11:8); /* wolkige Rauchsaeule */
+ spawnSmoke(x,y+3,z,big?12:7,0.7,big?12:7,big?2.4:1.8,big?6.5:5); /* wolkige Rauchsaeule */
 }
 function damageTarget(t,dmg,byBomb){
  if(!t.alive)return;t.hp-=dmg;t.smoke=1;G.hitMark=0.22;
- if(!byBomb)spawnSmoke(t.x,t.y+3,t.z,4,0.75,6,1.9,6); /* Treffer-Rauchwolke, von weitem sichtbar */
+ if(!byBomb)spawnSmoke(t.x,t.y+3,t.z,2,0.55,4,1.1,4); /* Treffer-Rauchwolke, von weitem sichtbar */
  if(t.kind==="fighter"||t.kind==="ace")t.evade=1.6;
  if(t.hp<=0){t.alive=false;G.kills++;save.totalKills++;
   var c=Math.round(KIND[t.kind].coins*DIFFS[save.diff].coins);
@@ -965,11 +965,11 @@ function update(dt){
   /* v5: wolkige Rauchfahne, staerker je mehr Schaden */
   var hpFrac=t.maxhp?t.hp/t.maxhp:1;
   if(t.y>20&&hpFrac<0.72){t.smokeCd=(t.smokeCd||0)-dt;
-   if(t.smokeCd<=0){t.smokeCd=hpFrac<0.32?0.05:0.11;
-    spawnSmoke(t.x-Math.sin(t.heading||0)*9,t.y+3,t.z-Math.cos(t.heading||0)*9,
-     hpFrac<0.32?3:2,hpFrac<0.32?0.95:0.7,4,2.6,hpFrac<0.32?8:6);
-    if(hpFrac<0.3&&Math.random()<0.6)G.parts.push({x:t.x,y:t.y+2,z:t.z,
-     vx:(Math.random()-0.5)*4,vy:3,vz:(Math.random()-0.5)*4,life:0.4,max:0.4,size:5,
+   if(t.smokeCd<=0){t.smokeCd=hpFrac<0.32?0.16:0.28;
+    spawnSmoke(t.x-Math.sin(t.heading||0)*14,t.y+3,t.z-Math.cos(t.heading||0)*14,
+     1,hpFrac<0.32?0.8:0.55,3,1.5,hpFrac<0.32?4.5:3.5);
+    if(hpFrac<0.3&&Math.random()<0.3)G.parts.push({x:t.x,y:t.y+2,z:t.z,
+     vx:(Math.random()-0.5)*4,vy:3,vz:(Math.random()-0.5)*4,life:0.35,max:0.35,size:3.5,
      color:"rgba(255,120,35,0.85)"});}}
   if(t.kind==="balloon"){t.y+=Math.sin(t.weave)*dt*2.2;return}
   if(t.kind==="train"){t.x+=t.speed*dt;if(t.x>1500)t.x=-1500;return}
@@ -1057,24 +1057,24 @@ function update(dt){
  if(aaAlive&&nearAA&&!G.onGround&&G.y<430&&G.flakTimer<=0){
   G.flakTimer=1.15/(diff.acc*G.weather.acc);
   var px=G.x+(Math.random()-0.5)*130,py=G.y+(Math.random()-0.5)*70,pz=G.z+(Math.random()-0.5)*130;
-  G.puffs.push({x:px,y:Math.max(py,25),z:pz,life:1.5,size:8});
+  G.puffs.push({x:px,y:Math.max(py,25),z:pz,life:1.2,size:5.5});
   noiseBurst(0.25,300,0.14,"lowpass");
   var pd=Math.sqrt(Math.pow(px-G.x,2)+Math.pow(py-G.y,2)+Math.pow(pz-G.z,2));
   if(pd<38)hurtPlayer(7*diff.dmg);
  }
- for(var pi=G.puffs.length-1;pi>=0;pi--){var pf=G.puffs[pi];pf.life-=dt;pf.size+=dt*16;
+ for(var pi=G.puffs.length-1;pi>=0;pi--){var pf=G.puffs[pi];pf.life-=dt;pf.size+=dt*8;
   if(pf.life<=0)G.puffs.splice(pi,1);}
  /* Rauch bei Schaden: wolkige Fahne hinter dem Flugzeug */
  if(!G.onGround&&G.hp<G.maxhp*0.6){G.smokeCd=(G.smokeCd||0)-dt;
-  if(G.smokeCd<=0){var pf2=G.hp/G.maxhp;G.smokeCd=pf2<0.3?0.05:0.11;
-   spawnSmoke(G.x-Math.sin(G.heading)*10,G.y+2,G.z-Math.cos(G.heading)*10,
-    pf2<0.3?3:2,pf2<0.3?0.95:0.7,4,2.4,pf2<0.3?8:6);
-   if(pf2<0.3&&Math.random()<0.6)G.parts.push({x:G.x,y:G.y+1,z:G.z,
-    vx:(Math.random()-0.5)*4,vy:3,vz:(Math.random()-0.5)*4,life:0.4,max:0.4,size:5,
+  if(G.smokeCd<=0){var pf2=G.hp/G.maxhp;G.smokeCd=pf2<0.3?0.16:0.28;
+   spawnSmoke(G.x-Math.sin(G.heading)*15,G.y+2,G.z-Math.cos(G.heading)*15,
+    1,pf2<0.3?0.8:0.55,3,1.4,pf2<0.3?4.5:3.5);
+   if(pf2<0.3&&Math.random()<0.3)G.parts.push({x:G.x,y:G.y+1,z:G.z,
+    vx:(Math.random()-0.5)*4,vy:3,vz:(Math.random()-0.5)*4,life:0.35,max:0.35,size:3.5,
     color:"rgba(255,120,35,0.85)"});}}
  /* leichte Auspuff-Woelkchen bei viel Gas */
- if(!G.onGround&&G.throttle>0.75&&Math.random()<0.22)
-  spawnSmoke(G.x-Math.sin(G.heading)*12,G.y,G.z-Math.cos(G.heading)*12,1,0.22,2,1.1,3.5);
+ if(!G.onGround&&G.throttle>0.75&&Math.random()<0.07)
+  spawnSmoke(G.x-Math.sin(G.heading)*14,G.y,G.z-Math.cos(G.heading)*14,1,0.15,2,0.8,2.5);
  for(var qi=G.parts.length-1;qi>=0;qi--){var p=G.parts[qi];
   if(p.kind==="smoke"){p.size+=p.grow*dt;
    p.vx+=(G.windX*0.5-p.vx)*dt*0.5;p.vz+=(G.windZ*0.5-p.vz)*dt*0.5;
@@ -1817,7 +1817,7 @@ function draw(){
    ctx.fillStyle="#c8f0c0";ctx.fillText(wl,wp.x,wp.y+46);}}
  /* Flak-Wolken */
  G.puffs.forEach(function(pf){var p=project(pf.x,pf.y,pf.z);if(!p)return;
-  var r=clamp(pf.size*p.s,3,110),fa=clamp(pf.life*0.5,0,0.75);
+  var r=clamp(pf.size*p.s,3,70),fa=clamp(pf.life*0.3,0,0.4);
   [[0,0.14,0.66],[-0.45,0.22,0.46],[0.45,0.2,0.5],[0.05,-0.24,0.54]].forEach(function(o){
    ctx.beginPath();ctx.ellipse(p.x+o[0]*r,p.y+o[1]*r,r*o[2],r*0.55*o[2],0,0,Math.PI*2);
    ctx.fillStyle="rgba(35,33,30,"+fa+")";ctx.fill();});
@@ -1836,10 +1836,10 @@ function draw(){
  /* Partikel + wolkiger Rauch */
  G.parts.forEach(function(pt){var p=project(pt.x,pt.y,pt.z);if(!p)return;
   if(pt.kind==="smoke"){
-   var sr=clamp(pt.size*p.s,2,120);
+   var sr=clamp(pt.size*p.s,2,64);
    var fade=Math.sin(clamp(1-pt.life/pt.max,0,1)*Math.PI); /* sanft ein-/ausblenden */
-   var a=fade*(0.16+0.4*(pt.dark||0.6));
-   var lobes=[[0,0.12,0.62],[-0.42,0.2,0.44],[0.42,0.18,0.47],[0.05,-0.22,0.5],[-0.2,-0.08,0.4]];
+   var a=fade*(0.05+0.16*(pt.dark||0.6));
+   var lobes=[[0,0.1,0.55],[-0.38,0.18,0.4],[0.38,0.16,0.42]];
    ctx.fillStyle="rgba(38,36,34,"+a+")"; /* dunkle Unterseite */
    lobes.forEach(function(o){ctx.beginPath();
     ctx.ellipse(p.x+o[0]*sr,p.y+o[1]*sr+sr*0.14,sr*o[2],sr*0.52*o[2],0,0,Math.PI*2);ctx.fill();});
