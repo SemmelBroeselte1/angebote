@@ -160,7 +160,7 @@
     <div id="clock">⏱ 0:00</div>
     <button class="hudBtn" id="pauseBtn" aria-label="Pause">⏸</button>
     <button class="hudBtn" id="soundBtn" aria-label="Ton an oder aus">🔊</button>
-    <button class="hudBtn" id="reloadBtn" aria-label="Neu laden">v4 🔄</button>
+    <button class="hudBtn" id="reloadBtn" aria-label="Neu laden">v5 🔄</button>
   </div>
 
   <div id="peopleInfo" role="status">🟢 Deine Leute: 0</div>
@@ -187,7 +187,8 @@
         Hütte → Haus → Großes Haus → Herrenhaus → 🏰 <b>Burg</b> (Platz für 24). Jede Stufe ist <b>sichtbar größer und braucht mehr Grundfläche</b> (farbige Fläche am Boden) –
         kleinere Häuser, die im Weg stehen, werden <b>verdrängt</b>: Ihre Bewohner kommen heraus und müssen anderswo neu bauen.
         Über jedem Haus steht <b>Bewohner/Platz</b> – ist es voll, zieht bald einer aus und gründet ein neues Haus.
-        Mit 🚪 <b>Rausrufen</b> holst du die Bewohner aus einem deiner Häuser (aufs Haus tippen), mit 🚩 <b>Magnet</b> rufst du sie an einen Ort.
+        Über jedem Haus siehst du <b>Symbol + Bewohner/Platz + Sterne</b> für die Größe und einen Balken, wie viel flache Fläche noch zur nächsten Stufe fehlt.
+        Mit ✋ <b>Bewegen</b> ein Haus antippen zeigt Größe, Fläche und Bewohner. Mit 🚪 <b>Rausrufen</b> holst du die Bewohner aus einem deiner Häuser, mit 🚩 <b>Magnet</b> rufst du sie an einen Ort.
         🛡️ <b>Ritter:</b> Knopf wählen (60 🔮) und auf die Welt tippen – ein eigener Wurm wird Ritter.
         Normale Würmer kämpfen nur, wenn sie einem Roten begegnen; <b>nur der Ritter zieht gezielt los und greift rote Häuser an</b>.
         Mit Wundern wie ⚡ Blitz, 🌋 Vulkan oder 🌊 Flut triffst du die Roten.
@@ -219,7 +220,7 @@
 
       <div class="row" style="margin-top:14px">
         <button class="secBtn" id="menuSoundBtn">🔊 Ton: an</button>
-        <button class="secBtn" id="menuReloadBtn">v4 🔄 Neu laden</button>
+        <button class="secBtn" id="menuReloadBtn">v5 🔄 Neu laden</button>
       </div>
       <p class="foot">Steuerung: 1 Finger = Werkzeug · ✋ = Karte schieben · 2 Finger = schieben &amp; zoomen · Minimap antippen = dorthin springen</p>
     </div>
@@ -447,9 +448,28 @@ var WG = (function () {
     }
     return c;
   }
+  var HOUSE_FLAT = [0,0,18,28,38,46]; /* flache Felder für Stufe 1..5 */
   function houseSizeFor(w,x,y){
     var c = flatCount(w,x,y);
-    return c>=46?5 : c>=38?4 : c>=28?3 : c>=18?2 : 1;
+    return c>=HOUSE_FLAT[5]?5 : c>=HOUSE_FLAT[4]?4 : c>=HOUSE_FLAT[3]?3 : c>=HOUSE_FLAT[2]?2 : 1;
+  }
+  var HOUSE_ICON = ["","🛖","🏠","🏡","🏛️","🏰"];
+  function houseInfo(w,house){
+    var flat=flatCount(w,house.x,house.y);
+    var next=house.size<5?house.size+1:null;
+    var blockedBy=null;
+    if (next){
+      for (var i=0;i<w.houses.length;i++){
+        var o=w.houses[i];
+        if (o===house||o.dead) continue;
+        if (Math.hypot(o.x-house.x,o.y-house.y) < houseRadius(next)+houseRadius(o.size)*0.65 && o.size>=next)
+          blockedBy=o;
+      }
+    }
+    return { name:HOUSE_NAME[house.size], icon:HOUSE_ICON[house.size], size:house.size,
+      occ:Math.floor(house.pop), cap:house.cap, flat:flat,
+      nextFlat:next?HOUSE_FLAT[next]:null, nextName:next?HOUSE_NAME[next]:null,
+      radius:houseRadius(house.size), blockedBy:blockedBy };
   }
   var HOUSE_CAP = [0,3,6,10,16,24];
   var HOUSE_NAME = ["","Hütte","Haus","Großes Haus","Herrenhaus","🏰 Burg"];
@@ -1166,7 +1186,7 @@ var WG = (function () {
     hAt:hAt, isLand:isLand, isSwamp:isSwamp, rockAt:rockAt, isLava:isLava, isBlocked:isBlocked, flatCount:flatCount,
     houseSizeFor:houseSizeFor, canFound:canFound, toolCost:toolCost, clamp:clamp,
     peopleInfo:peopleInfo, HOUSE_NAME:HOUSE_NAME, HOUSE_RADIUS:HOUSE_RADIUS,
-    houseRadius:houseRadius, growHouse:growHouse
+    houseRadius:houseRadius, growHouse:growHouse, HOUSE_FLAT:HOUSE_FLAT, HOUSE_ICON:HOUSE_ICON, houseInfo:houseInfo
   };
 })();
 if (typeof module!=="undefined" && module.exports) module.exports=WG;
@@ -1411,11 +1431,18 @@ if (typeof document!=="undefined") (function(){
     var r=WG.houseRadius(size);
     var c1=iso(house.x-r,house.y-r,house.h), c2=iso(house.x+r,house.y-r,house.h),
         c3=iso(house.x+r,house.y+r,house.h), c4=iso(house.x-r,house.y+r,house.h);
-    ctx.fillStyle=house.team===0?"rgba(87,217,94,.20)":"rgba(255,81,72,.20)";
+    ctx.fillStyle=house.team===0?"rgba(87,217,94,.26)":"rgba(255,81,72,.26)";
     ctx.strokeStyle=house.team===0?"rgba(46,158,79,.75)":"rgba(201,58,50,.75)";
     ctx.lineWidth=Math.max(1,1.6*u);
     ctx.beginPath(); ctx.moveTo(c1.x,c1.y); ctx.lineTo(c2.x,c2.y); ctx.lineTo(c3.x,c3.y); ctx.lineTo(c4.x,c4.y); ctx.closePath();
     ctx.fill(); ctx.stroke();
+    /* Eckpfosten der Grundfläche */
+    ctx.fillStyle=house.team===0?"#2e9e4f":"#c93a32";
+    [c1,c2,c3,c4].forEach(function(corner){
+      ctx.beginPath(); ctx.arc(corner.x,corner.y,3.2*u,0,7); ctx.fill();
+      ctx.fillStyle="#fff"; ctx.beginPath(); ctx.arc(corner.x,corner.y,1.3*u,0,7); ctx.fill();
+      ctx.fillStyle=house.team===0?"#2e9e4f":"#c93a32";
+    });
     ctx.fillStyle="rgba(0,0,0,.22)";
     ctx.beginPath(); ctx.ellipse(p.x,p.y+4*u,(16+size*7)*u,(8+size*3.4)*u,0,0,7); ctx.fill();
 
@@ -1561,18 +1588,45 @@ if (typeof document!=="undefined") (function(){
     }
     var flagTop=banner(p.x,apexY,12*u);
 
-    /* Bewohner/Platz über dem Haus */
+    /* Größe + Bewohner/Platz über dem Haus: Symbol, Sterne, Bewohner */
     var occ=Math.floor(house.pop);
-    var label=occ+"/"+house.cap+(house.pop>=house.cap?" 🚶"+Math.max(0,Math.ceil(house.spawnT))+"s":"");
+    var stars="★★★★★".slice(0,size)+"☆☆☆☆☆".slice(0,5-size);
+    var label=WG.HOUSE_ICON[size]+" "+occ+"/"+house.cap+" "+stars+
+      (house.pop>=house.cap?" 🚶"+Math.max(0,Math.ceil(house.spawnT))+"s":"");
     ctx.font="800 "+Math.max(10,12.5*u)+"px system-ui,sans-serif";
     ctx.textAlign="center";
-    var lw=ctx.measureText(label).width+10*u;
+    var lw=ctx.measureText(label).width+12*u;
     var ly=flagTop-19*u;
-    ctx.fillStyle=house.pop>=house.cap?"rgba(120,72,0,.82)":"rgba(4,32,38,.72)";
+    ctx.fillStyle=house.pop>=house.cap?"rgba(120,72,0,.88)":"rgba(4,32,38,.78)";
     ctx.beginPath();
     if (ctx.roundRect) ctx.roundRect(p.x-lw/2,ly,lw,17*u,8*u); else ctx.rect(p.x-lw/2,ly,lw,17*u);
     ctx.fill();
     ctx.fillStyle="#fff"; ctx.fillText(label,p.x,ly+12.5*u);
+    /* Wachstums-Balken: flache Fläche bis zur nächsten Stufe */
+    if (size<5){
+      var info=WG.houseInfo(world,house);
+      var prog=clamp(info.flat/info.nextFlat,0,1);
+      var bw=Math.max(44*u,lw*0.8);
+      ctx.fillStyle="rgba(0,0,0,.55)";
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(p.x-bw/2,ly+18.5*u,bw,6*u,3*u); else ctx.rect(p.x-bw/2,ly+18.5*u,bw,6*u);
+      ctx.fill();
+      ctx.fillStyle=info.blockedBy?"#ff8a80":"#ffd34d";
+      if (prog>0){ ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(p.x-bw/2,ly+18.5*u,bw*prog,6*u,3*u); else ctx.rect(p.x-bw/2,ly+18.5*u,bw*prog,6*u);
+        ctx.fill(); }
+      ctx.font="700 "+Math.max(8,9.5*u)+"px system-ui,sans-serif";
+      ctx.fillStyle="rgba(255,255,255,.92)";
+      ctx.fillText(info.blockedBy?"⛔ "+info.flat+"/"+info.nextFlat+" Fläche":info.flat+"/"+info.nextFlat+" Fläche",
+                   p.x,ly+34*u);
+    }
+    /* Bewohner-Punkte an der Vorderkante der Grundfläche */
+    var dots=Math.min(occ,12);
+    for (var di=0;di<dots;di++){
+      var dx2=p.x+(di-(dots-1)/2)*7*u, dy2=c3.y-2*u+Math.abs(di-(dots-1)/2)*1.1*u;
+      ctx.fillStyle="#fff"; ctx.beginPath(); ctx.arc(dx2,dy2,3.1*u,0,7); ctx.fill();
+      ctx.fillStyle=flag; ctx.beginPath(); ctx.arc(dx2,dy2,2.3*u,0,7); ctx.fill();
+    }
     if (house.hp<house.maxHp){
       ctx.fillStyle="rgba(0,0,0,.5)"; ctx.fillRect(p.x-14*u,ly-7*u,28*u,4.5*u);
       ctx.fillStyle="#ffd34d"; ctx.fillRect(p.x-14*u,ly-7*u,28*u*clamp(house.hp/house.maxHp,0,1),4.5*u);
@@ -1943,7 +1997,7 @@ if (typeof document!=="undefined") (function(){
   }
 
   /* ---------- Touch / Maus ---------- */
-  var pointers=new Map(), pinchPrev=null, panning=null;
+  var pointers=new Map(), pinchPrev=null, panning=null, downAt=null;
   canvas.addEventListener("pointerdown",function(ev){
     ev.preventDefault();
     canvas.setPointerCapture(ev.pointerId);
@@ -1957,6 +2011,7 @@ if (typeof document!=="undefined") (function(){
     }
     if (selectedTool==="move" || !playing || menuOpen){
       panning={x:ev.clientX,y:ev.clientY};
+      downAt={x:ev.clientX,y:ev.clientY,t:Date.now()};
     } else {
       useToolAt(ev.clientX,ev.clientY,false);
     }
@@ -1990,6 +2045,26 @@ if (typeof document!=="undefined") (function(){
     }
   });
   function endPointer(ev){
+    /* Kurzes Antippen mit ✋ auf ein Haus: Größe/Fläche/Bewohner zeigen */
+    if (downAt && selectedTool==="move" && playing && !menuOpen && pointers.size===1 &&
+        Math.hypot(ev.clientX-downAt.x,ev.clientY-downAt.y)<9 && Date.now()-downAt.t<450){
+      var cell=pickCell(ev.clientX,ev.clientY);
+      if (cell){
+        var best=null,bd=1e9;
+        world.houses.forEach(function(h){
+          var d=Math.hypot(h.x-cell.x,h.y-cell.y);
+          if (d<bd){ bd=d; best=h; }
+        });
+        if (best && bd<WG.houseRadius(best.size)+0.9){
+          var inf=WG.houseInfo(world,best);
+          toast(inf.icon+" "+inf.name+" ("+(best.team===0?"deins":"rot")+") · 👥 "+inf.occ+"/"+inf.cap+
+            " Bewohner · Fläche "+inf.flat+(inf.nextFlat?"/"+inf.nextFlat+" für "+inf.nextName:" (max.)")+
+            (inf.blockedBy?" · ⛔ gleich großes Haus im Weg":""),true);
+          sfx("select");
+        }
+      }
+    }
+    downAt=null;
     pointers.delete(ev.pointerId);
     if (pointers.size<2) pinchPrev=null;
     if (pointers.size===0){ panning=null; }
