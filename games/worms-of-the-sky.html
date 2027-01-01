@@ -138,7 +138,7 @@ details ul{margin:4px 0 8px;padding-left:20px}
     <button class="hbtn" id="camBtn" title="Ansicht wechseln (C): Verfolger / Cockpit, Bomben-View abbrechen">👁 Verfolger</button>
     <button class="hbtn" id="muteBtn" title="Ton an/aus">🔊</button>
     <button class="hbtn" id="pauseBtn" title="Pause">⏸</button>
-    <button class="hbtn" id="reloadBtn" title="Neu laden">v5 🔄</button>
+    <button class="hbtn" id="reloadBtn" title="Neu laden">v6 🔄</button>
   </div>
   <div id="objective" class="pill"></div>
   <button id="finishBtn">🏁 Mission abschließen</button>
@@ -197,7 +197,7 @@ details ul{margin:4px 0 8px;padding-left:20px}
         <li><b>FEUER</b> gedrückt halten = Maschinengewehr (Leuchtspur). Achtung: Überhitzung und Munition!</li>
         <li><b>BOMBE</b> wirft eine Bombe – gut zielen, sie fällt nach vorn weiter.</li>
         <li><b>Strömungsabriss:</b> Unter ca. 70 km/h sackt die Nase ab – Nase runter, Gas geben!</li>
-        <li><b>Landen:</b> Die Anflug-Hilfe oben zeigt Heimat-Entfernung, Tempo (Zielwert je Flugzeug), Höhe und Sinkrate. Sanft und flach auf der markierten Landebahn aufsetzen (Windsack zeigt den Wind – gegen den Wind landen hilft!), ausrollen und stoppen. Zu schnell, zu steil oder quer zur Bahn = Bruchlandung. Notlandung auf der Wiese geht langsamer und flach. Heimatlandung nach erfüllter Mission = Extra-Stern ⭐, danach kannst du wieder starten oder abschließen.</li>
+        <li><b>Landen:</b> Die Anflug-Hilfe oben zeigt Heimat-Entfernung, Tempo (Zielwert je Flugzeug), Höhe und Sinkrate. <b>Schatten zum Landen:</b> Deine Flugzeug-Silhouette als Schatten auf dem Boden zeigt, wo du wirklich bist – je größer und dunkler, desto tiefer bist du. Der Ring genau unter dir wird <b>grün</b>, wenn Tempo, Sinken und Kurs zur Bahn passen, und zeigt deine Höhe in Metern. Sanft und flach auf der markierten Landebahn aufsetzen (Windsack zeigt den Wind – gegen den Wind landen hilft!), ausrollen und stoppen. Zu schnell, zu steil oder quer zur Bahn = Bruchlandung. Notlandung auf der Wiese geht langsamer und flach. Heimatlandung nach erfüllter Mission = Extra-Stern ⭐, danach kannst du wieder starten oder abschließen.</li>
         <li>🔴 Roter Pfeil am Bildrand zeigt zum nächsten Ziel, 🟢 grüner Pfeil nach Hause. Nach erfüllter Mission zu Hause landen = Extra-Stern ⭐.</li>
         <li><b>Flugzeuge:</b> 🔴 Roter Dreidecker (3 Flügel, sehr wendig), 🟢 Eindecker (1 Flügel, am schnellsten, empfindlicher), 🔵 Doppeldecker (2 Flügel, ausgewogen &amp; robust). Hangar-Verbesserungen wirken bei allen. Alle Grafiken sind eigene Zeichnungen im Wurm-Stil (eigenes Wurm-Emblem, keine Original-Bilder oder -Zeichen).</li>
         <li><b>Ansicht:</b> 👁-Knopf oben oder Taste <b>C</b> wechselt zwischen Verfolger- und Cockpit-Ansicht (mit Instrumenten, MG-Läufen und Windschutzscheibe).</li>
@@ -236,7 +236,7 @@ details ul{margin:4px 0 8px;padding-left:20px}
     <h2>🏆 Erfolge</h2>
     <div id="achs"></div>
   </div>
-  <p style="text-align:center;color:#2c3622;font-weight:bold">Worms of the Sky · v5 · <span id="standTxt"></span> · <button class="hbtn" id="reloadBtn2">🔄 Neu laden</button></p>
+  <p style="text-align:center;color:#2c3622;font-weight:bold">Worms of the Sky · v6 · <span id="standTxt"></span> · <button class="hbtn" id="reloadBtn2">🔄 Neu laden</button></p>
 </div></div>
 
 <div class="overlay" id="pauseOv"><div class="card">
@@ -1494,13 +1494,66 @@ function drawBalloon(p,t){
   ctx.moveTo(-bw/2+bw*0.1*wy,by+bh*wy);ctx.lineTo(bw/2-bw*0.1*wy,by+bh*wy);ctx.stroke();}
  ctx.restore();
 }
+function drawPlaneShadow(x,y,z,heading,span){
+ /* v6: Flugzeug-Silhouette als Bodenschatten - Groesse/Schaerfe = Hoehe ablesen.
+    Schatten faellt leicht versetzt (Sonne), wird tief unten gross und dunkel. */
+ if(y<3)return;
+ var off=clamp(y*0.2,0,55);
+ var cx=x-Math.sin(0.8)*off,cz=z-Math.cos(0.8)*off;
+ var fx=Math.sin(heading),fz=Math.cos(heading);
+ var rx=Math.cos(heading),rz=-Math.sin(heading);
+ var L=span*0.78;
+ var pts=[[0,L*0.55],[span*0.5,L*0.12],[span*0.5,-L*0.08],[span*0.13,-L*0.34],
+  [span*0.22,-L*0.5],[0,-L*0.42],[-span*0.22,-L*0.5],[-span*0.13,-L*0.34],
+  [-span*0.5,-L*0.08],[-span*0.5,L*0.12]];
+ var alpha=clamp(0.44-y/1300,0.07,0.42);
+ var blur=1+clamp(y/260,0,0.4); /* hoch = weicher/groesser, tief = scharf */
+ for(var pass=0;pass<2;pass++){
+  var sc=pass===0?blur:1,proj=[],ok=true;
+  for(var i=0;i<pts.length;i++){
+   var wx=cx+(rx*pts[i][0]+fx*pts[i][1])*sc;
+   var wz=cz+(rz*pts[i][0]+fz*pts[i][1])*sc;
+   var p=project(wx,0,wz);if(!p){ok=false;break}proj.push(p);}
+  if(!ok)return;
+  ctx.save();ctx.globalAlpha=pass===0?alpha*0.45:alpha;
+  poly(proj,"#101f0a");ctx.restore();}
+}
+function drawLandingShadow(){
+ /* Ring genau unter dem Flugzeug + Hoehenangabe + Farbe = Landung ok? */
+ if(G.onGround||G.over||G.y>240)return;
+ var sink=-Math.sin(G.pitch)*G.speed/3.6;
+ var gSpeed=G.speed+(G.windX*Math.sin(G.heading)+G.windZ*Math.cos(G.heading))*3.6;
+ var target=G.plane.takeoff+35-(G.weather.wet?13:0);
+ var aligned=Math.abs(angDiff(G.heading,0))<0.7||Math.abs(angDiff(G.heading,Math.PI))<0.7;
+ var good=gSpeed<=target+18&&sink<=8&&aligned&&Math.abs(G.roll)<0.6;
+ var bad=gSpeed>target+45||sink>12;
+ var col=good?"#37e05a":(bad?"#ff5347":"#e8b64c");
+ /* gestrichelter Ring am Boden */
+ var R=17,prev=null;
+ ctx.save();ctx.strokeStyle=col;ctx.lineWidth=2.6;ctx.globalAlpha=0.9;
+ for(var i=0;i<=28;i++){
+  var a=i/28*Math.PI*2;
+  var p=project(G.x+Math.sin(a)*R,0,G.z+Math.cos(a)*R);
+  if(p&&prev&&i%2===0){ctx.beginPath();ctx.moveTo(prev.x,prev.y);ctx.lineTo(p.x,p.y);ctx.stroke();}
+  prev=p;}
+ /* Verbindungslinie Flugzeug -> Ring */
+ var pc=project(G.x,G.y,G.z),pg=project(G.x,0,G.z);
+ if(pc&&pg){ctx.globalAlpha=0.35;ctx.lineWidth=1.8;ctx.setLineDash([5,6]);
+  ctx.beginPath();ctx.moveTo(pc.x,pc.y+26);ctx.lineTo(pg.x,pg.y);ctx.stroke();ctx.setLineDash([]);}
+ /* Hoehen-Pille am Ring */
+ if(pg&&G.y<190){
+  var txt=(good?"🟢 ":"⬇ ")+Math.max(0,Math.round(G.y))+" m"+(good?" – Landung ok":"");
+  ctx.font="bold 13px Georgia";ctx.textAlign="center";
+  var tw=ctx.measureText(txt).width;
+  ctx.globalAlpha=0.88;ctx.fillStyle="rgba(16,24,12,.78)";
+  roundRect(pg.x-tw/2-8,pg.y+8,tw+16,21,10);ctx.fill();
+  ctx.globalAlpha=1;ctx.fillStyle=col;ctx.fillText(txt,pg.x,pg.y+23);}
+ ctx.restore();
+}
 function drawTarget(t){
  var p=project(t.x,t.y,t.z);if(!p)return;
- if(t.y>20){var sp=project(t.x,0,t.z);
-  if(sp){var sr=clamp((t.kind==="bomber"?17:11)*sp.s,2,90);
-   ctx.save();ctx.globalAlpha=clamp(0.34-t.y/2200,0.08,0.3);
-   ctx.beginPath();ctx.ellipse(sp.x+sr*0.5,sp.y,sr,sr*0.32,0,0,Math.PI*2);
-   ctx.fillStyle="#16240f";ctx.fill();ctx.restore();}}
+ if(t.y>20&&(t.kind==="fighter"||t.kind==="ace"||t.kind==="bomber"||t.kind==="balloon"))
+  drawPlaneShadow(t.x,t.y,t.z,t.heading||0,t.kind==="bomber"?20:(t.kind==="balloon"?13:11.5));
  if(t.kind==="fighter"||t.kind==="ace"||t.kind==="bomber")drawEnemyPlane(p,t);
  else if(t.kind==="balloon")drawBalloon(p,t);
  else if(t.kind==="depot")drawBox(t.x,t.z,44,30,15,"#7a5c3e","#5a4030");
@@ -1806,11 +1859,9 @@ function draw(){
   ctx.stroke();}
  /* Eigenes Flugzeug / Cockpit (nicht in Bomben-View) */
  if(!G.bombView&&!G.bombImpact){
-  if(!G.onGround&&G.y>6){var psp=project(G.x,0,G.z);
-   if(psp){var psr=clamp(13*psp.s,3,110);
-    ctx.save();ctx.globalAlpha=clamp(0.36-G.y/1800,0.07,0.32);
-    ctx.beginPath();ctx.ellipse(psp.x+psr*0.55,psp.y,psr,psr*0.3,0,0,Math.PI*2);
-    ctx.fillStyle="#16240f";ctx.fill();ctx.restore();}}
+  if(!G.onGround&&G.y>4){
+   drawPlaneShadow(G.x,G.y,G.z,G.heading,G.plane.wings===3?11.5:(G.plane.wings===1?14:13));
+   drawLandingShadow();}
   if(G.camCockpit)drawCockpit();else if(!G.over||G.hp>0)drawPlayerPlane();}
  /* Niederschlag vor der Kamera, begrenzte Partikelzahl */
  if(wth.precip){
