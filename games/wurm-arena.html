@@ -40,6 +40,7 @@ button{font:inherit;cursor:pointer;border:none;min-height:44px}
 #cross:before,#cross:after{content:"";position:absolute;background:#fff;box-shadow:0 0 3px rgba(0,0,0,.8);border-radius:2px}
 #cross:before{left:50%;top:3px;width:2.5px;height:calc(100% - 6px);transform:translateX(-50%)}
 #cross:after{top:50%;left:3px;height:2.5px;width:calc(100% - 6px);transform:translateY(-50%)}
+.eArrow{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;color:#ff3b30;font-size:24px;font-weight:900;text-align:center;line-height:30px;text-shadow:0 0 4px #fff,0 2px 4px rgba(0,0,0,.7);pointer-events:none;z-index:5}
 #crossDot{position:absolute;left:50%;top:50%;width:5px;height:5px;background:#37c8ff;border:1.5px solid #fff;border-radius:50%;transform:translate(-50%,-50%)}
 #banner{position:absolute;left:50%;top:30%;transform:translate(-50%,-50%) scale(1);text-align:center;color:#fff;font-weight:900;font-size:clamp(26px,6vw,46px);text-shadow:0 3px 0 rgba(0,90,130,.85),0 6px 18px rgba(0,0,0,.45);opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap}
 #banner small{display:block;font-size:clamp(14px,3vw,20px);font-weight:800}
@@ -166,6 +167,7 @@ button{font:inherit;cursor:pointer;border:none;min-height:44px}
       <div id="bossWrap"><div id="bossFill"></div></div>
     </div>
     <div id="cross"><div id="crossDot"></div></div>
+    <div id="enemyArrows"></div>
     <div id="banner"></div>
     <div id="joyBase"><div id="joyKnob">🐛</div></div>
     <div class="ctlRight">
@@ -196,7 +198,7 @@ button{font:inherit;cursor:pointer;border:none;min-height:44px}
       <div class="sub" id="rotateHint">📱 Querformat empfohlen – Hochformat geht auch!</div>
       <div class="footRow">
         <button id="menuSoundBtn">🔊 Ton</button>
-        <span style="font-weight:800;color:#8a6420">v2</span>
+        <span style="font-weight:800;color:#8a6420">v3</span>
         <button id="reloadBtn">🔄 Neu laden</button>
       </div>
     </div>
@@ -231,7 +233,8 @@ button{font:inherit;cursor:pointer;border:none;min-height:44px}
       <h1 style="font-size:30px">❓ So geht's</h1>
       <div class="helpTxt">
         <p>🐛 Du bist der Wurm unten im Bild. Das <b>Fadenkreuz in der Mitte</b> zeigt, wohin der Wasserstrahl geht. Die Kamera ist hinter dir. <b>Wasch alle Sandfiguren weg</b> – sie schrumpfen und zerfallen zu Sandhaufen!</p>
-        <p>🕹️ <b>Links:</b> Joystick = laufen<br>
+        <p>🕹️ <b>Links:</b> Joystick = laufen (seitlich/rückwärts geht auch, der Wurm schaut immer zum Fadenkreuz)<br>
+        🔻 <b>Rote Pfeile am Rand</b> zeigen Sandfiguren, die du gerade nicht siehst<br>
         👉 <b>Rechts wischen:</b> Kamera drehen &amp; zielen<br>
         💦 <b>Großer Knopf:</b> Wasser spritzen (gedrückt halten)<br>
         ⬆️ <b>Springen</b> – hilft gegen Sandbälle und Boss-Schockwellen<br>
@@ -426,12 +429,23 @@ function buildArena(themeIdx,seed){
   for(var i=0;i<70;i++){var a=rng()*Math.PI*2,r=Math.sqrt(rng())*(ARENA_R-1);
     var s=sph(.12+rng()*.22,themeIdx===3?0xb08d55:0xe3b96e,Math.cos(a)*r,.03,Math.sin(a)*r,.35);
     s.castShadow=false;arenaGroup.add(s);}
+  // ground rings: fixed depth reference, arena must not feel glued to camera
+  [8,16].forEach(function(rr){
+    var gr=new THREE.Mesh(new THREE.RingGeometry(rr-.16,rr+.16,48),
+      mat(themeIdx===3?0x8a6f45:0xd9a95c,.9));
+    gr.rotation.x=-Math.PI/2;gr.position.y=.025;gr.receiveShadow=true;arenaGroup.add(gr);});
   // wall segments
   for(var i=0;i<28;i++){var a=i/28*Math.PI*2;
     var w=box(5.4,1.7,1.1,th.wall,Math.cos(a)*(ARENA_R+1.6),.85,Math.sin(a)*(ARENA_R+1.6),-a+Math.PI/2);
     arenaGroup.add(w);
     var cap=sph(.55,th.wall,Math.cos(a)*(ARENA_R+1.6),1.85,Math.sin(a)*(ARENA_R+1.6),.7);
     arenaGroup.add(cap);}
+  // 4 coloured landmark flags on the wall (orientation while turning)
+  [0xff5d73,0x37c8ff,0x57c84e,0xb06fe8].forEach(function(col,i){
+    var a=i*Math.PI/2+.4,x=Math.cos(a)*(ARENA_R+.6),z=Math.sin(a)*(ARENA_R+.6);
+    arenaGroup.add(cyl(.09,.11,4.6,0x8a5a2b,x,2.3,z,7));
+    var fl=box(1.5,.85,.07,col,x-Math.cos(a)*.7,4.15,z-Math.sin(a)*.7,-a+Math.PI/2);
+    arenaGroup.add(fl);decorAnim.push({obj:fl,type:"flag",ph:i*1.3});});
   // obstacles (cover) – layout rotates with seed
   var layouts=[
     [[-8,-6,1.6],[8,-6,1.6],[-8,7,1.6],[8,7,1.6],[0,-13,1.4],[0,13,1.4]],
@@ -543,11 +557,11 @@ var GUN_COLORS=[0xff8a3d,0xff5d73,0x2fb7d8,0xb06fe8,0x2e7fe8];
 
 /* ================= Enemies ================= */
 var ENEMY_TYPES={
-  laeufer:{hp:32,spd:3.1,dmg:9,r:.62,scale:1,color:0xe6c07a,coins:4,name:"Läufer"},
-  werfer:{hp:28,spd:2.5,dmg:7,r:.6,scale:.96,color:0xdbb06a,coins:6,name:"Werfer"},
-  flitzer:{hp:20,spd:5.1,dmg:7,r:.48,scale:.72,color:0xf0d08e,coins:6,name:"Flitzer"},
-  grosser:{hp:120,spd:1.9,dmg:16,r:.95,scale:1.65,color:0xcfa55e,coins:14,name:"Großer"},
-  boss:{hp:520,spd:2.15,dmg:20,r:1.5,scale:2.7,color:0xe0b96e,coins:90,name:"Boss"}
+  laeufer:{hp:32,spd:3.1,dmg:9,r:.74,scale:1.28,color:0xc98a3d,coins:4,name:"Läufer"},
+  werfer:{hp:28,spd:2.5,dmg:7,r:.72,scale:1.22,color:0xb97a34,coins:6,name:"Werfer"},
+  flitzer:{hp:20,spd:5.1,dmg:7,r:.6,scale:.98,color:0xe0a83e,coins:6,name:"Flitzer"},
+  grosser:{hp:120,spd:1.9,dmg:16,r:1.1,scale:1.9,color:0xa9742f,coins:14,name:"Großer"},
+  boss:{hp:520,spd:2.15,dmg:20,r:1.65,scale:3,color:0xc98a3d,coins:90,name:"Boss"}
 };
 function buildSandFigure(type){
   var t=ENEMY_TYPES[type],g=new THREE.Group();
@@ -561,10 +575,14 @@ function buildSandFigure(type){
   [-1,1].forEach(function(side){
     var arm=new THREE.Mesh(new THREE.CylinderGeometry(.11,.14,.85,8),bodyMat);
     arm.position.set(side*.58,1.0,0);arm.rotation.z=side*.65;arm.castShadow=true;g.add(arm);
-    var eye=sph(.085,0x3a2a12,side*.16,1.72,.37);eye.castShadow=false;g.add(eye);
-    var brow=box(.2,.05,.05,0x8a6420,side*.16,1.88,.38);brow.rotation.z=-side*.5;g.add(brow);
+    var eye=sph(.115,0x2a1a08,side*.16,1.72,.37);eye.castShadow=false;g.add(eye);
+    var brow=box(.24,.07,.06,0x5c3d00,side*.16,1.9,.38);brow.rotation.z=-side*.5;g.add(brow);
   });
-  var mouth=box(.26,.06,.05,0x8a6420,0,1.45,.4);g.add(mouth);
+  var mouth=box(.3,.08,.06,0x5c3d00,0,1.45,.4);g.add(mouth);
+  var band=cyl(.5,.56,.24,type==="flitzer"?0xff5d73:0xd96a4e,0,.95,0,14);g.add(band);
+  var marker=new THREE.Mesh(new THREE.RingGeometry(.66,.86,24),
+    new THREE.MeshBasicMaterial({color:0xff3b30,transparent:true,opacity:.6,side:THREE.DoubleSide,depthWrite:false}));
+  marker.rotation.x=-Math.PI/2;marker.position.y=.05;g.add(marker);
   if(type==="werfer"){
     var hat=cyl(.3,.46,.22,0xd96a4e,0,2.02,0,12);g.add(hat);
     var ball=sph(.2,0xcfa55e,.78,1.28,.15);g.add(ball);
@@ -664,9 +682,20 @@ function banner(main,sub,ms){var b=$("banner");
 /* ================= Spawning ================= */
 function spawnEnemy(type,bossName){
   var t=ENEMY_TYPES[type],cfg=game.cfg;
-  var a=rand(0,Math.PI*2),r=ARENA_R-rand(2.5,5);
-  var x=clamp(Math.cos(a)*r,-ARENA_R+2,ARENA_R-2),z=clamp(Math.sin(a)*r,-ARENA_R+2,ARENA_R-2);
-  if(dist2(x,z,player.x,player.z)<64){x=-x;z=-z;}
+  // Spawn 13-17 units away, mostly in the view direction, so figures are
+  // seen coming instead of tiny at the far wall or unseen behind the worm.
+  var x=0,z=0,bestD=-1;
+  for(var si=0;si<28;si++){
+    var ang=(si<20)?camYaw+rand(-1.15,1.15):rand(0,Math.PI*2);
+    var sd=rand(13,17.5);
+    var cx=player.x+Math.sin(ang)*sd,cz=player.z+Math.cos(ang)*sd;
+    var cl=Math.sqrt(cx*cx+cz*cz);
+    if(cl>ARENA_R-2.5){cx*=(ARENA_R-2.5)/cl;cz*=(ARENA_R-2.5)/cl;}
+    var pd=Math.sqrt(dist2(cx,cz,player.x,player.z));
+    var blocked=obstacles.some(function(ob){return dist2(cx,cz,ob.x,ob.z)<(ob.r+1.2)*(ob.r+1.2);});
+    if(pd>=10.5&&!blocked){x=cx;z=cz;bestD=pd;break;}
+    if(pd>bestD&&!blocked){bestD=pd;x=cx;z=cz;}
+  }
   var built=buildSandFigure(type);
   built.group.position.set(x,0,z);built.group.scale.setScalar(.01);
   scene.add(built.group);
@@ -708,9 +737,9 @@ function rangeMul(){return 1+S.up.range*.12;}
    crosshair point, so stream, worm facing and crosshair agree. */
 function camFrame(){
   var a=camera.aspect;
-  if(a<0.75)return{dist:10,height:4.9,side:1.5,ahead:15};   // portrait phone
-  if(a<1.15)return{dist:9.2,height:4.5,side:1.4,ahead:14};  // tablet / square
-  return{dist:8.6,height:4.2,side:1.3,ahead:13};             // landscape
+  if(a<0.75)return{dist:7.6,height:3.7,side:1.25,ahead:10.5}; // portrait phone
+  if(a<1.15)return{dist:7.8,height:3.6,side:1.2,ahead:11};   // tablet / square
+  return{dist:7.8,height:3.6,side:1.25,ahead:11};              // landscape
 }
 function camPosLook(){
   var fr=camFrame();
@@ -722,14 +751,14 @@ function camPosLook(){
     player.z-fz*fr.dist+rz*fr.side);
   var look=new THREE.Vector3(
     player.x+fx*fr.ahead,
-    player.y+1.15+camPitch*8,
+    player.y+1.05+camPitch*8,
     player.z+fz*fr.ahead);
   return{pos:pos,look:look,fx:fx,fz:fz,rx:rx,rz:rz,fr:fr};
 }
 function gunPos(side){
   // nozzle of the water gun in world space (worm facing = camYaw when firing)
   var fx=Math.sin(player.face),fz=Math.cos(player.face);
-  var rx=-Math.cos(player.face),rz=Math.sin(player.face);
+  var rx=Math.cos(player.face),rz=-Math.sin(player.face); // local +x (gun side)
   var lat=.62+(side||0);
   return new THREE.Vector3(player.x+fx*1.05+rx*lat,player.y+.82,player.z+fz*1.05+rz*lat);
 }
@@ -1081,12 +1110,11 @@ function updatePlayer(dt){
     var wx=fx*(-mz)+rx*mx, wz=fz*(-mz)+rz*mx;
     var speed=7.2;
     player.x+=wx*speed*dt;player.z+=wz*speed*dt;
-    if(!firing){
-      var target=Math.atan2(wx,wz);
-      player.face=lerpAngle(player.face,target,dt*11);
-    }
   }
-  if(firing)player.face=camYaw;
+  // FPS-style: worm, gun and crosshair always face the same way.
+  // Joystick only strafes/backpedals, so the worm never walks toward the
+  // camera while the shot goes the other way.
+  player.face=camYaw;
   collideObstacles(player,.55);
   // jump / gravity
   if(player.y>0||player.vy>0){
@@ -1361,14 +1389,43 @@ function updateFx(dt){
   });
 }
 
+/* Red edge arrows for enemies outside the view (incl. behind). */
+var arrowPool=[];
+function updateEnemyArrows(){
+  var box=$("enemyArrows");if(!box)return;
+  var fx=Math.sin(camYaw),fz=Math.cos(camYaw);
+  var rx=-Math.cos(camYaw),rz=Math.sin(camYaw);
+  var W=$("app").clientWidth,H=$("app").clientHeight,idx=0;
+  enemies.forEach(function(e){
+    if(e.dead||idx>=10)return;
+    var dx=e.x-player.x,dz=e.z-player.z;
+    var fwd=dx*fx+dz*fz,right=dx*rx+dz*rz;
+    var v=new THREE.Vector3(e.x,e.t.scale*1.4,e.z).project(camera);
+    var onScreen=fwd>2&&v.x>-.92&&v.x<.92&&v.y>-.85&&v.y<.85;
+    if(onScreen)return;
+    var el=arrowPool[idx];
+    if(!el){el=document.createElement("div");el.className="eArrow";el.textContent="▲";
+      box.appendChild(el);arrowPool[idx]=el;}
+    var ang=Math.atan2(right,fwd); // 0 = ahead, clockwise on screen
+    var ex=W/2+Math.sin(ang)*W*.40,ey=H/2-Math.cos(ang)*H*.36;
+    ex=clamp(ex,26,W-26);ey=clamp(ey,86,H-150);
+    el.style.left=ex+"px";el.style.top=ey+"px";
+    el.style.transform="rotate("+(ang*180/Math.PI)+"deg)";
+    el.style.opacity=fwd<0?1:.85;
+    el.style.display="block";idx++;
+  });
+  for(var i=idx;i<arrowPool.length;i++)arrowPool[i].style.display="none";
+}
+
 /* ================= Camera & main loop ================= */
 var menuAngle=0,lastTs=0;
 function updateCamera(dt){
   if(game&&!$("hud").classList.contains("hidden")){
     var cl=camPosLook();
     cl.pos.y=Math.max(1.8,cl.pos.y);
-    camera.position.lerp(cl.pos,clamp(dt*10,0,1));
+    camera.position.copy(cl.pos); // rigid: no lag behind turning
     camera.lookAt(cl.look);
+    updateEnemyArrows();
   }else{
     menuAngle+=dt*.14;
     camera.position.set(Math.sin(menuAngle)*17,8.5,Math.cos(menuAngle)*17);
