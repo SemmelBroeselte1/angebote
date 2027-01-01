@@ -181,7 +181,7 @@
     <div id="clock">⏱ 0:00</div>
     <button class="hudBtn" id="pauseBtn" aria-label="Pause">⏸</button>
     <button class="hudBtn" id="soundBtn" aria-label="Ton an oder aus">🔊</button>
-    <button class="hudBtn" id="reloadBtn" aria-label="Neu laden">v16 🔄</button>
+    <button class="hudBtn" id="reloadBtn" aria-label="Neu laden">v17 🔄</button>
   </div>
 
   <div id="peopleInfo" role="status">🟢 Deine Leute: 0</div>
@@ -258,9 +258,9 @@
 
       <div class="row" style="margin-top:14px">
         <button class="secBtn" id="menuSoundBtn">🔊 Ton: an</button>
-        <button class="secBtn" id="menuReloadBtn">v16 🔄 Neu laden</button>
+        <button class="secBtn" id="menuReloadBtn">v17 🔄 Neu laden</button>
       </div>
-      <p class="foot">Steuerung: ✋ Ziehen verschiebt immer die Karte · Werkzeug unten wählen, dann Doppel-Tipp auf die Welt = Aktion ausführen (Finger drauf lassen + wischen formt weiter) · 1 Tipp allein macht nichts · 2 Finger = schieben &amp; zoomen · Minimap antippen = dorthin springen</p>
+      <p class="foot">Steuerung: ✋ Ziehen verschiebt immer die Karte · Werkzeug unten wählen, dann Doppel-Tipp auf die Welt = Aktion ausführen (Finger drauf lassen + wischen formt weiter) · 1 Tipp allein macht nichts · 2 Finger = schieben &amp; zoomen · auch gezoomt kannst du bis in jede Weltecke scrollen · Minimap antippen = dorthin springen</p>
     </div>
   </div>
 
@@ -1688,9 +1688,26 @@ if (typeof document!=="undefined") (function(){
     cam.y += VH*0.46 - p.y;
   }
   function clampCam(){
-    var m=260;
-    cam.x=clamp(cam.x, -N*tileW()*0.75-m, VW+m);
-    cam.y=clamp(cam.y, -N*tileH()*0.4-m, VH+m);
+    /* Grenzen aus der echten Ausdehnung der Iso-Raute: Jede Weltecke muss
+       auch stark gezoomt ins Bild scrollen können, ohne erst rauszuzoomen.
+       (Vorher feste Grenzen: linke/untere Ecke blieben bei Zoom unerreichbar.)
+       Kleine Ränder, damit Ecken nicht am Bildschirmrand kleben und oben
+       Platz für HUD, unten für die Werkzeugleiste bleibt. */
+    var halfW=(N-1)*tileW()/2+tileW()/2;        /* Raute: cam.x ± halfW */
+    var topExt=9*stepH()+tileH();               /* höchste Hügel über cam.y */
+    var botExt=(N-1)*tileH()+tileH()/2;         /* untere Ecke unter cam.y */
+    var loX=VW-70-halfW, hiX=70+halfW;
+    var loY=(VH-215)-botExt, hiY=Math.min(150+topExt, VH*0.55+2*stepH());
+    if (loX>hiX){ var mx=(loX+hiX)/2; loX=hiX=mx; }  /* Welt schmaler als Bildschirm: mittig halten */
+    if (loY>hiY){ var my=(loY+hiY)/2; loY=hiY=my; }
+    cam.x=clamp(cam.x, loX, hiX);
+    cam.y=clamp(cam.y, loY, hiY);
+    /* Diagonal weit ziehen darf die Raute nicht ganz aus dem Bild schieben:
+       Nächsten Punkt der Raute zum Bildschirm zurückholen. */
+    var cx=cam.x, cy=cam.y+(botExt-topExt)/2, halfH=(botExt+topExt)/2;
+    var px=clamp(cx,0,VW), py=clamp(cy,0,VH);
+    var v=Math.abs(px-cx)/halfW+Math.abs(py-cy)/halfH;
+    if (v>1){ var f=1-1/v; cam.x+=(px-cx)*f; cam.y+=(py-cy)*f; }
   }
   function zoomAt(sx,sy,factor){
     var nz=clamp(cam.zoom*factor,0.4,2.3);
@@ -1716,6 +1733,7 @@ if (typeof document!=="undefined") (function(){
     VW=window.innerWidth; VH=window.innerHeight;
     canvas.width=Math.round(VW*DPR); canvas.height=Math.round(VH*DPR);
     ctx.setTransform(DPR,0,0,DPR,0,0);
+    clampCam(); /* Drehen/Größenwechsel: Welt bleibt erreichbar */
   }
   window.addEventListener("resize",resize);
   window.addEventListener("orientationchange",function(){ setTimeout(resize,120); });
