@@ -138,7 +138,7 @@ details ul{margin:4px 0 8px;padding-left:20px}
     <button class="hbtn" id="camBtn" title="Ansicht wechseln (C): Verfolger / Cockpit, Bomben-View abbrechen">👁 Verfolger</button>
     <button class="hbtn" id="muteBtn" title="Ton an/aus">🔊</button>
     <button class="hbtn" id="pauseBtn" title="Pause">⏸</button>
-    <button class="hbtn" id="reloadBtn" title="Neu laden">v4 🔄</button>
+    <button class="hbtn" id="reloadBtn" title="Neu laden">v5 🔄</button>
   </div>
   <div id="objective" class="pill"></div>
   <button id="finishBtn">🏁 Mission abschließen</button>
@@ -204,7 +204,7 @@ details ul{margin:4px 0 8px;padding-left:20px}
         <li><b>💣 Bomben-View:</b> Beim Bombenabwurf folgt die Kamera der Bombe bis zum Einschlag, dann geht es zurück zur vorherigen Ansicht. Mit 👁-Knopf oder <b>C</b> jederzeit abbrechen – dein Flugzeug fliegt derweil weiter, also nicht zu lange wegschauen!</li>
         <li><b>🔄 Looping:</b> Mit viel Tempo (mind. ca. 120–140 km/h, je nach Flugzeug) und genug Höhe den Knüppel ganz nach unten ziehen und halten – dann geht es über Kopf im Kreis! Zu langsam oben = Abbruch mit Strömungsabriss, also vorher Gas geben. Der wendige Dreidecker loopt am leichtesten.</li>
         <li><b>🛩 Flügelmann:</b> Ein zweites Flugzeug fliegt links vor dir in Formation und schießt ab und zu mit.</li>
-        <li><b>🎯 Hinter den Gegner kommen:</b> Feindliche Jäger fliegen Patrouille in deine Richtung – du startest hinter ihnen! Gas voll geben, dem 🔴 Pfeil folgen und von hinten aufholen: Gegner sind deutlich langsamer und kurven träger als du. Oben steht laufend, ob du <b>links/rechts kurven</b> musst oder schon <b>im Rücken</b> bist – dann FEUER halten und auf den grünen Zielpunkt vor dem Gegner zielen. Fliegt er dir frontal entgegen, einfach geradeaus vorbeifliegen und dann eng hinterherkurven – er dreht nicht mehr frontal auf dich zu.</li>
+        <li><b>🎯 Hinter den Gegner kommen:</b> Feindliche Jäger fliegen Patrouille in deine Richtung – du startest hinter ihnen! Gas voll geben, dem 🔴 Pfeil folgen und von hinten aufholen: Gegner sind deutlich langsamer und kurven träger als du. Oben steht laufend, ob du <b>links/rechts kurven</b> musst oder schon <b>im Rücken</b> bist – dann FEUER halten und auf den grünen Zielpunkt vor dem Gegner zielen. <b>Treffer-Entfernung:</b> Bis ca. 350 m triffst du am besten, bis 650 m geht es noch gut (die MGs zielen leicht mit, wenn du nah am Zielpunkt bist), darüber erst näher ran. Oben steht laufend die Entfernung und ob sie gut ist. Getroffene Gegner ziehen eine wolkige Rauchfahne hinter sich her – daran siehst du auch von weitem, dass du getroffen hast. Fliegt er dir frontal entgegen, einfach geradeaus vorbeifliegen und dann eng hinterherkurven – er dreht nicht mehr frontal auf dich zu.</li>
         <li><b>✈️ Flug fortsetzen:</b> Dein Flug wird automatisch gespeichert. Nach Schließen/Neuladen der App kannst du im Menü genau dort weiterfliegen. Neuer Start ersetzt den gespeicherten Flug, Sieg/Absturz löscht ihn.</li>
         <li><b>Wetter:</b> Klar, bewölkt, Regen, Nebel, Gewitter, Schnee, Abendrot oder Nacht – mit Wind, Böen und schlechterer Sicht. Bei Regen/Gewitter/Schnee ist die Landebahn nass/glatt: früher bremsen, langsamer aufsetzen!</li>
         <li><b>Tastatur:</b> Pfeile/WASD = Knüppel (W/▲ Nase runter, S/▼ Nase hoch), Leertaste = Feuer, B = Bombe, +/− = Gas, C = Ansicht/Bomben-View abbrechen, P = Pause.</li>
@@ -236,7 +236,7 @@ details ul{margin:4px 0 8px;padding-left:20px}
     <h2>🏆 Erfolge</h2>
     <div id="achs"></div>
   </div>
-  <p style="text-align:center;color:#2c3622;font-weight:bold">Worms of the Sky · v4 · <span id="standTxt"></span> · <button class="hbtn" id="reloadBtn2">🔄 Neu laden</button></p>
+  <p style="text-align:center;color:#2c3622;font-weight:bold">Worms of the Sky · v5 · <span id="standTxt"></span> · <button class="hbtn" id="reloadBtn2">🔄 Neu laden</button></p>
 </div></div>
 
 <div class="overlay" id="pauseOv"><div class="card">
@@ -541,14 +541,15 @@ function chaseHint(){
  var best=null,bd=1e9;
  G.targets.forEach(function(t){if(!t.alive||(t.kind!=="fighter"&&t.kind!=="ace"))return;
   var d=dist2(t.x,t.z,G.x,G.z);if(d<bd){bd=d;best=t;}});
- if(!best||bd>950)return"";
+ if(!best||bd>1150)return"";
  var toP=Math.atan2(G.x-best.x,G.z-best.z);
  var relP=Math.abs(angDiff(toP,best.heading));
  var bear=Math.atan2(best.x-G.x,best.z-G.z);
  var relB=angDiff(bear,G.heading);
- if(relP>2.15&&bd<460&&Math.abs(relB)<0.55)return" · 🎯 IM RÜCKEN ("+Math.round(bd)+" m) – FEUER halten, auf grünen Punkt zielen!";
+ var rangeTxt=bd<=350?"✅ gute Treffer-Entfernung":(bd<=650?"Treffer möglich":"zu weit zum Treffen – näher ran");
+ if(relP>2.15&&bd<700&&Math.abs(relB)<0.55)return" · 🎯 IM RÜCKEN ("+Math.round(bd)+" m, "+rangeTxt+") – FEUER halten, auf grünen Punkt zielen!";
  var dir=Math.abs(relB)<0.22?"geradeaus":(relB>0?"rechts kurven ▶":"◀ links kurven");
- return" · 🎯 Gegner "+Math.round(bd)+" m – "+dir+", Gas voll";
+ return" · 🎯 Gegner "+Math.round(bd)+" m ("+rangeTxt+") – "+dir+", Gas voll";
 }
 function objectiveText(){
  if(!G)return"";
@@ -661,6 +662,39 @@ function enemyMuzzleWorld(t,side){var b=planeBasis(t.heading,0,Math.sin(t.weave*
  return{x:t.x+b.f.x*13+b.r.x*side*0.6+b.u.x*1.6,
         y:t.y+b.f.y*13+b.r.y*side*0.6+b.u.y*1.6,
         z:t.z+b.f.z*13+b.r.z*side*0.6+b.u.z*1.6};}
+function aimAssistDir(fv,mz){
+ /* v5: MGs zielen leicht mit, wenn das Fadenkreuz nah am Gegner ist -
+    Treffer auf Entfernung (bis ca. 900 m) werden dadurch machbar,
+    daneben zielen bleibt daneben (nur enger Kegel ums Fadenkreuz). */
+ var best=null,bAng=0.08,bDir=null;
+ G.targets.forEach(function(t){if(!t.alive||t.y<8)return;
+  var dx=t.x-mz.x,dy=(t.y+4)-mz.y,dz=t.z-mz.z;
+  var d=Math.sqrt(dx*dx+dy*dy+dz*dz);if(d>800||d<20)return;
+  var tof=d/590;
+  var tvx=t.kind==="train"?t.speed:Math.sin(t.heading||0)*(t.speed||0);
+  var tvz=t.kind==="train"?0:Math.cos(t.heading||0)*(t.speed||0);
+  var px=t.x+tvx*tof-mz.x,py=(t.y+4)-mz.y,pz=t.z+tvz*tof-mz.z;
+  var pl=Math.sqrt(px*px+py*py+pz*pz)||1;
+  var dir={x:px/pl,y:py/pl,z:pz/pl};
+  var dot=clamp(fv.x*dir.x+fv.y*dir.y+fv.z*dir.z,-1,1);
+  var ang=Math.acos(dot);
+  if(ang<bAng){bAng=ang;best=t;bDir=dir;}});
+ if(!best)return fv;
+ var k=0.5*(1-bAng/0.08)+0.08; /* nah am Zielpunkt = staerkere Hilfe */
+ var ox=fv.x+(bDir.x-fv.x)*k,oy=fv.y+(bDir.y-fv.y)*k,oz=fv.z+(bDir.z-fv.z)*k;
+ var ol=Math.sqrt(ox*ox+oy*oy+oz*oz)||1;
+ return{x:ox/ol,y:oy/ol,z:oz/ol};
+}
+function spawnSmoke(x,y,z,n,dark,spread,life,size){
+ /* v5: wolkiger Rauch - mehrere ueberlappende Puffs statt einzelner Punkte */
+ for(var i=0;i<n;i++){
+  G.parts.push({kind:"smoke",seed:Math.random()*10,
+   x:x+(Math.random()-0.5)*(spread||5),y:y+(Math.random()-0.5)*3,z:z+(Math.random()-0.5)*(spread||5),
+   vx:(Math.random()-0.5)*3+G.windX*0.35,vy:2.5+Math.random()*3.5,vz:(Math.random()-0.5)*3+G.windZ*0.35,
+   life:(life||2.2)*(0.7+Math.random()*0.6),max:life||2.2,
+   size:(size||6)*(0.7+Math.random()*0.7),grow:5+Math.random()*5,dark:dark});}
+ if(G.parts.length>460)G.parts.splice(0,G.parts.length-460);
+}
 function dropBomb(){if(!G||!G.running||G.paused||G.over||G.onGround)return;
  if(G.bombs<=0){toast("💣 Keine Bomben mehr! Zu Hause landen zum Auffüllen.");return}
  G.bombs--;var v=fwdVec(G.heading,G.pitch),sp=G.speed/3.6;
@@ -674,11 +708,11 @@ function explode(x,y,z,big,color){
  for(var i=0;i<(big?46:22);i++){var a=Math.random()*Math.PI*2,sp=6+Math.random()*(big?42:24);
   G.parts.push({x:x,y:y,z:z,vx:Math.cos(a)*sp,vy:Math.random()*26,vz:Math.sin(a)*sp,life:0.7+Math.random()*0.9,max:1.6,
    size:(big?7:4)+Math.random()*7,color:color||(Math.random()<0.5?"#ff8c2e":"#ffd24c")});}
- for(var j=0;j<14;j++)G.parts.push({x:x,y:y+2,z:z,vx:(Math.random()-0.5)*8,vy:8+Math.random()*12,vz:(Math.random()-0.5)*8,
-  life:1.6+Math.random(),max:2.6,size:9+Math.random()*10,color:"rgba(60,58,55,0.75)"});
+ spawnSmoke(x,y+3,z,big?26:14,0.85,big?16:9,big?3.6:2.6,big?11:8); /* wolkige Rauchsaeule */
 }
 function damageTarget(t,dmg,byBomb){
- if(!t.alive)return;t.hp-=dmg;t.smoke=1;
+ if(!t.alive)return;t.hp-=dmg;t.smoke=1;G.hitMark=0.22;
+ if(!byBomb)spawnSmoke(t.x,t.y+3,t.z,4,0.75,6,1.9,6); /* Treffer-Rauchwolke, von weitem sichtbar */
  if(t.kind==="fighter"||t.kind==="ace")t.evade=1.6;
  if(t.hp<=0){t.alive=false;G.kills++;save.totalKills++;
   var c=Math.round(KIND[t.kind].coins*DIFFS[save.diff].coins);
@@ -850,26 +884,35 @@ function update(dt){
  if(firing&&!G.onGround&&G.fireCd<=0){
   if(G.ammo<=0){if(G.msgCd<=0){G.msgCd=3;toast("🔫 Munition leer! Zu Hause landen füllt auf.");}}
   else if(G.overheated){if(G.msgCd<=0){G.msgCd=3;toast("🌡 MG überhitzt! Kurz abkühlen lassen.");}}
-  else{G.fireCd=0.115;G.ammo--;G.heat+=0.085-save.up.guns*0.008;
+  else{G.fireCd=0.105;G.ammo--;G.heat+=0.075-save.up.guns*0.008;
    if(G.heat>=1){G.heat=1;G.overheated=true;}
-   var fv=fwdVec(G.heading,G.pitch);
-   var spread=0.012;
    G.gunSide=-G.gunSide; /* Zwillings-MG links/rechts abwechselnd */
    var mz=muzzleWorld(G.gunSide);
-   var bs=445+G.speed/3.6*0.6;
+   var fv=aimAssistDir(fwdVec(G.heading,G.pitch),mz);
+   var spread=0.007;
+   var bs=560+G.speed/3.6*0.6;
    G.bullets.push({x:mz.x,y:mz.y,z:mz.z,ox:mz.x,oy:mz.y,oz:mz.z,age:0,
-    vx:fv.x*bs+(Math.random()-0.5)*spread*bs,vy:fv.y*bs+(Math.random()-0.5)*spread*bs,vz:fv.z*bs+(Math.random()-0.5)*spread*bs,life:2.2});
+    vx:fv.x*bs+(Math.random()-0.5)*spread*bs,vy:fv.y*bs+(Math.random()-0.5)*spread*bs,vz:fv.z*bs+(Math.random()-0.5)*spread*bs,life:2.6});
    G.flashes.push({x:mz.x,y:mz.y,z:mz.z,life:0.07,own:true,side:G.gunSide});
    sndShoot();G.shake=Math.max(G.shake,0.05);updateHUD();}
  }
  /* Kugeln */
  for(var i=G.bullets.length-1;i>=0;i--){var b=G.bullets[i];
+  var px0=b.x,py0=b.y,pz0=b.z;
   b.age+=dt;b.x+=(b.vx+G.windX*0.15)*dt;b.y+=b.vy*dt;b.z+=(b.vz+G.windZ*0.15)*dt;b.life-=dt;
+  var traveled=Math.sqrt(Math.pow(b.x-b.ox,2)+Math.pow(b.y-b.oy,2)+Math.pow(b.z-b.oz,2));
   var hit=false;
   for(var j=0;j<G.targets.length;j++){var t=G.targets[j];if(!t.alive)continue;
-   var dy=b.y-(t.y+(t.kind==="depot"?10:t.kind==="balloon"?0:4));
-   if(dist2(b.x,b.z,t.x,t.z)<t.r&&Math.abs(dy)<t.r+4){
-    damageTarget(t,(7+save.up.guns*2.2)*G.plane.gun,false);hit=true;break;}}
+   /* Strecke statt Punkt: schnelle Kugel springt nicht mehr am Ziel vorbei.
+      Trefferflaeche waechst mit der Entfernung (bis +8 m bei ~570 m). */
+   var cx=t.x,cy=t.y+(t.kind==="depot"?10:t.kind==="balloon"?0:4),cz=t.z;
+   var sx=b.x-px0,sy=b.y-py0,sz=b.z-pz0,sl=sx*sx+sy*sy+sz*sz||1;
+   var tt=clamp(((cx-px0)*sx+(cy-py0)*sy+(cz-pz0)*sz)/sl,0,1);
+   var qx=px0+sx*tt-cx,qy=py0+sy*tt-cy,qz=pz0+sz*tt-cz;
+   var rEff=t.r+clamp(traveled*0.014,0,8);
+   if(qx*qx+qy*qy+qz*qz<rEff*rEff){
+    var fall=clamp(1.12-traveled/1600,0.68,1.1); /* Schaden faellt nur leicht mit Entfernung */
+    damageTarget(t,(7+save.up.guns*2.2)*G.plane.gun*fall,false);hit=true;break;}}
   if(hit||b.life<=0||b.y<0)G.bullets.splice(i,1);}
  /* Bomben */
  for(var bi=G.bombList.length-1;bi>=0;bi--){var bo=G.bombList[bi];
@@ -906,7 +949,7 @@ function update(dt){
     var ddx=best.x-mx,ddy=(best.y+4)-my,ddz=best.z-mz;
     var dl=Math.sqrt(ddx*ddx+ddy*ddy+ddz*ddz)||1;
     G.bullets.push({x:mx,y:my,z:mz,ox:mx,oy:my,oz:mz,age:0,
-     vx:ddx/dl*445,vy:ddy/dl*445,vz:ddz/dl*445,life:1.8});
+     vx:ddx/dl*560,vy:ddy/dl*560,vz:ddz/dl*560,life:2.0});
     G.flashes.push({x:mx,y:my,z:mz,life:0.07,own:false,side:1});
    }else G.wingCd=0.6;}
  })();
@@ -914,7 +957,15 @@ function update(dt){
  var diff=DIFFS[save.diff];
  G.targets.forEach(function(t){
   if(!t.alive)return;t.prop+=dt*30;t.weave+=dt;
-  if(t.smoke>0&&Math.random()<0.5)G.parts.push({x:t.x,y:t.y+3,z:t.z,vx:0,vy:5,vz:0,life:1.1,max:1.1,size:6,color:"rgba(70,68,65,0.7)"});
+  /* v5: wolkige Rauchfahne, staerker je mehr Schaden */
+  var hpFrac=t.maxhp?t.hp/t.maxhp:1;
+  if(t.y>20&&hpFrac<0.72){t.smokeCd=(t.smokeCd||0)-dt;
+   if(t.smokeCd<=0){t.smokeCd=hpFrac<0.32?0.05:0.11;
+    spawnSmoke(t.x-Math.sin(t.heading||0)*9,t.y+3,t.z-Math.cos(t.heading||0)*9,
+     hpFrac<0.32?3:2,hpFrac<0.32?0.95:0.7,4,2.6,hpFrac<0.32?8:6);
+    if(hpFrac<0.3&&Math.random()<0.6)G.parts.push({x:t.x,y:t.y+2,z:t.z,
+     vx:(Math.random()-0.5)*4,vy:3,vz:(Math.random()-0.5)*4,life:0.4,max:0.4,size:5,
+     color:"rgba(255,120,35,0.85)"});}}
   if(t.kind==="balloon"){t.y+=Math.sin(t.weave)*dt*2.2;return}
   if(t.kind==="train"){t.x+=t.speed*dt;if(t.x>1500)t.x=-1500;return}
   if(t.kind==="depot"||t.kind==="aa")return;
@@ -998,13 +1049,25 @@ function update(dt){
  }
  for(var pi=G.puffs.length-1;pi>=0;pi--){var pf=G.puffs[pi];pf.life-=dt;pf.size+=dt*16;
   if(pf.life<=0)G.puffs.splice(pi,1);}
- /* Rauch bei Schaden */
- if(G.hp<G.maxhp*0.55&&!G.onGround&&Math.random()<0.65)
-  G.parts.push({x:G.x,y:G.y+2,z:G.z,vx:0,vy:4,vz:0,life:1,max:1,size:6,
-   color:G.hp<G.maxhp*0.28?"rgba(255,110,30,0.8)":"rgba(60,58,55,0.7)"});
+ /* Rauch bei Schaden: wolkige Fahne hinter dem Flugzeug */
+ if(!G.onGround&&G.hp<G.maxhp*0.6){G.smokeCd=(G.smokeCd||0)-dt;
+  if(G.smokeCd<=0){var pf2=G.hp/G.maxhp;G.smokeCd=pf2<0.3?0.05:0.11;
+   spawnSmoke(G.x-Math.sin(G.heading)*10,G.y+2,G.z-Math.cos(G.heading)*10,
+    pf2<0.3?3:2,pf2<0.3?0.95:0.7,4,2.4,pf2<0.3?8:6);
+   if(pf2<0.3&&Math.random()<0.6)G.parts.push({x:G.x,y:G.y+1,z:G.z,
+    vx:(Math.random()-0.5)*4,vy:3,vz:(Math.random()-0.5)*4,life:0.4,max:0.4,size:5,
+    color:"rgba(255,120,35,0.85)"});}}
+ /* leichte Auspuff-Woelkchen bei viel Gas */
+ if(!G.onGround&&G.throttle>0.75&&Math.random()<0.22)
+  spawnSmoke(G.x-Math.sin(G.heading)*12,G.y,G.z-Math.cos(G.heading)*12,1,0.22,2,1.1,3.5);
  for(var qi=G.parts.length-1;qi>=0;qi--){var p=G.parts[qi];
-  p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;p.vy+=dt*3;p.life-=dt;
+  if(p.kind==="smoke"){p.size+=p.grow*dt;
+   p.vx+=(G.windX*0.5-p.vx)*dt*0.5;p.vz+=(G.windZ*0.5-p.vz)*dt*0.5;
+   p.vy+=(1.6-p.vy)*dt*0.7;}
+  else p.vy+=dt*3;
+  p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;p.life-=dt;
   if(p.life<=0)G.parts.splice(qi,1);}
+ G.hitMark=Math.max(0,(G.hitMark||0)-dt);
  G.shake=Math.max(0,G.shake-dt*1.6);G.flash=Math.max(0,G.flash-dt*1.4);
  for(var fi=G.flashes.length-1;fi>=0;fi--){G.flashes[fi].life-=dt;if(G.flashes[fi].life<=0)G.flashes.splice(fi,1);}
  if(G.bombImpact&&G.time>=G.bombImpact.until){G.bombImpact=null;updateHUD();}
@@ -1666,7 +1729,7 @@ function draw(){
   G.targets.forEach(function(t){if(!t.alive||(t.kind!=="fighter"&&t.kind!=="ace"&&t.kind!=="bomber"))return;
    var d=dist2(t.x,t.z,G.x,G.z);if(d<bd){bd=d;best=t;}});
   if(!best||bd>750)return;
-  var tof=bd/(445+G.speed/3.6*0.6);
+  var tof=bd/(560+G.speed/3.6*0.6);
   var lx=best.x+Math.sin(best.heading)*best.speed*tof,
       lz=best.z+Math.cos(best.heading)*best.speed*tof;
   var p=project(lx,best.y+4,lz);if(!p)return;
@@ -1683,9 +1746,12 @@ function draw(){
    ctx.fillStyle="#c8f0c0";ctx.fillText(wl,wp.x,wp.y+46);}}
  /* Flak-Wolken */
  G.puffs.forEach(function(pf){var p=project(pf.x,pf.y,pf.z);if(!p)return;
-  var r=clamp(pf.size*p.s,3,90);ctx.beginPath();ctx.arc(p.x,p.y,r,0,Math.PI*2);
-  ctx.fillStyle="rgba(35,33,30,"+clamp(pf.life*0.55,0,0.8)+")";ctx.fill();
-  ctx.beginPath();ctx.arc(p.x-r*0.4,p.y+r*0.2,r*0.65,0,Math.PI*2);ctx.fill();});
+  var r=clamp(pf.size*p.s,3,110),fa=clamp(pf.life*0.5,0,0.75);
+  [[0,0.14,0.66],[-0.45,0.22,0.46],[0.45,0.2,0.5],[0.05,-0.24,0.54]].forEach(function(o){
+   ctx.beginPath();ctx.ellipse(p.x+o[0]*r,p.y+o[1]*r,r*o[2],r*0.55*o[2],0,0,Math.PI*2);
+   ctx.fillStyle="rgba(35,33,30,"+fa+")";ctx.fill();});
+  ctx.fillStyle="rgba(130,124,116,"+(fa*0.7)+")";
+  ctx.beginPath();ctx.ellipse(p.x-r*0.08,p.y-r*0.22,r*0.42,r*0.26,0,0,Math.PI*2);ctx.fill();});
  /* Bomben */
  G.bombList.forEach(function(bo){var p=project(bo.x,bo.y,bo.z);if(!p)return;
   var r=clamp(2.2*p.s,2,bo===G.bombView?54:16);
@@ -1696,8 +1762,21 @@ function draw(){
   ctx.fillStyle="#2e3328";ctx.fill();
   ctx.fillStyle="#c9a86a";ctx.fillRect(-r*0.55,r*0.12,r*1.1,r*0.18);
   ctx.restore();});
- /* Partikel */
+ /* Partikel + wolkiger Rauch */
  G.parts.forEach(function(pt){var p=project(pt.x,pt.y,pt.z);if(!p)return;
+  if(pt.kind==="smoke"){
+   var sr=clamp(pt.size*p.s,2,120);
+   var fade=Math.sin(clamp(1-pt.life/pt.max,0,1)*Math.PI); /* sanft ein-/ausblenden */
+   var a=fade*(0.16+0.4*(pt.dark||0.6));
+   var lobes=[[0,0.12,0.62],[-0.42,0.2,0.44],[0.42,0.18,0.47],[0.05,-0.22,0.5],[-0.2,-0.08,0.4]];
+   ctx.fillStyle="rgba(38,36,34,"+a+")"; /* dunkle Unterseite */
+   lobes.forEach(function(o){ctx.beginPath();
+    ctx.ellipse(p.x+o[0]*sr,p.y+o[1]*sr+sr*0.14,sr*o[2],sr*0.52*o[2],0,0,Math.PI*2);ctx.fill();});
+   var topC=pt.dark>0.5?"120,116,110":"225,228,230";
+   ctx.fillStyle="rgba("+topC+","+(a*0.85)+")"; /* hellere Oberseite */
+   lobes.forEach(function(o){ctx.beginPath();
+    ctx.ellipse(p.x+o[0]*sr-sr*0.06,p.y+o[1]*sr-sr*0.1,sr*o[2]*0.82,sr*0.44*o[2],0,0,Math.PI*2);ctx.fill();});
+   return;}
   var r=clamp(pt.size*p.s,1.5,60);ctx.globalAlpha=clamp(pt.life/pt.max,0,1);
   ctx.beginPath();ctx.arc(p.x,p.y,r,0,Math.PI*2);ctx.fillStyle=pt.color;ctx.fill();ctx.globalAlpha=1;});
  /* Leuchtspur */
@@ -1756,6 +1835,10 @@ function draw(){
   ctx.beginPath();ctx.moveTo(W/2-30,H/2);ctx.lineTo(W/2-9,H/2);ctx.moveTo(W/2+9,H/2);ctx.lineTo(W/2+30,H/2);
   ctx.moveTo(W/2,H/2-30);ctx.lineTo(W/2,H/2-9);ctx.moveTo(W/2,H/2+9);ctx.lineTo(W/2,H/2+30);ctx.stroke();
   ctx.fillStyle="#ffe27a";ctx.beginPath();ctx.arc(W/2,H/2,2.4,0,Math.PI*2);ctx.fill();
+  if(G.hitMark>0){ctx.strokeStyle="#ff5347";ctx.lineWidth=3.4;ctx.lineCap="round";
+   [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(function(o){ctx.beginPath();
+    ctx.moveTo(W/2+o[0]*10,H/2+o[1]*10);ctx.lineTo(W/2+o[0]*19,H/2+o[1]*19);ctx.stroke();});
+   ctx.lineCap="butt";}
   if(G.heat>0.03){ctx.strokeStyle=G.heat>0.8?"#ff5347":"#e8b64c";ctx.lineWidth=4;
    ctx.beginPath();ctx.arc(W/2,H/2,24,-Math.PI/2,-Math.PI/2+G.heat*Math.PI*2);ctx.stroke();}
  }
