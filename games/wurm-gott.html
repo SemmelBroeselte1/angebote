@@ -38,8 +38,14 @@
     border-radius:12px;overflow:hidden;border:2px solid rgba(255,211,77,.55);
     box-shadow:0 4px 14px rgba(0,0,0,.45);background:#07303c;touch-action:none}
   #minimap{display:block;width:92px;height:92px}
+  /* ---------- Leute-Anzeige ---------- */
+  #peopleInfo{position:absolute;top:calc(54px + env(safe-area-inset-top,0px));left:8px;z-index:5;
+    max-width:min(62vw,330px);background:rgba(6,38,44,.66);border:1px solid rgba(87,217,94,.45);
+    border-radius:12px;padding:5px 9px;font-size:12px;font-weight:700;line-height:1.35;
+    pointer-events:none;text-shadow:0 1px 2px #000}
+  #peopleInfo .warn{color:#ffd34d}
   /* ---------- Toast (klein, oben, halbtransparent) ---------- */
-  #toast{position:absolute;top:calc(58px + env(safe-area-inset-top,0px));left:8px;z-index:6;max-width:min(58vw,300px);
+  #toast{position:absolute;top:calc(104px + env(safe-area-inset-top,0px));left:8px;z-index:6;max-width:min(58vw,300px);
     background:rgba(6,38,44,.72);border:1px solid rgba(255,211,77,.4);border-radius:12px;
     padding:6px 9px;font-size:12.5px;font-weight:600;line-height:1.3;opacity:0;transform:translateY(-6px);
     transition:opacity .3s,transform .3s;pointer-events:none}
@@ -118,7 +124,7 @@
   /* ---------- Querformat / Tablet ---------- */
   @media (orientation:landscape){
     #toolbar{padding:5px 6px calc(6px + env(safe-area-inset-bottom,0px))}
-    #tools{grid-template-columns:repeat(11,minmax(0,1fr));max-width:1100px}
+    #tools{grid-template-columns:repeat(12,minmax(0,1fr));max-width:1100px}
     .tool{min-height:50px}
     .tool .ic{font-size:19px}
     #zoomBtns{bottom:calc(76px + env(safe-area-inset-bottom,0px))}
@@ -154,9 +160,10 @@
     <div id="clock">⏱ 0:00</div>
     <button class="hudBtn" id="pauseBtn" aria-label="Pause">⏸</button>
     <button class="hudBtn" id="soundBtn" aria-label="Ton an oder aus">🔊</button>
-    <button class="hudBtn" id="reloadBtn" aria-label="Neu laden">v1 🔄</button>
+    <button class="hudBtn" id="reloadBtn" aria-label="Neu laden">v2 🔄</button>
   </div>
 
+  <div id="peopleInfo" role="status">🟢 Deine Leute: 0</div>
   <div id="toast" role="status"></div>
 
   <div id="minimapWrap" title="Karte – tippen zum Springen"><canvas id="minimap" width="184" height="184"></canvas></div>
@@ -176,7 +183,12 @@
       <div class="howto">
         <b>So geht's:</b> Mit ⬆️ <b>Heben</b> und ⬇️ <b>Senken</b> machst du Land <b>flach</b> – wische einfach mit dem Finger darüber.
         Auf flachem Land bauen deine Würmer Häuser. <b>Größere flache Fläche = größeres Haus = mehr Würmer = mehr Mana 🔮.</b>
-        Mit 🚩 <b>Magnet</b> rufst du sie an einen Ort, mit Wundern wie ⚡ Blitz, 🌋 Vulkan oder 🌊 Flut triffst du die Roten.
+        Machst du die flache Fläche um ein Haus größer, <b>wächst das Haus mit</b> (bis 🏰 Burg, Platz für 24).
+        Über jedem Haus steht <b>Bewohner/Platz</b> – ist es voll, zieht bald einer aus und gründet ein neues Haus.
+        Mit 🚪 <b>Rausrufen</b> holst du die Bewohner aus einem deiner Häuser (aufs Haus tippen), mit 🚩 <b>Magnet</b> rufst du sie an einen Ort.
+        🛡️ <b>Ritter:</b> Knopf wählen (60 🔮) und auf die Welt tippen – ein eigener Wurm wird Ritter.
+        Normale Würmer kämpfen nur, wenn sie einem Roten begegnen; <b>nur der Ritter zieht gezielt los und greift rote Häuser an</b>.
+        Mit Wundern wie ⚡ Blitz, 🌋 Vulkan oder 🌊 Flut triffst du die Roten.
         Vorsicht: Der rote Gott formt auch Land und wirkt Wunder! Häuser stürzen ein, wenn das Land nicht mehr flach ist – und im Wasser ertrinken Würmer.
         <b>Sieg:</b> Kein roter Wurm mehr übrig.
       </div>
@@ -203,7 +215,7 @@
 
       <div class="row" style="margin-top:14px">
         <button class="secBtn" id="menuSoundBtn">🔊 Ton: an</button>
-        <button class="secBtn" id="menuReloadBtn">v1 🔄 Neu laden</button>
+        <button class="secBtn" id="menuReloadBtn">v2 🔄 Neu laden</button>
       </div>
       <p class="foot">Steuerung: 1 Finger = Werkzeug · ✋ = Karte schieben · 2 Finger = schieben &amp; zoomen · Minimap antippen = dorthin springen</p>
     </div>
@@ -277,6 +289,7 @@ var WG = (function () {
     { id:"raise",      icon:"⬆️", label:"Heben",      cost:1 },
     { id:"lower",      icon:"⬇️", label:"Senken",     cost:1 },
     { id:"magnet",     icon:"🚩", label:"Magnet",     cost:10 },
+    { id:"evacuate",   icon:"🚪", label:"Rausrufen",  cost:5 },
     { id:"lightning",  icon:"⚡", label:"Blitz",      cost:35 },
     { id:"swamp",      icon:"🐸", label:"Sumpf",      cost:30 },
     { id:"volcano",    icon:"🌋", label:"Vulkan",     cost:70 },
@@ -376,7 +389,7 @@ var WG = (function () {
   /* Wie viele gleich hohe Landfelder um (x,y)? -> Hausgröße */
   function flatCount(w,x,y){
     var h = hAt(w,x,y), c = 0;
-    for (var dy=-2;dy<=2;dy++) for (var dx=-2;dx<=2;dx++){
+    for (var dy=-3;dy<=3;dy++) for (var dx=-3;dx<=3;dx++){
       var xx=x+dx, yy=y+dy;
       if (inB(xx,yy) && w.heights[idx(xx,yy)]===h && h>w.waterLevel) c++;
     }
@@ -384,9 +397,10 @@ var WG = (function () {
   }
   function houseSizeFor(w,x,y){
     var c = flatCount(w,x,y);
-    return c>=20?4 : c>=13?3 : c>=8?2 : 1;
+    return c>=46?5 : c>=38?4 : c>=28?3 : c>=18?2 : 1;
   }
-  var HOUSE_CAP = [0,3,6,10,16];
+  var HOUSE_CAP = [0,3,6,10,16,24];
+  var HOUSE_NAME = ["","Hütte","Haus","Großes Haus","Herrenhaus","🏰 Burg"];
 
   function spawnWorm(w,team,x,y,knight){
     var worm = {
@@ -402,6 +416,15 @@ var WG = (function () {
     for (i=0;i<w.worms.length;i++) if (w.worms[i].team===team) s++;
     for (i=0;i<w.houses.length;i++) if (w.houses[i].team===team) s += Math.floor(w.houses[i].pop);
     return s;
+  }
+  function peopleInfo(w,team){
+    var inHouses=0, houses=0, full=0, nextOut=null, i, h;
+    for (i=0;i<w.houses.length;i++){ h=w.houses[i]; if (h.team!==team) continue;
+      houses++; inHouses+=Math.floor(h.pop);
+      if (h.pop>=h.cap){ full++; if (nextOut==null||h.spawnT<nextOut) nextOut=Math.max(0,h.spawnT); }
+    }
+    var free=freeWorms(w,team);
+    return { total:free+inHouses, free:free, inHouses:inHouses, houses:houses, full:full, nextOut:nextOut };
   }
   function freeWorms(w,team){
     var s=0; for (var i=0;i<w.worms.length;i++) if (w.worms[i].team===team) s++;
@@ -477,7 +500,7 @@ var WG = (function () {
     if (tool==="raise"||tool==="lower") cost = 1.2 * (team===0 ? w.bonuses.shapeMul : 1);
     if (w.mana[team] < cost) return {ok:false,msg:"🔮 Nicht genug Mana ("+Math.ceil(cost)+" nötig) – mehr Würmer = mehr Mana!",needMana:true};
     var i, worm, house, d;
-    function pay(){ w.mana[team] -= cost; if (tool!=="raise"&&tool!=="lower"&&tool!=="magnet"&&tool!=="move") w.stats.miracles[team]++; }
+    function pay(){ w.mana[team] -= cost; if (tool!=="raise"&&tool!=="lower"&&tool!=="magnet"&&tool!=="move"&&tool!=="evacuate") w.stats.miracles[team]++; }
 
     if (tool==="move") return {ok:true};
     if (tool==="raise"||tool==="lower"){
@@ -489,6 +512,27 @@ var WG = (function () {
       pay(); w.flags[team] = {x:gx,y:gy};
       addEffect(w,"magnet",gx,gy,1.2,2.2);
       return {ok:true,msg: team===0 ? "🚩 Deine Würmer laufen zur Fahne!" : ""};
+    }
+    if (tool==="evacuate"){
+      var bestHouse=null, bh=1e9;
+      for (i=0;i<w.houses.length;i++){ house=w.houses[i];
+        if (house.team!==team) continue;
+        d=Math.hypot(house.x-gx,house.y-gy); if (d<bh){bh=d;bestHouse=house;} }
+      if (!bestHouse || bh>2.4) return {ok:false,msg:"🚪 Tippe auf eins deiner grünen Häuser – dann kommen die Bewohner raus."};
+      var occ=Math.floor(bestHouse.pop);
+      if (occ<2) return {ok:false,msg:"🚪 In diesem Haus wohnt nur 1 Wurm – der bleibt, sonst steht das Haus leer."};
+      pay();
+      var out=occ-1; bestHouse.pop=1; bestHouse.spawnT=4;
+      for (var e2=0;e2<out;e2++){
+        var ea=(e2/Math.max(1,out))*Math.PI*2 + w.rng()*0.5;
+        var ew=spawnWorm(w,team,bestHouse.x+Math.cos(ea)*1.15,bestHouse.y+Math.sin(ea)*1.15);
+        ew.settleT=5+w.rng()*2; ew.noJoinT=9;
+        ew.tx=clamp(bestHouse.x+Math.cos(ea)*4.5,0.5,N-1.5);
+        ew.ty=clamp(bestHouse.y+Math.sin(ea)*4.5,0.5,N-1.5);
+        ew.wanderT=4;
+      }
+      addEffect(w,"build",bestHouse.x,bestHouse.y,0.9,1.6);
+      return {ok:true,msg:"🚪 "+out+" Würmer kommen aus dem Haus! Mit 🚩 Magnet rufst du sie wohin du willst."};
     }
     if (tool==="lightning"){
       pay(); addEffect(w,"lightning",gx,gy,0.7,1.8);
@@ -562,7 +606,7 @@ var WG = (function () {
       best.targetT = 0;
       w.stats.knights[team]++;
       addEffect(w,"knight",best.x,best.y,1.4,1.6);
-      return {ok:true,msg: team===0?"🛡️ Ein Ritter erhebt sich und zieht gegen die Roten!":"🛡️ Der rote Gott schickt einen Ritter!"};
+      return {ok:true,msg: team===0?"🛡️ Dein Ritter ist da! Er zieht allein los und greift rote Häuser an.":"🛡️ Der rote Gott schickt einen Ritter!"};
     }
     if (tool==="armageddon"){
       if (w.armageddon) return {ok:false,msg:"☄️ Armageddon läuft schon!"};
@@ -609,7 +653,7 @@ var WG = (function () {
     var size=houseSizeFor(w,cx,cy);
     var house={ id:w.nextId++, team:worm.team, x:cx, y:cy, h:hAt(w,cx,cy),
       size:size, cap:HOUSE_CAP[size], pop:1, hp:45+size*32, maxHp:45+size*32,
-      spawnT:3, age:0, dead:false };
+      spawnT:3, growT:1, age:0, dead:false };
     w.houses.push(house);
     w.stats.houses[worm.team]++;
     worm.hp=0; worm.settled=true;
@@ -753,16 +797,32 @@ var WG = (function () {
     for (i=w.houses.length-1;i>=0;i--){
       house=w.houses[i]; house.age+=dt;
       if (!w.armageddon){
-        if (house.pop<house.cap) house.pop=Math.min(house.cap,house.pop+dt*(0.018+house.size*0.02));
+        /* Haus wächst/schrumpft mit der flachen Fläche drumherum */
+        house.growT=(house.growT==null?1:house.growT)-dt;
+        if (house.growT<=0){
+          house.growT=1;
+          var wantSize=houseSizeFor(w,house.x,house.y);
+          if (wantSize!==house.size){
+            var grew=wantSize>house.size;
+            house.size=wantSize; house.cap=HOUSE_CAP[wantSize];
+            house.maxHp=45+wantSize*32;
+            if (grew){ house.hp=Math.min(house.maxHp,house.hp+32); addEffect(w,"build",house.x,house.y,1,1.6);
+              if (house.team===0) say(w,0,"🏠 Ein Haus ist gewachsen: "+HOUSE_NAME[wantSize]+" – jetzt Platz für "+house.cap+" Würmer!"); }
+            else if (house.hp>house.maxHp) house.hp=house.maxHp;
+          }
+        }
+        if (house.pop<house.cap){ house.pop=Math.min(house.cap,house.pop+dt*(0.02+house.size*0.018)); house.spawnT=3; }
         else {
+          /* Voll: einer zieht aus und gründet anderswo neu */
           house.spawnT-=dt;
           if (house.spawnT<=0){
-            house.spawnT=5;
+            house.spawnT=3;
             if (freeWorms(w,house.team)<140){
-              house.pop-=3;
+              house.pop=Math.max(1,house.pop-1);
               var nw=spawnWorm(w,house.team,house.x+(w.rng()-0.5)*1.8,house.y+(w.rng()-0.5)*1.8);
-              nw.settleT=2.5+w.rng()*2;
+              nw.settleT=2.5+w.rng()*2; nw.noJoinT=6;
               pickTarget(w,nw);
+              if (house.team===0) say(w,0,"🚶 Ein Wurm zieht aus einem vollen Haus aus und sucht Bauland.");
             }
           }
         }
@@ -777,7 +837,7 @@ var WG = (function () {
     for (i=w.worms.length-1;i>=0;i--){
       worm=w.worms[i];
       if (worm.hp<=0){ w.worms.splice(i,1); continue; }
-      worm.age+=dt; worm.hurtT=Math.max(0,worm.hurtT-dt);
+      worm.age+=dt; worm.hurtT=Math.max(0,worm.hurtT-dt); worm.noJoinT=Math.max(0,(worm.noJoinT||0)-dt);
       var inWater=!isLand(w,worm.x,worm.y);
       var inSwamp=isSwamp(w,worm.x,worm.y);
       if (inWater){ worm.hp-=11*dt; worm.hurtT=0.2; }
@@ -826,7 +886,7 @@ var WG = (function () {
           continue;
         }
         var joined=false;
-        for (j=0;j<w.houses.length;j++){
+        for (j=0;j<w.houses.length && !(worm.noJoinT>0);j++){
           house=w.houses[j];
           if (house.team===worm.team && house.pop<house.cap-0.5 &&
               Math.hypot(house.x-worm.x,house.y-worm.y)<1.7){
@@ -897,7 +957,8 @@ var WG = (function () {
     createWorld:createWorld, tick:tick, simulate:simulate, applyTool:applyTool,
     shapeLand:shapeLand, totalPop:totalPop, freeWorms:freeWorms,
     hAt:hAt, isLand:isLand, isSwamp:isSwamp, flatCount:flatCount,
-    houseSizeFor:houseSizeFor, canFound:canFound, toolCost:toolCost, clamp:clamp
+    houseSizeFor:houseSizeFor, canFound:canFound, toolCost:toolCost, clamp:clamp,
+    peopleInfo:peopleInfo, HOUSE_NAME:HOUSE_NAME
   };
 })();
 if (typeof module!=="undefined" && module.exports) module.exports=WG;
@@ -1010,6 +1071,10 @@ if (typeof document!=="undefined") (function(){
     else if (name==="quake") tone(55,0.8,"triangle",0.2,34);
     else if (name==="knight"){ tone(523,0.14,"square",0.07); tone(784,0.2,"square",0.07,null,0.12); }
     else if (name==="armageddon"){ tone(196,0.5,"sawtooth",0.14,98); tone(147,0.7,"sawtooth",0.14,73,0.25); }
+    else if (name==="fight"){ var f=170+Math.random()*130; tone(f,0.09,"triangle",0.11,f*0.55); tone(f*2.7,0.05,"square",0.035,f*1.8); }
+    else if (name==="houseHit"){ tone(95,0.16,"triangle",0.16,55); tone(320,0.07,"square",0.04,180,0.02); }
+    else if (name==="evacuate"){ tone(392,0.1,"sine",0.09,523); tone(659,0.14,"sine",0.09,784,0.09); }
+    else if (name==="build"){ tone(523,0.12,"triangle",0.1); tone(784,0.18,"triangle",0.1,null,0.1); }
     else if (name==="error") tone(180,0.15,"square",0.06,140);
     else if (name==="win"){ [523,659,784,1047].forEach(function(f,i){ tone(f,0.32,"triangle",0.13,null,i*0.16); }); }
     else if (name==="lose"){ [392,330,262,196].forEach(function(f,i){ tone(f,0.36,"triangle",0.12,null,i*0.2); }); }
@@ -1100,7 +1165,7 @@ if (typeof document!=="undefined") (function(){
   }
   function drawHouse(house,time){
     var p=iso(house.x,house.y,house.h);
-    var u=cam.zoom*(0.72+house.size*0.21);
+    var u=cam.zoom*(0.66+house.size*0.19);
     var w2=21*u, h2=10.5*u, wall=15*u;
     var roof=house.team===0?"#2e9e4f":"#c93a32";
     var roofDark=house.team===0?"#1f7539":"#96261f";
@@ -1131,15 +1196,25 @@ if (typeof document!=="undefined") (function(){
     ctx.fillStyle=house.team===0?"#57d95e":"#ff5148";
     var wave=Math.sin(time*5+house.id)*1.6*u;
     ctx.beginPath(); ctx.moveTo(apex.x,apex.y-11*u); ctx.lineTo(apex.x+10*u,apex.y-8.5*u+wave); ctx.lineTo(apex.x,apex.y-6*u); ctx.closePath(); ctx.fill();
-    /* Bewohner-Punkte */
+    /* Bewohner/Platz über dem Haus */
     var occ=Math.floor(house.pop);
+    var label=occ+"/"+house.cap+(house.pop>=house.cap?" 🚶"+Math.max(0,Math.ceil(house.spawnT))+"s":"");
+    ctx.font="800 "+Math.max(10,12.5*u)+"px system-ui,sans-serif";
+    ctx.textAlign="center";
+    var lw=ctx.measureText(label).width+10*u;
+    ctx.fillStyle=house.pop>=house.cap?"rgba(120,72,0,.82)":"rgba(4,32,38,.72)";
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(p.x-lw/2,apex.y-27*u,lw,17*u,8*u); else ctx.rect(p.x-lw/2,apex.y-27*u,lw,17*u);
+    ctx.fill();
+    ctx.fillStyle="#fff"; ctx.fillText(label,p.x,apex.y-14.5*u);
+    /* Bewohner-Punkte */
     ctx.fillStyle="rgba(255,255,255,.9)";
     for (var i=0;i<Math.min(occ,8);i++){
       ctx.beginPath(); ctx.arc(p.x+(i-(Math.min(occ,8)-1)/2)*5*u,p.y+h2+5*u,1.7*u,0,7); ctx.fill();
     }
     if (house.hp<house.maxHp){
-      ctx.fillStyle="rgba(0,0,0,.5)"; ctx.fillRect(p.x-14*u,apex.y-20*u,28*u,4.5*u);
-      ctx.fillStyle="#ffd34d"; ctx.fillRect(p.x-14*u,apex.y-20*u,28*u*clamp(house.hp/house.maxHp,0,1),4.5*u);
+      ctx.fillStyle="rgba(0,0,0,.5)"; ctx.fillRect(p.x-14*u,apex.y-33*u,28*u,4.5*u);
+      ctx.fillStyle="#ffd34d"; ctx.fillRect(p.x-14*u,apex.y-33*u,28*u*clamp(house.hp/house.maxHp,0,1),4.5*u);
     }
     /* Rauch */
     if (Math.random()<0.05 && particles.length<160)
@@ -1422,7 +1497,8 @@ if (typeof document!=="undefined") (function(){
       b.addEventListener("click",function(){
         selectedTool=tool.id; sfx("select"); updateTools();
         if (tool.id==="armageddon") toast("☄️ Armageddon: Tippe auf die Welt, dann kämpfen alle in der Mitte!",true);
-        else if (tool.id==="knight") toast("🛡️ Tippe auf die Welt – dein Ritter zieht gegen die Roten.",true);
+        else if (tool.id==="knight") toast("🛡️ Ritter (60 🔮): Tippe auf die Welt – ein eigener Wurm wird Ritter und greift rote Häuser an. Normale Würmer kämpfen nur bei Begegnung.",true);
+        else if (tool.id==="evacuate") toast("🚪 Tippe auf eins deiner Häuser – die Bewohner kommen raus (1 bleibt drin).",true);
         else if (tool.id==="flood") toast("🌊 Tippe auf die Welt – niedriges Land wird überflutet.",true);
       });
       wrap.appendChild(b);
@@ -1570,6 +1646,11 @@ if (typeof document!=="undefined") (function(){
     $("manaFill").style.width=clamp(world.mana[0]/200*100,0,100)+"%";
     setText("popMe",String(WG.totalPop(world,0)));
     setText("popFoe",String(WG.totalPop(world,1)));
+    var pi=WG.peopleInfo(world,0);
+    var phtml="🟢 Deine Leute: <b>"+pi.total+"</b> · 🏠 "+pi.inHouses+" in "+pi.houses+" Häusern · 🚶 "+pi.free+" draußen";
+    if (pi.full>0) phtml+='<br><span class="warn">🏠 '+pi.full+" Haus"+(pi.full>1?"häuser":"")+" voll – nächster zieht in ~"+Math.ceil(pi.nextOut)+" s aus</span>";
+    else if (pi.houses>0) phtml+="<br>🏠 Kein Haus voll – über den Häusern steht Bewohner/Platz";
+    if (hudCache.people!==phtml){ hudCache.people=phtml; $("peopleInfo").innerHTML=phtml; }
     setText("clock","⏱ "+fmtTime(world.time));
     setText("pauseBtn",paused?"▶":"⏸");
     setText("soundBtn",profile.sound?"🔊":"🔇");
@@ -1843,7 +1924,7 @@ if (typeof document!=="undefined") (function(){
   }
 
   /* ---------- Hauptschleife ---------- */
-  var lastTs=0, simAcc=0, miniAt=0, hudAt=0;
+  var lastTs=0, simAcc=0, miniAt=0, hudAt=0, lastFightSfx=0;
   function loop(ts){
     requestAnimationFrame(loop);
     var dt=Math.min(0.1,(ts-lastTs)/1000||0.016);
@@ -1860,7 +1941,15 @@ if (typeof document!=="undefined") (function(){
           while (world.events.length){
             var ev=world.events.shift();
             toast(ev.msg);
-            if (ev.team===1) sfx("error");
+            if (ev.msg.indexOf("gewachsen")>=0) sfx("build");
+            else if (ev.team===1) sfx("error");
+          }
+          /* Kampf-Sound: frische Treffer-Effekte, gedrosselt */
+          if (ts-lastFightSfx>170){
+            for (var ei=0;ei<world.effects.length;ei++){
+              var ef=world.effects[ei];
+              if (ef.type==="hit" && ef.t<0.08){ sfx(ef.r>0.8?"houseHit":"fight"); lastFightSfx=ts; break; }
+            }
           }
           if (world.winner!=null){ onGameEnd(); break; }
         }
