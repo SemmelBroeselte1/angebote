@@ -174,7 +174,7 @@
     <div id="clock">⏱ 0:00</div>
     <button class="hudBtn" id="pauseBtn" aria-label="Pause">⏸</button>
     <button class="hudBtn" id="soundBtn" aria-label="Ton an oder aus">🔊</button>
-    <button class="hudBtn" id="reloadBtn" aria-label="Neu laden">v14 🔄</button>
+    <button class="hudBtn" id="reloadBtn" aria-label="Neu laden">v15 🔄</button>
   </div>
 
   <div id="peopleInfo" role="status">🟢 Deine Leute: 0</div>
@@ -223,6 +223,9 @@
       <div id="levelGrid"></div>
       <h2>💪 Schwierigkeit</h2>
       <div class="seg" id="diffSeg"></div>
+      <h2>🗺️ Weltgröße</h2>
+      <div class="seg" id="sizeSeg"></div>
+      <p class="sub" id="sizeInfo" style="margin-top:6px">Auto: Die Welt wächst mit der Schwierigkeit – Leicht 36, Mittel 42, Schwer 48, Extrem 54 Felder.</p>
 
       <div class="row" style="margin-top:16px">
         <button class="bigBtn" id="startBtn">▶ Welt betreten</button>
@@ -245,7 +248,7 @@
 
       <div class="row" style="margin-top:14px">
         <button class="secBtn" id="menuSoundBtn">🔊 Ton: an</button>
-        <button class="secBtn" id="menuReloadBtn">v14 🔄 Neu laden</button>
+        <button class="secBtn" id="menuReloadBtn">v15 🔄 Neu laden</button>
       </div>
       <p class="foot">Steuerung: ✋ Ziehen verschiebt immer die Karte · Werkzeug unten wählen, dann Doppel-Tipp auf die Welt = Aktion ausführen (Finger drauf lassen + wischen formt weiter) · 1 Tipp allein macht nichts · 2 Finger = schieben &amp; zoomen · Minimap antippen = dorthin springen</p>
     </div>
@@ -289,7 +292,10 @@
    Die Simulation unten ist reine Logik ohne DOM und per Node testbar.
    ===================================================================== */
 var WG = (function () {
-  var N = 36;                 // Kartenkantenlänge in Feldern
+  var N = 36;                 // Kartenkantenlänge in Feldern (je Welt gesetzt)
+  /* 🗺️ Größere Welten mit der Schwierigkeit: Leicht 36, Mittel 42,
+     Schwer 48, Extrem 54 Felder Kantenlänge. Im Menü auch fest wählbar. */
+  var DIFF_SIZE = { leicht:36, mittel:42, schwer:48, extrem:54 };
   var MAXH = 7, MINH = -2;    // Höhenbereich
 
   var DIFFS = {
@@ -398,6 +404,7 @@ var WG = (function () {
     var lvl = opts.lvl || LEVELS[levelIdx];
     var diffKey = DIFFS[opts.difficulty] ? opts.difficulty : "leicht";
     var diff = DIFFS[diffKey];
+    N = clamp(opts.size|0 || DIFF_SIZE[diffKey] || 36, 30, 64);
     var seed = (opts.seed != null ? opts.seed : 12345) >>> 0;
     var rng = mulberry32(seed);
     var bonuses = opts.bonuses || {};
@@ -415,7 +422,7 @@ var WG = (function () {
       rng:rng
     };
     /* Höhenkarte: grobes Rauschen, bilinear geglättet, Inselrand sinkt ab */
-    var C = 9, coarse = [];
+    var C = Math.max(7,Math.round(N/4)), coarse = [];
     for (var i=0;i<C*C;i++) coarse.push(rng());
     function noise(x,y){
       var fx = x/(N-1)*(C-1), fy = y/(N-1)*(C-1);
@@ -440,7 +447,7 @@ var WG = (function () {
       w.heights[idx(x,y)] = clamp(Math.round(h), MINH, MAXH);
     }
     /* Startplateaus: Spieler südwestlich, Rot nordöstlich */
-    var starts = [{x:9,y:26},{x:26,y:9}];
+    var starts = [{x:Math.round(N*0.25),y:Math.round(N*0.72)},{x:Math.round(N*0.72),y:Math.round(N*0.25)}];
     w.starts = starts;
     for (var s=0;s<2;s++){
       for (var yy=0;yy<N;yy++) for (var xx=0;xx<N;xx++){
@@ -454,7 +461,7 @@ var WG = (function () {
     function farFromStarts(x,y,d){
       return Math.hypot(x-starts[0].x,y-starts[0].y)>d && Math.hypot(x-starts[1].x,y-starts[1].y)>d;
     }
-    var rockClusters = lvl.volcano?10:7, rc, rx, ry, tries;
+    var rockClusters = Math.round((lvl.volcano?10:7)*N*N/1296), rc, rx, ry, tries;
     for (rc=0;rc<rockClusters;rc++){
       for (tries=0;tries<40;tries++){
         rx=2+Math.floor(rng()*(N-4)); ry=2+Math.floor(rng()*(N-4));
@@ -489,7 +496,8 @@ var WG = (function () {
       }
     }
     for (var p=0;p<6;p++) spawnWorm(w,0,starts[0].x+(rng()-0.5)*4,starts[0].y+(rng()-0.5)*4);
-    for (var e=0;e<diff.enemyStart;e++) spawnWorm(w,1,starts[1].x+(rng()-0.5)*4,starts[1].y+(rng()-0.5)*4);
+    var enemyStart = diff.enemyStart + Math.max(0,Math.round((N-36)/9));
+    for (var e=0;e<enemyStart;e++) spawnWorm(w,1,starts[1].x+(rng()-0.5)*4,starts[1].y+(rng()-0.5)*4);
     w.stats.maxPop = [totalPop(w,0), totalPop(w,1)];
     return w;
   }
@@ -1342,7 +1350,7 @@ var WG = (function () {
   }
 
   return {
-    N:N, LEVELS:LEVELS, DIFFS:DIFFS, DIFF_KEYS:DIFF_KEYS, TOOLS:TOOLS, HOUSE_CAP:HOUSE_CAP, GODS:GODS, godOf:godOf,
+    N:36, DIFF_SIZE:DIFF_SIZE, LEVELS:LEVELS, DIFFS:DIFFS, DIFF_KEYS:DIFF_KEYS, TOOLS:TOOLS, HOUSE_CAP:HOUSE_CAP, GODS:GODS, godOf:godOf,
     createWorld:createWorld, randomLevel:randomLevel, tick:tick, simulate:simulate, applyTool:applyTool,
     shapeLand:shapeLand, totalPop:totalPop, freeWorms:freeWorms,
     hAt:hAt, isLand:isLand, isSwamp:isSwamp, rockAt:rockAt, isLava:isLava, isBlocked:isBlocked, flatCount:flatCount,
@@ -1358,7 +1366,7 @@ if (typeof module!=="undefined" && module.exports) module.exports=WG;
    ===================================================================== */
 if (typeof document!=="undefined") (function(){
   "use strict";
-  var N=WG.N, clamp=WG.clamp;
+  var N=36, clamp=WG.clamp; /* folgt world.n */
   function $(id){ return document.getElementById(id); }
   var canvas=$("game"), ctx=canvas.getContext("2d");
   var mini=$("minimap"), mctx=mini.getContext("2d");
@@ -1368,7 +1376,7 @@ if (typeof document!=="undefined") (function(){
   var SAVE_KEY="wurm-gott-v1";
   var profile={
     unlocked:1, stars:{}, coins:30, difficulty:"leicht", sound:true, selectedLevel:0,
-    godName:"", godColor:"gruen", endlessBest:0,
+    godName:"", godColor:"gruen", endlessBest:0, worldSize:"auto",
     shop:{mana:0,shape:0,regen:0,knight:0},
     stats:{wins:0,houses:0,miracles:0,knights:0,armageddons:0,maxPop:0,dailyWins:0,endlessBest:0},
     claimed:{}, dailyClaimed:""
@@ -2335,6 +2343,24 @@ if (typeof document!=="undefined") (function(){
           ctx.moveTo(a.sx,a.sy); ctx.lineTo(b.sx,b.sy); ctx.lineTo(c.sx,c.sy); ctx.lineTo(d.sx,d.sy);
           ctx.closePath(); ctx.fill(); ctx.stroke();
         }
+        /* Höhenlinien: Kante zu tieferem Nachbarn dunkel, zu höherem hell –
+           so sieht man Hügel und Senken auf einen Blick. */
+        if (h>wl && !isLava){
+          var eH=(x<N-1)?WG.hAt(world,x+1,y):h, sH=(y<N-1)?WG.hAt(world,x,y+1):h;
+          ctx.lineWidth=Math.max(1.2,1.7*cam.zoom); ctx.lineCap="round";
+          if (eH!==h){
+            var e1=iso(x+0.5,y-0.5,Math.max(smoothH(x+0.5,y-0.5),wl));
+            var e2=iso(x+0.5,y+0.5,Math.max(smoothH(x+0.5,y+0.5),wl));
+            ctx.strokeStyle=eH<h?"rgba(66,48,18,.42)":"rgba(255,255,240,.4)";
+            ctx.beginPath(); ctx.moveTo(e1.x,e1.y); ctx.lineTo(e2.x,e2.y); ctx.stroke();
+          }
+          if (sH!==h){
+            var s1=iso(x-0.5,y+0.5,Math.max(smoothH(x-0.5,y+0.5),wl));
+            var s2p=iso(x+0.5,y+0.5,Math.max(smoothH(x+0.5,y+0.5),wl));
+            ctx.strokeStyle=sH<h?"rgba(66,48,18,.42)":"rgba(255,255,240,.4)";
+            ctx.beginPath(); ctx.moveTo(s1.x,s1.y); ctx.lineTo(s2p.x,s2p.y); ctx.stroke();
+          }
+        }
         if (h<=wl && !isLava){
           if (hash2(x,y)>0.74){
             ctx.strokeStyle="rgba(255,255,255,.38)"; ctx.lineWidth=1.4;
@@ -2445,6 +2471,24 @@ if (typeof document!=="undefined") (function(){
       ctx.strokeStyle="#ffd34d"; ctx.lineWidth=2.6;
       diamond(bp,w2*1.7,h2*1.7); ctx.stroke();
       ctx.fillStyle="rgba(255,211,77,.16)"; ctx.fill();
+      /* Hügel/Senke: Höhe und Ergebnis direkt am Ziel zeigen */
+      if (selectedTool==="raise"||selectedTool==="lower"){
+        var curH=WG.hAt(world,brushCell.x,brushCell.y);
+        var nxtH=selectedTool==="raise"?Math.min(6,curH+1):Math.max(-1,curH-1);
+        var label=(selectedTool==="raise"?"⬆ Hügel":"⬇ Senke")+": Höhe "+curH+" → "+nxtH+(nxtH<=world.waterLevel?" 🌊 Wasser":"");
+        ctx.font="bold "+Math.round(13*Math.max(0.85,cam.zoom))+"px system-ui,sans-serif";
+        var tw=ctx.measureText(label).width+18;
+        var lx=clamp(bp.x-tw/2,6,VW-tw-6), ly=Math.max(64,bp.y-h2*2.6-34);
+        ctx.fillStyle="rgba(20,32,18,.86)";
+        ctx.beginPath(); ctx.roundRect(lx,ly,tw,26,13); ctx.fill();
+        ctx.strokeStyle="#ffd34d"; ctx.lineWidth=1.6; ctx.stroke();
+        ctx.fillStyle="#fff"; ctx.textAlign="center"; ctx.textBaseline="middle";
+        ctx.fillText(label,lx+tw/2,ly+13.5);
+        /* Pfeile über/unter dem Feld */
+        ctx.fillStyle="#ffd34d"; ctx.font="bold "+Math.round(17*cam.zoom)+"px system-ui,sans-serif";
+        var bob=Math.sin(time*5)*3;
+        ctx.fillText(selectedTool==="raise"?"▲":"▼",bp.x,bp.y-h2*1.9+(selectedTool==="raise"?-bob:bob));
+      }
     }
     if (world.waterLevel>0){
       ctx.fillStyle="rgba(20,110,190,.10)"; ctx.fillRect(-18,-18,VW+36,VH+36);
@@ -2683,7 +2727,12 @@ if (typeof document!=="undefined") (function(){
         if (cell2) brushCell=cell2;
         if (Date.now()-tapHintAt>4000){
           tapHintAt=Date.now();
-          toast("👆 Nochmal tippen = "+toolLabel(selectedTool)+" ausführen · Ziehen verschiebt nur",true);
+          var hInfo="";
+          if ((selectedTool==="raise"||selectedTool==="lower")&&cell2){
+            var ch=WG.hAt(world,cell2.x,cell2.y);
+            hInfo=" · "+(selectedTool==="raise"?"⬆ Hügel":"⬇ Senke")+": Höhe "+ch+" → "+(selectedTool==="raise"?Math.min(6,ch+1):Math.max(-1,ch-1));
+          }
+          toast("👆 Nochmal tippen = "+toolLabel(selectedTool)+" ausführen"+hInfo+" · Ziehen verschiebt nur",true);
         }
       }
     } else if (!wasAction) {
@@ -2829,12 +2878,14 @@ if (typeof document!=="undefined") (function(){
     } else {
       seed=(levelIdx*7919+104729+(Date.now()%100000))>>>0;
     }
-    world=WG.createWorld({level:levelIdx,lvl:lvlOverride,difficulty:profile.difficulty,seed:seed,bonuses:bonuses()});
+    var sizeOpt=profile.worldSize==="auto"||!profile.worldSize?0:(profile.worldSize|0);
+    world=WG.createWorld({level:levelIdx,lvl:lvlOverride,difficulty:profile.difficulty,seed:seed,bonuses:bonuses(),size:sizeOpt||undefined});
+    N=world.n;
     playing=true; paused=false; ended=false; rewarded=false;
     committed={houses:0,miracles:0,knights:0,armageddons:0};
     particles=[];
     selectedTool="move"; lastTool="raise";
-    cam.zoom=clamp(VW/560,0.62,1.18);
+    cam.zoom=clamp(VW/560*Math.sqrt(36/N),0.5,1.18);
     cam.x=VW/2; cam.y=VH*0.4;
     centerOn(world.starts[0].x,world.starts[0].y);
     clampCam();
@@ -2847,7 +2898,7 @@ if (typeof document!=="undefined") (function(){
     var lvl=world.lvl;
     var eg=WG.godOf(world);
     var favTool=WG.TOOLS.filter(function(t){return t.id===eg.fav;})[0];
-    toast((daily?"📅 Tages-Welt: ":endlessRound?"🎲 Endlos Runde "+endlessRound+": ":"")+lvl.icon+" "+lvl.name+" ("+WG.DIFFS[profile.difficulty].label+") · Gegner: "+eg.icon+" "+eg.name+", "+eg.title+(favTool?" (Lieblingskraft: "+favTool.icon+" "+favTool.label+")":"")+" – Ziehen verschiebt die Karte, Doppel-Tipp = Aktion!",true);
+    toast((daily?"📅 Tages-Welt: ":endlessRound?"🎲 Endlos Runde "+endlessRound+": ":"")+lvl.icon+" "+lvl.name+" ("+WG.DIFFS[profile.difficulty].label+", 🗺️ "+N+"×"+N+" Felder) · Gegner: "+eg.icon+" "+eg.name+", "+eg.title+(favTool?" (Lieblingskraft: "+favTool.icon+" "+favTool.label+")":"")+" – Ziehen verschiebt die Karte, Doppel-Tipp = Aktion!",true);
     sfx("magnet");
   }
   function onGameEnd(){
@@ -3060,6 +3111,22 @@ if (typeof document!=="undefined") (function(){
       });
       seg.appendChild(b);
     });
+    /* Weltgröße */
+    var sizeSeg=$("sizeSeg"); sizeSeg.innerHTML="";
+    [["auto","🤖 Auto"],["36","🏝️ Klein 36"],["48","🌍 Groß 48"],["60","🌌 Riesig 60"]].forEach(function(opt){
+      var b=document.createElement("button");
+      b.textContent=opt[1];
+      b.className=String(profile.worldSize||"auto")===opt[0]?"sel":"";
+      b.addEventListener("click",function(){
+        profile.worldSize=opt[0]; save(); sfx("select"); renderMenu();
+        toast(opt[0]==="auto"?"🗺️ Weltgröße Auto: wächst mit der Schwierigkeit (36–54 Felder).":"🗺️ Weltgröße: "+opt[1]+" Felder Kantenlänge.",true);
+      });
+      sizeSeg.appendChild(b);
+    });
+    $("sizeInfo").textContent="Auto: Leicht 36 · Mittel 42 · Schwer 48 · Extrem 54 Felder. Aktuell gewählt: "+
+      (String(profile.worldSize||"auto")==="auto"
+        ? "Auto ("+(WG.DIFF_SIZE[profile.difficulty]||36)+"×"+(WG.DIFF_SIZE[profile.difficulty]||36)+" bei "+WG.DIFFS[profile.difficulty].label+")"
+        : profile.worldSize+"×"+profile.worldSize+" Felder")+". Größere Welt = mehr Platz, längere Wege, mehr Häuser.";
     /* Shop */
     var shop=$("shopList"); shop.innerHTML="";
     SHOP.forEach(function(item){
@@ -3163,6 +3230,7 @@ if (typeof document!=="undefined") (function(){
   }
   function initDemo(){
     world=WG.createWorld({level:profile.selectedLevel||0,difficulty:profile.difficulty,seed:424242,bonuses:bonuses()});
+    N=world.n;
     cam.zoom=clamp(VW/620,0.55,1.05);
     cam.x=VW/2; cam.y=VH*0.36;
     centerOn(N/2,N/2);
