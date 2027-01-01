@@ -181,7 +181,7 @@
     <div id="clock">⏱ 0:00</div>
     <button class="hudBtn" id="pauseBtn" aria-label="Pause">⏸</button>
     <button class="hudBtn" id="soundBtn" aria-label="Ton an oder aus">🔊</button>
-    <button class="hudBtn" id="reloadBtn" aria-label="Neu laden">v21 🔄</button>
+    <button class="hudBtn" id="reloadBtn" aria-label="Neu laden">v22 🔄</button>
   </div>
 
   <div id="peopleInfo" role="button" title="Antippen: Kamera springt zu deinem Ritter">🟢 Deine Leute: 0</div>
@@ -274,7 +274,7 @@
 
       <div class="row" style="margin-top:14px">
         <button class="secBtn" id="menuSoundBtn">🔊 Ton: an</button>
-        <button class="secBtn" id="menuReloadBtn">v21 🔄 Neu laden</button>
+        <button class="secBtn" id="menuReloadBtn">v22 🔄 Neu laden</button>
       </div>
       <p class="foot">Steuerung: ✋ Ziehen verschiebt immer die Karte · Werkzeug unten wählen, 1 Tipp = 🎯 Wunder-Vorschau mit Wirkbereich, Doppel-Tipp = Aktion ausführen (Finger drauf lassen + wischen formt weiter) · 2 Finger = schieben &amp; zoomen · auch gezoomt kannst du bis in jede Weltecke scrollen · Minimap antippen = dorthin springen</p>
     </div>
@@ -3164,7 +3164,10 @@ if (typeof document!=="undefined") (function(){
       ctx.beginPath();
       ctx.moveTo(bp.x-9,bp.y); ctx.lineTo(bp.x+9,bp.y);
       ctx.moveTo(bp.x,bp.y-9); ctx.lineTo(bp.x,bp.y+9); ctx.stroke();
-      /* Vorschau-Text: Kosten + Treffer */
+      /* Vorschau-Text nur bei Wundern/Werkzeugen mit Wirkung – bei
+         Heben/Senken keine Text-Pillen, Sicht bleibt frei (nur Ring,
+         Zielkreuz und kleiner Pfeil). */
+      if (selectedTool!=="raise"&&selectedTool!=="lower"){
       var toolObj=WG.TOOLS.filter(function(t){return t.id===selectedTool;})[0]||{};
       var pvText=pv.msg||(toolObj.icon+" "+toolObj.label+" · 🔮 "+Math.ceil(pv.cost)+
         " · trifft 🔴 "+pv.foeWorms+" Würmer/"+pv.foeHouses+" Häuser"+
@@ -3179,20 +3182,9 @@ if (typeof document!=="undefined") (function(){
       ctx.fillStyle="#fff"; ctx.textAlign="center"; ctx.textBaseline="middle";
       ctx.fillText(pvText,pvX+pvW/2,pvY+14.5,VW-36);
       ctx.textBaseline="alphabetic";
-      /* Hügel/Senke: Höhe und Ergebnis direkt am Ziel zeigen */
+      }
       if (selectedTool==="raise"||selectedTool==="lower"){
-        var curH=WG.hAt(world,brushCell.x,brushCell.y);
-        var nxtH=selectedTool==="raise"?Math.min(6,curH+1):Math.max(-1,curH-1);
-        var label=(selectedTool==="raise"?"⬆ Hügel":"⬇ Senke")+": Höhe "+curH+" → "+nxtH+(nxtH<=world.waterLevel?" 🌊 Wasser":"");
-        ctx.font="bold "+Math.round(13*Math.max(0.85,cam.zoom))+"px system-ui,sans-serif";
-        var tw=ctx.measureText(label).width+18;
-        var lx=clamp(bp.x-tw/2,6,VW-tw-6), ly=Math.max(92,bp.y-h2*2.6-6);
-        ctx.fillStyle="rgba(20,32,18,.42)";
-        ctx.beginPath(); ctx.roundRect(lx,ly,tw,26,13); ctx.fill();
-        ctx.strokeStyle="#ffd34d"; ctx.lineWidth=1.6; ctx.stroke();
-        ctx.fillStyle="#fff"; ctx.textAlign="center"; ctx.textBaseline="middle";
-        ctx.fillText(label,lx+tw/2,ly+13.5);
-        /* Pfeile über/unter dem Feld */
+        /* Nur kleiner Pfeil über/unter dem Feld, keine Höhen-Pille */
         ctx.fillStyle="#ffd34d"; ctx.font="bold "+Math.round(17*cam.zoom)+"px system-ui,sans-serif";
         var bob=Math.sin(time*5)*3;
         ctx.fillText(selectedTool==="raise"?"▲":"▼",bp.x,bp.y-h2*1.9+(selectedTool==="raise"?-bob:bob));
@@ -3498,12 +3490,8 @@ if (typeof document!=="undefined") (function(){
         if (Date.now()-tapHintAt>4000){
           tapHintAt=Date.now();
           var hInfo="";
-          if ((selectedTool==="raise"||selectedTool==="lower")&&cell2){
-            var ch=WG.hAt(world,cell2.x,cell2.y);
-            hInfo=" · "+(selectedTool==="raise"?"⬆ Hügel":"⬇ Senke")+": Höhe "+ch+" → "+(selectedTool==="raise"?Math.min(6,ch+1):Math.max(-1,ch-1));
-          }
           var pvHint="";
-          if (cell2){
+          if (cell2&&selectedTool!=="raise"&&selectedTool!=="lower"){
             var pv2=WG.previewTool(world,0,selectedTool,cell2.x,cell2.y);
             pvHint=pv2.msg?(" · "+pv2.msg):(" · trifft 🔴 "+pv2.foeWorms+" Würmer/"+pv2.foeHouses+" Häuser"+
               ((pv2.ownWorms||pv2.ownHouses)?" · ⚠️ eigene "+pv2.ownWorms+"/"+pv2.ownHouses:""));
