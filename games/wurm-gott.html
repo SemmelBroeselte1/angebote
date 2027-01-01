@@ -181,7 +181,7 @@
     <div id="clock">⏱ 0:00</div>
     <button class="hudBtn" id="pauseBtn" aria-label="Pause">⏸</button>
     <button class="hudBtn" id="soundBtn" aria-label="Ton an oder aus">🔊</button>
-    <button class="hudBtn" id="reloadBtn" aria-label="Neu laden">v19 🔄</button>
+    <button class="hudBtn" id="reloadBtn" aria-label="Neu laden">v20 🔄</button>
   </div>
 
   <div id="peopleInfo" role="button" title="Antippen: Kamera springt zu deinem Ritter">🟢 Deine Leute: 0</div>
@@ -220,7 +220,7 @@
         Über jedem Haus steht <b>Bewohner/Platz</b> – ist es voll, zieht bald einer aus und gründet ein neues Haus.
         Über jedem Haus siehst du <b>Symbol + Bewohner/Platz + Sterne</b> für die Größe und einen Balken, wie viel flache Fläche noch zur nächsten Stufe fehlt.
         ✋ <b>Ziehen verschiebt immer die Karte</b> – auch wenn ein Werkzeug gewählt ist, ein Tipp allein macht nichts. Werkzeug unten wählen, dann <b>Doppel-Tipp</b> auf die Welt führt die Aktion aus; Finger drauf lassen und wischen formt mit ⬆️/⬇️ weiter. Mit 🚪 <b>Rausrufen</b> (Doppel-Tipp aufs Haus) holst du die Bewohner heraus, mit 🚩 <b>Magnet</b> rufst du sie an einen Ort. Haus antippen zeigt Größe, Fläche und Bewohner.
-        🛡️ <b>Ritter finden:</b> Unten in der Werkzeugleiste steht <b>🛡️ Ritter</b> (60 🔮) – wählen und Doppel-Tipp auf die Welt, dann wird ein eigener Wurm zum Ritter. Er ist leicht zu finden: <b>goldener Ring + Schild + „Dein Ritter“</b> über ihm, pulsierendes 🛡️ auf der Minimap, und wenn du oben die <b>Leute-Anzeige antippst, springt die Kamera direkt zu ihm</b>.
+        🛡️ <b>Ritter finden:</b> Unten in der Werkzeugleiste steht <b>🛡️ Ritter</b> (60 🔮) – wählen und Doppel-Tipp auf die Welt, dann wird ein eigener Wurm zum Ritter. Er ist leicht zu finden: <b>Rüstung mit Helm, Schwert und Schild, goldener Ring + „Dein Ritter“</b> über ihm, pulsierendes 🛡️ auf der Minimap, und wenn du oben die <b>Leute-Anzeige antippst, springt die Kamera direkt zu ihm</b>.
         Normale Würmer kämpfen nur, wenn sie einem Roten begegnen; <b>nur der Ritter zieht gezielt los und greift rote Häuser an</b>.
         Mit Wundern wie ⚡ Blitz, 🌋 Vulkan oder 🌊 Flut triffst du die Roten.
         🪨 <b>Felsen</b> blockieren Bauen und Wege – mit ⬇️ <b>Senken</b> trägst du sie Stück für Stück ab (⚡ Blitz und 🌍 Beben knacken sie auch).
@@ -274,7 +274,7 @@
 
       <div class="row" style="margin-top:14px">
         <button class="secBtn" id="menuSoundBtn">🔊 Ton: an</button>
-        <button class="secBtn" id="menuReloadBtn">v19 🔄 Neu laden</button>
+        <button class="secBtn" id="menuReloadBtn">v20 🔄 Neu laden</button>
       </div>
       <p class="foot">Steuerung: ✋ Ziehen verschiebt immer die Karte · Werkzeug unten wählen, 1 Tipp = 🎯 Wunder-Vorschau mit Wirkbereich, Doppel-Tipp = Aktion ausführen (Finger drauf lassen + wischen formt weiter) · 2 Finger = schieben &amp; zoomen · auch gezoomt kannst du bis in jede Weltecke scrollen · Minimap antippen = dorthin springen</p>
     </div>
@@ -2520,16 +2520,102 @@ if (typeof document!=="undefined") (function(){
     else ctx.arc(headX+0.3*u,headY+4.6*u,2.5*u,Math.PI*1.2,Math.PI*1.8);
     ctx.stroke();
     if (worm.knight){
-      ctx.fillStyle="#c9d2da";
-      ctx.beginPath(); ctx.arc(headX,headY-3.6*u,7.6*u,Math.PI,0); ctx.fill();
-      ctx.fillRect(headX-7.6*u,headY-3.8*u,15.2*u,2.4*u);
-      ctx.strokeStyle=tc.main; ctx.lineWidth=3.2*u; ctx.lineCap="round";
-      ctx.beginPath(); ctx.moveTo(headX,headY-11*u); ctx.quadraticCurveTo(headX-8*u,headY-14.5*u,headX-11.5*u,headY-9*u); ctx.stroke();
-      ctx.fillStyle="#8a97a3";
-      ctx.beginPath(); ctx.moveTo(headX+7.5*u,headY-6.5*u); ctx.lineTo(headX+14*u,headY-4.5*u);
-      ctx.lineTo(headX+13*u,headY+5.5*u); ctx.lineTo(headX+8.5*u,headY+7.5*u); ctx.closePath(); ctx.fill();
-      ctx.fillStyle=tc.dark;
-      ctx.fillRect(headX+10*u,headY-4.5*u,2.2*u,9*u);
+      /* ⚔️ Ritter-Rüstung: Platten auf den Segmenten, Brustpanzer,
+         Helm mit Visier + Federbusch, Schwert und Schild */
+      var steel="#c9d2da", steelDark="#8a97a3", steelDeep="#5f6b76";
+      /* Rüstungsplatten über den Körpersegmenten */
+      for (var ai=3;ai>=1;ai--){
+        var awob=moving?Math.sin(time*8+worm.id*1.7-ai*1.15)*1.5*u:0;
+        var ax2=p.x-sx*ai*5.2*u, ay2=p.y-bob*(1-ai*0.18)-ai*1.5*u-sy*ai*5.2*u+awob*0.35;
+        var ar=(6.3-ai*0.55)*u;
+        var agrd=ctx.createRadialGradient(ax2-ar*0.35,ay2-ar*0.5,ar*0.15,ax2,ay2,ar*1.05);
+        agrd.addColorStop(0,"#eef3f7"); agrd.addColorStop(0.5,steel); agrd.addColorStop(1,steelDeep);
+        ctx.fillStyle=agrd;
+        ctx.beginPath(); ctx.arc(ax2,ay2-ar*0.18,ar*0.92,Math.PI*1.02,Math.PI*1.98); ctx.fill();
+        ctx.strokeStyle=steelDeep; ctx.lineWidth=Math.max(0.8,1.1*u);
+        ctx.beginPath(); ctx.arc(ax2,ay2-ar*0.18,ar*0.92,Math.PI*1.02,Math.PI*1.98); ctx.stroke();
+        /* Nieten + Volksfarben-Streifen */
+        ctx.fillStyle=tc.main;
+        ctx.beginPath(); ctx.arc(ax2,ay2-ar*0.78,1.5*u,0,7); ctx.fill();
+        ctx.fillStyle="#fff";
+        ctx.beginPath(); ctx.arc(ax2-ar*0.45,ay2-ar*0.55,0.9*u,0,7); ctx.fill();
+        ctx.beginPath(); ctx.arc(ax2+ar*0.45,ay2-ar*0.55,0.9*u,0,7); ctx.fill();
+      }
+      /* Brustpanzer am Kopfsegment + Schulterplatten */
+      var bgrd=ctx.createRadialGradient(headX-2.5*u,headY-1*u,2*u,headX,headY+3*u,9*u);
+      bgrd.addColorStop(0,"#eef3f7"); bgrd.addColorStop(0.55,steel); bgrd.addColorStop(1,steelDeep);
+      ctx.fillStyle=bgrd;
+      ctx.beginPath(); ctx.ellipse(headX,headY+4.6*u,6.8*u,4.6*u,0,0,Math.PI); ctx.fill();
+      ctx.strokeStyle=steelDeep; ctx.lineWidth=Math.max(0.8,1.1*u);
+      ctx.beginPath(); ctx.ellipse(headX,headY+4.6*u,6.8*u,4.6*u,0,0,Math.PI); ctx.stroke();
+      ctx.fillStyle=tc.main;
+      ctx.beginPath(); ctx.arc(headX,headY+5.4*u,1.9*u,0,7); ctx.fill();
+      ctx.fillStyle=steel;
+      ctx.beginPath(); ctx.arc(headX-7.4*u,headY+1.2*u,3.4*u,Math.PI,0); ctx.fill();
+      ctx.beginPath(); ctx.arc(headX+7.4*u,headY+1.2*u,3.4*u,Math.PI,0); ctx.fill();
+      ctx.strokeStyle=steelDeep;
+      ctx.beginPath(); ctx.arc(headX-7.4*u,headY+1.2*u,3.4*u,Math.PI,0); ctx.stroke();
+      ctx.beginPath(); ctx.arc(headX+7.4*u,headY+1.2*u,3.4*u,Math.PI,0); ctx.stroke();
+      /* Helm: Kuppel, Visierband mit Schlitzen, Nasenschutz, Federbusch */
+      var hgrd=ctx.createRadialGradient(headX-2.6*u,headY-8.5*u,1.5*u,headX,headY-4*u,9.5*u);
+      hgrd.addColorStop(0,"#f4f8fb"); hgrd.addColorStop(0.55,steel); hgrd.addColorStop(1,steelDeep);
+      ctx.fillStyle=hgrd;
+      ctx.beginPath(); ctx.arc(headX,headY-3.4*u,8.1*u,Math.PI,0); ctx.fill();
+      ctx.strokeStyle=steelDeep; ctx.lineWidth=Math.max(0.8,1.2*u);
+      ctx.beginPath(); ctx.arc(headX,headY-3.4*u,8.1*u,Math.PI,0); ctx.stroke();
+      ctx.fillStyle=steelDark; ctx.fillRect(headX-8.1*u,headY-4.6*u,16.2*u,2.7*u);
+      ctx.fillStyle="#2c343c";
+      for (var vs=-2;vs<=2;vs++) ctx.fillRect(headX+vs*2.7*u-0.55*u,headY-4*u,1.1*u,1.6*u);
+      ctx.fillStyle=steelDark; ctx.fillRect(headX-0.8*u,headY-2.2*u,1.6*u,4.4*u);
+      ctx.strokeStyle=tc.main; ctx.lineWidth=3.6*u; ctx.lineCap="round";
+      var plumeSway=Math.sin(time*5+worm.id)*1.6*u;
+      ctx.beginPath(); ctx.moveTo(headX,headY-11.4*u);
+      ctx.quadraticCurveTo(headX-7*u+plumeSway,headY-16.5*u,headX-13*u+plumeSway,headY-10.5*u); ctx.stroke();
+      ctx.strokeStyle=tc.dark; ctx.lineWidth=2.2*u;
+      ctx.beginPath(); ctx.moveTo(headX,headY-11.4*u);
+      ctx.quadraticCurveTo(headX-5*u+plumeSway,headY-14*u,headX-10*u+plumeSway,headY-8.6*u); ctx.stroke();
+      /* ⚔️ Schwert in der rechten Hand – schwingt beim Laufen/Kämpfen */
+      var swing=Math.sin(time*(worm.hurtT>0?11:5.2)+worm.id*2)*0.34;
+      var handX=headX+10.5*u, handY=headY+2.5*u;
+      var bladeAng=-0.95+swing; /* nach oben-rechts */
+      var tipX=handX+Math.cos(bladeAng)*21*u, tipY=handY+Math.sin(bladeAng)*21*u;
+      var perpX=-Math.sin(bladeAng), perpY=Math.cos(bladeAng);
+      ctx.fillStyle="#e8eef4";
+      ctx.beginPath();
+      ctx.moveTo(handX+perpX*1.7*u,handY+perpY*1.7*u);
+      ctx.lineTo(tipX,tipY);
+      ctx.lineTo(handX-perpX*1.7*u,handY-perpY*1.7*u);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle=steelDeep; ctx.lineWidth=Math.max(0.7,1*u); ctx.stroke();
+      ctx.strokeStyle="rgba(95,107,118,.65)"; ctx.lineWidth=Math.max(0.6,0.9*u);
+      ctx.beginPath(); ctx.moveTo(handX,handY); ctx.lineTo(tipX-Math.cos(bladeAng)*3*u,tipY-Math.sin(bladeAng)*3*u); ctx.stroke();
+      /* Parierstange + Griff + Knauf */
+      ctx.strokeStyle="#c9971c"; ctx.lineWidth=2.6*u; ctx.lineCap="round";
+      ctx.beginPath();
+      ctx.moveTo(handX+perpX*4.4*u,handY+perpY*4.4*u);
+      ctx.lineTo(handX-perpX*4.4*u,handY-perpY*4.4*u); ctx.stroke();
+      ctx.strokeStyle="#6e4c22"; ctx.lineWidth=2.8*u;
+      ctx.beginPath(); ctx.moveTo(handX,handY);
+      ctx.lineTo(handX-Math.cos(bladeAng)*4.6*u,handY-Math.sin(bladeAng)*4.6*u); ctx.stroke();
+      ctx.fillStyle="#ffd34d";
+      ctx.beginPath(); ctx.arc(handX-Math.cos(bladeAng)*5.4*u,handY-Math.sin(bladeAng)*5.4*u,1.9*u,0,7); ctx.fill();
+      /* 🛡️ Schild links mit Kreuz in Volksfarbe */
+      var shX=headX-11.5*u, shY=headY+1.5*u;
+      var sgrd=ctx.createLinearGradient(shX-5*u,shY-7*u,shX+5*u,shY+8*u);
+      sgrd.addColorStop(0,"#eef3f7"); sgrd.addColorStop(0.55,steel); sgrd.addColorStop(1,steelDeep);
+      ctx.fillStyle=sgrd;
+      ctx.beginPath();
+      ctx.moveTo(shX-5.4*u,shY-6.8*u); ctx.lineTo(shX+5.4*u,shY-6.8*u);
+      ctx.lineTo(shX+5.4*u,shY+1.5*u);
+      ctx.quadraticCurveTo(shX+5.4*u,shY+6.8*u,shX,shY+9.2*u);
+      ctx.quadraticCurveTo(shX-5.4*u,shY+6.8*u,shX-5.4*u,shY+1.5*u);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle=steelDeep; ctx.lineWidth=Math.max(0.8,1.2*u); ctx.stroke();
+      ctx.fillStyle=tc.main;
+      ctx.fillRect(shX-1.3*u,shY-5.6*u,2.6*u,11.5*u);
+      ctx.fillRect(shX-4.2*u,shY-3.4*u,8.4*u,2.6*u);
+      ctx.fillStyle="#ffd34d";
+      ctx.beginPath(); ctx.arc(shX,shY-2.1*u,1.7*u,0,7); ctx.fill();
     }
     if (worm.pirate){
       /* 🏴‍☠️ Piratenhut mit Totenkopf + Augenklappe */
