@@ -138,7 +138,7 @@ details ul{margin:4px 0 8px;padding-left:20px}
     <button class="hbtn" id="camBtn" title="Ansicht wechseln (C): Verfolger / Cockpit, Bomben-View abbrechen">👁 Verfolger</button>
     <button class="hbtn" id="muteBtn" title="Ton an/aus">🔊</button>
     <button class="hbtn" id="pauseBtn" title="Pause">⏸</button>
-    <button class="hbtn" id="reloadBtn" title="Neu laden">v19 🔄</button>
+    <button class="hbtn" id="reloadBtn" title="Neu laden">v20 🔄</button>
   </div>
   <div id="objective" class="pill"></div>
   <button id="finishBtn">🏁 Mission abschließen</button>
@@ -262,7 +262,15 @@ details ul{margin:4px 0 8px;padding-left:20px}
 <script>
 "use strict";
 var $=function(id){return document.getElementById(id)};
-var clamp=function(v,a,b){return v<a?a:v>b?b:v};
+var clamp=function(v,a,b){v=+v;if(!isFinite(v))v=a;return v<a?a:v>b?b:v};
+/* v20: Canvas-Gradienten werfen bei NaN/Infinity und rissen dann das ganze Bild
+   inkl. Cockpit ab. Alle Werte deshalb vorher endlich und Radien positiv machen. */
+function finiteNum(v,fallback){v=+v;return isFinite(v)?v:fallback;}
+function safeLinearGradient(c,x0,y0,x1,y1){return c.createLinearGradient(
+ finiteNum(x0,0),finiteNum(y0,0),finiteNum(x1,1),finiteNum(y1,1));}
+function safeRadialGradient(c,x0,y0,r0,x1,y1,r1){return c.createRadialGradient(
+ finiteNum(x0,0),finiteNum(y0,0),Math.max(0.01,Math.abs(finiteNum(r0,0.01))),
+ finiteNum(x1,0),finiteNum(y1,0),Math.max(0.01,Math.abs(finiteNum(r1,1))));}
 var lerp=function(a,b,t){return a+(b-a)*t};
 var dist2=function(ax,az,bx,bz){var dx=ax-bx,dz=az-bz;return Math.sqrt(dx*dx+dz*dz)};
 function angDiff(a,b){var d=(a-b)%(Math.PI*2);if(d>Math.PI)d-=Math.PI*2;if(d<-Math.PI)d+=Math.PI*2;return d}
@@ -608,7 +616,7 @@ function renderMenu(){
  var m=MISSIONS[selMission];
  $("misDesc").innerHTML="<b>Mission "+(selMission+1)+": "+m.t+"</b> – "+m.d+" Belohnung: 🪙 "+Math.round(m.coins*DIFFS[save.diff].coins);
  var today=new Date().toISOString().slice(0,10);
- $("standTxt").textContent="Stand: 02.01.2027, 08:23 Uhr";
+ $("standTxt").textContent="Stand: 02.01.2027, 09:00 Uhr";
  $("dailyInfo").textContent=save.dailyDone===today?"✅ Tages-Mission heute schon geschafft – morgen gibt es eine neue!":"Heute: "+MISSIONS[dailyIndex()].t+" (doppelte Münzen!)";
  var sh=$("shop");sh.innerHTML="";
  SHOP.forEach(function(it){var lvl=save.up[it.id],cost=lvl>=5?null:80*(lvl+1);
@@ -1390,10 +1398,11 @@ function updateHUD(){
 
 /* ================= Rendering ================= */
 function project(x,y,z){
+ if(!isFinite(x)||!isFinite(y)||!isFinite(z))return null;
  var c=CAM||camState();
  var dx=x-c.x,dy=y-c.y,dz=z-c.z;
  var fwd=dx*c.f.x+dy*c.f.y+dz*c.f.z;
- if(fwd<4)return null;
+ if(!isFinite(fwd)||fwd<4)return null;
  var right=dx*c.r.x+dy*c.r.y+dz*c.r.z;
  var up=dx*c.u.x+dy*c.u.y+dz*c.u.z;
  var focal=H*0.88;
@@ -1403,7 +1412,12 @@ function project(x,y,z){
 function poly(pts,fill){ctx.beginPath();ctx.moveTo(pts[0].x,pts[0].y);
  for(var i=1;i<pts.length;i++)ctx.lineTo(pts[i].x,pts[i].y);ctx.closePath();
  ctx.fillStyle=fill;ctx.fill();}
-function lerpPt(a,b,t){return{x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t};}
+function lerpPt(a,b,t){/* v20: s/dist/fwd mitfuehren - ohne s wurde der
+   Brandfleck-Radius in drawBox NaN und createRadialGradient warf einen Fehler */
+ return{x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,
+  s:(a.s||0)+((b.s||0)-(a.s||0))*t,
+  dist:(a.dist||0)+((b.dist||0)-(a.dist||0))*t,
+  fwd:(a.fwd||0)+((b.fwd||0)-(a.fwd||0))*t};}
 /* v12: EINE Sonne fuer alles. Sonne im Suedwesten (Azimut -2.82),
    alle Schatten fallen nach Nordnordost: Flugzeug, Gegner, Baeume,
    Haeuser, Buesche - gleiche Richtung, keine Bildschirm-Fakes mehr. */
@@ -1440,7 +1454,7 @@ function drawBox(x,z,w,d,h,wall,roof,damage){
   poly(shPts,"#24351c");ctx.restore();}
  /* Waende mit Farbverlauf */
  function wallQuad(a,b,cc,d2,col){
-  var g=ctx.createLinearGradient(a.x,a.y,d2.x,d2.y);
+  var g=safeLinearGradient(ctx,a.x,a.y,d2.x,d2.y);
   g.addColorStop(0,shade(col,16));g.addColorStop(1,shade(col,-22));
   poly([a,b,cc,d2],g);
   ctx.strokeStyle="rgba(50,36,20,.35)";ctx.lineWidth=1;ctx.stroke();}
@@ -1451,7 +1465,7 @@ function drawBox(x,z,w,d,h,wall,roof,damage){
  poly([top[0],top[1],r1],shade(wall,-6));
  poly([top[2],top[3],r2],shade(wall,-18));
  function roofQuad(a,b,cc,d2,col){
-  var g=ctx.createLinearGradient(a.x,a.y,d2.x,d2.y);
+  var g=safeLinearGradient(ctx,a.x,a.y,d2.x,d2.y);
   g.addColorStop(0,shade(col,24));g.addColorStop(1,shade(col,-26));
   poly([a,b,cc,d2],g);
   ctx.strokeStyle="rgba(40,24,14,.4)";ctx.lineWidth=1;ctx.stroke();
@@ -1488,7 +1502,7 @@ function drawBox(x,z,w,d,h,wall,roof,damage){
   if(damage>0.3){ /* Brandfleck + Riss */
    var bp=lerpPt(lerpPt(base[0],base[1],0.3+seed*0.4),lerpPt(top[0],top[1],0.3+seed*0.4),0.55);
    var br=clamp(w*0.16*bp.s,3,42);
-   var bg2=ctx.createRadialGradient(bp.x,bp.y,1,bp.x,bp.y,br);
+   var bg2=safeRadialGradient(ctx,bp.x,bp.y,1,bp.x,bp.y,br);
    bg2.addColorStop(0,"rgba(12,10,8,.8)");bg2.addColorStop(1,"rgba(12,10,8,0)");
    ctx.fillStyle=bg2;ctx.beginPath();ctx.arc(bp.x,bp.y,br,0,Math.PI*2);ctx.fill();
    ctx.strokeStyle="rgba(20,16,12,.75)";ctx.lineWidth=Math.max(1,1.4*bp.s);
@@ -1563,7 +1577,7 @@ function drawCraters(){
   ctx.beginPath();ctx.ellipse(p.x,p.y,rx*1.28,ry*1.28,0,0,Math.PI*2);ctx.fill();
   ctx.fillStyle="rgba(52,40,28,.9)";
   ctx.beginPath();ctx.ellipse(p.x,p.y,rx*1.05,ry*1.05,0,0,Math.PI*2);ctx.fill();
-  var g=ctx.createRadialGradient(p.x,p.y-ry*0.25,1,p.x,p.y,rx);
+  var g=safeRadialGradient(ctx,p.x,p.y-ry*0.25,1,p.x,p.y,rx);
   g.addColorStop(0,"rgba(8,6,5,.96)");g.addColorStop(0.65,"rgba(30,23,17,.94)");
   g.addColorStop(1,"rgba(70,54,36,.9)");
   ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(p.x,p.y,rx,ry,0,0,Math.PI*2);ctx.fill();
@@ -1640,7 +1654,7 @@ function drawWormEmblem(c,mx,y,r,ring,spiral){
 function drawWingBar(c,x,y,span,h,col,mark){
  /* v4: Stoffbespannung mit Verlauf, gewellter Hinterkante, Rippen, Spitzenband */
  var r=h/2,x0=x-span/2,x1=x+span/2;
- var g=c.createLinearGradient(0,y-h/2,0,y+h/2);
+ var g=safeLinearGradient(c,0,y-h/2,0,y+h/2);
  g.addColorStop(0,shade(col,34));g.addColorStop(0.45,col);g.addColorStop(1,shade(col,-30));
  c.beginPath();
  c.moveTo(x0+r,y-h/2);
@@ -1729,7 +1743,7 @@ function drawPlayerPlane(){
  }
  /* Rumpf mit Segmenten + Streifen in gewaehlter Farbe */
  ctx.beginPath();ctx.ellipse(0,16,21,48,0,0,Math.PI*2);
- var fg2=ctx.createLinearGradient(-21,0,21,0);
+ var fg2=safeLinearGradient(ctx,-21,0,21,0);
  fg2.addColorStop(0,shade(col,-34));fg2.addColorStop(0.5,shade(col,26));fg2.addColorStop(1,shade(col,-34));
  ctx.fillStyle=fg2;ctx.fill();
  ctx.strokeStyle="rgba(0,0,0,.35)";ctx.lineWidth=2;ctx.stroke();
@@ -1764,10 +1778,10 @@ function drawPlayerPlane(){
 }
 function drawPlanePreview(cvEl,pl,col){
  var c=cvEl.getContext("2d"),w=cvEl.width,h=cvEl.height;
- var sky=c.createLinearGradient(0,0,0,h);
+ var sky=safeLinearGradient(c,0,0,0,h);
  sky.addColorStop(0,"#6fa8cf");sky.addColorStop(0.55,"#b8d6ea");sky.addColorStop(0.72,"#e8ddba");sky.addColorStop(0.73,"#7d9b5e");sky.addColorStop(1,"#4c6b38");
  c.fillStyle=sky;c.fillRect(0,0,w,h);
- var sg2=c.createRadialGradient(w*0.82,h*0.18,2,w*0.82,h*0.18,42);
+ var sg2=safeRadialGradient(c,w*0.82,h*0.18,2,w*0.82,h*0.18,42);
  sg2.addColorStop(0,"rgba(255,246,200,.95)");sg2.addColorStop(1,"rgba(255,230,150,0)");
  c.fillStyle=sg2;c.beginPath();c.arc(w*0.82,h*0.18,42,0,Math.PI*2);c.fill();
  c.fillStyle="rgba(255,255,255,.88)";
@@ -1860,7 +1874,7 @@ function drawEnemyPlane(p,t,friendly){
    ctx.fillStyle="rgba(40,30,20,.35)";ctx.fill();});}
  /* Rumpf, Leitwerk, Wurm-Pilot, MG-Laeufe */
  ctx.beginPath();ctx.ellipse(0,u*0.25,u*0.82,u*1.5,0,0,Math.PI*2);
- var fg3=ctx.createLinearGradient(-u*0.82,0,u*0.82,0);
+ var fg3=safeLinearGradient(ctx,-u*0.82,0,u*0.82,0);
  fg3.addColorStop(0,shade(col,-34));fg3.addColorStop(0.5,shade(col,26));fg3.addColorStop(1,shade(col,-34));
  ctx.fillStyle=fg3;ctx.fill();
  ctx.strokeStyle="rgba(0,0,0,.3)";ctx.lineWidth=Math.max(1,u*0.06);ctx.stroke();
@@ -1878,7 +1892,7 @@ function drawBalloon(p,t){
  ctx.save();ctx.translate(p.x,p.y);
  /* Huelle mit Licht von links, Stoffbahnen */
  ctx.beginPath();ctx.ellipse(0,0,r*0.78,r,0,0,Math.PI*2);ctx.clip();
- var bg=ctx.createLinearGradient(-r,0,r,0);
+ var bg=safeLinearGradient(ctx,-r,0,r,0);
  bg.addColorStop(0,"#b39b62");bg.addColorStop(0.45,"#8a7a52");bg.addColorStop(1,"#5d4f33");
  ctx.fillStyle=bg;ctx.fillRect(-r,-r,r*2,r*2);
  for(var i=-3;i<=3;i++){ctx.fillStyle=i%2?"rgba(70,58,36,.55)":"rgba(190,168,112,.5)";
@@ -1899,7 +1913,7 @@ function drawBalloon(p,t){
  [-0.5,-0.25,0,0.25,0.5].forEach(function(f){ctx.beginPath();
   ctx.moveTo(f*r*1.1,r*0.82);ctx.lineTo(f*r*0.45,r*1.52);ctx.stroke();});
  var bw=r*0.56,bh=r*0.44,by=r*1.5;
- var kg=ctx.createLinearGradient(0,by,0,by+bh);
+ var kg=safeLinearGradient(ctx,0,by,0,by+bh);
  kg.addColorStop(0,"#8a6538");kg.addColorStop(1,"#54391c");
  ctx.fillStyle=kg;
  ctx.beginPath();ctx.moveTo(-bw/2,by);ctx.lineTo(bw/2,by);
@@ -2369,7 +2383,7 @@ function draw(){
  ctx.save();
  if(G.shake>0)ctx.translate((Math.random()-0.5)*G.shake*14,(Math.random()-0.5)*G.shake*14);
  /* Himmel je Wetter */
- var sky=ctx.createLinearGradient(0,0,0,H);
+ var sky=safeLinearGradient(ctx,0,0,0,H);
  sky.addColorStop(0,wth.sky[0]);sky.addColorStop(0.55,wth.sky[1]);
  sky.addColorStop(0.82,wth.sky[2]);sky.addColorStop(1,wth.sky[2]);
  ctx.fillStyle=sky;ctx.fillRect(-20,-20,W+40,H+40);
@@ -2390,7 +2404,7 @@ function draw(){
   var sx=W/2+Math.tan(sunRel)*focal;
   var sy=wth.dusk?horizonY-H*0.1:(wth.night?horizonY-H*0.38:horizonY-H*0.42);
   var sr=wth.dusk?120:90;
-  var sg=ctx.createRadialGradient(sx,sy,4,sx,sy,sr);
+  var sg=safeRadialGradient(ctx,sx,sy,4,sx,sy,sr);
   if(wth.night){sg.addColorStop(0,"rgba(240,244,255,.95)");
    sg.addColorStop(0.22,"rgba(200,212,240,.5)");sg.addColorStop(1,"rgba(200,212,240,0)");}
   else if(wth.dusk){sg.addColorStop(0,"rgba(255,214,150,.98)");
@@ -2416,7 +2430,7 @@ function draw(){
   ctx.lineTo(hx,horizonY-hh);}
  ctx.lineTo(W*1.4,horizonY+2);ctx.closePath();ctx.fillStyle=wth.hill;ctx.fill();
  /* Boden-Grundfläche */
- var gg=ctx.createLinearGradient(0,horizonY,0,H);
+ var gg=safeLinearGradient(ctx,0,horizonY,0,H);
  gg.addColorStop(0,wth.ground[0]);gg.addColorStop(0.4,wth.ground[1]);gg.addColorStop(1,wth.ground[2]);
  ctx.fillStyle=gg;ctx.fillRect(-W*0.5,horizonY,W*2,H*1.6);
  ctx.restore(); /* Hintergrund-Transform Ende, Weltobjekte projizieren selbst */
@@ -2670,7 +2684,7 @@ function draw(){
  G.flashes.forEach(function(fl){if(fl.own)return;
   var p=project(fl.x,fl.y,fl.z);if(p)drawFlashStar(p.x,p.y,clamp(2.2*p.s,4,26));});
  /* Nebel / Dunkelheit / Abendrot-Toenung ueber der Welt, nicht ueber Cockpit */
- if(wth.fogA){var fg=ctx.createLinearGradient(0,0,0,H);
+ if(wth.fogA){var fg=safeLinearGradient(ctx,0,0,0,H);
   fg.addColorStop(0,"rgba("+wth.fogCol+","+(wth.fogA*0.75)+")");
   fg.addColorStop(0.55,"rgba("+wth.fogCol+","+wth.fogA+")");
   fg.addColorStop(1,"rgba("+wth.fogCol+","+(wth.fogA*0.55)+")");
@@ -2761,7 +2775,7 @@ function drawCockpit(){
    ctx.lineTo(W/2+sd*Math.min(W*0.31,174*s),wy+20*s);
    ctx.lineTo(sd<0?-12:W+12,wy+58*s);
    ctx.closePath();
-   var wg=ctx.createLinearGradient(0,wy,0,wy+58*s);
+   var wg=safeLinearGradient(ctx,0,wy,0,wy+58*s);
    wg.addColorStop(0,shade(col,18-idx*10));wg.addColorStop(1,shade(col,-28-idx*10));
    ctx.fillStyle=wg;ctx.fill();
    ctx.strokeStyle="rgba(35,22,10,.55)";ctx.lineWidth=2;ctx.stroke();
@@ -2788,7 +2802,7 @@ function drawCockpit(){
  ctx.quadraticCurveTo(W/2,cowTop-16*s,W/2+cowW*0.30,cowTop);
  ctx.quadraticCurveTo(W/2+cowW*0.48,cowTop+22*s,W/2+cowW/2,panelTop+54*s);
  ctx.closePath();
- var cg=ctx.createLinearGradient(W/2-cowW/2,0,W/2+cowW/2,0);
+ var cg=safeLinearGradient(ctx,W/2-cowW/2,0,W/2+cowW/2,0);
  cg.addColorStop(0,shade(col,-46));cg.addColorStop(0.28,shade(col,-8));
  cg.addColorStop(0.5,shade(col,24));cg.addColorStop(0.74,shade(col,-10));
  cg.addColorStop(1,shade(col,-52));
@@ -2831,7 +2845,7 @@ function drawCockpit(){
  ctx.lineWidth=1.5*s;ctx.beginPath();ctx.arc(W/2,H/2,15*s,0,Math.PI*2);ctx.stroke();
  /* Grosses Holz-Armaturenbrett ueber die ganze Breite */
  pathPanel();
- var pg=ctx.createLinearGradient(0,panelTop,0,H);
+ var pg=safeLinearGradient(ctx,0,panelTop,0,H);
  pg.addColorStop(0,"#96622f");pg.addColorStop(0.38,"#74451f");
  pg.addColorStop(0.75,"#563114");pg.addColorStop(1,"#38200d");
  ctx.fillStyle=pg;ctx.fill();
@@ -2897,7 +2911,7 @@ function drawCockpit(){
   var p=project(fl.x,fl.y,fl.z);if(p)drawFlashStar(p.x,p.y,20*s+7);});
  /* Messing-Instrumente mit schwarzen Zifferblaettern */
  function gauge(x,y,r,label,frac,nums){
-  var bg=ctx.createRadialGradient(x-r*0.35,y-r*0.4,r*0.15,x,y,r*1.08);
+  var bg=safeRadialGradient(ctx,x-r*0.35,y-r*0.4,r*0.15,x,y,r*1.08);
   bg.addColorStop(0,"#ffe1a0");bg.addColorStop(0.55,"#b98a3e");bg.addColorStop(1,"#6e4c16");
   ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=bg;ctx.fill();
   ctx.strokeStyle="#2c1a08";ctx.lineWidth=2.4;ctx.stroke();
@@ -2931,7 +2945,7 @@ function drawCockpit(){
  /* Kompass in der Mitte oben */
  var compX=W*(twoRow?0.5:0.71),compY=topY-6*s,compR=(twoRow?29:27)*s;
  ctx.beginPath();ctx.arc(compX,compY,compR,0,Math.PI*2);
- var cbg=ctx.createRadialGradient(compX-compR*0.3,compY-compR*0.4,4,compX,compY,compR);
+ var cbg=safeRadialGradient(ctx,compX-compR*0.3,compY-compR*0.4,4,compX,compY,compR);
  cbg.addColorStop(0,"#ffe1a0");cbg.addColorStop(1,"#7a551b");
  ctx.fillStyle=cbg;ctx.fill();ctx.strokeStyle="#2c1a08";ctx.lineWidth=2.4;ctx.stroke();
  ctx.beginPath();ctx.arc(compX,compY,compR*0.82,0,Math.PI*2);
@@ -3144,9 +3158,18 @@ function frame(now){
   }
   if(G&&G.running)draw();
  }catch(err){
-  ctx.fillStyle="rgba(0,0,0,.85)";ctx.fillRect(10,10,W-20,90);
-  ctx.fillStyle="#ff9a8a";ctx.font="14px monospace";ctx.textAlign="left";
-  ctx.fillText("Fehler: "+err.message,20,44);
+  /* v20: Zeichenfehler darf Cockpit/Steuerung nicht verschwinden lassen.
+     Transform zuruecksetzen, Cockpit notfalls separat zeichnen, Meldung klein. */
+  try{ctx.setTransform(DPR,0,0,DPR,0,0);ctx.globalAlpha=1;ctx.setLineDash([]);
+   if(G&&G.running&&G.camCockpit&&!G.bombView&&!G.bombImpact)drawCockpit();
+  }catch(e2){}
+  if(window.console)console.warn("Worms of the Sky Zeichenfehler abgefangen:",err&&err.message);
+  ctx.setTransform(DPR,0,0,DPR,0,0);ctx.globalAlpha=1;
+  var msg="⚠ Grafikfehler abgefangen";
+  ctx.font="bold 12px Georgia";var mw=ctx.measureText(msg).width+22;
+  ctx.fillStyle="rgba(40,18,14,.78)";roundRect(Math.max(8,(W-mw)/2),118,mw,24,12);ctx.fill();
+  ctx.fillStyle="#ffd9d2";ctx.textAlign="center";ctx.textBaseline="middle";
+  ctx.fillText(msg,W/2,130);ctx.textBaseline="alphabetic";
  }
 }
 renderMenu();
