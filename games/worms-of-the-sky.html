@@ -140,7 +140,7 @@ details ul{margin:4px 0 8px;padding-left:20px}
     <button class="hbtn" id="camBtn" title="Ansicht wechseln (C): Verfolger / Cockpit / Bomben-Zielansicht, Bomben-View abbrechen">👁 Verfolger</button>
     <button class="hbtn" id="muteBtn" title="Ton an/aus">🔊</button>
     <button class="hbtn" id="pauseBtn" title="Pause">⏸</button>
-    <button class="hbtn" id="reloadBtn" title="Neu laden">v22 🔄</button>
+    <button class="hbtn" id="reloadBtn" title="Neu laden">v23 🔄</button>
   </div>
   <div id="objective" class="pill"></div>
   <button id="finishBtn">🏁 Mission abschließen</button>
@@ -244,7 +244,7 @@ details ul{margin:4px 0 8px;padding-left:20px}
     <h2>🏆 Erfolge</h2>
     <div id="achs"></div>
   </div>
-  <p style="text-align:center;color:#2c3622;font-weight:bold">Worms of the Sky · v22 · <span id="standTxt"></span> · <button class="hbtn" id="reloadBtn2">🔄 Neu laden</button></p>
+  <p style="text-align:center;color:#2c3622;font-weight:bold">Worms of the Sky · v23 · <span id="standTxt"></span> · <button class="hbtn" id="reloadBtn2">🔄 Neu laden</button></p>
 </div></div>
 
 <div class="overlay" id="pauseOv"><div class="card">
@@ -630,7 +630,7 @@ function renderMenu(){
  var m=MISSIONS[selMission];
  $("misDesc").innerHTML="<b>Mission "+(selMission+1)+": "+m.t+"</b> – "+m.d+" Belohnung: 🪙 "+Math.round(m.coins*DIFFS[save.diff].coins);
  var today=new Date().toISOString().slice(0,10);
- $("standTxt").textContent="Stand: 02.01.2027, 11:20 Uhr";
+ $("standTxt").textContent="Stand: 02.01.2027, 11:12 Uhr";
  $("dailyInfo").textContent=save.dailyDone===today?"✅ Tages-Mission heute schon geschafft – morgen gibt es eine neue!":"Heute: "+MISSIONS[dailyIndex()].t+" (doppelte Münzen!)";
  var sh=$("shop");sh.innerHTML="";
  SHOP.forEach(function(it){var lvl=save.up[it.id],cost=lvl>=5?null:80*(lvl+1);
@@ -3409,9 +3409,9 @@ function mpApi(path,body){
  return fetch(MP.server+path,body?{method:"POST",headers:{"Content-Type":"application/json"},
   body:JSON.stringify(body)}:{}).then(function(r){return r.json();});}
 function mpSend(type,data){
- if(!MP.on)return;
- mpApi("/api/event",{id:MP.playerId,game:"worms-of-the-sky",type:type,
-  data:JSON.stringify(data||{})}).catch(function(){});}
+ if(!MP.on)return Promise.resolve({ok:false});
+ return mpApi("/api/event",{id:MP.playerId,game:"worms-of-the-sky",type:type,
+  data:JSON.stringify(data||{})});}
 function mpSendHit(dmg){
  mpSend("ws-hit",{gameId:MP.gameId,round:MP.round,dmg:Math.round(dmg*10)/10});}
 function mpRenderMenu(){
@@ -3445,9 +3445,13 @@ function mpLeaderStart(){
  var wth=resolveWeather("dogfight",0);
  var windDir=Math.random()*Math.PI*2;
  var gameId="ws"+Date.now().toString(36)+Math.floor(Math.random()*1e6).toString(36);
+ var sb=$("startBtn");sb.disabled=true;sb.textContent="⏳ Starte Dogfight …";
  mpSend("ws-init",{gameId:gameId,weather:wth.id,windDir:windDir,
-  leaderId:MP.playerId,foeId:MP.foeId,win:3});
- mpStartMatch(gameId,wth.id,windDir);
+  leaderId:MP.playerId,foeId:MP.foeId,win:3}).then(function(r){
+  if(r&&r.ok)mpStartMatch(gameId,wth.id,windDir);
+  else{toast("❌ Start kam nicht beim Server an – bitte nochmal tippen.",3600);mpRenderMenu();}
+ }).catch(function(){
+  toast("❌ Verbindung zum Host verloren – Dogfight nicht gestartet.",3600);mpRenderMenu();});
 }
 function mpStartMatch(gameId,weatherId,windDir){
  MP.gameId=gameId;MP.score=[0,0];MP.round=1;MP.started=true;MP.over=false;
@@ -3572,11 +3576,22 @@ function drawFoe(){
 }
 function mpHandleEvent(ev){
  if(ev.game!=="worms-of-the-sky"||ev.playerId===MP.playerId)return;
- var d={};try{d=JSON.parse(ev.data||"{}");}catch(e){return;}
+ /* Server liefert data als Objekt (wie bei den anderen Spielen), aeltere
+    Staende als JSON-Text: beides lesen, sonst wird jedes Event verworfen. */
+ var d=ev.data||{};
+ if(typeof d==="string"){try{d=JSON.parse(d||"{}");}catch(e){return;}}
  if(ev.type==="ws-init"){
   if(MP.team>1){toast("⚔ Dogfight läuft – du schaust zu (2 Spieler).",3200);return;}
   if(d.gameId&&d.gameId!==MP.gameId)mpStartMatch(d.gameId,d.weather,d.windDir);
   return;}
+ if(!MP.started&&ev.type==="ws-snap"&&d.gameId&&d.foeId===MP.playerId&&MP.team<=1){
+  /* Start-Event verpasst (z. B. neu geladen): ueber den laufenden
+     Gegner-Snapshot automatisch einsteigen statt ewig zu warten. */
+  mpStartMatch(d.gameId,d.weather,d.windDir);
+  if(d.scoreById&&d.scoreById[MP.playerId]!=null&&d.scoreById[ev.playerId]!=null)
+   MP.score=[d.scoreById[MP.playerId],d.scoreById[ev.playerId]];
+  MP.round=d.round||1;
+ }
  if(!MP.started||d.gameId!==MP.gameId)return;
  if(ev.type==="ws-snap"){
   MP.foeAt=Date.now();
@@ -3616,11 +3631,14 @@ function mpHandleEvent(ev){
  }
 }
 function mpPollEvents(){
- if(!MP.on)return;
+ if(!MP.on||MP._polling)return; /* keine ueberlappenden Abfragen (Doppel-Events) */
+ MP._polling=true;
  mpApi("/api/events?since="+MP.lastSeq).then(function(r){
-  (r.events||[]).forEach(function(ev){
-   MP.lastSeq=Math.max(MP.lastSeq,ev.seq||0);mpHandleEvent(ev);});
- }).catch(function(){});
+  (r.events||[]).slice().sort(function(a,b){return (a.seq||0)-(b.seq||0);})
+   .forEach(function(ev){
+    if((ev.seq||0)<=MP.lastSeq)return;
+    MP.lastSeq=ev.seq;mpHandleEvent(ev);});
+ }).catch(function(){}).then(function(){MP._polling=false;});
 }
 function mpPollState(){
  if(!MP.on)return;
@@ -3645,7 +3663,9 @@ function mpTick(){
  if(MP.started&&G&&G.running&&Date.now()-MP.lastSend>=120){
   MP.lastSend=Date.now();
   var r2=function(v){return Math.round(v*10)/10;};
-  mpSend("ws-snap",{gameId:MP.gameId,round:MP.round,
+  var byId={};byId[MP.playerId]=MP.score[0];byId[MP.foeId]=MP.score[1];
+  mpSend("ws-snap",{gameId:MP.gameId,round:MP.round,foeId:MP.foeId,
+   weather:G.weather.id,windDir:G.windDir,scoreById:byId,
    x:r2(G.x),y:r2(G.y),z:r2(G.z),heading:Math.round(G.heading*1000)/1000,
    pitch:Math.round(G.pitch*1000)/1000,roll:Math.round(G.roll*1000)/1000,
    speed:Math.round(G.speed),hp:Math.ceil(G.hp),maxhp:G.maxhp,
@@ -3674,8 +3694,9 @@ function mpInit(){
  var q=new URLSearchParams(location.search);
  if(q.get("mp")!=="1"||!q.get("server"))return;
  MP.on=true;MP.server=q.get("server");MP.room=q.get("room")||"";
- MP.playerId=q.get("playerId")||"";MP.team=parseInt(q.get("player")||"0",10);
- MP.leader=MP.team===0;MP.name=q.get("name")||"Pilot";
+ MP.playerId=q.get("playerId")||"";
+ /* Lobby uebergibt player=<Name> (wie bei allen Spielen), Team kommt aus /api/state */
+ MP.team=-1;MP.leader=false;MP.name=q.get("player")||q.get("name")||"Pilot";
  requestWake();mpWakeVideo();
  mpPollState();mpPollEvents();
  setInterval(mpPollState,1200);

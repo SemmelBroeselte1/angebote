@@ -18,7 +18,15 @@ public class ServerState {
         public String playerId, playerName, game, type, data;
     }
 
-    public final String roomCode = String.valueOf(1000 + new Random().nextInt(9000));
+    public static final String CODE_ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ"; // nur Buchstaben, ohne I/O
+    public final String roomCode = makeRoomCode();
+
+    private static String makeRoomCode() {
+        Random r = new Random();
+        StringBuilder s = new StringBuilder();
+        for (int i = 0; i < 4; i++) s.append(CODE_ALPH.charAt(r.nextInt(CODE_ALPH.length())));
+        return s.toString();
+    }
     public String game = "wuermer-duell";
     public final Map<String, Player> players = new LinkedHashMap<>();
     public final List<Event> events = new ArrayList<>();

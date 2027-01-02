@@ -190,9 +190,9 @@ public class MainActivity extends Activity {
     }
 
 
-    // 6-stelliger Beitritts-Code für die PWA (statt QR scannen):
-    // kodiert 192.168.<subnet>.<host> + Raum-Code in Crockford-Base32
-    // (ohne I/L/O/U, damit nichts verwechselt wird), z. B. K7X-2P9.
+    // Beitritts-Code für die PWA (statt QR scannen): nur Buchstaben,
+    // 8 Stück, ohne I/O (Verwechslung), z. B. KTXM-PWQZ.
+    // Kodiert 192.168.<subnet>.<host> + Raum-Code (4 Buchstaben).
     // Die PWA dekodiert daraus die Server-Adresse im WLAN.
     static String joinCode(String address, String roomCode) {
         try {
@@ -201,13 +201,18 @@ public class MainActivity extends Activity {
             if (parts.length != 4 || !"192".equals(parts[0]) || !"168".equals(parts[1])) return "";
             long subnet = Long.parseLong(parts[2]);
             long host = Long.parseLong(parts[3]);
-            long room = Long.parseLong(roomCode);
-            if (subnet > 255 || host < 1 || host > 254 || room < 1000 || room > 9999) return "";
-            long v = ((subnet * 256) + host) * 10000 + room;
-            String alph = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
-            char[] out = new char[6];
-            for (int i = 5; i >= 0; i--) { out[i] = alph.charAt((int) (v % 32)); v /= 32; }
-            return new String(out, 0, 3) + "-" + new String(out, 3, 3);
+            if (subnet > 255 || host < 1 || host > 254 || roomCode == null || roomCode.length() != 4) return "";
+            String alph = ServerState.CODE_ALPH;
+            long room = 0;
+            for (int i = 0; i < 4; i++) {
+                int d = alph.indexOf(roomCode.charAt(i));
+                if (d < 0) return "";
+                room = room * 24 + d;
+            }
+            long v = ((subnet * 256) + host) * 331776L + room;
+            char[] out = new char[8];
+            for (int i = 7; i >= 0; i--) { out[i] = alph.charAt((int) (v % 24)); v /= 24; }
+            return new String(out, 0, 4) + "-" + new String(out, 4, 4);
         } catch (Exception e) {
             return "";
         }

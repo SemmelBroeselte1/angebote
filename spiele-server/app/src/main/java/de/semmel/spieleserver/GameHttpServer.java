@@ -92,7 +92,7 @@ public class GameHttpServer {
                 try { since = Long.parseLong(query(path, "since")); } catch (Exception ignored) {}
                 out = state.eventsJson(since);
             } else if ("/api/join".equals(route)) {
-                if (!state.roomCode.equals(field(json, "code"))) {
+                if (!state.roomCode.equalsIgnoreCase(field(json, "code").trim())) {
                     out = "{\"ok\":false,\"error\":\"Raum-Code falsch\"}";
                 } else {
                     ServerState.Player p = state.join(field(json, "name"), field(json, "clientId"));

@@ -19,7 +19,7 @@ button{background:#168039;color:#fff;border:0;font-weight:700}button.alt{backgro
 
 <div class="card" id="joinCard">
   <label>Dein Name<input id="name" placeholder="z. B. Papa / Kind" autocomplete="name"></label>
-  <label>Raum-Code vom Host-Handy<input id="code" inputmode="numeric" placeholder="4 Zahlen"></label>
+  <label>Raum-Code vom Host-Handy (4 Buchstaben)<input id="code" placeholder="z. B. KTXM" autocomplete="off" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase"></label>
   <button id="join">Beitreten</button>
   <div id="joinMsg" class="small"></div>
 </div>
