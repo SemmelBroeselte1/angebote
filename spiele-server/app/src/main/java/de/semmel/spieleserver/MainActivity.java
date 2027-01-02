@@ -191,7 +191,7 @@ public class MainActivity extends Activity {
 
 
     // Beitritts-Code für die PWA (statt QR scannen): nur Buchstaben,
-    // 8 Stück, ohne I/O (Verwechslung), z. B. KTXM-PWQZ.
+    // 8 Stück, ohne I/O (Verwechslung) und ohne Bindestrich, z. B. KTXMPWQZ.
     // Kodiert 192.168.<subnet>.<host> + Raum-Code (4 Buchstaben).
     // Die PWA dekodiert daraus die Server-Adresse im WLAN.
     static String joinCode(String address, String roomCode) {
@@ -212,7 +212,7 @@ public class MainActivity extends Activity {
             long v = ((subnet * 256) + host) * 331776L + room;
             char[] out = new char[8];
             for (int i = 7; i >= 0; i--) { out[i] = alph.charAt((int) (v % 24)); v /= 24; }
-            return new String(out, 0, 4) + "-" + new String(out, 4, 4);
+            return new String(out);
         } catch (Exception e) {
             return "";
         }
