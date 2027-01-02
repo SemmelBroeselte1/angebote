@@ -35,9 +35,11 @@ public class ServerService extends Service {
         try {
             server = new GameHttpServer();
             server.context = getApplicationContext();
+            String ip = localIp();
+            server.state.setAccessCodeForIp(ip);
             server.start();
             roomCode = server.state.roomCode;
-            address = "http://" + localIp() + ":" + GameHttpServer.PORT;
+            address = "http://" + ip + ":" + GameHttpServer.PORT;
             error = "";
             running = true;
             PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);

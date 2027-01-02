@@ -19,13 +19,34 @@ public class ServerState {
     }
 
     public static final String CODE_ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ"; // nur Buchstaben, ohne I/O
-    public final String roomCode = makeRoomCode();
+    public String roomCode = makeRoomCode();
 
     private static String makeRoomCode() {
         Random r = new Random();
         StringBuilder s = new StringBuilder();
         for (int i = 0; i < 4; i++) s.append(CODE_ALPH.charAt(r.nextInt(CODE_ALPH.length())));
         return s.toString();
+    }
+
+    // Zugangscode = nur 4 Buchstaben. Er kodiert die Server-Adresse
+    // 192.168.<subnet>.<host> (subnet 0-255, host 1-254 = 65024 Werte,
+    // 24^4 = 331776, also 5 Zufalls-Varianten pro Adresse), damit die
+    // PWA den Server allein aus den 4 Buchstaben findet. Raum-Code und
+    // Zugangscode sind derselbe Code. Bei anderen Netzen (nicht
+    // 192.168.x.y) bleibt es beim Zufalls-Code + Adresse/QR.
+    public void setAccessCodeForIp(String ip) {
+        try {
+            String[] parts = ip.split("\\.");
+            if (parts.length != 4 || !"192".equals(parts[0]) || !"168".equals(parts[1])) return;
+            long subnet = Long.parseLong(parts[2]);
+            long host = Long.parseLong(parts[3]);
+            if (subnet > 255 || host < 1 || host > 254) return;
+            long base = subnet * 254 + (host - 1);
+            long v = base + new Random().nextInt(5) * 65024L;
+            char[] out = new char[4];
+            for (int i = 3; i >= 0; i--) { out[i] = CODE_ALPH.charAt((int) (v % 24)); v /= 24; }
+            roomCode = new String(out);
+        } catch (Exception ignored) {}
     }
     public String game = "wuermer-duell";
     public final Map<String, Player> players = new LinkedHashMap<>();

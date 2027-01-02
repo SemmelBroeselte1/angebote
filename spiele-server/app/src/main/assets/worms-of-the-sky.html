@@ -17,10 +17,10 @@ button{font-family:inherit;cursor:pointer;min-height:36px}
 #hudTop{position:absolute;top:calc(env(safe-area-inset-top,0px) + 6px);left:6px;right:6px;display:flex;flex-wrap:wrap;gap:5px;align-items:flex-start}
 #hudTop .sp{flex:1}
 .hbtn{pointer-events:auto;background:rgba(20,26,16,.72);color:#f3e9cf;border:1px solid rgba(243,233,207,.45);border-radius:999px;padding:4px 11px;font-size:14px;font-weight:bold}
-#objective{position:absolute;top:calc(env(safe-area-inset-top,0px) + 52px);left:50%;transform:translateX(-50%);max-width:94vw;text-align:center;white-space:normal;line-height:1.25;border-radius:18px}
+#objective{position:absolute;top:calc(env(safe-area-inset-top,0px) + 52px);left:50%;transform:translateX(-50%);max-width:min(92vw,520px);text-align:center;white-space:normal;line-height:1.2;border-radius:14px;background:rgba(20,26,16,.45);font-size:12px;padding:3px 10px;pointer-events:none}
 #toast{position:absolute;top:17%;left:50%;transform:translateX(-50%);background:rgba(60,32,14,.85);border:2px solid #e8b64c;color:#ffe9b0;border-radius:14px;padding:7px 14px;font-size:15px;font-weight:bold;text-align:center;opacity:0;transition:opacity .25s;max-width:min(86vw,520px);pointer-events:none}
 @media(max-width:640px){.pill{font-size:11px;padding:2px 7px}.hbtn{font-size:12px;padding:3px 8px}
- #objective{top:calc(env(safe-area-inset-top,0px) + 118px);font-size:12px}
+ #objective{top:calc(env(safe-area-inset-top,0px) + 112px);font-size:11px;max-width:88vw}
  #finishBtn{top:calc(env(safe-area-inset-top,0px) + 158px)}}
 #stall{position:absolute;top:32%;left:50%;transform:translateX(-50%);color:#ff5347;font-size:26px;font-weight:bold;text-shadow:0 2px 6px #000;display:none;animation:blink .5s infinite alternate}
 @keyframes blink{from{opacity:.45}to{opacity:1}}
@@ -140,7 +140,7 @@ details ul{margin:4px 0 8px;padding-left:20px}
     <button class="hbtn" id="camBtn" title="Ansicht wechseln (C): Verfolger / Cockpit / Bomben-Zielansicht, Bomben-View abbrechen">👁 Verfolger</button>
     <button class="hbtn" id="muteBtn" title="Ton an/aus">🔊</button>
     <button class="hbtn" id="pauseBtn" title="Pause">⏸</button>
-    <button class="hbtn" id="reloadBtn" title="Neu laden">v23 🔄</button>
+    <button class="hbtn" id="reloadBtn" title="Neu laden">v24 🔄</button>
   </div>
   <div id="objective" class="pill"></div>
   <button id="finishBtn">🏁 Mission abschließen</button>
@@ -244,7 +244,7 @@ details ul{margin:4px 0 8px;padding-left:20px}
     <h2>🏆 Erfolge</h2>
     <div id="achs"></div>
   </div>
-  <p style="text-align:center;color:#2c3622;font-weight:bold">Worms of the Sky · v23 · <span id="standTxt"></span> · <button class="hbtn" id="reloadBtn2">🔄 Neu laden</button></p>
+  <p style="text-align:center;color:#2c3622;font-weight:bold">Worms of the Sky · v24 · <span id="standTxt"></span> · <button class="hbtn" id="reloadBtn2">🔄 Neu laden</button></p>
 </div></div>
 
 <div class="overlay" id="pauseOv"><div class="card">
@@ -630,7 +630,7 @@ function renderMenu(){
  var m=MISSIONS[selMission];
  $("misDesc").innerHTML="<b>Mission "+(selMission+1)+": "+m.t+"</b> – "+m.d+" Belohnung: 🪙 "+Math.round(m.coins*DIFFS[save.diff].coins);
  var today=new Date().toISOString().slice(0,10);
- $("standTxt").textContent="Stand: 02.01.2027, 11:12 Uhr";
+ $("standTxt").textContent="Stand: 02.01.2027, 11:29 Uhr";
  $("dailyInfo").textContent=save.dailyDone===today?"✅ Tages-Mission heute schon geschafft – morgen gibt es eine neue!":"Heute: "+MISSIONS[dailyIndex()].t+" (doppelte Münzen!)";
  var sh=$("shop");sh.innerHTML="";
  SHOP.forEach(function(it){var lvl=save.up[it.id],cost=lvl>=5?null:80*(lvl+1);
@@ -725,63 +725,52 @@ function landingApproach(){return G.plane.land-(G.weather.wet?8:0);} /* langsame
 function landingConfig(){return !!G&&!G.onGround&&!G.looping&&G.throttle<0.45&&groundAGL()<220;}
 function effectiveStall(){return G.plane.stall-(landingConfig()?16:0);} /* Landeklappen: deutlich langsamer fliegen ohne Abriss */
 function landingAid(){
+ /* v24: kurz und nur tief/nah - der lange Text hat die Sicht versperrt */
  if(!G||G.onGround||G.over)return"";
- var dHome=dist2(G.x,G.z,0,0);
- if(dHome>950&&!G.objectiveDone&&!MP.on)return"";
- var sink=-Math.sin(G.pitch)*G.speed/3.6; /* positiv = sinken m/s */
+ var dHome=dist2(G.x,G.z,0,0),agl=groundAGL();
+ if(agl>170||dHome>800)return"";
+ if(!G.objectiveDone&&!MP.on&&dHome>500)return"";
+ var sink=-Math.sin(G.pitch)*G.speed/3.6;
  var gSpeed=G.speed+(G.windX*Math.sin(G.heading)+G.windZ*Math.cos(G.heading))*3.6;
- var target=landingApproach();
- var status="✅ Anflug gut – langsam und flach";
- if(gSpeed>target+12)status="⚠ zu schnell – Gas ganz raus, Nase leicht hoch!";
- else if(sink>6)status="⚠ sinkt zu stark – Nase hoch!";
- else if(groundAGL()>170&&dHome<450)status="⚠ zu hoch – früher sinken";
+ var target=landingApproach(),status="✅";
+ if(gSpeed>target+12)status="⚠ Gas raus, Nase hoch";
+ else if(sink>6)status="⚠ Nase hoch";
  else if(Math.abs(angDiff(G.heading,0))>0.7&&Math.abs(angDiff(G.heading,Math.PI))>0.7&&dHome<500)
-  status="⚠ Kurs zur Landebahn ausrichten";
- return" · 🛬 Heimat "+Math.round(dHome)+" m · Bodentempo "+Math.round(gSpeed)+" (Ziel ≤"+target+") km/h"
-  +" · Höhe über Boden "+Math.max(0,Math.round(groundAGL()))+" m · Sinken "+Math.max(0,sink).toFixed(0)+" m/s · "+status;
+  status="⚠ Kurs ausrichten";
+ return" · 🛬 "+Math.round(dHome)+" m · "+Math.round(gSpeed)+"/≤"+target+" km/h "+status;
 }
 function chaseHint(){
- /* v3: sagt laufend, wie du hinter den naechsten Jaeger kommst */
+ /* v24: eine kurze Zeile statt Satz */
  if(!G||G.onGround||G.over)return"";
  if(MP.on){var f=MP.foe;if(!f||f.over)return"";
   var bd2=dist2(f.x,f.z,G.x,G.z);
-  var bear2=Math.atan2(f.x-G.x,f.z-G.z),relB2=angDiff(bear2,G.heading);
-  var rangeTxt2=bd2<=350?"✅ gute Treffer-Entfernung":(bd2<=650?"Treffer möglich":"zu weit zum Treffen – näher ran");
-  var dir2=Math.abs(relB2)<0.22?"geradeaus":(relB2>0?"rechts kurven ▶":"◀ links kurven");
-  return" · 🎯 "+(MP.foeName||"Gegner")+" "+Math.round(bd2)+" m ("+rangeTxt2+") – "+dir2;}
-
+  var relB2=angDiff(Math.atan2(f.x-G.x,f.z-G.z),G.heading);
+  var dir2=Math.abs(relB2)<0.22?"⬆":(relB2>0?"▶":"◀");
+  return" · 🎯 "+(MP.foeName||"Gegner")+" "+Math.round(bd2)+" m "+dir2+(bd2<=650?" ✅":"");}
  var best=null,bd=1e9;
  G.targets.forEach(function(t){if(!t.alive||(t.kind!=="fighter"&&t.kind!=="ace"))return;
   var d=dist2(t.x,t.z,G.x,G.z);if(d<bd){bd=d;best=t;}});
  if(!best||bd>1150)return"";
- var toP=Math.atan2(G.x-best.x,G.z-best.z);
- var relP=Math.abs(angDiff(toP,best.heading));
- var bear=Math.atan2(best.x-G.x,best.z-G.z);
- var relB=angDiff(bear,G.heading);
- var rangeTxt=bd<=350?"✅ gute Treffer-Entfernung":(bd<=650?"Treffer möglich":"zu weit zum Treffen – näher ran");
- if(relP>2.15&&bd<700&&Math.abs(relB)<0.55)return" · 🎯 IM RÜCKEN ("+Math.round(bd)+" m, "+rangeTxt+") – FEUER halten, auf grünen Punkt zielen!";
- var dir=Math.abs(relB)<0.22?"geradeaus":(relB>0?"rechts kurven ▶":"◀ links kurven");
- return" · 🎯 Gegner "+Math.round(bd)+" m ("+rangeTxt+") – "+dir+", Gas voll";
+ var relP=Math.abs(angDiff(Math.atan2(G.x-best.x,G.z-best.z),best.heading));
+ var relB=angDiff(Math.atan2(best.x-G.x,best.z-G.z),G.heading);
+ if(relP>2.15&&bd<700&&Math.abs(relB)<0.55)return" · 🎯 IM RÜCKEN "+Math.round(bd)+" m – FEUER!";
+ return" · 🎯 "+Math.round(bd)+" m "+(Math.abs(relB)<0.22?"⬆":(relB>0?"▶":"◀"))+(bd<=650?" ✅":"");
 }
 function objectiveText(){
  if(!G)return"";
  if(MP.on&&G.mode==="dogfight"){
-  var base="⚔ Dogfight gegen "+(MP.foeName||"Gegner")+" · Punkte "+MP.score[0]+" : "+MP.score[1]
-   +" · zuerst 3 Abschüsse gewinnt";
+  var base="⚔ "+MP.score[0]+" : "+MP.score[1]+" · zuerst 3";
   if(MP.over)return base;
-  if(MP.downLock)return base+" · nächste Runde startet gleich …";
-  if(MP.foeAt&&Date.now()-MP.foeAt>4000)
-   return base+" · ⚠ Verbindung zu "+(MP.foeName||"Gegner")+" hängt – WLAN prüfen, Bildschirm an lassen!";
-  if(!MP.foe)return base+" · ⏳ warte auf Gegner-Flugzeug …";
+  if(MP.downLock)return base+" · nächste Runde …";
+  if(MP.foeAt&&Date.now()-MP.foeAt>4000)return base+" · ⚠ Verbindung hängt!";
+  if(!MP.foe)return base+" · ⏳ warte auf Gegner …";
   return base+chaseHint()+landingAid();}
-
- if(G.mode==="endless")return"♾ Endlos-Patrouille · Welle "+G.wave+" · Abschüsse: "+G.kills+chaseHint();
+ if(G.mode==="endless")return"♾ Welle "+G.wave+" · Abschüsse "+G.kills+chaseHint();
  var left=G.targets.filter(function(t){return t.alive}).length;
  if(G.objectiveDone){
-  if(G.landedHome&&G.onGround)return"🛬 Heimatlandung! Ausrollen und stoppen – dann ist die Mission mit Extra-Stern ⭐ erfüllt.";
-  return"✅ Ziel erfüllt! 🟢 Folge dem grünen Pfeil und lande zu Hause für ⭐"+landingAid();}
- var m=MISSIONS[G.mission];
- return"🎯 "+m.t+": noch "+left+" Ziel"+(left===1?"":"e")+(G.mode==="daily"?" · 📅 Tages-Mission":"")+chaseHint()+landingAid();
+  if(G.landedHome&&G.onGround)return"🛬 Heimatlandung! Stoppen = Extra-Stern ⭐";
+  return"✅ Ziel erfüllt – 🟢 Pfeil folgen, zu Hause landen"+landingAid();}
+ return"🎯 noch "+left+" Ziel"+(left===1?"":"e")+(G.mode==="daily"?" · 📅 Tages-Mission":"")+chaseHint()+landingAid();
 }
 var toastTimer=null;
 function toast(txt,ms){var t=$("toast");t.textContent=txt;t.style.opacity=1;
@@ -859,21 +848,21 @@ function bombAimPoint(){
 }
 function bombAimInfo(aim){
  if(MP.on){var f=MP.foe;
-  if(!f||f.over)return{target:null,hit:false,text:"kein Gegner-Flugzeug in der Luft"};
+  if(!f||f.over)return{target:null,hit:false,text:"kein Gegner in der Luft"};
   var fsp=(f.speed||0)/3.6;
   var fx=f.x+Math.sin(f.heading)*fsp*aim.time,fz=f.z+Math.cos(f.heading)*fsp*aim.time;
   var fd=dist2(aim.x,aim.z,fx,fz);
   var fHit=fd<aim.radius+12&&(f.y-terrainH(fx,fz))<75;
   return{target:f,x:fx,z:fz,dist:fd,hit:fHit,
    text:(MP.foeName||"Gegner")+" "+Math.round(fd)+" m vom Einschlag"
-    +((f.y-terrainH(fx,fz))>=75?" · Gegner fliegt hoch – Bombe trifft nur tief oder gelandet":"")};}
+    +((f.y-terrainH(fx,fz))>=75?" · Gegner zu hoch":"")};}
  var best=null,bd=1e12,bx=0,bz=0;
  G.targets.forEach(function(t){
   if(!t.alive||(t.kind!=="depot"&&t.kind!=="aa"&&t.kind!=="train"))return;
   var tx=t.x+(t.kind==="train"?t.speed*aim.time:0),tz=t.z; /* Zug faehrt weiter */
   var d=dist2(aim.x,aim.z,tx,tz);
   if(d<bd){bd=d;best=t;bx=tx;bz=tz;}});
- if(!best)return{target:null,hit:false,text:"kein Bodenziel in der Mission"};
+ if(!best)return{target:null,hit:false,text:"kein Bodenziel"};
  var dx=bx-aim.x,dz=bz-aim.z;
  var ahead=dx*Math.sin(G.heading)+dz*Math.cos(G.heading);
  var right=dx*Math.cos(G.heading)-dz*Math.sin(G.heading);
@@ -1551,12 +1540,11 @@ function updateHUD(){
  var sb=$("sightBtn");sb.className=G.bombSight?"on":"";
  sb.innerHTML=G.bombSight?"🎯<br>ZIEL ✓":"🎯<br>ZIEL";
  if(G.bombView||G.bombImpact)
-  $("objective").textContent="💣 Bomben-View – Kamera folgt der Bombe · 👁/C = zurück zu deinem Flugzeug";
+  $("objective").textContent="💣 Bomben-View · 👁/C = zurück";
  else if(G.bombSight&&!G.onGround){
   var aimH=bombAimPoint(),infoH=bombAimInfo(aimH);
-  $("objective").textContent=(infoH.hit?"🟢 ZIEL IM SPRENGRADIUS – BOMBE! · ":"🎯 Zielansicht von oben · ")
-   +infoH.text+" · Fallzeit "+aimH.time.toFixed(1).replace(".",",")+" s · 🎯/V = zurück";
- }else $("objective").textContent=G.looping?"🔄 LOOPING! "+Math.round(G.speed)+" km/h – Tempo halten!":objectiveText();
+  $("objective").textContent=(infoH.hit?"🟢 ZIEL IM SPRENGRADIUS – BOMBE!":"🎯 "+infoH.text);
+ }else $("objective").textContent=G.looping?"🔄 LOOPING! Tempo halten!":objectiveText();
 }
 
 /* ================= Rendering ================= */

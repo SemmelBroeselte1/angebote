@@ -54,7 +54,7 @@ public class MainActivity extends Activity {
         root.addView(title);
 
         TextView info = new TextView(this);
-        info.setText("\nDieses Handy ist der Server.\nKinder-Handys: gleiches WLAN, in der Spiele-PWA auf \u201eMultiplayer beitreten\u201c tippen und den Beitritts-Code eingeben. QR-Code geht auch.\n");
+        info.setText("\nDieses Handy ist der Server.\nKinder-Handys: gleiches WLAN, in der Spiele-PWA auf \u201eMultiplayer beitreten\u201c tippen und den Zugangscode (4 Buchstaben) eingeben. QR-Code geht auch.\n");
         info.setTextSize(17);
         root.addView(info);
 
@@ -67,7 +67,7 @@ public class MainActivity extends Activity {
         root.addView(status);
 
         copyBtn = new Button(this);
-        copyBtn.setText("📋 Beitritts-Code kopieren");
+        copyBtn.setText("📋 Zugangscode kopieren");
         copyBtn.setTextSize(18);
         copyBtn.setPadding(24, 24, 24, 24);
         copyBtn.setOnClickListener(v -> {
@@ -162,8 +162,7 @@ public class MainActivity extends Activity {
         if (ServerService.running) {
             String joinCode = joinCode(ServerService.address, ServerService.roomCode);
             status.setText("✅ Server läuft\n\n" + ServerService.address
-                    + (joinCode.isEmpty() ? "" : "\n\n🎮 Beitritts-Code (in der PWA eingeben):\n" + joinCode)
-                    + "\n\nRaum-Code: " + ServerService.roomCode
+                    + (joinCode.isEmpty() ? "" : "\n\n🎮 Zugangscode – nur 4 Buchstaben (in der PWA eingeben):\n" + joinCode)
                     + "\nSpieler in Lobby: " + ServerService.playerCount
                     + "\n☀️ Bildschirm bleibt an, solange der Server läuft");
             toggle.setText("⏹ Server stoppen");
@@ -190,32 +189,10 @@ public class MainActivity extends Activity {
     }
 
 
-    // Beitritts-Code für die PWA (statt QR scannen): nur Buchstaben,
-    // 8 Stück, ohne I/O (Verwechslung) und ohne Bindestrich, z. B. KTXMPWQZ.
-    // Kodiert 192.168.<subnet>.<host> + Raum-Code (4 Buchstaben).
-    // Die PWA dekodiert daraus die Server-Adresse im WLAN.
+    // Zugangscode: nur 4 Buchstaben (Raum-Code = Zugangscode, kodiert
+    // die 192.168-Adresse, siehe ServerState.setAccessCodeForIp).
     static String joinCode(String address, String roomCode) {
-        try {
-            String ip = address.replace("http://", "").split(":")[0];
-            String[] parts = ip.split("\\.");
-            if (parts.length != 4 || !"192".equals(parts[0]) || !"168".equals(parts[1])) return "";
-            long subnet = Long.parseLong(parts[2]);
-            long host = Long.parseLong(parts[3]);
-            if (subnet > 255 || host < 1 || host > 254 || roomCode == null || roomCode.length() != 4) return "";
-            String alph = ServerState.CODE_ALPH;
-            long room = 0;
-            for (int i = 0; i < 4; i++) {
-                int d = alph.indexOf(roomCode.charAt(i));
-                if (d < 0) return "";
-                room = room * 24 + d;
-            }
-            long v = ((subnet * 256) + host) * 331776L + room;
-            char[] out = new char[8];
-            for (int i = 7; i >= 0; i--) { out[i] = alph.charAt((int) (v % 24)); v /= 24; }
-            return new String(out);
-        } catch (Exception e) {
-            return "";
-        }
+        return roomCode == null ? "" : roomCode;
     }
 
     private Bitmap makeQr(String content) {
