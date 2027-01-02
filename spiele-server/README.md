@@ -17,7 +17,7 @@ Keine Cloud, kein Konto, keine Werbung.
 3. Name + Raum-Code eingeben, **Beitreten**.
 4. Spiel wählen, **Bereit**, dann **▶ Spiel öffnen**.
 
-Vorbereitete Spiele: Würmer-Duell, Brettspiele (Mensch ärgere Dich nicht, Dame …), Burg-Würmer.
+Vorbereitete Spiele: Würmer-Duell, Brettspiele (Mensch ärgere Dich nicht, Dame …), Burg-Würmer, Wurm-Gott, Wurm-Imperium, Worms of the Sky (Dogfight Handy gegen Handy, zuerst 3 Abschüsse).
 
 ## Technik
 

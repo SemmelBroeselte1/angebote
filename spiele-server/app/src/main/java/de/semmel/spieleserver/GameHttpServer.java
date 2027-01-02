@@ -78,7 +78,8 @@ public class GameHttpServer {
                 type = "text/html; charset=utf-8";
             } else if (route.startsWith("/game/") && (route.endsWith("/wuermer-duell.html")
                     || route.endsWith("/burg-wuermer.html") || route.endsWith("/brettspiele.html")
-                    || route.endsWith("/wurm-gott.html") || route.endsWith("/wurm-imperium.html"))) {
+                    || route.endsWith("/wurm-gott.html") || route.endsWith("/wurm-imperium.html")
+                    || route.endsWith("/worms-of-the-sky.html"))) {
                 // Spiele direkt vom Host-Handy: gleiche HTTP-Herkunft wie die Lobby,
                 // dadurch dürfen sie die /api-Routen aufrufen (kein Mixed Content).
                 out = assetText(route.substring(route.lastIndexOf('/') + 1));
@@ -110,7 +111,8 @@ public class GameHttpServer {
                 if (player(json) != null) {
                     String g = field(json, "game");
                     if (g.equals("wuermer-duell") || g.equals("brettspiele") || g.equals("burg-wuermer")
-                            || g.equals("wurm-gott") || g.equals("wurm-imperium")) {
+                            || g.equals("wurm-gott") || g.equals("wurm-imperium")
+                            || g.equals("worms-of-the-sky")) {
                         state.game = g;
                         state.addEvent(player(json), g, "game", "{}");
                     }

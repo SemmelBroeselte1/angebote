@@ -75,9 +75,11 @@ public class ServerState {
         e.data = data == null ? "{}" : data;
         // Spielstand-Snapshots (Wurm-Gott/Imperium) sind größer als Züge:
         if (e.data.length() > 600000) e.data = e.data.substring(0, 600000);
-        // Nur den neuesten Snapshot je Spiel behalten (Speicher/Polling klein halten)
+        // Nur den neuesten Snapshot je Spiel UND Spieler behalten
+        // (Dogfight: beide Piloten schicken laufend ihren Zustand)
         if (e.type.endsWith("-snap") || e.type.endsWith("-init"))
-            events.removeIf(old -> old.game.equals(e.game) && old.type.equals(e.type));
+            events.removeIf(old -> old.game.equals(e.game) && old.type.equals(e.type)
+                    && old.playerId.equals(e.playerId));
         events.add(e);
         while (events.size() > 500) events.remove(0);
         return e;

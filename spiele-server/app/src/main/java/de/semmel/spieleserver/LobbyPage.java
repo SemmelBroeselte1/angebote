@@ -38,6 +38,7 @@ button{background:#168039;color:#fff;border:0;font-weight:700}button.alt{backgro
       <option value="burg-wuermer">🏰 Burg-Würmer</option>
       <option value="wurm-gott">👑 Wurm-Gott (2 Götter)</option>
       <option value="wurm-imperium">🏰 Wurm-Imperium (2 Imperien)</option>
+      <option value="worms-of-the-sky">⚔ Worms of the Sky (Dogfight, 2 Piloten)</option>
     </select>
   </label>
   <button id="ready" class="alt">✅ Bereit</button>
@@ -69,7 +70,8 @@ const gameUrls={
  'brettspiele':location.origin+'/game/brettspiele.html',
  'burg-wuermer':location.origin+'/game/burg-wuermer.html',
  'wurm-gott':location.origin+'/game/wurm-gott.html',
- 'wurm-imperium':location.origin+'/game/wurm-imperium.html'
+ 'wurm-imperium':location.origin+'/game/wurm-imperium.html',
+ 'worms-of-the-sky':location.origin+'/game/worms-of-the-sky.html'
 };
 async function api(path,body){
   const r=await fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});

@@ -125,7 +125,7 @@ public class MainActivity extends Activity {
             handler.postDelayed(this::refresh, 600);
         });
         TextView games = new TextView(this);
-        games.setText("\nVorbereitete Spiele:\n🪱 Würmer-Duell\n🎲 Brettspiele (Mensch ärgere Dich nicht, Dame …)\n🏰 Burg-Würmer\n\nServer läuft im Vordergrund-Dienst weiter, auch wenn du die App wechselst. Zum Beenden hier stoppen.");
+        games.setText("\nVorbereitete Spiele:\n🪱 Würmer-Duell\n🎲 Brettspiele (Mensch ärgere Dich nicht, Dame …)\n🏰 Burg-Würmer\n👑 Wurm-Gott\n🏰 Wurm-Imperium\n⚔ Worms of the Sky (Dogfight)\n\nServer läuft im Vordergrund-Dienst weiter, auch wenn du die App wechselst. Zum Beenden hier stoppen.");
         games.setTextSize(16);
         root.addView(games);
 

@@ -56,3 +56,24 @@ sieht). Kein Computer-Gegner im Multiplayer, gleicher Start für beide
   Auto-Arbeit läuft für beide Seiten (jeder schaltet seine eigene).
 - Server behält nur den neuesten `*-init`/`*-snap` je Spiel, Datenlimit
   600.000 Zeichen für Snapshots.
+
+## Worms of the Sky Dogfight (App v2.7, Spiel v22)
+
+Handy gegen Handy, kein Computergegner/Flügelmann, fair ohne Hangar-Boni.
+Anders als Gott/Imperium rechnet **jedes Handy sein eigenes Flugzeug**
+(responsiv); der Gegner kommt als Zustand und wird interpoliert.
+
+- Spieler 1 wählt Flugzeug/Farbe/Wetter und startet, Spieler 2 wählt
+  Flugzeug/Farbe und steigt per `ws-init` `{gameId, weather, windDir}`
+  automatisch ein. Start in der Luft an der Frontlinie, aufeinander zu.
+- `ws-snap` ca. alle 120 ms je Pilot: Position, Kurs, Lage, Tempo, HP,
+  Flugzeug, Farbe, Name, `firing`, `onGround`, `over`. Server behält den
+  neuesten Snapshot je Spiel **und Spieler**.
+- Treffer meldet der Schütze: `ws-hit` `{gameId, round, dmg}` (MG und
+  Bomben-Sprengradius). Gegner-Leuchtspur wird aus `firing` gezeichnet.
+- `ws-bomb` `{x,y,z,vx,vy,vz,heading}` zeigt die gegnerische Bombe.
+- Abschuss oder Absturz = Punkt für den Gegner: `ws-down`
+  `{gameId, round, scorer, cause}`. Danach respawnen beide in der Luft;
+  zuerst 3 Punkte gewinnt, Revanche startet Spieler 1.
+- `ws-quit`: Gegner ist ins Menü gegangen, Partie endet. Pause gibt es
+  im Dogfight nicht. Einzelspieler-Flugstand wird nie überschrieben.
